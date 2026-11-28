@@ -1963,6 +1963,27 @@ paths:
                 required:
                 - detail
           description: No convention found matching the given ID.
+  /api/feature-flags/:
+    get:
+      operationId: feature_flags_retrieve
+      description: Return the public feature flags. Any caller can read them. The
+        endpoint ignores credentials.
+      tags:
+      - feature-flags
+      security: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  passkeys_enabled:
+                    type: boolean
+                required:
+                - passkeys_enabled
+                additionalProperties: false
+          description: ''
   /api/fursuits/:
     get:
       operationId: fursuits_list

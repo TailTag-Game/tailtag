@@ -41,6 +41,7 @@ The owner does steps 1 to 4.
    - One physical Android phone on API 28 or later, and one physical iPhone on iOS 17 or later.
    - The proof accounts in the [Terms](#terms) table.
    - The Clerk Development settings for email codes, Google, Apple, and passkeys.
+   - The `passkeys_enabled` flag is on in the Development [operator console](../operations/operator-console.md#feature-flags). With the flag off, the app hides every passkey option, and the passkey rows cannot run.
    - The items in [Live Apple proof](mobile.md#live-apple-proof) and [Live passkey proof](mobile.md#live-passkey-proof).
    - Django admin access for the [Development operator](backend-delivery-operations.md#django-admin-and-development-operator).
    - A Bluetooth or USB keyboard for each phone.

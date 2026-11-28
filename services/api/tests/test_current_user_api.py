@@ -171,6 +171,7 @@ def test_product_routes_remain_unversioned_and_do_not_add_public_user_surfaces(
         "/api/catches/incoming-requests/{id}/restore/",
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
+        "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
         "/api/conventions/",

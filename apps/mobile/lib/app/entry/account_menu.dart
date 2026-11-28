@@ -1,7 +1,9 @@
 import "dart:async";
 
 import "package:flutter/material.dart";
+import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
@@ -99,7 +101,7 @@ class AccountMenuButton extends StatelessWidget {
   }
 }
 
-class _AccountSheet extends StatelessWidget {
+class _AccountSheet extends ConsumerWidget {
   const new({
     required this.profile,
     required this.onManagePasskeys,
@@ -113,7 +115,9 @@ class _AccountSheet extends StatelessWidget {
   final VoidCallback? onOpenAuthProof;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // With the server passkey flag off, the sheet has no passkey item (#548).
+    final passkeysEnabled = ref.watch(passkeysEnabledProvider);
     final current = profile;
     final displayName = current?.displayName?.trim();
     final handle = current?.handle?.trim();
@@ -154,13 +158,14 @@ class _AccountSheet extends StatelessWidget {
               ),
               const Divider(height: TokenSpacing.md),
             ],
-            ListTile(
-              key: const Key("entry-manage-passkeys"),
-              leading: const Icon(Icons.key_outlined),
-              title: const Text(EntryStrings.managePasskeys),
-              enabled: onManagePasskeys != null,
-              onTap: onManagePasskeys,
-            ),
+            if (passkeysEnabled)
+              ListTile(
+                key: const Key("entry-manage-passkeys"),
+                leading: const Icon(Icons.key_outlined),
+                title: const Text(EntryStrings.managePasskeys),
+                enabled: onManagePasskeys != null,
+                onTap: onManagePasskeys,
+              ),
             ListTile(
               key: const Key("entry-sign-out"),
               leading: const Icon(Icons.logout_outlined),

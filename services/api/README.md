@@ -771,6 +771,7 @@ With `task api-run` running, local development surfaces are:
 | `http://127.0.0.1:8000/health/ready` | Required local configuration and lightweight PostgreSQL readiness check. |
 | `http://127.0.0.1:8000/health/identity` | Safe #201 runtime identity: source SHA, deployment ID, and environment. |
 | `http://127.0.0.1:8000/api/me/` | Authenticated TailTag identity proof; not a profile endpoint. |
+| `http://127.0.0.1:8000/api/feature-flags/` | Public feature flags. Needs no sign-in (#548). |
 | `http://127.0.0.1:8000/api/schema/` | Generated OpenAPI schema. |
 | `http://127.0.0.1:8000/api/docs/` | Interactive OpenAPI documentation. |
 | `http://127.0.0.1:8000/admin/` | Django development/operational administration. |
@@ -889,6 +890,10 @@ uv --directory services/api run python manage.py createsuperuser
 Supply a unique Clerk user ID for the administrative user when prompted, then
 sign in at `http://127.0.0.1:8000/admin/` with that ID and the local admin
 password.
+
+Feature flags start off in a local database. If you want passkey options in a
+local app build, open "Feature flags", open `passkeys_enabled`, turn on
+"Enabled", and select "Save".
 
 ### Render Development operator
 

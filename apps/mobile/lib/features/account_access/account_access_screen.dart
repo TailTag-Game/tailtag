@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -18,7 +19,8 @@ import "package:tailtag_mobile/features/account_access/google_button.dart";
 /// provider section. On iOS, it holds "Continue with Apple" and then
 /// "Continue with Google". Android has no Apple flow, so it shows only
 /// Google. "Sign in with a passkey" ends the section when passkeys work on
-/// this device. Otherwise a note says that they do not.
+/// this device. Otherwise a note says that they do not. When the server
+/// passkey flag is off, the section shows neither (#548).
 class AccountAccessScreen extends ConsumerWidget {
   /// Creates the screen. [onChoose] opens email entry after the choice.
   /// [onProviderCode] opens code entry when a provider attempt needs an
@@ -34,9 +36,11 @@ class AccountAccessScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final flow = ref.watch(accessFlowProvider);
-    // Unknown while it loads: the section then shows neither the button nor
-    // the note.
-    final passkeys = ref.watch(passkeyAvailabilityProvider).value;
+    // Unknown while it loads, or with the server flag off: the section then
+    // shows neither the button nor the note.
+    final passkeys = ref.watch(passkeysEnabledProvider)
+        ? ref.watch(passkeyAvailabilityProvider).value
+        : null;
     final notifier = ref.read(accessFlowProvider.notifier);
 
     void choose(AccessMode mode) {

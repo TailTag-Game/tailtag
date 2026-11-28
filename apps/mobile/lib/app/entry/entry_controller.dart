@@ -8,6 +8,7 @@ import "package:tailtag_mobile/core/auth/auth_session.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
@@ -147,7 +148,8 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
-  /// Opens the passkey screen from a settled signed-in stage.
+  /// Opens the passkey screen from a settled signed-in stage, while the
+  /// server passkey flag is on (#548).
   ///
   /// Opening closes the current player scope, so a read that started
   /// earlier cannot move the stage while the screen is open.
@@ -155,6 +157,7 @@ final class EntryController extends Notifier<EntryStage> {
     final current = state;
     if (!_signedIn ||
         _signingOut ||
+        !ref.read(passkeysEnabledProvider) ||
         (current is! EntryConventionHome &&
             current is! EntryConventionPicker &&
             current is! EntryIdentityFailed &&

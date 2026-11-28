@@ -84,13 +84,15 @@ The console lists flags under "Feature flags". A migration seeds each flag. No c
 
 | Flag | Seeded value | Meaning |
 | --- | --- | --- |
-| `passkeys_enabled` | Off | The app shows passkey options only when this flag is on. [#548](https://github.com/TailTag-Game/tailtag/issues/548) adds the app behavior. |
+| `passkeys_enabled` | Off | The app shows passkey options only when this flag is on. [#548](https://github.com/TailTag-Game/tailtag/issues/548) added the app behavior. |
 
 To change a flag:
 
 1. Open the flag in "Feature flags".
 2. Change "Enabled".
 3. Select "Save".
+
+Anyone can read a public flag at `GET /api/feature-flags/` without sign-in. The app reads it at start and each time it returns to the foreground. A change shows in the app after its next return to the foreground.
 
 Each change is a sensitive action with the audit action `set_feature_flag`. A change needs `feature_flags.set_feature_flag`. Inspecting a flag needs `feature_flags.view_featureflag` or `feature_flags.set_feature_flag`. A save that keeps the same value records `rejected`. A staff user without the permission records `denied`. The audit row never holds the flag value.
 

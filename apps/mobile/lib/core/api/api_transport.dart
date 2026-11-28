@@ -46,6 +46,7 @@ final class ApiTransport {
     conventions = ConventionsApi(server);
     fursuits = FursuitsApi(server);
     catches = CatchesApi(server);
+    featureFlags = FeatureFlagsApi(server);
   }
 
   final Duration _jsonTimeout;
@@ -66,6 +67,9 @@ final class ApiTransport {
 
   /// The generated `/api/catches/` operations.
   late final CatchesApi catches;
+
+  /// The generated `/api/feature-flags/` operations.
+  late final FeatureFlagsApi featureFlags;
 
   /// Runs [call] with an abort handle and returns the generated response
   /// wrapper of a 2xx response, or throws an [ApiFailure].

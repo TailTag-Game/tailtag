@@ -12,6 +12,7 @@ library;
 
 export 'src/api_client/catches_api.dart';
 export 'src/api_client/conventions_api.dart';
+export 'src/api_client/feature_flags_api.dart';
 export 'src/api_client/fursuits_api.dart';
 export 'src/api_client/me_api.dart';
 export 'src/api_client/profile_api.dart';
@@ -99,6 +100,7 @@ export 'src/model/api_conventions_get200_body_model.dart';
 export 'src/model/api_conventions_get401_body_model.dart';
 export 'src/model/api_conventions_id_get401_body_model.dart';
 export 'src/model/api_conventions_id_get404_body_model.dart';
+export 'src/model/api_feature_flags_get200_body_model.dart';
 export 'src/model/api_fursuits_get200_body_array_model.dart';
 export 'src/model/api_fursuits_get200_body_model.dart';
 export 'src/model/api_fursuits_id_get200_body_model.dart';

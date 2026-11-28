@@ -83,3 +83,26 @@ def require_reusable_tag_request_bodies(
             ) in _REQUIRED_BODY_OPERATIONS and isinstance(body, dict):
                 cast(dict[str, Any], body)["required"] = True
     return result
+
+
+# drf-spectacular omits `security` for a view with no authentication. These
+# operations take no credentials at all, so the schema says so (#548).
+_PUBLIC_OPERATIONS = frozenset({"feature_flags_retrieve"})
+
+
+def declare_public_operations(result: dict[str, Any], **_: object) -> dict[str, Any]:
+    """Give each operation that takes no credentials an explicit `security: []`."""
+    paths = result.get("paths")
+    if not isinstance(paths, dict):
+        return result
+    for path_item in cast(dict[str, Any], paths).values():
+        if not isinstance(path_item, dict):
+            continue
+        for operation in cast(dict[str, Any], path_item).values():
+            if (
+                isinstance(operation, dict)
+                and cast(dict[str, Any], operation).get("operationId")
+                in _PUBLIC_OPERATIONS
+            ):
+                cast(dict[str, Any], operation)["security"] = []
+    return result

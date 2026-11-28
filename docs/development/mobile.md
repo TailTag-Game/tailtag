@@ -659,6 +659,27 @@ with it later. Adding one is optional.
 When passkeys are unavailable, the account screen shows a note instead of the
 button. The passkey screen hides Add but still lists and removes passkeys.
 
+#### Server passkey flag
+
+The server flag `passkeys_enabled` decides whether the app shows any passkey
+option ([#548](https://github.com/TailTag-Game/tailtag/issues/548)). The owner
+changes it in the
+[operator console](../operations/operator-console.md#feature-flags). The flag
+is a display control only. Clerk still decides whether it accepts a passkey.
+
+- The app reads `GET /api/feature-flags/` at start and each time it returns to
+  the foreground. The read needs no sign-in, and the server ignores any token.
+- Until a read succeeds, the app treats the flag as off. A failed read, a
+  timeout, or a body without the value also counts as off. The app saves no
+  flag value on the phone.
+- When the flag is off, the account screen shows no passkey button and no
+  note. The account menu has no "Manage passkeys" item on any screen.
+- If the passkey screen is open when a read returns off, the screen stays
+  open. After the player closes it, no passkey option shows.
+- The flag starts off in a local database. To see passkey options in a local
+  build, turn the flag on in the local admin console. See
+  [Django admin](../../services/api/README.md#django-admin).
+
 #### Signing for passkeys
 
 Passkeys need the Associated Domains entitlement. `Runner.entitlements` holds

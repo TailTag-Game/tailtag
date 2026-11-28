@@ -15,6 +15,8 @@ import "package:tailtag_mobile/core/catches/catch_repository.dart";
 import "package:tailtag_mobile/core/catches/qr_scanner.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/conventions/convention_repository.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_repository.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
@@ -190,6 +192,22 @@ final class ScriptedNetwork extends http.BaseClient {
   /// The number of `GET /api/me/` requests sent so far.
   int requests = 0;
 
+  /// The answer to each `GET /api/feature-flags/`. Passkeys are on by
+  /// default, so tests about other flows see every passkey control (#548).
+  /// Flag reads stay out of [log].
+  ConventionReply flags = const ConventionReply(
+    body: '{"passkeys_enabled": true}',
+  );
+
+  /// The number of `GET /api/feature-flags/` requests sent so far.
+  int flagReads = 0;
+
+  final List<Completer<http.StreamedResponse>> _heldFlags = [];
+
+  /// Answers held flag read [index] with [reply].
+  void releaseFlags(int index, ConventionReply reply) =>
+      _heldFlags[index].complete(_replyWith(reply.status, reply.body));
+
   /// Each request as `METHOD path`, in the order that it was sent.
   final List<String> log = [];
 
@@ -294,6 +312,15 @@ final class ScriptedNetwork extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path == "/api/feature-flags/") {
+      flagReads++;
+      if (flags.held) {
+        final held = Completer<http.StreamedResponse>();
+        _heldFlags.add(held);
+        return await held.future;
+      }
+      return _replyWith(flags.status, flags.body);
+    }
     log.add("${request.method} ${request.url.path}");
     if (request.url.path == "/api/profile/") {
       return await _sendProfile(request);
@@ -523,6 +550,9 @@ Future<AppHarness> pumpApp(
       ),
       fursuitRepositoryProvider.overrideWithValue(FursuitRepository(transport)),
       catchRepositoryProvider.overrideWithValue(CatchRepository(transport)),
+      featureFlagsRepositoryProvider.overrideWithValue(
+        FeatureFlagsRepository(transport),
+      ),
       // The camera and its permission are faked in every app test.
       qrScannerFactoryProvider.overrideWithValue(
         (scanners ?? FakeQrScanners()).create,
