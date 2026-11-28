@@ -1,9 +1,10 @@
 # Field-beta operator authorization and audit
 
-This runbook covers the ten existing sensitive Django-admin actions for
-field-beta operations. It is not an operator-management UI, an audit viewer, or
-a product API. Do not run the Staging procedure or mutate Staging without
-separate explicit authorization.
+This runbook covers the eleven sensitive Django-admin actions for
+field-beta operations. It is not an operator-management UI or a product API.
+The [operator console](operator-console.md) page covers the audit viewer and
+the other console pages from #549. Do not run the Staging procedure or mutate
+Staging without separate explicit authorization.
 The [replacement #243 live-evidence record](../development/staging-operator-validation-243-execution-attempts.md)
 records the current bounded Staging validation result and its four Case 9 live
 limitations. The [#205 handoff](../development/staging-operator-validation-205.md)
@@ -35,6 +36,7 @@ for other sensitive actions.
 | `set_convention_playability` | `conventions.convention` | `conventions.set_convention_playability` is independently sufficient for this action; normal explicit `conventions.view_convention` is required for inspection, but generic permission is not required before executing the action. `conventions.change_convention` and `conventions.delete_convention` are not required. |
 | `revoke_fursuit_tag` | `fursuits.fursuittag` | `fursuits.revoke_fursuit_tag` is independently sufficient for this action. `fursuits.view_fursuittag` or `fursuits.revoke_fursuit_tag` permits inspection. `fursuits.change_fursuittag` and `fursuits.delete_fursuittag` are not required. The admin never shows a tag token or payload, and revocation creates no replacement. |
 | `invalidate_catch_request` | `catches.catchrequest` | `catches.invalidate_catch_request` is independently sufficient for this action. `catches.view_catchrequest` or `catches.invalidate_catch_request` permits inspection. Only a pending or declined request in an open review window can be invalidated. Any other target records `rejected`. No admin path approves, declines, restores, edits, or deletes a request (#507). |
+| `set_feature_flag` | `feature_flags.featureflag` | `feature_flags.set_feature_flag` is independently sufficient for this action. `feature_flags.view_featureflag` or `feature_flags.set_feature_flag` permits inspection. Only migrations add or delete a flag. A save that keeps the same value records `rejected`. The audit row never holds the flag value (#549). |
 
 Normal `change_convention` still governs ordinary metadata corrections and
 non-playable lifecycle changes; it does not cross the playability boundary.
@@ -42,6 +44,10 @@ Since #507, a move into `cancelled` from any status also crosses that
 boundary. It requires `conventions.set_convention_playability` and records the
 `set_convention_playability` action, because cancellation invalidates the
 convention's open catch requests.
+
+Since #549, a move into Active also needs a ready convention: a time zone and
+an end date of today or later in that zone. A move that is not ready records
+`rejected`. See [activation readiness](operator-console.md#activation-readiness).
 
 `catches.view_catchblock` permits read-only inspection of owner blocks. No
 operator action changes or removes a block.
@@ -101,21 +107,23 @@ automatically during build, pre-deploy, startup, health check, or Gunicorn.
 
 #504 added `fursuits.revoke_fursuit_tag` and `fursuits.view_fursuittag` to the
 exact permission set. #507 added `catches.invalidate_catch_request`,
-`catches.view_catchrequest`, and `catches.view_catchblock`. An operator made
-before #507 holds the previous set. The operator inspector then reports
+`catches.view_catchrequest`, and `catches.view_catchblock`. #549 added
+`operator_audit.view_operatorauditevent`, `feature_flags.set_feature_flag`,
+`feature_flags.view_featureflag`, and `catches.view_cleanuprun`. An operator
+made before #549 holds the previous set. The operator inspector then reports
 `FAIL_MANAGED_OPERATOR_UPGRADABLE`. In that state, the other managed and
 emergency commands stop at their precondition. The upgrade path accepts only
-the set from just before #507. Staging upgraded to the #504 set on 2026-11-10.
+the set from just before #549. Staging upgraded to the #504 set on 2026-11-10.
 
 To upgrade, run the same launcher with `managed-upgrade` instead of
-`managed-create`, after the promotion that carries #507:
+`managed-create`, after the promotion that carries #549:
 
 ```bash
 uv --directory services/api run --locked --no-sync python ../../scripts/api_staging_render_ssh.py managed-upgrade
 ```
 
 Enter the same confirmation phrase as for `managed-create`, the existing
-operator identifier, and a new password twice. The command adds the three permissions,
+operator identifier, and a new password twice. The command adds the four permissions,
 sets the new password, and prints `Staging operator reconciled and upgraded.`
 The launcher then requires the inspector result `PASS`. Any other permission
 set fails closed with `FAIL_MANAGED_OPERATOR_PERMISSION`.
@@ -133,8 +141,9 @@ break-glass account-management workflow.
 `OperatorAuditEvent` is the authoritative durable database audit record. Its
 closed minimum audit record schema fields are stable event ID, action, actor
 application/Django user ID, actor class, affected record type, affected record
-ID, outcome, and timestamp. There is no audit viewer; audit rows are inspected
-only through approved database or operator procedures.
+ID, outcome, and timestamp. Operators inspect audit rows in the read-only
+[audit viewer](operator-console.md#audit-viewer), or through approved database
+or operator procedures. The viewer shows only these closed fields.
 
 `succeeded` means the requested state transition committed with its audit row.
 `denied` means an authenticated staff actor lacked the required permission.

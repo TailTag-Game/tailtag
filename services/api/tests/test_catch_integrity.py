@@ -27,6 +27,7 @@ def test_catch_is_the_exact_minimal_dedicated_domain_model() -> None:
         "Catch",
         "CatchBlock",
         "CatchRequest",
+        "CleanupRun",
     }
     fields = {field.name: field for field in model._meta.fields}
     assert set(fields) == {

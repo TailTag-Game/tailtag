@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tailtag-environment { display: inline-block; margin-left: 0.75rem; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #ffffff; vertical-align: middle; }
+  .tailtag-environment--development { background: #1d4ed8; }
+  .tailtag-environment--staging { background: #b45309; }
+  .tailtag-environment--unknown { background: #4b5563; }
+  .tailtag-commit { margin-left: 0.5rem; font-family: monospace; font-size: 0.8rem; color: var(--header-color); vertical-align: middle; }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">{{ site_header|default:_('Django administration') }}</a>
+  {% if console_environment %}
+    <span class="tailtag-environment tailtag-environment--{{ console_environment.tone }}" data-testid="console-environment">{{ console_environment.label }}</span>
+    <span class="tailtag-commit" data-testid="console-commit">{{ console_environment.commit }}</span>
+  {% endif %}
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

@@ -1,0 +1,60 @@
+<div class="module" id="tailtag-overview">
+  <h2>Overview</h2>
+  {% if overview.conventions is not None %}
+    <table>
+      <caption>Active conventions</caption>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Dates</th>
+          <th scope="col">Time zone</th>
+          {% if overview.show_enrolled %}<th scope="col" class="tailtag-number">Enrolled players</th>{% endif %}
+          {% if overview.show_activations %}<th scope="col" class="tailtag-number">Active suits</th>{% endif %}
+          {% if overview.show_pending %}<th scope="col" class="tailtag-number">Pending requests</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for convention in overview.conventions %}
+          <tr>
+            <td>{{ convention.name }}</td>
+            <td><span class="tailtag-date">{{ convention.start_date|date:"m-d-Y" }}</span> to <span class="tailtag-date">{{ convention.end_date|date:"m-d-Y" }}</span></td>
+            <td>
+              {% if convention.time_zone %}{{ convention.time_zone }}{% else %}<strong class="errornote" data-testid="missing-time-zone">Time zone not set. Catch requests stay unavailable.</strong>{% endif %}
+            </td>
+            {% if overview.show_enrolled %}<td class="tailtag-number">{{ convention.enrolled_players }}</td>{% endif %}
+            {% if overview.show_activations %}<td class="tailtag-number">{{ convention.active_activations }}</td>{% endif %}
+            {% if overview.show_pending %}<td class="tailtag-number">{{ convention.pending_requests }}</td>{% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">No Active conventions.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if overview.enabled_profiles is not None or overview.enabled_fursuits is not None %}
+    <table>
+      <caption>Totals</caption>
+      <tbody>
+        {% if overview.enabled_profiles is not None %}<tr><th scope="row">Enabled player profiles</th><td data-testid="enabled-profiles">{{ overview.enabled_profiles }}</td></tr>{% endif %}
+        {% if overview.enabled_fursuits is not None %}<tr><th scope="row">Enabled fursuits</th><td data-testid="enabled-fursuits">{{ overview.enabled_fursuits }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if overview.cleanup is not None %}
+    <table>
+      <caption>Latest cleanup run</caption>
+      <tbody>
+        {% if overview.cleanup.run %}
+          <tr><th scope="row">Started</th><td>{{ overview.cleanup.run.started_at|date:"DATETIME_FORMAT" }}</td></tr>
+          <tr><th scope="row">Finished</th><td>{% if overview.cleanup.run.finished_at %}{{ overview.cleanup.run.finished_at|date:"DATETIME_FORMAT" }}{% else %}Still running{% endif %}</td></tr>
+          <tr><th scope="row">Outcome</th><td data-testid="cleanup-outcome">{{ overview.cleanup.run.get_outcome_display }}</td></tr>
+          <tr><th scope="row">Deleted requests</th><td>{{ overview.cleanup.run.deleted_requests }}</td></tr>
+          <tr><th scope="row">Deleted blocks</th><td>{{ overview.cleanup.run.deleted_blocks }}</td></tr>
+          <tr><th scope="row">Failed conventions</th><td>{{ overview.cleanup.run.failed_conventions }}</td></tr>
+        {% else %}
+          <tr><td>No cleanup run recorded</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>

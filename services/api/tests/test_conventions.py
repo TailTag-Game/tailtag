@@ -19,6 +19,7 @@ from django.urls import reverse
 from accounts.models import User
 from conventions.admin import ConventionAdmin
 from conventions.models import Convention, ConventionStatus
+from conventions.review_deadline import apply_review_schedule
 from operator_audit.models import (
     OperatorAction,
     OperatorActorClass,
@@ -214,25 +215,26 @@ def test_convention_admin_operator_workflow_and_validation(client: Client) -> No
         {
             "name": "Midwest FurFest 2026",
             "status": ConventionStatus.DRAFT,
-            "start_date": "2026-12-03",
-            "end_date": "2026-12-06",
+            "start_date": "2036-12-03",
+            "end_date": "2036-12-06",
         },
     )
     assert add_response.status_code == 302
     convention = Convention.objects.get(name="Midwest FurFest 2026")
     assert convention.status == ConventionStatus.DRAFT
-    assert convention.start_date == datetime.date(2026, 12, 3)
-    assert convention.end_date == datetime.date(2026, 12, 6)
+    assert convention.start_date == datetime.date(2036, 12, 3)
+    assert convention.end_date == datetime.date(2036, 12, 6)
 
     # 2. Change View: Edit lifecycle state from draft -> active -> paused
     change_url = reverse("admin:conventions_convention_change", args=(convention.pk,))
     active_response = client.post(
         change_url,
         {
+            "time_zone": "America/Chicago",
             "name": "Midwest FurFest 2026",
             "status": ConventionStatus.ACTIVE,
-            "start_date": "2026-12-03",
-            "end_date": "2026-12-06",
+            "start_date": "2036-12-03",
+            "end_date": "2036-12-06",
         },
     )
     assert active_response.status_code == 302
@@ -243,10 +245,11 @@ def test_convention_admin_operator_workflow_and_validation(client: Client) -> No
     paused_response = client.post(
         change_url,
         {
+            "time_zone": "America/Chicago",
             "name": "Midwest FurFest 2026",
             "status": ConventionStatus.PAUSED,
-            "start_date": "2026-12-03",
-            "end_date": "2026-12-06",
+            "start_date": "2036-12-03",
+            "end_date": "2036-12-06",
         },
     )
     assert paused_response.status_code == 302
@@ -258,10 +261,11 @@ def test_convention_admin_operator_workflow_and_validation(client: Client) -> No
     invalid_date_response = client.post(
         change_url,
         {
+            "time_zone": "America/Chicago",
             "name": "Midwest FurFest 2026",
             "status": ConventionStatus.PAUSED,
-            "start_date": "2026-12-06",
-            "end_date": "2026-12-03",
+            "start_date": "2036-12-06",
+            "end_date": "2036-12-03",
         },
     )
     assert invalid_date_response.status_code == 200
@@ -332,16 +336,22 @@ def _convention_post_data(
         "status": status,
         "start_date": (start_date or convention.start_date).isoformat(),
         "end_date": (end_date or convention.end_date).isoformat(),
+        "time_zone": convention.time_zone or "",
     }
 
 
 def _new_non_playable_convention() -> Convention:
-    return Convention.objects.create(
+    # A time zone and a future end date make it ready to become Active (#549).
+    convention = Convention(
         name="Convention admin permission target",
         status=ConventionStatus.DRAFT,
-        start_date=datetime.date(2026, 6, 1),
-        end_date=datetime.date(2026, 6, 2),
+        start_date=datetime.date(2036, 6, 1),
     )
+    apply_review_schedule(
+        convention, end_date=datetime.date(2036, 6, 2), time_zone="America/New_York"
+    )
+    convention.save()
+    return convention
 
 
 def _assert_convention_event(
@@ -486,8 +496,8 @@ def test_convention_admin_keeps_non_playable_edits_ordinary_and_playability_oper
         convention.is_playable,
     ) == (
         "Ordinary correction",
-        datetime.date(2026, 6, 1),
-        datetime.date(2026, 6, 2),
+        datetime.date(2036, 6, 1),
+        datetime.date(2036, 6, 2),
         ConventionStatus.PAUSED,
         False,
     )

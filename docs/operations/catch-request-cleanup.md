@@ -23,6 +23,12 @@ Each convention runs in one transaction. Cleanup locks the convention row first,
 
 Cleanup runs whatever the `CATCH_REQUESTS_ENABLED` gate value is. With no history, it deletes nothing.
 
+## Run record
+
+Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and three counts: deleted requests, deleted blocks, and failed conventions. It holds no convention, request, block, or player ID.
+
+The outcome is `running` until the run ends, then `succeeded` or `failed`. If the row write fails, the run goes on. The Sentry check-ins and the outcome signal do not change. No job prunes these rows.
+
 ## Retention boundaries
 
 | Data | Rule |
@@ -33,6 +39,7 @@ Cleanup runs whatever the `CATCH_REQUESTS_ENABLED` gate value is. With no histor
 | Operator audit rows | Kept with no expiry. An `invalidate_catch_request` row keeps the request ID after the request is gone. The ID holds no personal content. |
 | Render PITR (point-in-time recovery) history | Deleted rows stay recoverable for up to 7 days. The owner accepted this exposure (#502 G8). |
 | Metrics | Counts only, with no player, suit, convention, request, or token ID. |
+| Run records | Counts only, kept with no expiry (#549). |
 
 ## Schedule
 

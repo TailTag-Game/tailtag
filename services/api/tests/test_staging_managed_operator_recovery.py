@@ -74,6 +74,10 @@ MANAGED_PERMISSIONS = frozenset(
         "catches.invalidate_catch_request",
         "catches.view_catchrequest",
         "catches.view_catchblock",
+        "operator_audit.view_operatorauditevent",
+        "feature_flags.set_feature_flag",
+        "feature_flags.view_featureflag",
+        "catches.view_cleanuprun",
     }
 )
 LIMITED_PERMISSIONS = frozenset(

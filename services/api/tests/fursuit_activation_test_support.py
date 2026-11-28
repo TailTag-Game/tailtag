@@ -16,6 +16,7 @@ from conventions.models import (
     ConventionStatus,
     FursuitActivation,
 )
+from conventions.review_deadline import apply_review_schedule
 from fursuits.models import Fursuit
 from profiles.models import PlayerProfile
 from tests.authentication_support import create_test_user, force_authenticated_client
@@ -127,3 +128,18 @@ def assert_activation_data(
     assert isinstance(result["activated_at"], str)
     assert result["deactivated_at"] is None or isinstance(result["deactivated_at"], str)
     return result
+
+
+def make_activation_ready(convention: Convention) -> dict[str, str]:
+    """Give a convention a time zone and a future end date (#549 activation guard).
+
+    Return the admin change form values that keep those fields.
+    """
+    apply_review_schedule(
+        convention, end_date=datetime.date(2036, 7, 5), time_zone="America/New_York"
+    )
+    convention.save(update_fields=["end_date", "time_zone", "review_deadline_at"])
+    return {
+        "end_date": convention.end_date.isoformat(),
+        "time_zone": "America/New_York",
+    }

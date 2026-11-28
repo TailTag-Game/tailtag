@@ -34,6 +34,7 @@ class OperatorAction(models.TextChoices):
     )
     REVOKE_FURSUIT_TAG = "revoke_fursuit_tag", "Revoke fursuit tag"
     INVALIDATE_CATCH_REQUEST = "invalidate_catch_request", "Invalidate catch request"
+    SET_FEATURE_FLAG = "set_feature_flag", "Set feature flag"
 
 
 class OperatorActorClass(models.TextChoices):
@@ -72,6 +73,7 @@ class OperatorTargetType(models.TextChoices):
     CONVENTION = "conventions.convention", "Convention"
     FURSUIT_TAG = "fursuits.fursuittag", "Fursuit tag"
     CATCH_REQUEST = "catches.catchrequest", "Catch request"
+    FEATURE_FLAG = "feature_flags.featureflag", "Feature flag"
 
 
 class OperatorAuditEvent(models.Model):

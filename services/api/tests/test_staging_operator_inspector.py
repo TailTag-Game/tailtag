@@ -481,18 +481,20 @@ def test_managed_operator_permission_drift_has_distinct_failure(
     [
         (
             (
-                "catches.invalidate_catch_request",
-                "catches.view_catchrequest",
-                "catches.view_catchblock",
+                "operator_audit.view_operatorauditevent",
+                "feature_flags.set_feature_flag",
+                "feature_flags.view_featureflag",
+                "catches.view_cleanuprun",
             ),
             FAIL_MANAGED_OPERATOR_UPGRADABLE,
         ),
-        (("catches.invalidate_catch_request",), FAIL_MANAGED_OPERATOR_PERMISSION),
+        (("feature_flags.set_feature_flag",), FAIL_MANAGED_OPERATOR_PERMISSION),
         (
             (
-                "catches.invalidate_catch_request",
-                "catches.view_catchrequest",
-                "catches.view_catchblock",
+                "operator_audit.view_operatorauditevent",
+                "feature_flags.set_feature_flag",
+                "feature_flags.view_featureflag",
+                "catches.view_cleanuprun",
                 "fursuits.view_fursuittag",
             ),
             FAIL_MANAGED_OPERATOR_PERMISSION,
@@ -502,7 +504,7 @@ def test_managed_operator_permission_drift_has_distinct_failure(
 def test_only_the_exact_previous_set_is_upgradable(
     configured_inspector: ModuleType, removed: tuple[str, ...], expected: str
 ) -> None:
-    """#507: the group from before request administration is upgradable, and no other."""
+    """#549: the group from before the operator console is upgradable, and no other."""
     create_owned_baseline()
     managed = create_managed_operator()
     create_limited_operator()

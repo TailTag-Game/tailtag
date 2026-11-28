@@ -16,6 +16,7 @@ from tests.fursuit_activation_test_support import (
     activation_detail_path,
     create_activation_row,
     create_activation_scenario,
+    make_activation_ready,
 )
 from tests.fursuit_catch_session_test_support import (
     CATCH_SESSION_LIFETIME,
@@ -202,6 +203,7 @@ def test_convention_admin_non_playable_transition_ends_live_session_and_restore_
         == 302
     )
     _assert_eligibility_lost(session)
+    ready = make_activation_ready(scenario.convention)
     assert (
         client.post(
             url,
@@ -209,7 +211,7 @@ def test_convention_admin_non_playable_transition_ends_live_session_and_restore_
                 "name": scenario.convention.name,
                 "status": ConventionStatus.ACTIVE,
                 "start_date": scenario.convention.start_date,
-                "end_date": scenario.convention.end_date,
+                **ready,
             },
         ).status_code
         == 302

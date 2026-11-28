@@ -66,11 +66,16 @@ EXPECTED_OPERATOR_PERMISSIONS = {
     "catches.invalidate_catch_request",
     "catches.view_catchrequest",
     "catches.view_catchblock",
+    "operator_audit.view_operatorauditevent",
+    "feature_flags.set_feature_flag",
+    "feature_flags.view_featureflag",
+    "catches.view_cleanuprun",
 }
-REQUEST_PERMISSIONS = {
-    "catches.invalidate_catch_request",
-    "catches.view_catchrequest",
-    "catches.view_catchblock",
+CONSOLE_PERMISSIONS = {
+    "operator_audit.view_operatorauditevent",
+    "feature_flags.set_feature_flag",
+    "feature_flags.view_featureflag",
+    "catches.view_cleanuprun",
 }
 UPGRADED_OUTPUT = "Staging operator reconciled and upgraded.\n"
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -483,11 +488,11 @@ def test_bootstrap_reconciles_only_an_existing_exact_managed_operator(
 def test_bootstrap_upgrades_an_operator_that_holds_exactly_the_previous_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#507: an operator from before request administration gains the three permissions."""
+    """#549: an operator from before the operator console gains the four permissions."""
     operator = create_exact_managed_operator()
     group = operator.groups.get()  # pyright: ignore[reportUnknownMemberType]
     group.permissions.remove(  # pyright: ignore[reportUnknownMemberType]
-        *[required_permissions()[name] for name in REQUEST_PERMISSIONS]
+        *[required_permissions()[name] for name in CONSOLE_PERMISSIONS]
     )
 
     stdout, stderr = invoke_command(
@@ -504,13 +509,13 @@ def test_bootstrap_upgrades_an_operator_that_holds_exactly_the_previous_set(
 def test_bootstrap_refuses_an_operator_that_holds_only_part_of_the_previous_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#507: only the exact previous set upgrades. Any other set is refused."""
+    """#549: only the exact previous set upgrades. Any other set is refused."""
     operator = create_exact_managed_operator()
     group = operator.groups.get()  # pyright: ignore[reportUnknownMemberType]
     group.permissions.remove(  # pyright: ignore[reportUnknownMemberType]
         *[
             required_permissions()[name]
-            for name in (*REQUEST_PERMISSIONS, "fursuits.view_fursuit")
+            for name in (*CONSOLE_PERMISSIONS, "fursuits.view_fursuit")
         ]
     )
     before = stored_account_state(operator)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import zoneinfo
 from dataclasses import dataclass
 
 from django.db import IntegrityError, transaction
@@ -20,6 +21,7 @@ from conventions.models import (
 from conventions.review_deadline import (
     apply_review_schedule,
     compute_review_deadline,
+    database_now,
 )
 from fursuits.models import Fursuit
 from observability.outcomes import Reason
@@ -54,6 +56,26 @@ class ConventionPlayabilityBoundaryError(Exception):
 
 class ConventionTimeZoneRequiredError(Exception):
     """An edit tried to remove a Convention time zone that is already set."""
+
+
+class ConventionNotReadyError(Exception):
+    """An admin move into Active found the Convention not ready (#549 G6)."""
+
+
+def activation_blockers(
+    time_zone: str | None, end_date: datetime.date | None
+) -> list[str]:
+    """Return why a convention cannot move into Active, or nothing (#549 G6).
+
+    Only the admin path applies this rule. Fixtures and the Staging reset
+    create Active conventions through other paths, and it never touches them.
+    """
+    if not time_zone:
+        return ["Time zone not set"]
+    today = database_now().astimezone(zoneinfo.ZoneInfo(time_zone)).date()
+    if end_date is not None and end_date < today:
+        return ["End date has passed in the convention's time zone"]
+    return []
 
 
 @dataclass(frozen=True, slots=True)
@@ -423,11 +445,13 @@ def set_convention_admin_state(
     time_zone: str | None,
     expected_is_playable: bool | None = None,
     allow_playability_transition: bool = True,
+    require_activation_ready: bool = False,
 ) -> OperatorTransition[Convention]:
     """Persist an admin Convention edit and end sessions on loss of playability.
 
     The review deadline follows the #503 change rules, decided on the locked
-    row with the database clock.
+    row with the database clock. With ``require_activation_ready``, a move into
+    Active also rechecks readiness on the locked row with a fresh clock read.
     """
     with transaction.atomic():
         convention = Convention.objects.select_for_update().get(pk=convention_id)
@@ -442,6 +466,13 @@ def set_convention_admin_state(
             and convention.is_playable != submitted_is_playable
         ):
             raise ConventionPlayabilityBoundaryError()
+        if (
+            require_activation_ready
+            and submitted_is_playable
+            and convention.status != ConventionStatus.ACTIVE.value
+            and activation_blockers(time_zone, end_date)
+        ):
+            raise ConventionNotReadyError()
         changed = (
             convention.name != name
             or convention.status != status

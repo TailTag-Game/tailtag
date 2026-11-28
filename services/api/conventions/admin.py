@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import re
 from typing import TYPE_CHECKING, cast
 
@@ -40,8 +41,10 @@ from .review_deadline import (
     time_zone_names,
 )
 from .services import (
+    ConventionNotReadyError,
     ConventionPlayabilityBoundaryError,
     ConventionTimeZoneRequiredError,
+    activation_blockers,
     deactivate_fursuit_activation_as_operator,
     remove_convention_enrollment,
     set_convention_admin_state,
@@ -109,6 +112,35 @@ class ConventionAdminForm(forms.ModelForm):  # pyright: ignore[reportMissingType
             raise forms.ValidationError("Conventions cannot be created playable.")
         return status
 
+    def clean(self) -> dict[str, object]:
+        """Block a move into Active until the convention is ready (#549 G6)."""
+        cleaned = cast(dict[str, object], super().clean())
+        instance = cast(Convention, self.instance)  # pyright: ignore[reportUnknownMemberType]
+        if (
+            cast(int | None, instance.pk) is not None
+            and cleaned.get("status") == ConventionStatus.ACTIVE.value
+            and instance.status != ConventionStatus.ACTIVE.value
+        ):
+            # A read-only field is absent from the form, so the saved value holds.
+            time_zone = (
+                cleaned.get("time_zone")
+                if "time_zone" in self.fields
+                else instance.time_zone
+            )
+            end_date = (
+                cleaned.get("end_date")
+                if "end_date" in self.fields
+                else instance.end_date
+            )
+            blockers = activation_blockers(
+                cast(str | None, time_zone), cast(datetime.date | None, end_date)
+            )
+            if blockers:
+                raise forms.ValidationError(
+                    "This convention cannot become Active: " + "; ".join(blockers) + "."
+                )
+        return cleaned
+
 
 @admin.register(Convention)
 class ConventionAdmin(ConventionAdminBase):
@@ -134,6 +166,7 @@ class ConventionAdmin(ConventionAdminBase):
     )
     search_fields = ("name",)
     readonly_fields = (
+        "activation_readiness",
         "review_deadline_utc",
         "review_deadline_local_day",
         "review_window",
@@ -150,6 +183,7 @@ class ConventionAdmin(ConventionAdminBase):
                     "start_date",
                     "end_date",
                     "time_zone",
+                    "activation_readiness",
                 ),
             },
         ),
@@ -192,6 +226,12 @@ class ConventionAdmin(ConventionAdminBase):
             )
         return tuple(self.readonly_fields)
 
+    @admin.display(description="Activation readiness")
+    def activation_readiness(self, obj: Convention) -> str:
+        """List what blocks a move into Active, so it shows before a save."""
+        blockers = activation_blockers(obj.time_zone, getattr(obj, "end_date", None))
+        return "; ".join(blockers) if blockers else "Ready"
+
     @admin.display(description="Review deadline (UTC)")
     def review_deadline_utc(self, obj: Convention) -> str:
         deadline = obj.review_deadline_at
@@ -200,7 +240,7 @@ class ConventionAdmin(ConventionAdminBase):
     @admin.display(description="Review deadline local date")
     def review_deadline_local_day(self, obj: Convention) -> str:
         local_date = review_deadline_local_date(obj)
-        return "-" if local_date is None else local_date.isoformat()
+        return "-" if local_date is None else local_date.strftime("%m-%d-%Y")
 
     @admin.display(description="Review window")
     def review_window(self, obj: Convention) -> str:
@@ -333,6 +373,7 @@ class ConventionAdmin(ConventionAdminBase):
             allow_playability_transition=cast(
                 bool, request.__dict__["_convention_allow_playability_transition"]
             ),
+            require_activation_ready=True,
         )
         try:
             if hasattr(request, "_operator_audit_attempt"):
@@ -340,6 +381,7 @@ class ConventionAdmin(ConventionAdminBase):
             else:
                 updated = operation().value
         except (
+            ConventionNotReadyError,
             ConventionPlayabilityBoundaryError,
             ConventionTimeZoneRequiredError,
         ) as error:

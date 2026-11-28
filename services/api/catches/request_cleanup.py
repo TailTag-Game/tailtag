@@ -19,8 +19,15 @@ from typing import Final
 
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef
+from django.utils import timezone
 
-from catches.models import CatchBlock, CatchRequest, CatchRequestState
+from catches.models import (
+    CatchBlock,
+    CatchRequest,
+    CatchRequestState,
+    CleanupRun,
+    CleanupRunOutcome,
+)
 from conventions.models import Convention
 from conventions.review_deadline import database_now
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
@@ -53,6 +60,7 @@ class CleanupResult:
 def run_cleanup() -> CleanupResult:
     """Clean every closed convention and record one outcome for the run."""
     result = CleanupResult()
+    run_id = _start_run_record()
     try:
         for convention_id in _closed_conventions_with_history():
             try:
@@ -71,8 +79,10 @@ def run_cleanup() -> CleanupResult:
             result.deleted_requests.update(requests)
             result.deleted_blocks += blocks
     except BaseException:
+        _finish_run_record(run_id, result, succeeded=False)
         record_outcome(Signal.REQUEST_CLEANUP, Outcome.FAILED)
         raise
+    _finish_run_record(run_id, result, succeeded=result.succeeded)
     for state, reason in _STATE_REASONS.items():
         count = result.deleted_requests[state]
         if count:
@@ -82,6 +92,49 @@ def run_cleanup() -> CleanupResult:
         Outcome.SUCCEEDED if result.succeeded else Outcome.FAILED,
     )
     return result
+
+
+def _start_run_record() -> int | None:
+    """Store the start of a run for the operator console (#549).
+
+    A failed write never stops the run or changes its signals.
+    """
+    try:
+        return CleanupRun.objects.create(started_at=timezone.now()).pk
+    except Exception as error:  # noqa: BLE001 - the record is display-only.
+        _log_run_record_failure(error)
+        return None
+
+
+def _finish_run_record(
+    run_id: int | None, result: CleanupResult, *, succeeded: bool
+) -> None:
+    """Store the end of a run. A failed write never changes the run."""
+    if run_id is None:
+        return
+    try:
+        CleanupRun.objects.filter(pk=run_id).update(
+            finished_at=timezone.now(),
+            outcome=(
+                CleanupRunOutcome.SUCCEEDED if succeeded else CleanupRunOutcome.FAILED
+            ),
+            deleted_requests=sum(result.deleted_requests.values()),
+            deleted_blocks=result.deleted_blocks,
+            failed_conventions=result.failed_conventions,
+        )
+    except Exception as error:  # noqa: BLE001 - the record is display-only.
+        _log_run_record_failure(error)
+
+
+def _log_run_record_failure(error: Exception) -> None:
+    # No traceback: an exception message can carry row values.
+    _logger.warning(
+        "Catch request cleanup could not store its run record.",
+        extra={
+            "event": str(Signal.REQUEST_CLEANUP),
+            "error_type": type(error).__name__,
+        },
+    )
 
 
 def _closed_conventions_with_history() -> list[int]:
