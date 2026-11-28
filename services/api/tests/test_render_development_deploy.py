@@ -28,9 +28,12 @@ TOKEN = "synthetic-github-token"
 
 
 def workflow(
-    name: str, status: str = "completed", conclusion: str | None = "success"
+    name: str,
+    status: str = "completed",
+    conclusion: str | None = "success",
+    event: str = "push",
 ) -> dict[str, object]:
-    return {"name": name, "status": status, "conclusion": conclusion}
+    return {"name": name, "status": status, "conclusion": conclusion, "event": event}
 
 
 CI_PASSED: list[object] = [
@@ -108,6 +111,21 @@ def requests(monkeypatch: MonkeyPatch) -> list[tuple[str, str]]:
             "passed",
         ),
         ([*CI_PASSED, "not-a-run"], "failed"),
+        (
+            [
+                *CI_PASSED,
+                workflow("Dependabot Updates", conclusion="failure", event="dynamic"),
+                workflow("Dependency Graph", "in_progress", None, event="dynamic"),
+            ],
+            "passed",
+        ),
+        (
+            [
+                *CI_PASSED[:2],
+                workflow("Windows parity", conclusion="failure", event="dynamic"),
+            ],
+            "pending",
+        ),
     ),
     ids=(
         "api-not-started",
@@ -119,12 +137,14 @@ def requests(monkeypatch: MonkeyPatch) -> list[tuple[str, str]]:
         "cancel-blocks",
         "excluded-workflow-ignored",
         "malformed-run",
+        "non-push-runs-ignored",
+        "only-a-push-run-counts",
     ),
 )
 def test_ci_state_requires_every_other_workflow_to_pass(
     runs: list[object], state: str
 ) -> None:
-    """D1/D2: only CI workflows gate the deploy, and every one must pass."""
+    """D1/D2: only push-started CI workflows gate the deploy; each must pass."""
     assert deploy.ci_state(runs, APP_WORKFLOWS) == state
 
 
