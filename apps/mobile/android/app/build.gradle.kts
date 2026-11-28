@@ -1,8 +1,36 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing for store builds (#546). The owner keeps an untracked
+// android/key.properties that points to an upload keystore outside the
+// repository. With no file, release builds stay unsigned, as CI needs.
+// An incomplete file fails release builds only. Messages name a missing
+// key or file and never print a value. See docs/development/mobile.md.
+val releaseSigningKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val releaseSigningFile = rootProject.file("key.properties")
+val releaseSigningProperties = Properties()
+val releaseSigningProblem: String? =
+    if (!releaseSigningFile.exists()) {
+        null
+    } else {
+        releaseSigningFile.inputStream().use { releaseSigningProperties.load(it) }
+        val missing = releaseSigningKeys.filter {
+            releaseSigningProperties.getProperty(it).isNullOrBlank()
+        }
+        when {
+            missing.isNotEmpty() ->
+                "android/key.properties is missing: ${missing.joinToString(", ")}."
+            !file(releaseSigningProperties.getProperty("storeFile")).isFile ->
+                "The storeFile in android/key.properties names a file that does not exist."
+            else -> null
+        }
+    }
+val releaseSigningReady = releaseSigningFile.exists() && releaseSigningProblem == null
 
 android {
     namespace = "app.tailtag"
@@ -30,6 +58,38 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(releaseSigningProperties.getProperty("storeFile"))
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+val checkReleaseSigning by tasks.registering {
+    description = "Fails a release build when android/key.properties is incomplete."
+    val problem = releaseSigningProblem
+    doLast {
+        if (problem != null) {
+            throw GradleException(problem)
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(checkReleaseSigning)
 }
 
 kotlin {

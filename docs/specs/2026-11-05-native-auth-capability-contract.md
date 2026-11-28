@@ -424,6 +424,13 @@ To register another contributor, follow these steps:
 
 No keystore enters the repository.
 
+Store test builds add two more Development identities ([#546](https://github.com/TailTag-Game/tailtag/issues/546)):
+
+- The Play app signing key. Google generates and holds it, and it signs every app that the Play Store installs.
+- The owner's upload key. It signs each upload. An app signed with it installs only by sideload.
+
+Play Console shows both certificates on the App integrity page after the first upload. The owner adds both SHA-256 values to the Clerk Android app. The owner registers both SHA-1 values for `app.tailtag` in Google Cloud Android clients. If a client holds only one SHA-1, the owner creates one client for each value. Before any tester signs in, `/.well-known/assetlinks.json` on the Frontend API host must list the Play app signing SHA-256, and the Digital Asset Links `statements:list` check must return it. The owner keeps the upload keystore outside the repository. See [Store test builds](../development/mobile.md#store-test-builds).
+
 A registered fingerprint is a trusted app identity for the Development instance. A debug keystore has a public password, so any copy of it can build an app that Clerk and Google treat as TailTag. The owner removes a contributor's fingerprints when that contributor stops contributing. Debug fingerprints are never registered on the Production instance or the Production Google client.
 
 ## Production differences
