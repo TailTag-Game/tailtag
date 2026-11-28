@@ -438,6 +438,29 @@ def test_a_zone_submitted_with_the_activation_satisfies_the_guard() -> None:
     )
 
 
+def test_the_locked_save_rechecks_readiness_after_the_form_check() -> None:
+    """Review finding: readiness is decided again on the locked row.
+
+    The form check passes, as if the operator saved just before local
+    midnight. The locked save then reads a fresh clock and refuses the move.
+    """
+    convention = _guard_convention(
+        ConventionStatus.DRAFT,
+        time_zone="America/New_York",
+        end_date=datetime.date(2026, 7, 5),
+    )
+    client = _client(_superuser())
+    url = reverse("admin:conventions_convention_change", args=(convention.pk,))
+
+    with patch("conventions.admin.activation_blockers", return_value=[]):
+        response = client.post(url, _guard_post(convention))
+
+    convention.refresh_from_db()
+    assert response.status_code == 403
+    assert convention.status == ConventionStatus.DRAFT
+    assert OperatorAuditEvent.objects.get().outcome == OperatorAuditOutcome.REJECTED
+
+
 def test_an_existing_active_convention_without_a_zone_stays_editable() -> None:
     """AC26."""
     convention = _guard_convention(
@@ -478,16 +501,18 @@ def test_audit_viewer_lists_closed_fields_newest_first_without_identifiers() -> 
     actor = _staff("profiles.set_profile_enabled")
     older = _audit_row(actor, OperatorAuditOutcome.REJECTED)
     newer = _audit_row(actor)
-    now = timezone.now()
+    # Fixed timestamps keep both rows in one year whatever the clock says.
+    newer_at = datetime.datetime(2025, 6, 15, 12, 0, tzinfo=datetime.UTC)
+    OperatorAuditEvent.objects.filter(pk=newer.pk).update(occurred_at=newer_at)
     OperatorAuditEvent.objects.filter(pk=older.pk).update(
-        occurred_at=now - datetime.timedelta(hours=1)
+        occurred_at=newer_at - datetime.timedelta(hours=1)
     )
     client = _client(_superuser())
 
     listing = client.get(reverse(AUDIT_LIST))
     html = listing.content.decode()
     filtered = client.get(reverse(AUDIT_LIST), {"outcome__exact": "rejected"})
-    this_year = client.get(reverse(AUDIT_LIST), {"occurred_at__year": str(now.year)})
+    this_year = client.get(reverse(AUDIT_LIST), {"occurred_at__year": "2025"})
     other_year = client.get(reverse(AUDIT_LIST), {"occurred_at__year": "2001"})
 
     assert list(listing.context["cl"].result_list) == [newer, older]

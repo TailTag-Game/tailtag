@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 import re
-import zoneinfo
 from typing import TYPE_CHECKING, cast
 
 from django import forms
@@ -37,14 +36,15 @@ from .models import (
 )
 from .review_deadline import (
     apply_review_schedule,
-    database_now,
     review_deadline_local_date,
     review_window_open,
     time_zone_names,
 )
 from .services import (
+    ConventionNotReadyError,
     ConventionPlayabilityBoundaryError,
     ConventionTimeZoneRequiredError,
+    activation_blockers,
     deactivate_fursuit_activation_as_operator,
     remove_convention_enrollment,
     set_convention_admin_state,
@@ -73,22 +73,6 @@ else:
 def _has_permission(request: HttpRequest, permission: str) -> bool:
     user = cast(User, request.user)
     return user.is_staff and user.has_perm(permission)
-
-
-def activation_blockers(
-    time_zone: str | None, end_date: datetime.date | None
-) -> list[str]:
-    """Return why a convention cannot move into Active, or nothing (#549 G6).
-
-    The admin path is the only caller. Fixtures and the Staging reset create
-    Active conventions through other paths, and this rule never touches them.
-    """
-    if not time_zone:
-        return ["Time zone not set"]
-    today = database_now().astimezone(zoneinfo.ZoneInfo(time_zone)).date()
-    if end_date is not None and end_date < today:
-        return ["End date has passed in the convention's time zone"]
-    return []
 
 
 def _time_zone_choices() -> list[tuple[str, str]]:
@@ -389,6 +373,7 @@ class ConventionAdmin(ConventionAdminBase):
             allow_playability_transition=cast(
                 bool, request.__dict__["_convention_allow_playability_transition"]
             ),
+            require_activation_ready=True,
         )
         try:
             if hasattr(request, "_operator_audit_attempt"):
@@ -396,6 +381,7 @@ class ConventionAdmin(ConventionAdminBase):
             else:
                 updated = operation().value
         except (
+            ConventionNotReadyError,
             ConventionPlayabilityBoundaryError,
             ConventionTimeZoneRequiredError,
         ) as error:

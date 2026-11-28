@@ -60,7 +60,7 @@ A convention can move into Active only when it is ready:
 
 The rule applies to every move into Active, for example from Draft or Paused. The convention change page shows an "Activation readiness" field. It lists each missing item, or it shows "Ready".
 
-If an operator saves a move into Active that is not ready, the console refuses it with HTTP 403. Nothing is saved. The audit log records one `set_convention_playability` row with the outcome `rejected`.
+If an operator saves a move into Active that is not ready, the console refuses it with HTTP 403. Nothing is saved. The save checks readiness again after it locks the convention, with a fresh clock read. A save that crosses local midnight on the end date is refused too. The audit log records one `set_convention_playability` row with the outcome `rejected`.
 
 A convention that was already Active without a time zone stays Active. An edit that does not change playability still saves.
 
