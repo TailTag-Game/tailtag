@@ -918,8 +918,9 @@ App. The build then shows in TestFlight.
 ### Fingerprints for store builds
 
 The Play app signing key and the upload key are registered Development
-identities. Play Console shows both certificates on the App integrity page
-after the first upload. The owner adds each SHA-256 value to the Clerk
+identities. After the first upload, Play Console shows both certificates under
+Protected with Play › Play Store protection › Protect app signing key › Manage
+Play app signing. The owner adds each SHA-256 value to the Clerk
 Development Android app and each SHA-1 value to a Google Cloud Android client.
 The [capability contract](../specs/2026-11-05-native-auth-capability-contract.md#signing-identities)
 gives the rules. Make sure that `/.well-known/assetlinks.json` lists the Play
