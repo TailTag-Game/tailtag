@@ -14,7 +14,7 @@ The [operator authorization and audit runbook](operator-authorization-audit.md) 
 
 ## Environment badge
 
-Every console page shows the header "TailTag operator console". The login page shows it too. Next to the header, a badge names the environment, and the short commit follows it.
+Every console page shows the header "TailTag Operator Console". The login page shows it too. Next to the header, a badge names the environment, and the short commit follows it.
 
 | Build identity | Badge | Color |
 | --- | --- | --- |
@@ -26,6 +26,10 @@ Every console page shows the header "TailTag operator console". The login page s
 The commit is the first 12 characters of `source_sha`. If the build has no commit, the badge shows "unknown". A failed identity read never stops a page from loading.
 
 Before you change anything, read the badge. Make sure that it names the environment you mean to change.
+
+## Dates and times
+
+The console shows plain dates as MM-DD-YYYY, for example 11-28-2026. Date fields accept MM-DD-YYYY, and they also accept YYYY-MM-DD. Timestamps are in UTC and use the ISO 8601 format, for example `2026-11-28T17:52:06+00:00`. The API keeps ISO 8601 for every date and time.
 
 ## Overview
 

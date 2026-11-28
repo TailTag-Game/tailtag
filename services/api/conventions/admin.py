@@ -256,7 +256,7 @@ class ConventionAdmin(ConventionAdminBase):
     @admin.display(description="Review deadline local date")
     def review_deadline_local_day(self, obj: Convention) -> str:
         local_date = review_deadline_local_date(obj)
-        return "-" if local_date is None else local_date.isoformat()
+        return "-" if local_date is None else local_date.strftime("%m-%d-%Y")
 
     @admin.display(description="Review window")
     def review_window(self, obj: Convention) -> str:

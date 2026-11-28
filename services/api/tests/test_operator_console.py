@@ -158,7 +158,7 @@ def test_every_page_and_the_login_page_show_the_header_and_environment_badge(
     for response in (login, page):
         html = response.content.decode()
         assert response.status_code == 200
-        assert "TailTag operator console" in html
+        assert "TailTag Operator Console" in html
         assert (
             f'tailtag-environment--{tone}" data-testid="console-environment">'
             f"{label}</span>"
@@ -398,6 +398,26 @@ def test_a_ready_convention_becomes_active_and_shows_ready() -> None:
     assert response.status_code == 302
     assert convention.status == ConventionStatus.ACTIVE
     assert OperatorAuditEvent.objects.get().outcome == OperatorAuditOutcome.SUCCEEDED
+
+
+def test_console_dates_show_and_accept_mm_dd_yyyy() -> None:
+    """Owner request (11-28-2026): plain dates use the US format MM-DD-YYYY."""
+    convention = _guard_convention(
+        ConventionStatus.DRAFT, time_zone="America/Chicago", end_date=FUTURE_END
+    )
+    client = _client(_superuser())
+    url = reverse("admin:conventions_convention_change", args=(convention.pk,))
+
+    page = client.get(url).content.decode()
+    response = client.post(
+        url,
+        _guard_post(convention, status=ConventionStatus.DRAFT, end_date="06-07-2036"),
+    )
+
+    convention.refresh_from_db()
+    assert 'value="06-05-2036"' in page
+    assert response.status_code == 302
+    assert convention.end_date == datetime.date(2036, 6, 7)
 
 
 def test_a_zone_submitted_with_the_activation_satisfies_the_guard() -> None:

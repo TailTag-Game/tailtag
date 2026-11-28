@@ -1,5 +1,20 @@
 {% extends "admin/index.html" %}
 
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* Django's dashboard.css sizes every app-list header cell to 100% and stops
+     cells from wrapping. The overview tables need normal column sizing. */
+  #tailtag-overview table { width: 100%; }
+  #tailtag-overview.module table th { width: auto; }
+  #tailtag-overview.module table td { white-space: normal; }
+  #tailtag-overview thead th { white-space: nowrap; }
+  #tailtag-overview .tailtag-number { text-align: right; }
+  #tailtag-overview .tailtag-date { white-space: nowrap; }
+  #tailtag-overview tbody th[scope="row"] { width: 40%; }
+  #tailtag-overview .errornote { display: inline-block; margin: 0; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div id="content-main" class="app-list">
   {% include "operator_console/overview.html" with overview=overview %}

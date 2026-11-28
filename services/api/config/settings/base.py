@@ -73,6 +73,8 @@ TEMPLATES: list[dict[str, object]] = [
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
+# Admin page formats: MM-DD-YYYY dates and ISO 8601 UTC timestamps.
+FORMAT_MODULE_PATH = "config.formats"
 # Convention review deadlines load zone rules only from the pinned tzdata
 # package, so every platform and image uses one zone data version (#503).
 zoneinfo.reset_tzpath(to=())

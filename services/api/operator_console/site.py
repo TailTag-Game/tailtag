@@ -17,8 +17,8 @@ from .overview import build_overview
 class TailTagAdminSite(admin.AdminSite):
     """The default admin site, with branding, the environment, and an overview."""
 
-    site_header = "TailTag operator console"
-    site_title = "TailTag operator console"
+    site_header = "TailTag Operator Console"
+    site_title = "TailTag Operator Console"
     index_title = "Overview"
     index_template = "operator_console/index.html"
 
