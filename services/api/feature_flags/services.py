@@ -18,3 +18,18 @@ def set_feature_flag(*, flag_id: int, enabled: bool) -> OperatorTransition[Featu
         flag.enabled = enabled
         flag.save(update_fields=["enabled", "updated_at"])
         return OperatorTransition(value=flag, changed=True)
+
+
+PUBLIC_FLAGS: tuple[str, ...] = ("passkeys_enabled",)
+"""Flags that anyone may read without sign-in (#548 G2).
+
+A flag joins this list only when its value is safe to show before sign-in.
+"""
+
+
+def public_flag_values() -> dict[str, bool]:
+    """Return each public flag. A flag with no stored row reads as off (#548 G4)."""
+    stored = dict(
+        FeatureFlag.objects.filter(key__in=PUBLIC_FLAGS).values_list("key", "enabled")
+    )
+    return {key: stored.get(key, False) for key in PUBLIC_FLAGS}

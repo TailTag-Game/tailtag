@@ -139,6 +139,7 @@ SPECTACULAR_SETTINGS = {
         "config.openapi.close_issue_120_component_schemas",
         "config.openapi.add_catch_request_components",
         "config.openapi.require_reusable_tag_request_bodies",
+        "config.openapi.declare_public_operations",
     ],
 }
 

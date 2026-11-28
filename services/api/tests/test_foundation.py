@@ -41,6 +41,7 @@ def test_foundation_exposes_profile_current_user_and_infrastructure_routes(
         "/api/catches/incoming-requests/{id}/restore/",
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
+        "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
         "/api/conventions/",

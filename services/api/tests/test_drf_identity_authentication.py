@@ -349,6 +349,7 @@ def test_identity_authentication_adds_only_current_user_identity_route_alongside
         "/api/catches/incoming-requests/{id}/restore/",
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
+        "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
         "/api/conventions/",

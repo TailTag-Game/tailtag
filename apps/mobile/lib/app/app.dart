@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/app/router.dart";
+import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
@@ -28,6 +29,8 @@ class _TailTagAppState extends ConsumerState<TailTagApp> {
     _lifecycle = AppLifecycleListener(
       onShow: () => ref.read(foregroundSignalProvider.notifier).fire(),
     );
+    // The passkey flag reads at start, before any screen needs it (#548).
+    ref.read(passkeysEnabledProvider);
     // A tag image holds a QR code. Any left from an earlier run or an
     // earlier player goes at start, on sign-out, and on an account change.
     final share = ref.read(tagShareProvider);

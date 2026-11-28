@@ -8,11 +8,17 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 
 from accounts.views import CurrentUserView
+from feature_flags.views import PublicFeatureFlagsView
 from health import views as health_views
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
     path("api/me/", CurrentUserView.as_view(), name="current-user"),
+    path(
+        "api/feature-flags/",
+        PublicFeatureFlagsView.as_view(),
+        name="feature-flags",
+    ),
     path("api/", include("profiles.urls")),
     path("api/fursuits/", include("fursuits.urls")),
     path("api/conventions/", include("conventions.urls")),
