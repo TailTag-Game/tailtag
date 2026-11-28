@@ -118,13 +118,18 @@ def expected_workflows(changed_files: Iterable[str]) -> frozenset[str]:
 
 
 def ci_state(runs: list[object], expected: frozenset[str]) -> CiState:
-    """Classify the commit's CI from its GitHub Actions workflow runs."""
+    """Classify the commit's CI from its GitHub Actions workflow runs.
+
+    Only runs that the push to main started are CI. GitHub also starts runs on
+    the same commit for other events, for example Dependabot Updates and
+    Dependency Graph with the ``dynamic`` event. Those never gate the deploy.
+    """
     relevant: list[dict[str, object]] = []
     for run in runs:
         if not isinstance(run, dict):
             return "failed"
         run = cast(dict[str, object], run)
-        if run.get("name") not in _EXCLUDED_WORKFLOWS:
+        if run.get("event") == "push" and run.get("name") not in _EXCLUDED_WORKFLOWS:
             relevant.append(run)
     if not expected <= {run.get("name") for run in relevant}:
         return "pending"
