@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
 import re
+import zoneinfo
 from typing import TYPE_CHECKING, cast
 
 from django import forms
@@ -35,6 +37,7 @@ from .models import (
 )
 from .review_deadline import (
     apply_review_schedule,
+    database_now,
     review_deadline_local_date,
     review_window_open,
     time_zone_names,
@@ -70,6 +73,22 @@ else:
 def _has_permission(request: HttpRequest, permission: str) -> bool:
     user = cast(User, request.user)
     return user.is_staff and user.has_perm(permission)
+
+
+def activation_blockers(
+    time_zone: str | None, end_date: datetime.date | None
+) -> list[str]:
+    """Return why a convention cannot move into Active, or nothing (#549 G6).
+
+    The admin path is the only caller. Fixtures and the Staging reset create
+    Active conventions through other paths, and this rule never touches them.
+    """
+    if not time_zone:
+        return ["Time zone not set"]
+    today = database_now().astimezone(zoneinfo.ZoneInfo(time_zone)).date()
+    if end_date is not None and end_date < today:
+        return ["End date has passed in the convention's time zone"]
+    return []
 
 
 def _time_zone_choices() -> list[tuple[str, str]]:
@@ -109,6 +128,35 @@ class ConventionAdminForm(forms.ModelForm):  # pyright: ignore[reportMissingType
             raise forms.ValidationError("Conventions cannot be created playable.")
         return status
 
+    def clean(self) -> dict[str, object]:
+        """Block a move into Active until the convention is ready (#549 G6)."""
+        cleaned = cast(dict[str, object], super().clean())
+        instance = cast(Convention, self.instance)  # pyright: ignore[reportUnknownMemberType]
+        if (
+            cast(int | None, instance.pk) is not None
+            and cleaned.get("status") == ConventionStatus.ACTIVE.value
+            and instance.status != ConventionStatus.ACTIVE.value
+        ):
+            # A read-only field is absent from the form, so the saved value holds.
+            time_zone = (
+                cleaned.get("time_zone")
+                if "time_zone" in self.fields
+                else instance.time_zone
+            )
+            end_date = (
+                cleaned.get("end_date")
+                if "end_date" in self.fields
+                else instance.end_date
+            )
+            blockers = activation_blockers(
+                cast(str | None, time_zone), cast(datetime.date | None, end_date)
+            )
+            if blockers:
+                raise forms.ValidationError(
+                    "This convention cannot become Active: " + "; ".join(blockers) + "."
+                )
+        return cleaned
+
 
 @admin.register(Convention)
 class ConventionAdmin(ConventionAdminBase):
@@ -134,6 +182,7 @@ class ConventionAdmin(ConventionAdminBase):
     )
     search_fields = ("name",)
     readonly_fields = (
+        "activation_readiness",
         "review_deadline_utc",
         "review_deadline_local_day",
         "review_window",
@@ -150,6 +199,7 @@ class ConventionAdmin(ConventionAdminBase):
                     "start_date",
                     "end_date",
                     "time_zone",
+                    "activation_readiness",
                 ),
             },
         ),
@@ -191,6 +241,12 @@ class ConventionAdmin(ConventionAdminBase):
                 "time_zone",
             )
         return tuple(self.readonly_fields)
+
+    @admin.display(description="Activation readiness")
+    def activation_readiness(self, obj: Convention) -> str:
+        """List what blocks a move into Active, so it shows before a save."""
+        blockers = activation_blockers(obj.time_zone, getattr(obj, "end_date", None))
+        return "; ".join(blockers) if blockers else "Ready"
 
     @admin.display(description="Review deadline (UTC)")
     def review_deadline_utc(self, obj: Convention) -> str:

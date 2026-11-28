@@ -3,6 +3,15 @@
 Issue: [#205](https://github.com/TailTag-Game/tailtag/issues/205).
 Parent: #197. Prerequisite: #200 (complete). Related reset boundary: #204.
 
+## Amendment for #549 (11-27-2026)
+
+[#549](https://github.com/TailTag-Game/tailtag/issues/549) changes two items in this contract:
+
+- An eleventh sensitive action, `set_feature_flag`, records changes to `feature_flags.featureflag`. The audit schema stays closed. The row holds no flag value.
+- A read-only audit viewer is now part of the Django admin. It shows only the closed audit fields, and no user can add, change, or delete a row. The audit-log viewer non-goal below no longer applies.
+
+The [operator console](../operations/operator-console.md) page describes both.
+
 ## Status and phase ledger
 
 The user-approved authorization, audit, persistence, provisioning, and Staging

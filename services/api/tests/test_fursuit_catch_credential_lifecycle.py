@@ -26,6 +26,7 @@ from tests.fursuit_activation_test_support import (
     ActivationScenario,
     activation_detail_path,
     create_activation_row,
+    make_activation_ready,
 )
 from tests.fursuit_catch_session_test_support import (
     catch_session_path,
@@ -166,7 +167,7 @@ def test_every_repository_eligibility_loss_revokes_current_credential_and_preser
                     "name": scenario.convention.name,
                     "status": ConventionStatus.ACTIVE,
                     "start_date": scenario.convention.start_date,
-                    "end_date": scenario.convention.end_date,
+                    **make_activation_ready(scenario.convention),
                 },
             ).status_code
             == 302

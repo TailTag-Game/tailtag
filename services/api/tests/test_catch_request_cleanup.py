@@ -13,14 +13,22 @@ import datetime
 import io
 from collections.abc import Iterator
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.db import DatabaseError
 from django.utils import timezone
 
 from catches import request_cleanup
-from catches.models import Catch, CatchBlock, CatchRequest, CatchRequestState
+from catches.models import (
+    Catch,
+    CatchBlock,
+    CatchRequest,
+    CatchRequestState,
+    CleanupRun,
+)
 from conventions.models import Convention, ConventionEnrollment
 from conventions.services import set_convention_admin_state
 from tests.authentication_support import force_authenticated_client
@@ -190,6 +198,18 @@ def test_cleanup_deletes_closed_history_and_keeps_catches(
     assert_no_token_leak(emitted)
     for private in (scenario.convention.name, scenario.fursuit.name, "player"):
         assert private not in emitted
+    # #549 AC16, AC17: one finished, counts-only run record per run.
+    runs = list(CleanupRun.objects.order_by("pk"))
+    assert [
+        (
+            run.outcome,
+            run.deleted_requests,
+            run.deleted_blocks,
+            run.failed_conventions,
+            run.finished_at is not None and run.finished_at >= run.started_at,
+        )
+        for run in runs
+    ] == [("succeeded", 5, 1, 0, True), ("succeeded", 0, 0, 0, True)]
 
 
 def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
@@ -224,6 +244,11 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
 
     assert after_failure == (True, False)
     assert retry == "Deleted 1 catch requests and 0 blocks.\n"
+    assert list(
+        CleanupRun.objects.order_by("pk").values_list(
+            "outcome", "deleted_requests", "failed_conventions"
+        )
+    ) == [("failed", 1, 1), ("succeeded", 1, 0)]
     assert telemetry.cleanup_outcomes() == [
         (SIGNAL, "deleted", "expired", 1),
         (SIGNAL, "failed", None, 1),
@@ -243,6 +268,51 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
     ]
     assert [line["error_type"] for line in failure_lines] == ["RuntimeError"]
     assert "forced cleanup failure" not in telemetry.logs.text
+
+
+@pytest.mark.parametrize("failing_write", ["start", "finish"])
+def test_a_failed_run_record_write_never_changes_the_cleanup_run(
+    telemetry: Telemetry, monkeypatch: pytest.MonkeyPatch, failing_write: str
+) -> None:
+    """#549 AC18: the display-only run record never stops cleanup or its signals."""
+    scenario = create_preview_scenario(f"cleanup_record_{failing_write}")
+    _row(scenario, CatchRequestState.PENDING)
+    _close(scenario.convention)
+
+    def fault(*args: object, **kwargs: object) -> object:
+        # Fault injection: the run record write fails at the database.
+        raise DatabaseError("forced run record failure")
+
+    real = CleanupRun.objects
+    manager = (
+        SimpleNamespace(create=fault)
+        if failing_write == "start"
+        else SimpleNamespace(create=real.create, filter=_failing_filter)
+    )
+    monkeypatch.setattr(request_cleanup, "CleanupRun", SimpleNamespace(objects=manager))
+
+    output = _cleanup()
+
+    assert output == "Deleted 1 catch requests and 0 blocks.\n"
+    assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
+    assert telemetry.check_ins() == [
+        ("catch-request-cleanup", "in_progress"),
+        ("catch-request-cleanup", "ok"),
+    ]
+    assert telemetry.cleanup_outcomes() == [
+        (SIGNAL, "deleted", "expired", 1),
+        (SIGNAL, "succeeded", None, 1),
+    ]
+    assert "forced run record failure" not in telemetry.logs.text
+
+
+class _FailingUpdate:
+    def update(self, **kwargs: object) -> int:
+        raise DatabaseError("forced run record failure")
+
+
+def _failing_filter(**_: object) -> _FailingUpdate:
+    return _FailingUpdate()
 
 
 def test_history_closes_at_the_deadline_and_is_gone_after_cleanup() -> None:

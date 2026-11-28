@@ -14,7 +14,9 @@ from observability.postgresql import ENGINE as DATABASE_ENGINE
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # The console app comes first, so its admin templates win (#549 G10).
+    "operator_console.apps.OperatorConsoleConfig",
+    "operator_console.apps.OperatorConsoleAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -25,6 +27,7 @@ INSTALLED_APPS = [
     "accounts.apps.AccountsConfig",
     "catches.apps.CatchesConfig",
     "conventions.apps.ConventionsConfig",
+    "feature_flags.apps.FeatureFlagsConfig",
     "fursuits.apps.FursuitsConfig",
     "health.apps.HealthConfig",
     "media.apps.MediaConfig",

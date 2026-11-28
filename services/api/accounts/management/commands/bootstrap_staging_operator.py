@@ -42,14 +42,19 @@ EXPECTED_PERMISSION_NAMES = {
     "catches.invalidate_catch_request",
     "catches.view_catchrequest",
     "catches.view_catchblock",
+    "operator_audit.view_operatorauditevent",
+    "feature_flags.set_feature_flag",
+    "feature_flags.view_featureflag",
+    "catches.view_cleanuprun",
 }
-# The exact set before #507 added catch request administration. Reconciling an
+# The exact set before #549 added the operator console. Reconciling an
 # operator whose group holds exactly this set upgrades the group to
 # EXPECTED_PERMISSION_NAMES.
 PREVIOUS_PERMISSION_NAMES = EXPECTED_PERMISSION_NAMES - {
-    "catches.invalidate_catch_request",
-    "catches.view_catchrequest",
-    "catches.view_catchblock",
+    "operator_audit.view_operatorauditevent",
+    "feature_flags.set_feature_flag",
+    "feature_flags.view_featureflag",
+    "catches.view_cleanuprun",
 }
 
 __all__ = ["Command"]

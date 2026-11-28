@@ -283,3 +283,64 @@ class CatchBlock(models.Model):
             f"CatchBlock {self.pk}: player {self.player_id}, "
             f"fursuit {self.fursuit_id}, convention {self.convention_id}"
         )
+
+
+class CleanupRunOutcome(models.TextChoices):
+    """The state of one cleanup run."""
+
+    RUNNING = "running", "Running"
+    SUCCEEDED = "succeeded", "Succeeded"
+    FAILED = "failed", "Failed"
+
+
+class CleanupRun(models.Model):
+    """Counts from one catch request cleanup run, for the operator console (#549).
+
+    A row holds no convention, request, block, or player ID.
+    """
+
+    id: int
+    pk: int
+    started_at: models.DateTimeField[datetime.datetime, datetime.datetime] = (
+        models.DateTimeField()
+    )
+    finished_at: models.DateTimeField[
+        datetime.datetime | None, datetime.datetime | None
+    ] = models.DateTimeField(null=True, blank=True)
+    outcome: models.CharField[str, str] = models.CharField(
+        max_length=16,
+        choices=CleanupRunOutcome.choices,
+        default=CleanupRunOutcome.RUNNING,
+    )
+    deleted_requests: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=0)
+    )
+    deleted_blocks: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(
+        default=0
+    )
+    failed_conventions: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=0)
+    )
+
+    class Meta:
+        default_permissions = ("view",)
+        ordering: ClassVar[list[str]] = ["-started_at", "-pk"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(outcome__in=CleanupRunOutcome.values),
+                name="catches_cleanuprun_outcome_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    outcome=CleanupRunOutcome.RUNNING, finished_at__isnull=True
+                )
+                | (
+                    ~models.Q(outcome=CleanupRunOutcome.RUNNING)
+                    & models.Q(finished_at__isnull=False)
+                ),
+                name="catches_cleanuprun_finished_matches_outcome",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Cleanup run {self.pk}"

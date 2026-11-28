@@ -1001,12 +1001,15 @@ def test_operator_audit_documentation_defines_safe_durable_evidence() -> None:
         r"(?:not|neither).{0,80}authoritative",
         normalized_runbook,
     )
-    assert re.search(r"(?i)no.{0,80}audit.{0,80}viewer", normalized_runbook)
+    # #549: a read-only viewer shows the closed fields, beside approved procedures.
     assert re.search(
-        r"(?i)audit rows?.{0,180}only.{0,120}approved.{0,120}"
-        r"(?:database|operator) procedures?",
+        r"(?i)audit rows?.{0,80}read-only.{0,40}audit viewer", normalized_runbook
+    )
+    assert re.search(
+        r"(?i)approved.{0,40}(?:database|operator).{0,40}procedures?",
         normalized_runbook,
     )
+    assert re.search(r"(?i)viewer shows only.{0,40}closed fields", normalized_runbook)
     outcome_definitions = {
         "succeeded": r"`succeeded`.{0,180}(?:requested )?(?:state )?transition"
         r".{0,120}commit",
