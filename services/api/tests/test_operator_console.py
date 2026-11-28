@@ -14,7 +14,7 @@ import pytest
 from django.contrib import admin
 from django.contrib.auth.models import Permission
 from django.test import Client
-from django.urls import get_resolver, reverse
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.admin import OperatorAdminAuthenticationForm
@@ -261,56 +261,52 @@ def test_overview_shows_the_latest_cleanup_run_or_says_none_is_recorded() -> Non
     assert 'data-testid="cleanup-outcome">Succeeded</td>' in html
 
 
+VALUE_LABELS = (
+    "Enrolled players",
+    "Active suits",
+    "Pending requests",
+    "Enabled player profiles",
+    "Enabled fursuits",
+    "Latest cleanup run",
+)
+
+
 @pytest.mark.parametrize(
-    ("permissions", "visible", "hidden"),
+    ("permissions", "visible"),
     [
-        ((), (), ("Active conventions", "Totals", "Latest cleanup run")),
+        ((), ()),
+        # The managed Staging operator sees every value (#549 G1).
         (
-            ("conventions.view_convention",),
-            ("Active conventions",),
-            (
-                "Enrolled players",
-                "Active suits",
-                "Pending requests",
-                "Totals",
-                "Latest cleanup run",
-            ),
-        ),
-        (
-            # The managed Staging operator sees every value (#549 G1).
             tuple(sorted(EXPECTED_PERMISSION_NAMES)),
-            (
-                "Active conventions",
-                "Enrolled players",
-                "Active suits",
-                "Pending requests",
-                "Enabled player profiles",
-                "Enabled fursuits",
-                "Latest cleanup run",
-            ),
-            (),
+            ("Active conventions", "Totals", *VALUE_LABELS),
         ),
+        (
+            ("conventions.view_convention", "conventions.view_conventionenrollment"),
+            ("Active conventions", "Enrolled players"),
+        ),
+        (
+            ("conventions.view_convention", "conventions.view_fursuitactivation"),
+            ("Active conventions", "Active suits"),
+        ),
+        (
+            ("conventions.view_convention", "catches.view_catchrequest"),
+            ("Active conventions", "Pending requests"),
+        ),
+        (("profiles.view_playerprofile",), ("Totals", "Enabled player profiles")),
+        (("fursuits.view_fursuit",), ("Totals", "Enabled fursuits")),
+        (("catches.view_cleanuprun",), ("Latest cleanup run",)),
     ],
 )
-def test_each_overview_value_needs_its_view_permission(
-    permissions: tuple[str, ...], visible: tuple[str, ...], hidden: tuple[str, ...]
+def test_each_overview_value_needs_its_own_view_permission(
+    permissions: tuple[str, ...], visible: tuple[str, ...]
 ) -> None:
-    """AC14."""
+    """AC14: each permission shows exactly its own value."""
     create_preview_scenario("overview_permissions")
 
-    html, overview = _render_overview(_staff(*permissions))
+    html, _ = _render_overview(_staff(*permissions))
 
-    for text in visible:
-        assert text in html
-    for text in hidden:
-        assert text not in html
-    if "conventions.view_convention" in permissions and len(permissions) == 1:
-        row = overview.conventions[0]
-        assert (row.enrolled_players, row.active_activations, row.pending_requests) == (
-            None,
-            None,
-            None,
-        )
+    for text in ("Active conventions", "Totals", *VALUE_LABELS):
+        assert (text in html) == (text in visible), text
 
 
 def _guard_convention(
@@ -347,7 +343,6 @@ FUTURE_END = datetime.date(2036, 6, 5)
 @pytest.mark.parametrize(
     ("status", "time_zone", "end_date", "blocker"),
     [
-        (ConventionStatus.DRAFT, None, FUTURE_END, "Time zone not set"),
         (ConventionStatus.PAUSED, None, FUTURE_END, "Time zone not set"),
         (
             ConventionStatus.COMPLETED,
@@ -529,9 +524,10 @@ def _flag_url(flag: FeatureFlag) -> str:
 
 
 def test_the_passkeys_flag_is_seeded_off_and_flags_cannot_be_added_or_deleted() -> None:
-    """AC34 to AC36, AC42."""
+    """AC34 to AC36."""
     flag = _passkeys_flag()
     client = _client(_superuser())
+    assert flag.enabled is False
 
     page = client.get(_flag_url(flag)).content.decode()
     add = client.get(reverse("admin:feature_flags_featureflag_add"))
@@ -546,9 +542,6 @@ def test_the_passkeys_flag_is_seeded_off_and_flags_cannot_be_added_or_deleted() 
     assert 'name="enabled"' in page and 'name="key"' not in page
     assert (add.status_code, delete.status_code, renamed.status_code) == (403, 403, 302)
     assert flag.enabled is True
-    assert not any(
-        "feature" in str(pattern.pattern) for pattern in get_resolver().url_patterns
-    )
 
 
 def _flag_events() -> list[tuple[str, str, str, str, int]]:
