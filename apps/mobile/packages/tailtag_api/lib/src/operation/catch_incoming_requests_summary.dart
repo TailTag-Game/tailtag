@@ -6,8 +6,10 @@ import 'dart:convert' as _i6;
 import 'dart:core' as _i3;
 
 import 'package:http/http.dart' as _i5;
+import 'package:tailtag_api/src/model/api_catches_incoming_requests_summary_get401_body_model.dart'
+    as _i9;
 import 'package:tailtag_api/src/model/catch_request_error.dart' as _i8;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i9;
+import 'package:tailtag_api/src/model/detail_error.dart' as _i10;
 import 'package:tailtag_api/src/model/owner_request_summary.dart' as _i7;
 import 'package:tailtag_api/src/operation/http_operation.dart' as _i1;
 import 'package:tailtag_api/src/response_wrapper/catch_incoming_requests_summary_response.dart'
@@ -98,7 +100,8 @@ final class CatchIncomingRequestsSummary
         );
       case (401, r'application/json'):
         final _$json = _i4.decodeResponseJson<_i3.Object?>(response.bodyBytes);
-        final _$body = _i9.DetailError.fromJson(_$json);
+        final _$body = _i9
+            .ApiCatchesIncomingRequestsSummaryGet401BodyModel.fromJson(_$json);
         return _i2.CatchIncomingRequestsSummaryResponse401(body: _$body);
       case (401, _):
         final _$content = response.headers['content-type'] ?? 'not specified';
@@ -109,7 +112,7 @@ final class CatchIncomingRequestsSummary
         );
       case (403, r'application/json'):
         final _$json = _i4.decodeResponseJson<_i3.Object?>(response.bodyBytes);
-        final _$body = _i9.DetailError.fromJson(_$json);
+        final _$body = _i10.DetailError.fromJson(_$json);
         return _i2.CatchIncomingRequestsSummaryResponse403(body: _$body);
       case (403, _):
         final _$content = response.headers['content-type'] ?? 'not specified';
@@ -120,7 +123,7 @@ final class CatchIncomingRequestsSummary
         );
       case (404, r'application/json'):
         final _$json = _i4.decodeResponseJson<_i3.Object?>(response.bodyBytes);
-        final _$body = _i9.DetailError.fromJson(_$json);
+        final _$body = _i10.DetailError.fromJson(_$json);
         return _i2.CatchIncomingRequestsSummaryResponse404(body: _$body);
       case (404, _):
         final _$content = response.headers['content-type'] ?? 'not specified';

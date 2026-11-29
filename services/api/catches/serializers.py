@@ -128,7 +128,7 @@ CATCH_CONFIRMATION_RESPONSE_SCHEMA: dict[str, object] = {
 CATCH_HISTORY_AUTHENTICATION_ERROR_SCHEMA: dict[str, object] = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"detail": {"type": "string"}},
+    "properties": {"detail": {"type": "string"}, "code": {"type": "string"}},
     "required": ["detail"],
 }
 

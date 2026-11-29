@@ -57,9 +57,9 @@ abstract final class AccountDeletionStrings {
   /// The dialog action that keeps the account.
   static const cancel = "Cancel";
 
-  /// The banner after a failure. Nothing changed, so the player can retry.
+  /// The banner after a failure. A retry is safe and finishes the job.
   static const retry =
-      "TailTag could not delete your account. Nothing changed. Try again.";
+      "TailTag could not finish deleting your account. Try again.";
 
   /// The banner when operator records protect the account.
   static const blocked =

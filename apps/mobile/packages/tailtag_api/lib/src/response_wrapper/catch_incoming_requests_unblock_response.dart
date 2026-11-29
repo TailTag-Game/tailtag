@@ -5,11 +5,13 @@
 import 'dart:core' as _i2;
 
 import 'package:meta/meta.dart' as _i1;
-import 'package:tailtag_api/src/model/catch_request_action_error.dart' as _i5;
+import 'package:tailtag_api/src/model/api_catches_incoming_requests_id_block_delete401_body_model.dart'
+    as _i3;
+import 'package:tailtag_api/src/model/catch_request_action_error.dart' as _i6;
 import 'package:tailtag_api/src/model/catch_request_action_not_found.dart'
-    as _i4;
-import 'package:tailtag_api/src/model/catch_request_error.dart' as _i6;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i3;
+    as _i5;
+import 'package:tailtag_api/src/model/catch_request_error.dart' as _i7;
+import 'package:tailtag_api/src/model/detail_error.dart' as _i4;
 
 sealed class CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse();
@@ -35,7 +37,7 @@ class CatchIncomingRequestsUnblockResponse401
     extends CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse401({required this.body});
 
-  final _i3.DetailError body;
+  final _i3.ApiCatchesIncomingRequestsIdBlockDelete401BodyModel body;
 
   @_i2.override
   _i2.bool operator ==(_i2.Object other) {
@@ -53,7 +55,7 @@ class CatchIncomingRequestsUnblockResponse403
     extends CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse403({required this.body});
 
-  final _i3.DetailError body;
+  final _i4.DetailError body;
 
   @_i2.override
   _i2.bool operator ==(_i2.Object other) {
@@ -71,7 +73,7 @@ class CatchIncomingRequestsUnblockResponse404
     extends CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse404({required this.body});
 
-  final _i4.CatchRequestActionNotFound body;
+  final _i5.CatchRequestActionNotFound body;
 
   @_i2.override
   _i2.bool operator ==(_i2.Object other) {
@@ -89,7 +91,7 @@ class CatchIncomingRequestsUnblockResponse409
     extends CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse409({required this.body});
 
-  final _i5.CatchRequestActionError body;
+  final _i6.CatchRequestActionError body;
 
   @_i2.override
   _i2.bool operator ==(_i2.Object other) {
@@ -107,7 +109,7 @@ class CatchIncomingRequestsUnblockResponse500
     extends CatchIncomingRequestsUnblockResponse {
   const CatchIncomingRequestsUnblockResponse500({required this.body});
 
-  final _i6.CatchRequestError body;
+  final _i7.CatchRequestError body;
 
   @_i2.override
   _i2.bool operator ==(_i2.Object other) {

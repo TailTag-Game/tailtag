@@ -67,7 +67,7 @@ can sign in to that account, because its Clerk user is gone. Delete it again:
    `accounts_deletedclerkidentity`.
 2. After the restore, find each user whose Clerk ID digest is on that list.
 3. Run `delete_player_account` for each one, as in
-   [web deletion requests](#web-deletion-requests) step 3.
+   [web deletion requests](#web-deletion-requests) step 4.
 
 ## Web deletion requests
 
@@ -78,13 +78,17 @@ TailTag stores no email address, so the owner matches the sender in Clerk.
    reply that TailTag has no account for that address.
 2. If the sender address does not match the Clerk user, do not delete. Ask the
    player to write from the address that they use with TailTag.
-3. Open a shell on the environment's web service, not the cron job. Run:
+3. A sender address can be forged, so prove control of the address first.
+   Write a new email to the address that the Clerk user holds, not a reply to
+   the request. Include a short one-time code. Delete only after a reply from
+   that address returns the code.
+4. Open a shell on the environment's web service, not the cron job. Run:
 
    ```bash
    python manage.py delete_player_account --clerk-user-id <user-id>
    ```
 
-4. Read the one result line:
+5. Read the one result line:
 
    | Output | Exit | Next step |
    | --- | --- | --- |
@@ -92,18 +96,19 @@ TailTag stores no email address, so the owner matches the sender in Clerk.
    | `already deleted` | 0 | Done. A tombstone exists. |
    | `not found` | 1 | TailTag has no row for this user. Delete the user in the Clerk dashboard. |
    | `blocked` | 2 | The account is staff, an audit actor, or a rehearsal user. The owner decides by hand. |
-   | `unavailable: <reason>` | 3 | Nothing changed. Fix the reason, then run the command again. |
+   | `unavailable: <reason>` | 3 | The deletion did not finish. Fix the reason, then run the command again. |
 
-5. Reply to the player within 30 days of the request.
+6. Reply to the player within 30 days of the request.
 
 Copy no email address, Clerk ID, handle, or name into an issue, a pull request,
 or the repository.
 
 ## Recovering a failed deletion
 
-The app shows a retry message after any 503. Nothing changed, and a retry is
-safe. A retry also finishes the job when the images are already gone or the
-Clerk user is already gone.
+The app shows a retry message after any 503. The database rows are unchanged,
+and a retry is safe. Some images can already be gone, because R2 deletes do
+not roll back. A retry finishes the job, because a missing image and a Clerk
+404 both count as deleted.
 
 One case leaves data behind. If Clerk deleted the user and the database commit
 then failed, the rows come back, but nobody can sign in. To finish it:

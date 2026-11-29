@@ -6,7 +6,7 @@ import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 
 /// Why the last deletion did not happen.
 enum AccountDeletionFailure {
-  /// Nothing changed and a retry is safe.
+  /// The deletion did not finish, and a retry is safe.
   retry,
 
   /// Operator records protect the account. A retry gives the same result.

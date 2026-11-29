@@ -65,7 +65,10 @@ class AccountDeletionBlocked(Exception):
 
 
 class AccountDeletionUnavailable(Exception):
-    """The purge rolled back. The account is unchanged and a retry is safe."""
+    """The purge rolled back its rows, and a retry is safe.
+
+    Images, and in a rare case the Clerk user, can already be gone.
+    """
 
     def __init__(self, reason: Reason) -> None:
         super().__init__(str(reason))
@@ -180,8 +183,19 @@ def _delete_rows(user: User) -> list[str]:
     Rows of other players that point at the account's suits go too: their
     catches, requests, and blocks of those suits (#555 G4, G5).
     """
+    # Read the avatar key under the profile row lock. An avatar replacement
+    # commits its new key under the same lock, so a replacement that commits
+    # first is read here, and one that commits later finds no profile and
+    # removes its own new object.
+    avatar_key = (
+        PlayerProfile.objects.select_for_update()
+        .filter(user=user)
+        .values_list("avatar_key", flat=True)
+        .first()
+    )
     # Plain FOR UPDATE, not FOR NO KEY UPDATE: it stops a new session,
     # credential, or request that references these rows during the purge.
+    # Suit photo keys are read from these locked rows.
     suits = list(Fursuit.objects.select_for_update().filter(owner=user))
     suit_ids = [suit.pk for suit in suits]
     activation_ids = list(
@@ -191,11 +205,6 @@ def _delete_rows(user: User) -> list[str]:
     )
 
     image_keys = [suit.photo_key for suit in suits]
-    avatar_key = (
-        PlayerProfile.objects.filter(user=user)
-        .values_list("avatar_key", flat=True)
-        .first()
-    )
     if avatar_key is not None:
         image_keys.append(avatar_key)
 

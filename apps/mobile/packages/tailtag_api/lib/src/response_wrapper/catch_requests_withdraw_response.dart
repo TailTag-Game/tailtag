@@ -5,11 +5,12 @@
 import 'dart:core' as _i3;
 
 import 'package:meta/meta.dart' as _i1;
+import 'package:tailtag_api/src/model/api_catches_requests_id_withdraw_post401_body_model.dart'
+    as _i4;
 import 'package:tailtag_api/src/model/catch_request_action_error.dart' as _i7;
 import 'package:tailtag_api/src/model/catch_request_action_not_found.dart'
     as _i6;
 import 'package:tailtag_api/src/model/catch_request_error.dart' as _i5;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i4;
 import 'package:tailtag_api/src/model/player_request.dart' as _i2;
 
 sealed class CatchRequestsWithdrawResponse {
@@ -36,7 +37,7 @@ class CatchRequestsWithdrawResponse200 extends CatchRequestsWithdrawResponse {
 class CatchRequestsWithdrawResponse401 extends CatchRequestsWithdrawResponse {
   const CatchRequestsWithdrawResponse401({required this.body});
 
-  final _i4.DetailError body;
+  final _i4.ApiCatchesRequestsIdWithdrawPost401BodyModel body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {

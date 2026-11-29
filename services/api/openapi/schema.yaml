@@ -62,8 +62,10 @@ paths:
                 required:
                 - code
                 - detail
-          description: 'account_deletion_unavailable: nothing changed. The player
-            can try again.'
+          description: 'account_deletion_unavailable: the deletion did not finish.
+            The database rows are unchanged, but some images, and in a rare case the
+            Clerk user, can already be gone. The player can try again, and a retry
+            finishes the job.'
   /api/catches/:
     get:
       operationId: catch_history_list
@@ -140,6 +142,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -343,7 +347,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -389,7 +401,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -439,7 +459,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -504,7 +532,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -557,7 +593,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -610,7 +654,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -669,7 +721,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -868,7 +928,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -933,7 +1001,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -997,7 +1073,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:

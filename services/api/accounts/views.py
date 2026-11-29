@@ -104,8 +104,10 @@ class AccountDeletionView(APIView):
             503: OpenApiResponse(
                 response=ACCOUNT_DELETION_ERROR_RESPONSE_SCHEMA,
                 description=(
-                    "account_deletion_unavailable: nothing changed. The player "
-                    "can try again."
+                    "account_deletion_unavailable: the deletion did not finish. "
+                    "The database rows are unchanged, but some images, and in "
+                    "a rare case the Clerk user, can already be gone. The "
+                    "player can try again, and a retry finishes the job."
                 ),
             ),
         },
@@ -132,7 +134,7 @@ class AccountDeletionView(APIView):
             return Response(
                 {
                     "code": "account_deletion_unavailable",
-                    "detail": "The account was not deleted. Try again.",
+                    "detail": "The account deletion did not finish. Try again.",
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )

@@ -111,7 +111,8 @@ The daily cleanup job records this signal once per state that it deleted, and on
 `DELETE /api/account/` and the `delete_player_account` command record this
 signal once per attempt (#555). The command records nothing for an unknown
 account. A success records after the commit. A failure
-records after the rollback, and nothing changed. See the
+records after the rollback. The database rows are unchanged, but images that
+the purge already deleted stay deleted. See the
 [account deletion runbook](account-deletion.md).
 
 | Outcome | Reason | Meaning |
@@ -120,8 +121,8 @@ records after the rollback, and nothing changed. See the
 | `rejected` | `blocked` | A staff user, an operator audit actor, or a rehearsal user asked. Nothing changed (HTTP 409). |
 | `failed` | `deletion_not_configured` | The web service has no `CLERK_SECRET_KEY` (HTTP 503). |
 | `failed` | `storage_unavailable` | An R2 delete failed. Some images can be gone until the retry (HTTP 503). |
-| `failed` | `clerk_unavailable` | Clerk did not confirm the user deletion (HTTP 503). |
-| `failed` | `deadline_exceeded` | 20 s passed before the Clerk call, so the purge rolled back (HTTP 503). |
+| `failed` | `clerk_unavailable` | Clerk did not confirm the user deletion. Images can be gone until the retry (HTTP 503). |
+| `failed` | `deadline_exceeded` | 20 s passed before the Clerk call, so the purge rolled back. Images can be gone until the retry (HTTP 503). |
 | `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit (HTTP 503). |
 | `failed` | `other` | An unexpected error. The log line `Unexpected account deletion failure.` names the stage (HTTP 503). |
 
