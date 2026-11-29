@@ -2,8 +2,8 @@ import "dart:convert";
 import "dart:typed_data";
 
 import "package:barcode_widget/barcode_widget.dart";
-import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/features/fursuits/tag_badge.dart";
 
 /// A clearly fake payload. No test holds a token-shaped value.

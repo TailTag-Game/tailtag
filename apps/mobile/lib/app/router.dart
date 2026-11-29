@@ -1,9 +1,9 @@
 import "dart:async";
 
 import "package:flutter/foundation.dart";
-import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:go_router/go_router.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/debug/auth_proof_screen.dart";
 import "package:tailtag_mobile/app/entry/account_menu.dart";
 import "package:tailtag_mobile/app/entry/entry_controller.dart";

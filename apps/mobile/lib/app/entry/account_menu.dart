@@ -1,7 +1,7 @@
 import "dart:async";
 
-import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";

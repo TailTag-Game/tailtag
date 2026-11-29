@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
 /// Status meanings that badges and status banners show.

@@ -18,9 +18,9 @@
 // The call-me button always exists so that a signed-out call can be proved
 // to send no header and map to unauthenticated.
 
-import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/debug/auth_proof_screen.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
