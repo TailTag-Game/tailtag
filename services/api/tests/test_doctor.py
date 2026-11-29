@@ -27,9 +27,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-import pytest
-
 from tests.fake_tools_support import (
     REPOSITORY_ROOT,
     SCRIPTS_DIRECTORY,
@@ -608,7 +605,9 @@ MOBILE_CASES = {
     ),
     # 3.50.1 appears only under `projects` and as a prefix of 3.50.10: neither is installed.
     "pinned-sdk-not-installed": MobileCase(
-        configure(fvm_list=fvm_list(["3.47.1", "3.50.10", "3.50.0"], projects=["3.50.1"])),
+        configure(
+            fvm_list=fvm_list(["3.47.1", "3.50.10", "3.50.0"], projects=["3.50.1"])
+        ),
         Expect(
             1,
             (
