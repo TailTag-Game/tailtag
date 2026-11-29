@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime
 from typing import ClassVar
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
@@ -148,3 +149,33 @@ class User(  # pyright: ignore[reportIncompatibleVariableOverride]
     def __str__(self) -> str:
         """Represent this user by its TailTag-owned identity."""
         return f"TailTag user {self.pk}"
+
+
+class DeletedClerkIdentity(models.Model):
+    """A tombstone that stops a deleted account's Clerk subject from signing in.
+
+    It holds only a SHA-256 digest of the Clerk user ID, never the raw ID (#555).
+    """
+
+    id: int
+    pk: int
+    subject_digest: models.CharField[str, str] = models.CharField(
+        max_length=64,
+        unique=True,
+        editable=False,
+    )
+    deleted_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(subject_digest__regex=r"^[0-9a-f]{64}$"),
+                name="accounts_deleted_identity_digest_format",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Represent the tombstone without its digest."""
+        return f"Deleted identity {self.pk}"

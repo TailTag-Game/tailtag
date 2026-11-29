@@ -8,10 +8,11 @@ from django.conf import settings
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import status
 from rest_framework.authentication import BaseAuthentication
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, AuthenticationFailed
 
 from accounts.models import User
 from accounts.resolution import (
+    ApplicationUserDeleted,
     ApplicationUserResolutionUnavailable,
     resolve_application_user,
 )
@@ -42,6 +43,14 @@ class TailTagAuthentication(BaseAuthentication):
 
         try:
             user = resolve_application_user(identity.subject)
+        except ApplicationUserDeleted:
+            # A still-valid token of a deleted account must not create a new one.
+            record_outcome(
+                Signal.AUTHENTICATION_VERIFICATION,
+                Outcome.REJECTED,
+                Reason.ACCOUNT_DELETED,
+            )
+            raise AuthenticationFailed() from None
         except ApplicationUserResolutionUnavailable:
             record_outcome(
                 Signal.AUTHENTICATION_VERIFICATION,

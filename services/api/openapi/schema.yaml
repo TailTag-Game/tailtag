@@ -4,6 +4,63 @@ info:
   version: 0.1.0
   description: TailTag V0 API foundation.
 paths:
+  /api/account/:
+    delete:
+      operationId: account_destroy
+      description: Deletes the authenticated player's TailTag data, stored images,
+        and Clerk user. Catches, catch requests, and blocks that involve the player's
+        suits are deleted too. After deletion the same session token gets 401.
+      tags:
+      - account
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: The account, its data, and its Clerk user are deleted.
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                required:
+                - detail
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                required:
+                - code
+                - detail
+          description: 'account_deletion_blocked: operator records protect this account.
+            Nothing changed.'
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                required:
+                - code
+                - detail
+          description: 'account_deletion_unavailable: nothing changed. The player
+            can try again.'
   /api/catches/:
     get:
       operationId: catch_history_list
