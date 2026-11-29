@@ -607,7 +607,7 @@ Scheduler provisioning needs a separate approval under ADR 0011.
 | --- | --- |
 | Deleted request rows stay recoverable from Render PITR for up to 7 days, and from any manual export. | Accepted. Any restore must rerun cleanup before the restored database serves traffic. |
 | An audit row keeps `affected_record_id` after cleanup deletes the request. | Accepted. The ID holds no personal content. Audit evidence stays intact. |
-| V0 has no account deletion. | Out of scope. A future account-deletion feature must delete that user's requests and blocks. |
+| V0 has no account deletion. | Superseded by #555. Account deletion deletes the player's requests and blocks, and those on the player's suits. See [account deletion](../operations/account-deletion.md). |
 
 ## Migration and release
 

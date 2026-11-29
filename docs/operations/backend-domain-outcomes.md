@@ -39,6 +39,7 @@ session ID, and never a credential or token.
 | `tailtag.authentication.verification` | Why are presented tokens being rejected? |
 | `tailtag.catches.request_cleanup` | Did the daily cleanup delete closed request history, and how many rows in each state? |
 | `tailtag.catches.request_decision` | How are catch requests resolved: approved, declined, undone, restored, withdrawn, or invalidated, and why? |
+| `tailtag.accounts.deletion` | Did a player account deletion finish, get refused, or fail, and why? |
 
 ## Outcomes and reasons
 
@@ -105,6 +106,29 @@ The daily cleanup job records this signal once per state that it deleted, and on
 | `succeeded` | | Every closed convention was cleaned. |
 | `failed` | | At least one convention failed, or the run stopped. The next run retries. |
 
+### Account deletion
+
+`DELETE /api/account/` and the `delete_player_account` command record this
+signal once per attempt (#555). The command records nothing for an unknown
+account. A success records after the commit. A failure
+records after the rollback, and nothing changed. See the
+[account deletion runbook](account-deletion.md).
+
+| Outcome | Reason | Meaning |
+| --- | --- | --- |
+| `succeeded` | | The rows, images, and Clerk user are gone. |
+| `rejected` | `blocked` | A staff user, an operator audit actor, or a rehearsal user asked. Nothing changed (HTTP 409). |
+| `failed` | `deletion_not_configured` | The web service has no `CLERK_SECRET_KEY` (HTTP 503). |
+| `failed` | `storage_unavailable` | An R2 delete failed. Some images can be gone until the retry (HTTP 503). |
+| `failed` | `clerk_unavailable` | Clerk did not confirm the user deletion (HTTP 503). |
+| `failed` | `deadline_exceeded` | 20 s passed before the Clerk call, so the purge rolled back (HTTP 503). |
+| `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit (HTTP 503). |
+| `failed` | `other` | An unexpected error. The log line `Unexpected account deletion failure.` names the stage (HTTP 503). |
+
+A `failed` line with `database_unavailable` right after a Clerk call can mean
+that Clerk deleted the user but the commit failed. The runbook says how to
+[finish that deletion](account-deletion.md#recovering-a-failed-deletion).
+
 ### Credential resolution
 
 | Outcome | Reason | Meaning |
@@ -168,6 +192,7 @@ metric.
 | `claims_missing` | The token verified but has no usable session or subject claim. | A Clerk token template or configuration change. |
 | `verifier_misconfigured` | The API could not verify any token: key missing or unusable. | An API configuration problem. Clients still receive 401. |
 | `user_resolution_unavailable` | The token verified, but the TailTag user could not be resolved (HTTP 503). | A database problem. |
+| `account_deleted` | The token verified, but its account was deleted (HTTP 401). A tombstone matched the subject (#555). | Old tokens after deletions. The M7 alert does not count it. |
 | `other` | Clerk gave no reason, or the SDK failed unexpectedly. | Investigate from the request's log lines. |
 
 ## Common questions

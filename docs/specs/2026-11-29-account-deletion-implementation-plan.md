@@ -174,10 +174,10 @@ The command never prints the Clerk ID, a handle, or a name.
   - AC5a recovery
   - the Clerk "delete self" rule
   - the secret setup for each environment
-- Update `docs/architecture/backend/telemetry-privacy.md` and `docs/specs/2026-09-30-domain-outcome-telemetry.md` with the new signal and reasons.
-- Update `docs/operations/backend-domain-outcomes.md` with the new signal.
+- Add the new auth reason to `docs/specs/2026-09-30-domain-outcome-telemetry.md`. `docs/architecture/backend/telemetry-privacy.md` needs no edit, because its allowed values come from the `Signal`, `Outcome`, and `Reason` enumerations.
+- Add the new signal and auth reason to `docs/operations/backend-domain-outcomes.md`.
 - Point the contract row at `docs/specs/2026-11-09-reusable-tailtag-catch-request-contract.md:610` to the new doc. Add one line to `docs/specs/2026-08-19-v0-media-storage.md`.
-- Add the endpoint, the page, and the command to `services/api/README.md`.
+- Add the endpoint, the page, the command, and `CLERK_SECRET_KEY` to `services/api/README.md`. Add `CLERK_SECRET_KEY` to the Development runtime variables in `docs/development/backend-delivery-operations.md`.
 - Add the delete flow and the Clerk setting to `docs/development/mobile.md`.
 
 ## Tests
