@@ -9,16 +9,24 @@ plugins {
 // Release signing for store builds (#546). The owner keeps an untracked
 // android/key.properties that points to an upload keystore outside the
 // repository. With no file, release builds stay unsigned, as CI needs.
-// An incomplete file fails release builds only. Messages name a missing
-// key or file and never print a value. See docs/development/mobile.md.
+// An incomplete or unreadable file fails release builds only. Messages name
+// a missing key or file and never print a value. See docs/development/mobile.md.
 val releaseSigningKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 val releaseSigningFile = rootProject.file("key.properties")
 val releaseSigningProperties = Properties()
 val releaseSigningProblem: String? =
     if (!releaseSigningFile.exists()) {
         null
+    } else if (
+        // A backslash starts an escape in a properties file. A Windows path
+        // such as C:\Users\... throws here, so report it instead of failing
+        // every build during configuration.
+        runCatching {
+            releaseSigningFile.inputStream().use { releaseSigningProperties.load(it) }
+        }.isFailure
+    ) {
+        "android/key.properties could not be read. Write Windows paths with forward slashes, such as C:/Users/<you>/tailtag-upload.jks."
     } else {
-        releaseSigningFile.inputStream().use { releaseSigningProperties.load(it) }
         val missing = releaseSigningKeys.filter {
             releaseSigningProperties.getProperty(it).isNullOrBlank()
         }
@@ -79,7 +87,7 @@ android {
 }
 
 val checkReleaseSigning by tasks.registering {
-    description = "Fails a release build when android/key.properties is incomplete."
+    description = "Fails a release build when android/key.properties is incomplete or unreadable."
     val problem = releaseSigningProblem
     doLast {
         if (problem != null) {

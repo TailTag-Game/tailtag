@@ -844,6 +844,9 @@ a reset.
    keyPassword=<key password>
    ```
 
+   A backslash starts an escape in this file. On Windows, write the path
+   with forward slashes, such as `C:/Users/<you>/tailtag-upload.jks`.
+
 Git ignores `key.properties`, `*.jks`, and `*.keystore` through
 `apps/mobile/android/.gitignore`. Never commit them or paste their values into
 an issue, a pull request, or a log.
@@ -855,6 +858,7 @@ an issue, a pull request, or a log.
 | Absent | Unsigned, as in CI | Debug key, as before |
 | All four keys present, and `storeFile` exists | Signed with the upload key | Debug key, as before |
 | A key is missing, or `storeFile` does not exist | Fails and names the missing key or file. It prints no value. | Debug key, as before |
+| The file cannot be read, for example because a Windows path has backslashes | Fails and says the file cannot be read. It prints no value. | Debug key, as before |
 
 ### iOS signing
 
@@ -957,6 +961,7 @@ these messages.
 | `Send code failed: connectivity` or `Verify code failed: connectivity` | Debug proof screen | The device cannot reach Clerk. Make sure that the device has network access, then try again. |
 | `android/key.properties is missing: <keys>.` | A release Android build | Add each named key to `apps/mobile/android/key.properties`. See [Android upload key](#android-upload-key). To build unsigned, remove the file. |
 | `The storeFile in android/key.properties names a file that does not exist.` | A release Android build | Set `storeFile` to the absolute path of the upload keystore. |
+| `android/key.properties could not be read. …` | A release Android build | The file has a malformed escape, usually a Windows path with backslashes. Write the path with forward slashes, such as `C:/Users/<you>/tailtag-upload.jks`. |
 | `Release app bundle failed to strip debug symbols from native libraries.` | `fvm flutter build appbundle` | The Android SDK has no command-line tools. In Android Studio, open SDK Manager › SDK Tools and install Android SDK Command-line Tools. Run `cd apps/mobile && fvm flutter doctor --android-licenses`, then build again. |
 | `Auth state: failed (<reason>)` | Debug proof screen | The native Clerk SDK could not start. Make sure that `CLERK_PUBLISHABLE_KEY` is the Clerk Development key, then restart the app. |
 

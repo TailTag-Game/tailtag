@@ -14,7 +14,8 @@ Read the data notice first:
 - TailTag Development is a test environment. During the dry run, it can hold
   your real email address and your Google or Apple account.
 - Within 7 days after the dry run ends, the owner deletes your Clerk account.
-  That account holds your email address and your Google or Apple sign-in.
+  That account holds your email address and your Google or Apple sign-in. The
+  owner's own Development account stays.
 - Your display name, handle, suit names, suit photos, and catches stay in
   Development until the next Development reset. If you do not want a real suit
   photo there, use another picture.
