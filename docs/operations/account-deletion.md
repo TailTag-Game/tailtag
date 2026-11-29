@@ -23,8 +23,8 @@ Terms used here:
   email, and the owner runs the
   [web request procedure](#web-deletion-requests).
 
-The page names a contact address. Until the owner chooses it, the page shows a
-placeholder, and the #555 pull request does not merge.
+The page names the contact address `finn@finnthepanther.com`. Requests to it
+reach the owner.
 
 ## What TailTag deletes
 

@@ -123,5 +123,7 @@ def test_the_page_is_public_static_html() -> None:
     assert "Delete your TailTag account" in page
     assert "within 30 days" in page
     assert "https://support.apple.com/en-us/102571" in page
+    assert "mailto:finn@finnthepanther.com" in page
+    assert "pending" not in page
     for active_content in ("<script", "<form", "<iframe"):
         assert active_content not in page

@@ -4,7 +4,7 @@
 
 Draft, 11-29-2026. This plan covers [#555](https://github.com/TailTag-Game/tailtag/issues/555). The refinement in `.refinement/555.md` is the source of truth for the criteria. The owner approved every gap decision (G1 to G20) on 11-29-2026, and the refinement comment on the issue records them.
 
-The work lands as one pull request. It merges after the V0 dry run window ends on 12-07-2026, because a backend merge to `main` deploys to Development and the dry-run rule blocks that during play.
+The work lands as one pull request. The owner wants it merged before the V0 dry run window opens on 12-01-2026 (decided 11-29-2026). The dry-run rule limits backend merges to `main` only during the window, from 12-01-2026 through 12-07-2026.
 
 ## Goal
 
@@ -54,7 +54,7 @@ Before the mobile unit:
 
 Before the pull request merges:
 
-2. Choose the contact address for web requests. The page names it. `tailtag.app` accepts no mail today, so an address on that domain needs new DNS records first. The pull request does not merge without it.
+2. Choose the contact address for web requests. Done on 11-29-2026: `finn@finnthepanther.com`.
 3. Make sure that "delete self" is off on the Clerk Development and Staging instances (AC38).
 4. Add `CLERK_SECRET_KEY` to the Render Development service as a secret (AC39). Use the Development instance key.
 
@@ -145,7 +145,7 @@ The command never prints the Clerk ID, a handle, or a name.
 - `AccountDeletionPageView` (a `TemplateView` with `AllowAny`) at `account-deletion/` in `config/urls.py`. The template is `accounts/templates/accounts/account_deletion.html`.
 - The page is static HTML with no script and no form. It names TailTag.
 - It covers how to delete in the app, how to ask by email, the 30-day promise, what TailTag deletes and keeps, and the Apple manual revocation link.
-- The contact address is a literal in the template. Owner step 2 supplies it.
+- The contact address `finn@finnthepanther.com` is a literal in the template (owner step 2).
 
 ### Mobile app (AC27 to AC34, AC31a)
 
@@ -235,7 +235,7 @@ One branch, `feat/555-account-deletion`, with one commit per unit:
 5. Mobile client regeneration, repository, feature, and entry wiring. This waits for the owner sign-out probe.
 6. Docs.
 
-Then the fresh review, fixes, and one pull request that says "Closes #555". It opens ready for review and merges after 12-07-2026.
+Then the fresh review, fixes, and one pull request that says "Closes #555". It opens ready for review and merges before 12-01-2026.
 
 ## Verification
 
