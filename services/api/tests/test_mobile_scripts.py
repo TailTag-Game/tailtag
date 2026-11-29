@@ -45,7 +45,7 @@ from tests.semgrep_support import dry_run_commands, task_dry_run
 FVM_MISSING = "FVM is not installed; install it: https://fvm.app/documentation/getting-started/installation"
 PIN_UNREADABLE = "Could not read the pinned Flutter version from apps/mobile/.fvmrc."
 SDK_MISSING = (
-    "Flutter 3.47.2 (pinned in apps/mobile/.fvmrc) is not installed; "
+    "Flutter 3.50.1 (pinned in apps/mobile/.fvmrc) is not installed; "
     "run: (cd apps/mobile && fvm install)"
 )
 CONFIG_TEMPLATE = (
@@ -63,7 +63,7 @@ class MobileFixture:
 def make_fixture(tmp_path: Path, *tools: str) -> MobileFixture:
     root = tmp_path / "repository"
     (root / "apps/mobile/config").mkdir(parents=True)
-    (root / "apps/mobile/.fvmrc").write_text('{\n  "flutter": "3.47.2"\n}\n')
+    (root / "apps/mobile/.fvmrc").write_text('{\n  "flutter": "3.50.1"\n}\n')
     (root / "apps/mobile/config/development.json").write_text("{}\n")
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -82,19 +82,19 @@ def make_fixture(tmp_path: Path, *tools: str) -> MobileFixture:
         ),
         pytest.param(remove_path("apps/mobile/.fvmrc"), PIN_UNREADABLE, id="no-fvmrc"),
         pytest.param(
-            configure(fvm_list=fvm_list(["3.47.1", "3.47.20"])),
+            configure(fvm_list=fvm_list(["3.50.0", "3.50.10"])),
             SDK_MISSING,
             id="only-other-versions-including-a-prefix-match",
         ),
         pytest.param(
-            configure(fvm_list=fvm_list(["3.47.1"], projects=["3.47.2"])),
+            configure(fvm_list=fvm_list(["3.50.0"], projects=["3.50.1"])),
             SDK_MISSING,
             id="pinned-version-only-under-projects",
         ),
         pytest.param(configure(), None, id="installed"),
         pytest.param(
             configure(
-                fvm_list=fvm_list(["3.47.2"], projects=["3.47.2"], projects_first=True)
+                fvm_list=fvm_list(["3.50.1"], projects=["3.50.1"], projects_first=True)
             ),
             None,
             id="installed-with-projects-listed-first",

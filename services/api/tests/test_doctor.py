@@ -106,7 +106,7 @@ def make_fixture(tmp_path: Path, *, mobile: bool = False) -> DoctorFixture:
     names = (*HOST_TOOLS, "fvm") if mobile else HOST_TOOLS
     if mobile:
         (root / "apps/mobile/config").mkdir(parents=True)
-        (root / "apps/mobile/.fvmrc").write_text('{\n  "flutter": "3.47.2"\n}\n')
+        (root / "apps/mobile/.fvmrc").write_text('{\n  "flutter": "3.50.1"\n}\n')
         (root / "apps/mobile/config/development.json").write_text("{}\n")
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -527,7 +527,7 @@ def test_mobile_mode_on_a_healthy_host_passes_and_probes_the_api(
                 "Mobile environment (host)",
                 "Required foundation artifact exists: services/api/Dockerfile",
                 "PASS  FVM is installed",
-                "PASS  Flutter 3.47.2 (pinned in apps/mobile/.fvmrc) is installed",
+                "PASS  Flutter 3.50.1 (pinned in apps/mobile/.fvmrc) is installed",
                 "PASS  Mobile configuration is valid",
             ),
             absent=("Docker is installed", "LEAKED_ENV_CANARY", "notice:"),
@@ -569,13 +569,13 @@ XCODE_OK = "[✓] Xcode - develop for iOS and macOS (Xcode 27.0)\n"
 CHROME = "[✓] Chrome - develop for the web"
 LINUX_ANDROID_OK = (
     FLUTTER_DOCTOR_HEADER
-    + "[✓] Flutter (Channel stable, 3.47.2, on Ubuntu 24.04, locale en-US)\n"
+    + "[✓] Flutter (Channel stable, 3.50.1, on Ubuntu 24.04, locale en-US)\n"
     + "[✓] Android toolchain - develop for Android devices (Android SDK version 36.0.0)\n"
     + CHROME
 )
 LINUX_ANDROID_BAD = (
     FLUTTER_DOCTOR_HEADER
-    + "[✓] Flutter (Channel stable, 3.47.2, on Ubuntu 24.04, locale en-US)\n"
+    + "[✓] Flutter (Channel stable, 3.50.1, on Ubuntu 24.04, locale en-US)\n"
     + ANDROID_BAD
     + CHROME
 )
@@ -606,14 +606,14 @@ MOBILE_CASES = {
         ),
         probed=False,
     ),
-    # 3.47.2 appears only under `projects` and as a prefix of 3.47.20: neither is installed.
+    # 3.50.1 appears only under `projects` and as a prefix of 3.50.10: neither is installed.
     "pinned-sdk-not-installed": MobileCase(
-        configure(fvm_list=fvm_list(["3.47.1", "3.47.20"], projects=["3.47.2"])),
+        configure(fvm_list=fvm_list(["3.47.1", "3.50.10", "3.50.0"], projects=["3.50.1"])),
         Expect(
             1,
             (
                 (
-                    "FAIL  Flutter 3.47.2 (pinned in apps/mobile/.fvmrc) is not installed; "
+                    "FAIL  Flutter 3.50.1 (pinned in apps/mobile/.fvmrc) is not installed; "
                     "run: (cd apps/mobile && fvm install)"
                 ),
             ),
@@ -624,7 +624,7 @@ MOBILE_CASES = {
     "no-usable-toolchain": MobileCase(
         configure(
             flutter_doctor=FLUTTER_DOCTOR_HEADER
-            + "[✓] Flutter (Channel stable, 3.47.2, on macOS 26.6.2, locale en-US)\n"
+            + "[✓] Flutter (Channel stable, 3.50.1, on macOS 26.6.2, locale en-US)\n"
             + ANDROID_BAD
             + CHROME
         ),
@@ -643,7 +643,7 @@ MOBILE_CASES = {
     "toolchains-with-warnings-are-usable": MobileCase(
         configure(
             flutter_doctor=FLUTTER_DOCTOR_HEADER
-            + "[✓] Flutter (Channel stable, 3.47.2, on macOS 26.6.2, locale en-US)\n"
+            + "[✓] Flutter (Channel stable, 3.50.1, on macOS 26.6.2, locale en-US)\n"
             + "[!] Android toolchain - develop for Android devices (Android SDK version 36.0.0)\n"
             + "    ! Some Android licenses not accepted.\n"
             + "[!] Xcode - develop for iOS and macOS (Xcode 27.0)\n"
@@ -665,7 +665,7 @@ MOBILE_CASES = {
     "windows-square-root-mark-is-usable": MobileCase(
         configure(
             flutter_doctor=FLUTTER_DOCTOR_HEADER
-            + "[√] Flutter (Channel stable, 3.47.2, on Microsoft Windows, locale en-US)\n"
+            + "[√] Flutter (Channel stable, 3.50.1, on Microsoft Windows, locale en-US)\n"
             + "[√] Android toolchain - develop for Android devices (Android SDK version 36.0.0)\n"
         ),
         Expect(0, no_lines=(*NO_FAILURES, ("WARN", "ANDROID_HOME"))),
@@ -674,7 +674,7 @@ MOBILE_CASES = {
     "windows-x-mark-is-unusable": MobileCase(
         configure(
             flutter_doctor=FLUTTER_DOCTOR_HEADER
-            + "[√] Flutter (Channel stable, 3.47.2, on Microsoft Windows, locale en-US)\n"
+            + "[√] Flutter (Channel stable, 3.50.1, on Microsoft Windows, locale en-US)\n"
             + "[X] Android toolchain - develop for Android devices\n"
         ),
         Expect(1, lines=(("FAIL", "ANDROID_HOME"),)),

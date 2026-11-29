@@ -5,9 +5,9 @@ configuration at `apps/mobile/.fvmrc`. This guide is the contributor workflow
 for it: setup, configuration, validation, launch, and diagnostics.
 
 The application uses its repository-owned FVM configuration to pin exact stable
-Flutter `3.47.2` in `apps/mobile/.fvmrc`, rather than following a moving
+Flutter `3.50.1` in `apps/mobile/.fvmrc`, rather than following a moving
 `stable` channel. That
-Flutter SDK bundles Dart `3.13.2`; Dart is not independently pinned. A Flutter
+Flutter SDK bundles Dart `3.14.0`; Dart is not independently pinned. A Flutter
 upgrade requires an explicit, reviewed pull request.
 
 ## Dependency updates
@@ -29,9 +29,9 @@ update, confirm that:
 - package sources remain expected, including hosted packages from `pub.dev` and
   Flutter or Dart SDK packages, with no unexpected Git, path, or alternate
   hosted sources; and
-- Flutter SDK constraints remain compatible with Flutter `3.47.2`, pinned by
+- Flutter SDK constraints remain compatible with Flutter `3.50.1`, pinned by
   `apps/mobile/.fvmrc`, and Dart SDK constraints remain compatible with Dart
-  `3.13.2`, supplied by that Flutter SDK bundle.
+  `3.14.0`, supplied by that Flutter SDK bundle.
 
 From `apps/mobile/`, validate the generated dependency graph and application
 with the repository-pinned FVM toolchain:
@@ -183,7 +183,7 @@ target platform. IDE choice is deliberately not mandated.
 
 | Area | Required baseline | Notes |
 | --- | --- | --- |
-| Common | Git, FVM, the repository-pinned Flutter SDK, dependency resolution, the `task mobile-*` commands below, and one supported target | FVM selects Flutter `3.47.2` from `apps/mobile/.fvmrc`; use its bundled Dart `3.13.2`. |
+| Common | Git, FVM, the repository-pinned Flutter SDK, dependency resolution, the `task mobile-*` commands below, and one supported target | FVM selects Flutter 3.50.1` from `apps/mobile/.fvmrc`; use its bundled Dart `3.14.0`. |
 | Android target | A compatible JDK, Android SDK and tooling, plus an Android API 26-or-newer emulator | Required only for Android contributors. Android is supported on Windows, Linux, and macOS. Android Studio provides the best-supported development experience, but equivalent command-line tooling is sufficient when `task mobile-doctor` reports the toolchain as usable. Flutter must be able to find the Android SDK: set `ANDROID_HOME` or run `fvm flutter config --android-sdk <path>` (`fvm flutter doctor -v` shows what it found). |
 | iOS target | macOS, Xcode with its command-line tools selected, completed Xcode first-run/license setup, and an iOS 17-or-newer Simulator runtime | Xcode 26 or later is required (the native Clerk SDK needs it). Xcode is required to install iOS Simulator runtimes. Android Studio with the Flutter plugin is recommended for running TailTag on those simulators. CocoaPods is required when native Flutter plugins require it. Windows and Linux contributors do not need Xcode or iOS support. Xcode 27 replaces Simulator.app with Device Hub (`/Applications/Xcode.app/Contents/Applications/DeviceHub.app`). To start a simulator, run `xcrun simctl boot "<device>"` (`xcrun simctl list devices available` lists the names), open Device Hub to see its screen, then run `task mobile-run DEVICE=<id>`. You can also open Device Hub and start a simulator there. On Xcode 27, `open -a Simulator` fails with "Unable to find application named 'Simulator'". |
 
@@ -813,7 +813,7 @@ these messages.
 | You see | Where | Next step |
 | --- | --- | --- |
 | `FVM is not installed` | `task mobile-setup`, `task mobile-run`, `task mobile-doctor` | Install [FVM](https://fvm.app/documentation/getting-started/installation), then run the command again. |
-| `Flutter 3.47.2 (pinned in apps/mobile/.fvmrc) is not installed` | `task mobile-setup`, `task mobile-run`, `task mobile-doctor` | Run `cd apps/mobile && fvm install`. |
+| `Flutter 3.50.1 (pinned in apps/mobile/.fvmrc) is not installed` | `task mobile-setup`, `task mobile-run`, `task mobile-doctor` | Run `cd apps/mobile && fvm install`. |
 | `No Android or iOS device or emulator is available` | `task mobile-doctor` (WARN) | Start a target as in [First run](#first-run) step 6. |
 | `DEVICE is required` or `DEVICE is not a connected device id.` | `task mobile-run` | Copy an id from the device list that the command prints. If the list has no Android or iOS device, start one first. |
 | `Unable to find application named 'Simulator'` | `open -a Simulator` on Xcode 27 | Xcode 27 has no Simulator.app. Run `xcrun simctl boot "<device>"`, then open Device Hub. You can also open Device Hub and start a simulator there. |
