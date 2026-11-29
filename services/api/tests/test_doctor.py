@@ -17,7 +17,6 @@ Assumptions the implementation must honor:
 
 from __future__ import annotations
 
-import pytest
 import re
 import shutil
 import socket
@@ -28,6 +27,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import pytest
+
 from tests.fake_tools_support import (
     REPOSITORY_ROOT,
     SCRIPTS_DIRECTORY,
