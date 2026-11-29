@@ -50,7 +50,7 @@ A player deletes their TailTag account from the app, or asks for deletion from a
 
 Before the mobile unit:
 
-1. Run the sign-out probe. Sign in on each phone with a throwaway Clerk Development account. Delete that user in the Clerk dashboard. On each phone, open the app, then tap Sign out. Report what each phone shows. The mobile design in AC30 depends on this result.
+1. Run the sign-out probe. Done on 11-29-2026 on simulators (see Mobile app).
 
 Before the pull request merges:
 
@@ -158,7 +158,11 @@ The command never prints the Clerk ID, a handle, or a name.
   - The repository must catch the transport's 401 before the generic recheck path runs.
 - `lib/features/account_deletion/` holds the screen, a controller, and the strings. The screen lists what TailTag deletes, shows the Apple note with the support URL as selectable text, and has a destructive button. The button opens a confirmation dialog.
 - `EntryStage` gains `EntryAccountDeletion`, with `AppPaths.accountDeletion`. `EntryController` gains `openAccountDeletion()`, `closeAccountDeletion()`, and `finishDeletedAccount()`.
-- `finishDeletedAccount()` calls `signOut()` on the session and ignores any error. It then calls `recheckSession()`, ignoring errors, and sets `EntrySignedOut`. The owner sign-out probe (step 1) confirms or changes this before the code is written.
+- `finishDeletedAccount()` calls `signOut()` on the session and ignores any error. It then calls `recheckSession()`, ignoring errors, and sets `EntrySignedOut`.
+- Sign-out probe, 11-29-2026, Development, debug builds, a throwaway email account stopped at onboarding, deleted in the Clerk dashboard:
+  - iOS (iPhone 17 simulator, iOS 26.5): the app showed the welcome screen on its own within 2 minutes. It stayed signed out after a resume and a cold launch.
+  - Android (Pixel 6 emulator, API 35): the app stayed on onboarding for 2 minutes in the foreground. The SDK ended the session when the app came back from the background, with no app code involved. A cold launch also showed the welcome screen.
+  - Neither platform got stuck in a signed-in or sign-out-failed state. The probe did not call `signOut()` on a dead session, so `finishDeletedAccount()` keeps its error-tolerant steps, and AC46 proves them on devices.
 - `AccountMenuButton` gains `onDeleteAccount`. It is wired wherever `onManagePasskeys` is wired: onboarding, convention home, identity failed, and account unavailable. It follows the same `canLeave` rule.
 - Results on the screen: 503, connection, and timeout show the retry message and keep the player signed in. A blocked result shows the contact-the-owner message.
 

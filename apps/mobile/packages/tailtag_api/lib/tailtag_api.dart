@@ -10,6 +10,7 @@
 
 library;
 
+export 'src/api_client/account_api.dart';
 export 'src/api_client/catches_api.dart';
 export 'src/api_client/conventions_api.dart';
 export 'src/api_client/feature_flags_api.dart';
@@ -19,6 +20,9 @@ export 'src/api_client/profile_api.dart';
 export 'src/api_client/schema_api.dart';
 export 'src/model/active_convention_response.dart';
 export 'src/model/active_convention_response_enrollment_all_of_model.dart';
+export 'src/model/api_account_delete401_body_model.dart';
+export 'src/model/api_account_delete409_body_model.dart';
+export 'src/model/api_account_delete503_body_model.dart';
 export 'src/model/api_catches_confirm_post400_body_model.dart';
 export 'src/model/api_catches_confirm_post401_body_model.dart';
 export 'src/model/api_catches_confirm_post403_body_code_model.dart';
@@ -188,6 +192,7 @@ export 'src/request_body/api_profile_patch_body_request_body.dart';
 export 'src/request_body/api_profile_put_body_request_body.dart';
 export 'src/response/api_catches_requests_post429_response.dart';
 export 'src/response/api_schema_get200_response.dart';
+export 'src/response_wrapper/account_destroy_response.dart';
 export 'src/response_wrapper/catch_confirm_response.dart';
 export 'src/response_wrapper/catch_history_list_response.dart';
 export 'src/response_wrapper/catch_incoming_requests_approve_response.dart';

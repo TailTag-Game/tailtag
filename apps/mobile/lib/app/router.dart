@@ -14,6 +14,7 @@ import "package:tailtag_mobile/features/account_access/access_flow_controller.da
 import "package:tailtag_mobile/features/account_access/account_access_screen.dart";
 import "package:tailtag_mobile/features/account_access/code_entry_screen.dart";
 import "package:tailtag_mobile/features/account_access/email_entry_screen.dart";
+import "package:tailtag_mobile/features/account_deletion/account_deletion_screen.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
 import "package:tailtag_mobile/features/catches/catches_screen.dart";
@@ -71,6 +72,9 @@ abstract final class AppPaths {
 
   /// The passkey screen.
   static const passkeys = "/passkeys";
+
+  /// The account deletion screen (#555).
+  static const accountDeletion = "/account/delete";
 
   /// The onboarding form.
   static const onboarding = "/onboarding";
@@ -152,6 +156,7 @@ String pathForStage(EntryStage stage) => switch (stage) {
   EntryIdentityLoading() => AppPaths.identity,
   EntryIdentityFailed() => AppPaths.identityFailed,
   EntryPasskeys() => AppPaths.passkeys,
+  EntryAccountDeletion() => AppPaths.accountDeletion,
   EntryOnboarding() => AppPaths.onboarding,
   EntryAccountUnavailable() => AppPaths.accountUnavailable,
   EntryConventionPicker() => AppPaths.conventionPicker,
@@ -290,6 +295,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: AppPaths.accountDeletion,
+        builder: (context, state) {
+          final entry = ref.read(entryControllerProvider.notifier);
+          return AccountDeletionScreen(
+            onClose: entry.closeAccountDeletion,
+            onDeleted: entry.finishDeletedAccount,
+          );
+        },
+      ),
+      GoRoute(
         path: AppPaths.onboarding,
         builder: (context, state) {
           final entry = ref.read(entryControllerProvider.notifier);
@@ -297,6 +312,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             onResolved: entry.acceptProfile,
             accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
               onManagePasskeys: canLeave ? entry.openPasskeys : null,
+              onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
               onSignOut: entry.signOut,
             ),
           );
@@ -321,6 +337,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
               profile: profile,
               onManagePasskeys: canLeave ? entry.openPasskeys : null,
+              onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
               onSignOut: entry.signOut,
               onOpenAuthProof: kDebugMode
                   ? () => context.push(AppPaths.authProof)
@@ -650,6 +667,7 @@ class _ConventionHomeRoute extends ConsumerWidget {
       accountMenu: AccountMenuButton(
         profile: stage.profile,
         onManagePasskeys: entry.openPasskeys,
+        onDeleteAccount: entry.openAccountDeletion,
         onSignOut: entry.signOut,
         onOpenAuthProof: onOpenAuthProof,
       ),

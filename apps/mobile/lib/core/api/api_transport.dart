@@ -42,6 +42,7 @@ final class ApiTransport {
       serverConfig: ServerConfig.client(_MethodRecordingClient(client)),
     );
     me = MeApi(server);
+    account = AccountApi(server);
     profile = ProfileApi(server);
     conventions = ConventionsApi(server);
     fursuits = FursuitsApi(server);
@@ -55,6 +56,9 @@ final class ApiTransport {
 
   /// The generated `/api/me/` operations.
   late final MeApi me;
+
+  /// The generated `/api/account/` operations.
+  late final AccountApi account;
 
   /// The generated `/api/profile/` operations.
   late final ProfileApi profile;
