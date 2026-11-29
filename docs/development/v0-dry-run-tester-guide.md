@@ -1,0 +1,137 @@
+# V0 dry-run tester guide
+
+This guide is for the testers in the V0 dry run
+([#546](https://github.com/TailTag-Game/tailtag/issues/546)). The dry run is a
+short test of TailTag on Render Development. The owner and up to four core
+contributors play one test convention together.
+
+The dry run runs from 12-01-2026 through 12-07-2026.
+
+## Before you start
+
+Read the data notice first:
+
+- TailTag Development is a test environment. During the dry run, it can hold
+  your real email address and your Google or Apple account.
+- Within 7 days after the dry run ends, the owner deletes your Clerk account.
+  That account holds your email address and your Google or Apple sign-in. The
+  owner's own Development account stays.
+- Your display name, handle, suit names, suit photos, and catches stay in
+  Development until the next Development reset. If you do not want a real suit
+  photo there, use another picture.
+- See the dry-run amendment in
+  [Backend delivery operations](backend-delivery-operations.md#dry-run-amendment-546).
+
+You need:
+
+- An Android phone or an iPhone that never had TailTag on it.
+- For Android: Android 8 or later. A passkey needs Android 9 or later.
+- For iPhone: an Apple Account that the owner added to the App Store Connect
+  team. Accept the email invitation first.
+- For Google sign-in: the owner must add your Google account as a test user.
+  Tell the owner which Google account you will use.
+
+## Install TailTag
+
+The owner posts the install links in the tester channel `#v0-dry-run` on the
+TailTag Discord. The links are not in this repository.
+
+- Android: open the Play internal testing link on your phone. Accept the
+  invitation, then install TailTag from the Play Store. Use the Google account
+  that the owner added to the tester list.
+- iPhone: install TestFlight from the App Store. Open the TestFlight
+  invitation, then install TailTag.
+
+## Create your account
+
+The owner gives each tester one sign-up method, so that each method gets a new
+account on each platform:
+
+| Platform | Methods to cover |
+| --- | --- |
+| Android | Email, Google |
+| iPhone | Email, Google, Apple |
+
+1. Open TailTag. Use only the method that the owner gave you.
+   - Email: enter your email address, then the code from the email.
+   - Google: tap "Continue with Google".
+   - Apple (iPhone only): tap "Continue with Apple".
+2. Complete the profile form with a display name and a handle.
+3. Keep this account for the rest of the dry run.
+
+If the owner asks you to make a second account with another method, use a
+different email address. Clerk links accounts that share an email address, so
+a second account with the same address is not new.
+
+## Add a passkey
+
+If the owner asks you to test passkeys:
+
+1. Open the account menu and choose "Manage passkeys".
+2. Tap "Add a passkey" and follow the system sheet.
+3. Sign out, then tap "Sign in with a passkey".
+4. Make sure that the app shows the same display name and handle.
+
+Passkeys do not work on Android emulators.
+
+## Join the convention and add a suit
+
+1. In "Choose a convention", pick "TailTag Dry Run" and tap "Join and enter".
+2. Open "Suits" and tap "Add fursuit". Enter a name and add a photo.
+3. Open the suit. Turn on "Participating at TailTag Dry Run", then turn on
+   "Out for catching". The row says "Out until" a time. A catch session lasts
+   12 hours. When it ends, turn on "Out for catching" again.
+4. Leave "Approve catches automatically" off, so that you approve each catch
+   yourself.
+5. Tap "Show tag". The app shows your suit's TailTag.
+
+You need no help from the owner for these steps. If you get stuck, report it.
+
+## Catch a suit
+
+You and a tester on the other platform catch each other's suit once.
+
+1. Ask the other tester to show their tag. In person, they hold up the tag
+   screen. Remotely, they tap "Share tag image" and send the picture, and you
+   open it on another screen, such as a laptop.
+2. Tap "Scan a TailTag" and point the camera at the tag. The preview shows the
+   suit photo, the suit name, and the convention.
+3. Tap "Catch {name}". The app says "Catch sent." The request shows under
+   "Requests".
+4. The suit owner taps the review row on the home screen, opens "Review
+   catches", and taps Approve.
+5. Open "Catches". The catch shows in your list.
+
+Tell the owner whether you scanned in person or from a shared image.
+
+## Report a problem
+
+Report every problem in `#v0-dry-run`. The owner replies or reacts to confirm
+that each report arrived.
+
+A report holds:
+
+- what you did and what you expected
+- what happened instead
+- your phone model and OS version
+- the time, with your time zone.
+
+Never post a sign-in code, a token, an email address, or a screenshot that
+shows one. Crop or cover it first.
+
+## Known issues
+
+These issues are known. You do not need to report them again:
+
+- [#540](https://github.com/TailTag-Game/tailtag/issues/540): the app sends
+  signed-in requests with no token when the token fetch fails.
+- [#542](https://github.com/TailTag-Game/tailtag/issues/542): the suit detail
+  screen does not show a new error banner that is off screen.
+- [#543](https://github.com/TailTag-Game/tailtag/issues/543): unknown-outcome
+  banners stay after later reads succeed.
+
+## Play sessions
+
+The owner posts each play session in `#v0-dry-run`. During the dry run, nobody
+resets Development, and backend changes never deploy during a play session.
+If the app stops working, report it, then wait for the owner's update.

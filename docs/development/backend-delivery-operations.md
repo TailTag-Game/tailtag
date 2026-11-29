@@ -167,6 +167,36 @@ resets and destructive load or testing experiments with maintainers before
 running them. Never treat this environment as backup storage or as production
 evidence.
 
+### Dry-run amendment (#546)
+
+Amended 11-28-2026 for the V0 dry run
+([#546](https://github.com/TailTag-Game/tailtag/issues/546)). This amendment
+changes the synthetic-data rule above for the dry-run window only.
+
+- Window: from 12-01-2026 through 12-07-2026.
+- Testers: the owner and up to four core contributors that the owner invites.
+  The repository holds no tester names. The owner keeps the tester list in
+  Play Console, App Store Connect, and the private tester channel.
+- Allowed tester data during the window:
+  - Clerk Development accounts with real email addresses, Google accounts, and
+    Apple accounts
+  - TailTag display names and handles
+  - suit names and suit photos
+  - catches and catch requests
+- No other real person uses Development during the window.
+- Within 7 days after the window ends, the owner deletes the Clerk Development
+  user of each contributor tester and of each extra account made for the dry
+  run. The owner disables each of those TailTag profiles in the operator
+  console. The owner's standing Development account stays.
+- Display names, handles, suit photos, and catches stay in Development until
+  the next Development reset. The tester guide tells testers this before they
+  sign up.
+- During the window, nobody resets or wipes Development. A backend merge to
+  `main` needs the owner's approval and never lands during a scheduled play
+  session.
+- After the window, the synthetic-data rule above applies again to all new
+  data.
+
 Render workspace access controls what a person can do. Only maintainers with
 access to the Render workspace can open the service Shell or change
 development variables. Other contributors must propose configuration changes

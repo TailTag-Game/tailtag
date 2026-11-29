@@ -72,8 +72,9 @@ to reproduce it.
 
 The iOS build is an unsigned release device build. It proves that the app
 compiles and links only: it does no signing, launch, or simulator tests. Widget
-tests run once, in the Linux job. Signing, TestFlight, and store distribution
-are out of scope.
+tests run once, in the Linux job. CI builds stay unsigned and CI holds no
+signing material. The owner makes signed store builds on a local machine. See
+[Store test builds](#store-test-builds).
 
 `Detect mobile changes` skips both platform jobs for a pull request that
 changes only files that cannot affect the mobile app: `services/api/`,
@@ -803,6 +804,142 @@ seconds or less. If a token has an `azp`, the value must be in
 and issue [#329](https://github.com/TailTag-Game/tailtag/issues/329) define the
 rule. The proof screen records only whether `azp` exists.
 
+## Store test builds
+
+A store test build is a signed release build that the owner uploads to the
+Google Play internal testing track or to TestFlight internal testing
+([#546](https://github.com/TailTag-Game/tailtag/issues/546)). The owner makes
+each build on a local machine. CI never signs a build.
+
+Store test builds use Render Development and the Clerk Development instance.
+They read the same `config/development.json` as every other build.
+
+Release builds differ from debug and profile builds in two ways:
+
+- The debug proof route `/debug/auth` does not exist.
+- Android shrinks the code with R8. A defect that only R8 causes shows only in
+  a release build. Run the owner check below on each new build.
+
+### Android upload key
+
+Google Play signs the installed app with its app signing keys, which Google
+generates and holds (Play App Signing). The owner signs each upload with a
+separate upload key. If the upload key is lost, the owner asks Google Play for
+a reset.
+
+1. Create the upload keystore outside the repository, for example in your home
+   folder:
+
+   ```sh
+   keytool -genkeypair -v -keystore ~/tailtag-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. Store the keystore and its passwords in your password manager.
+3. Create `apps/mobile/android/key.properties` with four lines:
+
+   ```text
+   storeFile=<absolute path to the upload keystore>
+   storePassword=<keystore password>
+   keyAlias=upload
+   keyPassword=<key password>
+   ```
+
+   A backslash starts an escape in this file. On Windows, write the path
+   with forward slashes, such as `C:/Users/<you>/tailtag-upload.jks`.
+
+Git ignores `key.properties`, `*.jks`, and `*.keystore` through
+`apps/mobile/android/.gitignore`. Never commit them or paste their values into
+an issue, a pull request, or a log.
+
+`apps/mobile/android/app/build.gradle.kts` reads the file as follows:
+
+| `key.properties` | Release build | Debug and profile builds |
+| --- | --- | --- |
+| Absent | Unsigned, as in CI | Debug key, as before |
+| All four keys present, and `storeFile` exists | Signed with the upload key | Debug key, as before |
+| A key is missing, or `storeFile` does not exist | Fails and names the missing key or file. It prints no value. | Debug key, as before |
+| The file cannot be read, for example because a Windows path has backslashes | Fails and says the file cannot be read. It prints no value. | Debug key, as before |
+
+### iOS signing
+
+TestFlight builds use the same untracked
+`apps/mobile/ios/Flutter/Signing.local.xcconfig` as device builds. It must set
+both values:
+
+```text
+DEVELOPMENT_TEAM = <your Apple team ID>
+TAILTAG_WEBCREDENTIALS_HOST = <Clerk Development Frontend API host>
+```
+
+If `TAILTAG_WEBCREDENTIALS_HOST` is missing, the build has no passkey domain and
+passkeys fail. Automatic signing creates the distribution certificate and the
+App Store profile. `Info.plist` sets `ITSAppUsesNonExemptEncryption` to false,
+because the app uses only HTTPS and the encryption in iOS. App Store Connect
+then asks no export question for each build.
+
+### Build number
+
+Each upload needs a build number that the store has not seen. Both stores
+reject a reused number.
+
+- N starts at 1 and rises by 1 for each upload.
+- Use the same N for the Android and iOS builds of one commit.
+- `pubspec.yaml` keeps `0.1.0+1`. Pass N with `--build-number` instead.
+- Record N and the commit for each build in the dry-run record.
+
+### Build and upload
+
+Build from a recorded commit on `main`. If the owner's phone has a debug build
+of TailTag, remove it first. A debug build has a different signature, so the
+Play Store cannot install over it, and the iOS keychain keeps the old session.
+
+From `apps/mobile/`, build the Android App Bundle:
+
+```sh
+fvm flutter build appbundle --release --dart-define-from-file=config/development.json --build-number=<N>
+```
+
+Make sure that the bundle is signed with the upload key:
+
+```sh
+keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab
+```
+
+The SHA-256 value must match the upload key. Upload
+`build/app/outputs/bundle/release/app-release.aab` to the internal testing track
+in Play Console.
+
+On macOS, build the iOS archive:
+
+```sh
+fvm flutter build ipa --release --dart-define-from-file=config/development.json --build-number=<N>
+```
+
+Upload `build/ios/ipa/*.ipa` with Transporter, or open
+`build/ios/archive/Runner.xcarchive` in Xcode Organizer and choose Distribute
+App. The build then shows in TestFlight.
+
+### Fingerprints for store builds
+
+The Play app signing keys and the upload key are registered Development
+identities. A new app gets quantum-ready hybrid signing by default, so Play
+holds three app signing keys. After the first upload, Play Console lists every
+app signing certificate under Protected with Play › Play Store protection ›
+Protect app signing key › Manage Play app signing. The owner adds the SHA-256
+of each app signing certificate and of the upload key to the Clerk Development
+Android app. The owner adds each SHA-1 to a Google Cloud Android client.
+The [capability contract](../specs/2026-11-05-native-auth-capability-contract.md#signing-identities)
+gives the rules. Make sure that `/.well-known/assetlinks.json` lists every Play
+app signing SHA-256 before any tester signs in. The check is the same as in
+[Live passkey proof](#live-passkey-proof).
+
+### Owner check of a store build
+
+Before any tester installs a new build, the owner installs it from the store on
+the owner's phones. On each phone, the owner signs in with email and with
+Google, opens the passkey screen, and scans one tag. On the Android phone, the
+owner also adds a passkey. If a check fails, fix it and upload build N+1.
+
 ## Troubleshooting
 
 Each row starts with the text that you see. The doctor, `task mobile-run`, and
@@ -824,6 +961,10 @@ these messages.
 | `unauthenticated (HTTP 401)` after "Call /api/me/" | Debug proof screen | With a Local `http` URL, this result is expected: the app sends no token over HTTP. With Render Development and `Auth state: signedOut`, the session ended. Sign in again. |
 | `Verify code failed: invalidCode` | Debug proof screen | Enter the code again, or tap "Send code" for a new one. |
 | `Send code failed: connectivity` or `Verify code failed: connectivity` | Debug proof screen | The device cannot reach Clerk. Make sure that the device has network access, then try again. |
+| `android/key.properties is missing: <keys>.` | A release Android build | Add each named key to `apps/mobile/android/key.properties`. See [Android upload key](#android-upload-key). To build unsigned, remove the file. |
+| `The storeFile in android/key.properties names a file that does not exist.` | A release Android build | Set `storeFile` to the absolute path of the upload keystore. |
+| `android/key.properties could not be read. …` | A release Android build | The file has a malformed escape, usually a Windows path with backslashes. Write the path with forward slashes, such as `C:/Users/<you>/tailtag-upload.jks`. |
+| `Release app bundle failed to strip debug symbols from native libraries.` | `fvm flutter build appbundle` | The Android SDK has no command-line tools. In Android Studio, open SDK Manager › SDK Tools and install Android SDK Command-line Tools. Run `cd apps/mobile && fvm flutter doctor --android-licenses`, then build again. |
 | `Auth state: failed (<reason>)` | Debug proof screen | The native Clerk SDK could not start. Make sure that `CLERK_PUBLISHABLE_KEY` is the Clerk Development key, then restart the app. |
 
 ## Scope and references
@@ -831,7 +972,8 @@ these messages.
 Issue #130 documented the contract, #131 implemented the scaffold, #132
 added the commands, configuration, and diagnostics above, and #133 delivered
 the CI above. Issue #134 adds the OpenAPI contract and the API client; issue #135 proves
-live Clerk; and issue #136 independently validates clean onboarding.
+live Clerk; and issue #136 independently validates clean onboarding. Issue #546 adds
+release signing and the store test builds.
 
 - [FVM project configuration](https://fvm.app/documentation/getting-started/configuration)
   and [basic commands](https://fvm.app/documentation/guides/basic-commands)
