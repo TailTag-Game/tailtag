@@ -822,7 +822,7 @@ Release builds differ from debug and profile builds in two ways:
 
 ### Android upload key
 
-Google Play signs the installed app with the app signing key, which Google
+Google Play signs the installed app with its app signing keys, which Google
 generates and holds (Play App Signing). The owner signs each upload with a
 separate upload key. If the upload key is lost, the owner asks Google Play for
 a reset.
@@ -921,13 +921,15 @@ App. The build then shows in TestFlight.
 
 ### Fingerprints for store builds
 
-The Play app signing key and the upload key are registered Development
-identities. After the first upload, Play Console shows both certificates under
-Protected with Play › Play Store protection › Protect app signing key › Manage
-Play app signing. The owner adds each SHA-256 value to the Clerk
-Development Android app and each SHA-1 value to a Google Cloud Android client.
+The Play app signing keys and the upload key are registered Development
+identities. A new app gets quantum-ready hybrid signing by default, so Play
+holds three app signing keys. After the first upload, Play Console lists every
+app signing certificate under Protected with Play › Play Store protection ›
+Protect app signing key › Manage Play app signing. The owner adds the SHA-256
+of each app signing certificate and of the upload key to the Clerk Development
+Android app. The owner adds each SHA-1 to a Google Cloud Android client.
 The [capability contract](../specs/2026-11-05-native-auth-capability-contract.md#signing-identities)
-gives the rules. Make sure that `/.well-known/assetlinks.json` lists the Play
+gives the rules. Make sure that `/.well-known/assetlinks.json` lists every Play
 app signing SHA-256 before any tester signs in. The check is the same as in
 [Live passkey proof](#live-passkey-proof).
 

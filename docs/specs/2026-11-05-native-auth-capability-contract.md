@@ -424,12 +424,12 @@ To register another contributor, follow these steps:
 
 No keystore enters the repository.
 
-Store test builds add two more Development identities ([#546](https://github.com/TailTag-Game/tailtag/issues/546)):
+Store test builds add more Development identities ([#546](https://github.com/TailTag-Game/tailtag/issues/546)):
 
-- The Play app signing key. Google generates and holds it, and it signs every app that the Play Store installs.
+- The Play app signing keys. Google generates and holds them, and they sign every app that the Play Store installs. A new app gets quantum-ready hybrid signing by default, so Play holds three app signing keys. One is a classical key for Android 16 and earlier. One is a second classical key inside the hybrid signature, for Android 17 and later. One is a post-quantum ML-DSA key. See [Use Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756).
 - The owner's upload key. It signs each upload. An app signed with it installs only by sideload.
 
-After the first upload, Play Console shows both certificates under Protected with Play › Play Store protection › Protect app signing key › Manage Play app signing. The owner adds both SHA-256 values to the Clerk Android app. The owner registers both SHA-1 values for `app.tailtag` in Google Cloud Android clients. If a client holds only one SHA-1, the owner creates one client for each value. Before any tester signs in, `/.well-known/assetlinks.json` on the Frontend API host must list the Play app signing SHA-256, and the Digital Asset Links `statements:list` check must return it. The owner keeps the upload keystore outside the repository. See [Store test builds](../development/mobile.md#store-test-builds).
+After the first upload, Play Console lists every app signing certificate under Protected with Play › Play Store protection › Protect app signing key › Manage Play app signing. The owner registers every listed app signing certificate, not only one. The owner adds the SHA-256 of each app signing certificate and of the upload key to the Clerk Android app. The owner registers each of their SHA-1 values for `app.tailtag` in Google Cloud Android clients. If a client holds only one SHA-1, the owner creates one client for each value. Before any tester signs in, `/.well-known/assetlinks.json` on the Frontend API host must list every app signing SHA-256, and the Digital Asset Links `statements:list` check must return each one. The owner keeps the upload keystore outside the repository. See [Store test builds](../development/mobile.md#store-test-builds).
 
 A registered fingerprint is a trusted app identity for the Development instance. A debug keystore has a public password, so any copy of it can build an app that Clerk and Google treat as TailTag. The owner removes a contributor's fingerprints when that contributor stops contributing. Debug fingerprints are never registered on the Production instance or the Production Google client.
 
