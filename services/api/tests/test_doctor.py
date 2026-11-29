@@ -17,6 +17,7 @@ Assumptions the implementation must honor:
 
 from __future__ import annotations
 
+import pytest
 import re
 import shutil
 import socket
