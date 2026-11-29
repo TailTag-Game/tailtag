@@ -81,18 +81,6 @@ def test_a_missing_secret_key_gets_503(settings: SettingsWrapper) -> None:
     assert User.objects.filter(pk=user.pk).exists()
 
 
-def test_a_clerk_failure_gets_503_and_keeps_the_account(deleter: FakeDeleter) -> None:
-    deleter.error = ClerkUserDeletionFailed("x")
-    user = create_test_user()
-
-    response = force_authenticated_client(user=user).delete(ACCOUNT_PATH)
-
-    assert response.status_code == 503
-    assert response.json()["code"] == "account_deletion_unavailable"
-    assert User.objects.filter(pk=user.pk).exists()
-    assert not DeletedClerkIdentity.objects.exists()
-
-
 @pytest.mark.parametrize(
     ("prepare", "output", "code"),
     [

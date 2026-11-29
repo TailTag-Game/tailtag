@@ -754,8 +754,10 @@ leave ([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It opens
 `/account/delete`, which lists what TailTag deletes. A confirmation dialog
 sends `DELETE /api/account/` through `AccountDeletionRepository`.
 
-- A 204 or a 401 counts as deleted. A 401 can follow a lost 204, because the
-  server tombstone rejects the old session.
+- A 204, or a 401 with code `account_deleted`, counts as deleted. That 401
+  can follow a lost 204, because the server tombstone rejects the old session.
+  Any other 401 shows the retry message, because an expired or missing token
+  deleted nothing.
 - After a deletion, the app signs out. If the native sign-out fails, the app
   checks the session once more and still shows the account screen.
 - A 409 `account_deletion_blocked` explains that the account cannot be deleted

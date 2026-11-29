@@ -900,6 +900,10 @@ def test_each_authentication_failure_records_one_rejected_outcome_with_its_reaso
     )
     assert telemetry.outcomes() == [(AUTH_SIGNAL, "rejected", reason)]
     assert not User.objects.filter(clerk_user_id=str(VALID_CLAIMS["sub"])).exists()
+    # #555 F1: only the deleted-account 401 carries a code, so the app can
+    # tell it from an expired or missing token, which deletes nothing.
+    expected_code = "account_deleted" if reason == "account_deleted" else None
+    assert response.json().get("code") == expected_code
     emitted = telemetry.emitted_text()
     for secret in ("synthetic.token.value", "user_sentinel_subject", "sess_sentinel"):
         assert secret not in emitted

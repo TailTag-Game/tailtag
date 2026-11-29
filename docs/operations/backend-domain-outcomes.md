@@ -192,7 +192,7 @@ metric.
 | `claims_missing` | The token verified but has no usable session or subject claim. | A Clerk token template or configuration change. |
 | `verifier_misconfigured` | The API could not verify any token: key missing or unusable. | An API configuration problem. Clients still receive 401. |
 | `user_resolution_unavailable` | The token verified, but the TailTag user could not be resolved (HTTP 503). | A database problem. |
-| `account_deleted` | The token verified, but its account was deleted (HTTP 401). A tombstone matched the subject (#555). | Old tokens after deletions. The M7 alert does not count it. |
+| `account_deleted` | The token verified, but its account was deleted (HTTP 401 with body code `account_deleted`). A tombstone matched the subject (#555). | Old tokens after deletions. The M7 alert does not count it. |
 | `other` | Clerk gave no reason, or the SDK failed unexpectedly. | Investigate from the request's log lines. |
 
 ## Common questions

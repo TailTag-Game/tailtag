@@ -47,7 +47,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Gunicorn sync workers stop after 30 s. A worker killed before the Clerk call
 # only rolls back. A worker killed after it leaves the AC5a state, so the Clerk
-# call (at most 8 s) never starts after this many seconds.
+# call (about 8 s, see CLERK_DELETE_MAX_SECONDS) never starts after this many seconds.
 DELETION_DEADLINE_SECONDS: Final = 30.0 - CLERK_DELETE_MAX_SECONDS - 2.0
 
 
@@ -155,10 +155,13 @@ def _purge(
         # Covers lost connections, deadlocks, and late constraint failures,
         # including a failed commit after the Clerk call.
         raise AccountDeletionUnavailable(Reason.DATABASE_UNAVAILABLE) from None
-    except Exception:  # noqa: BLE001 - every rollback maps to one bounded 503.
+    except Exception as error:  # noqa: BLE001 - every rollback maps to one bounded 503.
         if step is _Step.STORAGE:
             raise AccountDeletionUnavailable(Reason.STORAGE_UNAVAILABLE) from None
-        _LOGGER.error("Unexpected account deletion failure.", extra={"stage": step})
+        _LOGGER.error(
+            "Unexpected account deletion failure.",
+            extra={"stage": step, "error_type": type(error).__name__},
+        )
         raise AccountDeletionUnavailable(Reason.OTHER) from None
     return AccountDeletionResult.DELETED
 

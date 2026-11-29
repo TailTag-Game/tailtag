@@ -14,6 +14,7 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
     implements _i1.UriEncodable {
   const ApiConventionsConventionIdFursuitActivationsGet401BodyModel({
     required this.detail,
+    this.code,
   });
 
   factory ApiConventionsConventionIdFursuitActivationsGet401BodyModel.fromSimple(
@@ -24,7 +25,7 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'detail'},
+      expectedKeys: {r'detail', r'code'},
       listKeys: {},
       context: r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel',
       isHeader: isHeader,
@@ -33,6 +34,10 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
     return ApiConventionsConventionIdFursuitActivationsGet401BodyModel(
       detail: _$values[r'detail'].decodeSimpleString(
         context: r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.detail',
+      ),
+      code: _$values[r'code'].decodeSimpleNullableString(
+        context:
+            r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.code',
       ),
     );
   }
@@ -47,6 +52,10 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
       detail: _$map[r'detail'].decodeJsonString(
         context: r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.detail',
       ),
+      code: _$map[r'code'].decodeJsonNullableString(
+        context:
+            r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.code',
+      ),
     );
   }
 
@@ -57,7 +66,7 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'detail'},
+      expectedKeys: {r'detail', r'code'},
       listKeys: {},
       context: r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel',
     );
@@ -65,21 +74,35 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
       detail: _$values[r'detail'].decodeFormString(
         context: r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.detail',
       ),
+      code: _$values[r'code'].decodeFormNullableString(
+        context:
+            r'ApiConventionsConventionIdFursuitActivationsGet401BodyModel.code',
+      ),
     );
   }
 
   final _i3.String detail;
 
+  final _i3.String? code;
+
   @_i3.override
-  _i3.Object? toJson() => {r'detail': this.detail};
+  _i3.Object? toJson() => {
+    r'detail': this.detail,
+    if (this.code != null) r'code': this.code,
+  };
 
   ApiConventionsConventionIdFursuitActivationsGet401BodyModel Function({
     _i3.String? detail,
+    _i3.String? code,
   })
   get copyWith {
-    return ({_i3.String? detail}) =>
+    const _i3.Object _sentinel = _i3.Object();
+    return ({_i3.String? detail, _i3.Object? code = _sentinel}) =>
         ApiConventionsConventionIdFursuitActivationsGet401BodyModel(
           detail: detail ?? this.detail,
+          code: _i3.identical(code, _sentinel)
+              ? this.code
+              : (code as _i3.String?),
         );
   }
 
@@ -88,11 +111,14 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
     if (_i3.identical(this, other)) return true;
     return other
             is ApiConventionsConventionIdFursuitActivationsGet401BodyModel &&
-        other.detail == this.detail;
+        other.detail == this.detail &&
+        other.code == this.code;
   }
 
   @_i3.override
-  _i3.int get hashCode => this.detail.hashCode;
+  _i3.int get hashCode {
+    return _i3.Object.hashAll([this.detail, this.code]);
+  }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;
 
@@ -102,6 +128,9 @@ class ApiConventionsConventionIdFursuitActivationsGet401BodyModel
   }) {
     final _$result = <_i3.String, _i1.PropertyValue>{};
     _$result[r'detail'] = _i1.PropertyValue.scalar(this.detail);
+    if (this.code != null) {
+      _$result[r'code'] = _i1.PropertyValue.scalar(this.code!);
+    }
     return _$result;
   }
 

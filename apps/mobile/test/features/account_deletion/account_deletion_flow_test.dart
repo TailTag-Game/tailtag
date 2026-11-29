@@ -83,12 +83,21 @@ void main() {
       expect(app.path, AppPaths.accountDeletion);
     });
 
-    for (final status in [204, 401]) {
-      testWidgets("a $status signs out and shows the account screen", (
+    for (final (name, reply) in [
+      ("a 204", const ConventionReply(status: 204, body: "")),
+      (
+        "a deleted-account 401",
+        const ConventionReply(
+          status: 401,
+          body: '{"detail": "x", "code": "account_deleted"}',
+        ),
+      ),
+    ]) {
+      testWidgets("$name signs out and shows the account screen", (
         tester,
       ) async {
         final app = await _onDeletion(tester);
-        app.network.enqueueAccount(ConventionReply(status: status, body: ""));
+        app.network.enqueueAccount(reply);
 
         await _delete(app);
 
@@ -143,6 +152,11 @@ void main() {
         ),
       ),
       ("a broken connection", ConventionReply.brokenConnection),
+      // #555 F1: an expired or missing token deleted nothing.
+      (
+        "a 401 without the deleted-account code",
+        const ConventionReply(status: 401, body: '{"detail": "x"}'),
+      ),
     ]) {
       testWidgets("$name shows a retry message and keeps the session", (
         tester,

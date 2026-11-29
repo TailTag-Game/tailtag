@@ -29,7 +29,10 @@ CATCH_CONFIRMATION_VALIDATION_ERROR_SCHEMA = (
 AUTHENTICATION_ERROR_RESPONSE_SCHEMA: dict[str, object] = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"detail": {"type": "string"}},
+    "properties": {
+        "detail": {"type": "string"},
+        "code": {"type": "string"},
+    },
     "required": ["detail"],
 }
 

@@ -186,6 +186,9 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
     handle = PlayerProfile.objects.get(user_id=deleted_id).handle
     assert handle is not None
 
+    # The AC12 check below starts from a live tag.
+    assert read_payload(world.deleted, world.scenario.fursuit) == world.old_tag_payload
+
     result = delete_account(
         world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
     )
@@ -381,9 +384,3 @@ def test_an_unknown_account_is_not_found_and_a_tombstone_is_already_deleted() ->
         "user_gone", storage=RecordingStorage(), deleter=FakeDeleter()
     )
     assert result is AccountDeletionResult.ALREADY_DELETED
-
-
-def test_the_old_tag_payload_was_readable_before_deletion() -> None:
-    """Guards the AC12 check above: the payload starts out as a live tag."""
-    world = _build_world()
-    assert read_payload(world.deleted, world.scenario.fursuit) == world.old_tag_payload

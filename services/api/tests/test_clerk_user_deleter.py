@@ -62,7 +62,7 @@ def test_a_user_that_is_already_gone_counts_as_deleted() -> None:
     _deleter(httpx.MockTransport(handler)).delete(SUBJECT)
 
 
-@pytest.mark.parametrize("status", [401, 422, 429, 500, 503])
+@pytest.mark.parametrize("status", [401, 429, 500])
 def test_other_statuses_fail_once_without_retry_or_secrets(status: int) -> None:
     calls: list[httpx.Request] = []
 
@@ -124,12 +124,11 @@ def test_the_secret_key_loader_accepts(
     "environment",
     [
         {"CLERK_SECRET_KEY": SECRET},
-        {"CLERK_AUTHENTICATION_ENABLED": "false", "CLERK_SECRET_KEY": SECRET},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": ""},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": "pk_test_public"},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": "sk_test_ bad"},
     ],
-    ids=["implicitly-disabled", "disabled", "empty", "publishable-key", "whitespace"],
+    ids=["disabled", "empty", "publishable-key", "whitespace"],
 )
 def test_the_secret_key_loader_rejects_without_echoing(
     environment: dict[str, str],

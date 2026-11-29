@@ -26,9 +26,12 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
-          description: ''
+          description: 'code account_deleted: the account was already deleted, so
+            the deletion is done. Any other 401 deleted nothing.'
         '409':
           content:
             application/json:
@@ -228,6 +231,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -763,6 +768,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1044,6 +1051,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided or are invalid.
@@ -1133,6 +1142,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1290,6 +1301,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1409,6 +1422,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1504,6 +1519,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1598,6 +1615,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1763,6 +1782,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided or are invalid.
@@ -1803,6 +1824,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1857,6 +1880,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided or are invalid.
@@ -1891,6 +1916,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1934,6 +1961,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1992,6 +2021,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -2633,6 +2664,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail

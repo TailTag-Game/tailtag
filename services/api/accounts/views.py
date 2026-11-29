@@ -43,6 +43,7 @@ AUTHENTICATION_ERROR_RESPONSE_SCHEMA = {
         "detail": {
             "type": "string",
         },
+        "code": {"type": "string"},
     },
     "required": ["detail"],
 }
@@ -86,7 +87,13 @@ class AccountDeletionView(APIView):
             204: OpenApiResponse(
                 description="The account, its data, and its Clerk user are deleted."
             ),
-            401: OpenApiResponse(response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA),
+            401: OpenApiResponse(
+                response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA,
+                description=(
+                    "code account_deleted: the account was already deleted, so "
+                    "the deletion is done. Any other 401 deleted nothing."
+                ),
+            ),
             409: OpenApiResponse(
                 response=ACCOUNT_DELETION_ERROR_RESPONSE_SCHEMA,
                 description=(

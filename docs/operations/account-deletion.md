@@ -10,7 +10,7 @@ Terms used here:
 - The purge is the server step that deletes a player's TailTag rows, stored
   images, and Clerk user.
 - A tombstone is a stored SHA-256 digest of a deleted Clerk user ID. Sign-in
-  rejects that subject with 401.
+  rejects that subject with 401 and the code `account_deleted`.
 - A blocked account is a staff user, an operator audit actor, or a user that a
   Staging reset identity row names. It cannot delete itself.
 
@@ -154,9 +154,11 @@ leaves the player's TailTag data behind with no way to sign in.
 ### Time limits
 
 The purge keeps one database transaction open across the R2 and Clerk calls.
-The Clerk call takes at most 8 s. If 20 s have passed before it starts, the
-purge rolls back and returns 503. This keeps the call inside the 30 s Gunicorn
-worker timeout.
+The Clerk call has short limits for each phase: connect 2 s, read 4 s, write
+1 s, and pool 1 s. A normal call stays well under 8 s. The limits are not a
+hard wall-clock limit, and DNS lookup time is not covered. If 20 s have passed
+before the Clerk call starts, the purge rolls back and returns 503. This keeps
+the call inside the 30 s Gunicorn worker timeout in normal conditions.
 
 ## Monitoring
 

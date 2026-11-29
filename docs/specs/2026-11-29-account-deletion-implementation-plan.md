@@ -69,7 +69,7 @@ After the merge:
 - A new model `accounts.DeletedClerkIdentity` holds `subject_digest` (64-character lowercase hex, unique) and `deleted_at`. One additive migration adds it.
 - `accounts/deleted_identities.py` holds `subject_digest(clerk_user_id) -> str`. It uses plain SHA-256 with no salt. Clerk IDs are random, and the digest only has to stop a match.
 - `resolve_application_user` checks the tombstone only when no `User` row exists, before the create. A match raises a new `ApplicationUserDeleted`.
-- `TailTagAuthentication` catches it. It records `tailtag.authentication.verification` as `rejected` with the new reason `account_deleted`, and it raises `AuthenticationFailed`. The response is the usual 401.
+- `TailTagAuthentication` catches it. It records `tailtag.authentication.verification` as `rejected` with the new reason `account_deleted`, and it raises `AuthenticationFailed` with the body code `account_deleted`. No other 401 carries that code (review finding F1). The three shared 401 response schemas gain an optional `code` property, because authentication runs before every view.
 - The M7 alert query in `docs/specs/2026-09-30-field-beta-operations-dashboard.md` does not add `account_deleted`.
 
 ### Clerk client (AC1)
@@ -77,7 +77,7 @@ After the merge:
 - `config/settings/clerk.py` loads `CLERK_SECRET_KEY` into `settings.CLERK_SECRET_KEY`.
   - Authentication off: the key must be absent, the same as the other Clerk values.
   - Authentication on: the key is optional. A present key must start with `sk_`. A missing key leaves the setting `None`.
-- `accounts/clerk_users.py` defines a `ClerkUserDeleter` protocol with one method, `delete(clerk_user_id) -> None`. The real class wraps `clerk_backend_api.Clerk(bearer_auth=...)` and calls `users.delete(user_id=..., retries=None)` through an httpx client with per-phase limits (connect 2 s, read 4 s, write 1 s, pool 1 s). The whole call takes at most 8 s. The SDK `timeout_ms` is not used, because it sets each phase, not the total.
+- `accounts/clerk_users.py` defines a `ClerkUserDeleter` protocol with one method, `delete(clerk_user_id) -> None`. The real class wraps `clerk_backend_api.Clerk(bearer_auth=...)` and calls `users.delete(user_id=..., retries=None)` through an httpx client with per-phase limits (connect 2 s, read 4 s, write 1 s, pool 1 s). The phases add up to 8 s. That is not a hard wall-clock limit, because each socket read has its own limit and DNS time is not covered. The SDK `timeout_ms` is not used, because it sets each phase, not the total.
   - A `ClerkErrors` or `SDKError` with HTTP 404 counts as deleted.
   - Every other error raises `ClerkUserDeletionFailed`. The message holds no key and no Clerk ID.
 - `get_clerk_user_deleter()` returns the real class, or raises `AccountDeletionNotConfigured` when the key is `None`.
@@ -152,7 +152,8 @@ The command never prints the Clerk ID, a handle, or a name.
 - `task mobile-api-generate` regenerates `packages/tailtag_api` from the snapshot.
 - `lib/core/session/account_deletion_repository.dart` calls the generated delete operation (drf-spectacular names it `account_destroy`). It maps responses to `AccountDeletionOutcome`:
   - 204 → `deleted`
-  - 401 → `deleted`, under G20
+  - 401 with code `account_deleted` → `deleted`, under G20 as amended after F1
+  - any other 401 → the existing `ApiFailure`, so the screen shows the retry message
   - 409 with code `account_deletion_blocked` → `blocked`
   - Every other failure throws the existing `ApiFailure`.
   - The repository must catch the transport's 401 before the generic recheck path runs.

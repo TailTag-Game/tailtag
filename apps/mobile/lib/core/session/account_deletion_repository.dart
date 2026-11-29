@@ -4,6 +4,9 @@ import "package:tailtag_mobile/core/api/api_transport.dart";
 /// The server code for an account that operator records protect (#555).
 const accountDeletionBlockedCode = "account_deletion_blocked";
 
+/// The 401 code for a still-valid session of a deleted account (#555).
+const accountDeletedCode = "account_deleted";
+
 /// What a deletion request ended with, when it did not fail.
 enum AccountDeletionOutcome {
   /// The account, its data, and its Clerk user are gone.
@@ -25,17 +28,21 @@ final class AccountDeletionRepository {
 
   /// Asks the server to delete the account.
   ///
-  /// A 401 counts as deleted (#555 G20): after a deletion only the tombstone
-  /// rejects a still-valid session, so a retry after a lost 204 lands here.
-  /// Every other failure throws its [ApiFailure], and the account is unchanged.
+  /// A 401 with the [accountDeletedCode] counts as deleted (#555 G20): the
+  /// server tombstone rejects the old session, so a retry after a lost 204
+  /// lands here. Any other 401, such as an expired or missing token, deleted
+  /// nothing, so it throws like every other failure (#555 F1).
   Future<AccountDeletionOutcome> delete() async {
     try {
       await _transport.execute(
         operationId: "accountDestroy",
         call: (token) => _transport.account.accountDestroy(cancellation: token),
       );
-    } on ApiUnauthenticatedFailure {
-      return AccountDeletionOutcome.deleted;
+    } on ApiUnauthenticatedFailure catch (failure) {
+      if (failure.code == accountDeletedCode) {
+        return AccountDeletionOutcome.deleted;
+      }
+      rethrow;
     } on ApiConflictFailure catch (failure) {
       if (failure.code == accountDeletionBlockedCode) {
         return AccountDeletionOutcome.blocked;

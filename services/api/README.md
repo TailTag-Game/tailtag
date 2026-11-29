@@ -311,7 +311,8 @@ internals.
 ([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It is the only
 code path that calls the Clerk Backend API, with the optional
 `CLERK_SECRET_KEY`. After a deletion, a tombstone makes the resolver reject
-the deleted subject with 401 instead of creating a new user. The
+the deleted subject with 401 and the body code `account_deleted` instead of
+creating a new user. The
 `delete_player_account` management command runs the same purge for a web
 request. See [account deletion](../../docs/operations/account-deletion.md).
 
