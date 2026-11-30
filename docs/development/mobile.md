@@ -1031,9 +1031,19 @@ app signing SHA-256 before any tester signs in. The check is the same as in
 ### Owner check of a store build
 
 Before any tester installs a new build, the owner installs it from the store on
-the owner's phones. On each phone, the owner signs in with email and with
-Google, opens the passkey screen, and scans one tag. On the Android phone, the
-owner also adds a passkey. If a check fails, fix it and upload build N+1.
+the owner's phones. R8 shrinks only release builds, so these checks cover each
+feature that a store build has not run before. On each phone, the owner:
+
+- signs in with email and with Google
+- opens the passkey screen
+- adds a profile photo
+- scans one tag
+- closes and reopens the app, then makes sure that the images show at once from
+  the disk cache
+- signs up an extra throwaway account, then deletes it in the app.
+
+On the Android phone, the owner also adds a passkey. If a check fails, fix it
+and upload build N+1.
 
 ## Troubleshooting
 
