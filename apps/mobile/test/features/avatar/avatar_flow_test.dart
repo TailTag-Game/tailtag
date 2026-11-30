@@ -11,6 +11,7 @@ import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
@@ -469,7 +470,11 @@ void main() {
     testWidgets("after a failed upload the player can retry the same photo, "
         "pick another one, or continue", (tester) async {
       final photos = FakePhotoSource()..results.addAll([_photo, _otherPhoto]);
-      final app = await onForm(tester, photos: photos);
+      final app = await onForm(
+        tester,
+        photos: photos,
+        then: [ProfileReply.stalled],
+      );
       app.network
         ..enqueueAvatar(const ConventionReply(status: 503))
         ..enqueueAvatar(const ConventionReply(status: 503))
@@ -492,6 +497,13 @@ void main() {
       expect(_carries(bodies[1], _photo), isTrue);
       expect(_carries(bodies[2], _otherPhoto), isTrue);
       await submit(app);
+      // Try again is off while the form saves.
+      expect(
+        tester.widget<StatusBanner>(_key("avatar-banner")).onAction,
+        isNull,
+      );
+      app.network.releaseProfile(0, ProfileReply(body: _profile()));
+      await app.settle();
       expect(app.path, AppPaths.home);
     });
   });

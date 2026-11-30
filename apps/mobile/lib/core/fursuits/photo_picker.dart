@@ -36,7 +36,9 @@ final class PhotoPickProblem extends PhotoPickOutcome {
 /// Shows the photo choice sheet, then the device picker.
 ///
 /// Suit photos and the player avatar share it (#560). The picker scales and
-/// re-encodes each photo, so a HEIC photo arrives as a JPEG.
+/// re-encodes each photo. On iPhone, a HEIC photo arrives as a JPEG. If a
+/// device returns a HEIC file anyway, the server refuses it with a 400, and
+/// the caller asks for another photo.
 Future<PhotoPickOutcome> pickPhoto(
   BuildContext context,
   PhotoSource source,

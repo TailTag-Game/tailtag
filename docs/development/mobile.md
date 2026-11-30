@@ -788,8 +788,10 @@ player sees their own avatar. The code is in `lib/features/avatar/`.
   only when an avatar exists, and it asks for confirmation first.
 - Both use `pickPhoto` in `lib/core/fursuits/photo_picker.dart`, the photo
   sheet that suit photos use. It offers the library and the camera. It scales
-  the longest side to 2048 and re-encodes at quality 85, so a HEIC photo
-  uploads as a JPEG. The app does not crop the photo.
+  the longest side to 2048 and re-encodes at quality 85. On iPhone, a HEIC
+  photo uploads as a JPEG. If a device returns a HEIC file anyway, the server
+  refuses it with a 400, and the app asks for another photo. The app does not
+  crop the photo.
 - `PlayerProfileRepository` sends `PUT /api/profile/avatar/` (multipart) and
   `DELETE /api/profile/avatar/`. During an upload, the picked photo shows from
   memory with a spinner, and the controls are off. The transport reports no

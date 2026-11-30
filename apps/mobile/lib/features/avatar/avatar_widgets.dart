@@ -131,8 +131,9 @@ class AvatarPhotoMessage extends StatelessWidget {
   }
 }
 
-/// The banner of [state], or null. The retry banner offers Try again.
-Widget? avatarBanner(AvatarState state, VoidCallback onRetry) {
+/// The banner of [state], or null. The retry banner offers Try again, which
+/// is off while [onRetry] is null.
+Widget? avatarBanner(AvatarState state, VoidCallback? onRetry) {
   final banner = state.banner;
   if (banner == null) {
     return null;

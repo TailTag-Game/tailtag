@@ -30,7 +30,8 @@ class AvatarControl extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TokenSpacing.md,
       children: [
-        ?avatarBanner(state, controller.retry),
+        // Try again is off while the form saves, like the photo button.
+        ?avatarBanner(state, enabled ? controller.retry : null),
         Center(
           child: AvatarPreview(
             name: "",
