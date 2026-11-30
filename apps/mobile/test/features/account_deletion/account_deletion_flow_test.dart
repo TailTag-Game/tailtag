@@ -7,6 +7,7 @@ import "package:tailtag_mobile/features/account_deletion/account_deletion_string
 
 import "../../support/app_test_support.dart";
 import "../../support/auth_test_support.dart";
+import "../../support/image_cache_test_support.dart";
 
 const _deleteRequest = "DELETE /api/account/";
 
@@ -97,6 +98,7 @@ void main() {
         tester,
       ) async {
         final app = await _onDeletion(tester);
+        await seedTestImage();
         app.network.enqueueAccount(reply);
 
         await _delete(app);
@@ -104,6 +106,7 @@ void main() {
         expect(app.network.count(_deleteRequest), 1);
         expect(app.session.signOutCalls, 1);
         expect(app.path, AppPaths.access);
+        expect(testImageCache.keys, isEmpty);
         expect(find.text(AccountDeletionStrings.retry), findsNothing);
       });
     }
@@ -116,12 +119,14 @@ void main() {
           ..signOutFailure = const AuthUnexpectedFailure()
           ..sessionEndsOnRecheck = false,
       );
+      await seedTestImage();
       app.network.enqueueAccount(const ConventionReply(status: 204, body: ""));
 
       await _delete(app);
 
       expect(app.session.recheckCalls, 1);
       expect(app.path, AppPaths.access);
+      expect(testImageCache.keys, isEmpty);
     });
 
     testWidgets("a blocked account explains it and cannot retry", (

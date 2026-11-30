@@ -14,6 +14,7 @@ import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/session/player_profile_providers.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/ui/image_cache.dart";
 
 /// The entry coordinator. It selects the [EntryStage] from the auth state,
 /// the bootstrap reads, and sign-out.
@@ -262,6 +263,7 @@ final class EntryController extends Notifier<EntryStage> {
     _signedIn = false;
     _signingOut = false;
     _advanceScope();
+    unawaited(TailTagImageCache.empty());
     state = _stageWithoutSession(const AuthSignedOut());
   }
 
@@ -324,6 +326,12 @@ final class EntryController extends Notifier<EntryStage> {
     if (_signedIn) {
       _signedIn = false;
       _advanceScope();
+    }
+    if (next is AuthSignedOut) {
+      // A sign-out, after account deletion too, leaves no player images on
+      // disk for the next player (#554). The native session can pass
+      // through other states first, so every signed-out state empties it.
+      unawaited(TailTagImageCache.empty());
     }
     _signingOut = false;
     state = _stageWithoutSession(next);

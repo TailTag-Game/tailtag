@@ -837,6 +837,34 @@ The [journey checklist](mobile-journey-checklist.md) proves the full player jour
 
 The [catch journey checklist](catch-journey-checklist.md) proves reusable TailTags and catch review on physical Android and iOS devices against Render Development. It covers suits, tags, scanning, requests, owner review, and review deadlines. Each pass records its results in a dated evidence file beside the checklist.
 
+### Image cache
+
+`TailTagAvatar` loads every player and fursuit image through one disk cache
+([#554](https://github.com/TailTag-Game/tailtag/issues/554)). The cache is in
+`lib/core/ui/image_cache.dart`. It uses `cached_network_image` with one
+`flutter_cache_manager` cache manager.
+
+- The API gives a new presigned URL on every read. A presigned URL is a
+  signed R2 link that expires after 600 seconds.
+- The cache key is the URL scheme, host, port, and path, with no query string
+  and no fragment. The object key in the path never changes, and a replaced
+  photo gets a new key. So a new presigned URL finds the cached file, and a
+  replaced photo downloads again.
+- The cache keeps at most 200 files. It removes a file that the app has not
+  used for 30 days. The files are in the OS cache folder, so the OS can also
+  remove them.
+- A file older than 7 days still shows at once. The cache then downloads it
+  again in the background with the current URL.
+- The app empties the cache each time the auth state becomes signed out.
+  This includes sign-out, the sign-out after account deletion, and a session
+  that Clerk ends. The next player on the phone then loads no images of the
+  last player from disk.
+
+Tests never open the app cache. `test/flutter_test_config.dart` gives each
+test a fresh in-memory `TestImageCache` from
+`test/support/image_cache_test_support.dart`. Its fake file service records
+each download and fails it with status 400 by default.
+
 ### Fakes
 
 Tests need no Clerk and no device. `test/support/auth_test_support.dart` has

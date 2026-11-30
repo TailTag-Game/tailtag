@@ -1,4 +1,6 @@
+import "package:cached_network_image/cached_network_image.dart";
 import "package:flutter/material.dart";
+import "package:tailtag_mobile/core/ui/image_cache.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
 /// Whose image an avatar shows.
@@ -47,10 +49,14 @@ class TailTagAvatar extends StatelessWidget {
 
   /// The image URL from the API.
   ///
+  /// The image loads through [TailTagImageCache], which keys it by the URL
+  /// without its query string. So a cached image shows at once, also with a
+  /// new presigned URL or an expired one.
+  ///
   /// The placeholder shows while the image loads, and when the URL is null
-  /// or the image fails. API image URLs are presigned and expire, so a
-  /// failed image shows the placeholder until the screen reloads with a new
-  /// URL.
+  /// or an image with no cached copy fails. API image URLs are presigned and
+  /// expire, so a failed image shows the placeholder until the screen reloads
+  /// with a new URL. A new URL loads the image again.
   final String? imageUrl;
 
   /// The size and shape.
@@ -70,10 +76,23 @@ class TailTagAvatar extends StatelessWidget {
       if (url == null) {
         return placeholder;
       }
-      return Image.network(
-        url,
+      // The image replaces the placeholder with no fade, so a cached image
+      // shows with the rest of the screen.
+      return Image(
+        // Two URLs for one object key give equal providers, so the image
+        // would not load again after a failure. A new URL gets a new image
+        // state, and a cached image still shows in its first frame.
+        key: ValueKey(url),
+        image: ResizeImage.resizeIfNeeded(
+          cacheWidth,
+          null,
+          CachedNetworkImageProvider(
+            url,
+            cacheKey: TailTagImageCache.keyFor(url),
+            cacheManager: TailTagImageCache.manager,
+          ),
+        ),
         fit: BoxFit.cover,
-        cacheWidth: cacheWidth,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           final loaded = wasSynchronouslyLoaded || frame != null;
           return loaded ? child : placeholder;
