@@ -75,7 +75,8 @@ answers have no ML Kit rows.
 | Personal info › Name | Yes | Required | App functionality, Account management | Display name, and sign-in details from Google or Apple |
 | Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
-| App activity › Other user-generated content | Yes | Required | App functionality | Suits, tags, catches, catch requests, and blocks |
+| App activity › Other user-generated content | Yes | Required | App functionality | Suit names and tags |
+| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups |
 | App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
 | Device or other IDs | Yes | Required | Analytics | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics |
