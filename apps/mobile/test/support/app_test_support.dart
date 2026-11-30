@@ -17,6 +17,7 @@ import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/conventions/convention_repository.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_repository.dart";
+import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
@@ -188,6 +189,8 @@ final class ScriptedNetwork extends http.BaseClient {
   final Map<String, List<ConventionReply>> _catchReplies = {};
   final List<Completer<http.StreamedResponse>> _heldCatches = [];
   final List<Completer<http.StreamedResponse>> _heldSuits = [];
+  final List<ConventionReply> _avatarReplies = [];
+  final List<Completer<http.StreamedResponse>> _heldAvatars = [];
   final List<Completer<http.StreamedResponse>> _heldConventions = [];
   final List<Completer<http.StreamedResponse>> _held = [];
   final List<Completer<http.StreamedResponse>> _heldProfiles = [];
@@ -284,6 +287,21 @@ final class ScriptedNetwork extends http.BaseClient {
   /// `GET /api/profile/`.
   int count(String request) => log.where((item) => item == request).length;
 
+  /// Each `/api/profile/avatar/` request as `METHOD path` and its raw body
+  /// bytes, in order (#560).
+  final List<({String request, List<int> body})> avatarRequests = [];
+
+  /// The number of held avatar requests whose abort trigger fired.
+  int avatarAborts = 0;
+
+  /// Queues [reply] for the next `/api/profile/avatar/` request. With no
+  /// queued reply, the request answers 500.
+  void enqueueAvatar(ConventionReply reply) => _avatarReplies.add(reply);
+
+  /// Answers held avatar request [index] with [reply].
+  void releaseAvatar(int index, ConventionReply reply) =>
+      _heldAvatars[index].complete(_replyWith(reply.status, reply.body));
+
   /// Queues [reply] for the next `DELETE /api/account/` (#555). With no
   /// queued reply, the request answers 500.
   void enqueueAccount(ConventionReply reply) => _accountReplies.add(reply);
@@ -331,6 +349,9 @@ final class ScriptedNetwork extends http.BaseClient {
     log.add("${request.method} ${request.url.path}");
     if (request.url.path == "/api/profile/") {
       return await _sendProfile(request);
+    }
+    if (request.url.path == "/api/profile/avatar/") {
+      return await _sendAvatar(request);
     }
     if (request.url.path == "/api/account/") {
       final reply = _accountReplies.isNotEmpty
@@ -381,6 +402,29 @@ final class ScriptedNetwork extends http.BaseClient {
     _heldProfiles.add(held);
     if (request case http.Abortable(:final abortTrigger?)) {
       unawaited(abortTrigger.then((_) => profileAborts++));
+    }
+    return await held.future;
+  }
+
+  Future<http.StreamedResponse> _sendAvatar(http.BaseRequest request) async {
+    final bytes = await request.finalize().toBytes();
+    avatarRequests.add((
+      request: "${request.method} ${request.url.path}",
+      body: bytes,
+    ));
+    final reply = _avatarReplies.isNotEmpty
+        ? _avatarReplies.removeAt(0)
+        : const ConventionReply(status: 500);
+    if (reply.fails) {
+      throw http.ClientException("connection broke", request.url);
+    }
+    if (!reply.held) {
+      return _replyWith(reply.status, reply.body);
+    }
+    final held = Completer<http.StreamedResponse>();
+    _heldAvatars.add(held);
+    if (request case http.Abortable(:final abortTrigger?)) {
+      unawaited(abortTrigger.then((_) => avatarAborts++));
     }
     return await held.future;
   }
@@ -608,6 +652,27 @@ void fakePlatformViews() {
     () =>
         messenger.setMockMethodCallHandler(SystemChannels.platform_views, null),
   );
+}
+
+/// The device photo picker, faked at the plugin boundary. Each pick returns
+/// the next queued result: a [PickedPhoto], null for a cancel, or an
+/// exception to throw.
+final class FakePhotoSource implements PhotoSource {
+  /// The queued results, in order.
+  final List<Object?> results = [];
+
+  /// The origin of each pick, in order.
+  final List<PhotoOrigin> calls = [];
+
+  @override
+  Future<PickedPhoto?> pick(PhotoOrigin origin) async {
+    calls.add(origin);
+    final result = results.isEmpty ? null : results.removeAt(0);
+    if (result is Exception) {
+      throw result;
+    }
+    return result as PickedPhoto?;
+  }
 }
 
 /// The share sheet, faked at the plugin boundary. It records the file facts

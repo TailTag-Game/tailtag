@@ -7,9 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>TailTag uses the camera to scan TailTags and to take photos of your suit.</string>
+	<string>TailTag uses the camera to scan TailTags and to take photos of your suit or for your profile.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TailTag opens your photos when you choose a photo of your suit.</string>
+	<string>TailTag opens your photos when you choose a photo of your suit or a profile photo.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>TailTag saves your tag image to your photos when you choose Save Image.</string>
 	<key>CFBundleDisplayName</key>

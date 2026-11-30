@@ -98,6 +98,30 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
+  /// Shows the [profile] that an avatar change returned (#560) on the picker
+  /// or the home. A result from a closed [scope] or another stage is
+  /// dropped.
+  ///
+  /// A running silent reload read the profile before the change, so it
+  /// loses its right to change the stage.
+  void acceptProfileUpdate(PlayerScope scope, PlayerProfile profile) {
+    if (!_isCurrent(scope)) {
+      return;
+    }
+    final current = state;
+    if (current is EntryConventionPicker) {
+      state = EntryConventionPicker(current: current.current, profile: profile);
+    } else if (current is EntryConventionHome) {
+      _dropReload();
+      state = EntryConventionHome(
+        current.enrollment,
+        profile: profile,
+        refreshFailure: current.refreshFailure,
+        apiAccess: current.apiAccess,
+      );
+    }
+  }
+
   /// Leaves the picker when a fresh [profile] is no longer eligible. A
   /// result from a closed [scope] or another stage is dropped.
   void acceptIneligibleProfile(PlayerScope scope, PlayerProfile profile) {
