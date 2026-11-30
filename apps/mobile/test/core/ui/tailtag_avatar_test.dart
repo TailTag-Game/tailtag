@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:tailtag_mobile/core/ui/image_cache.dart";
@@ -266,6 +268,40 @@ void main() {
     await _pumpUntil(tester, find.byType(RawImage));
     expect(find.byType(RawImage), findsOneWidget);
   });
+
+  for (final freshStatus in [200, 403]) {
+    testWidgets("a refreshed URL that joined a failing older load for the same "
+        "object key loads once more (fresh URL answers $freshStatus)", (
+      tester,
+    ) async {
+      const old = "https://media.example/images/a.png?X-Amz-Signature=old";
+      const fresh = "https://media.example/images/a.png?X-Amz-Signature=fresh";
+      final files = testImageCache.files;
+      final oldResponse = Completer<void>();
+      files
+        ..holdFor = ((url) => url == Uri.parse(old) ? oldResponse.future : null)
+        ..statusFor = ((url) => url == Uri.parse(old) ? 403 : freshStatus);
+
+      await tester.pumpWidget(_avatar(old));
+      await _pumpWhile(tester, () => files.requests.isEmpty);
+      // The refresh gives a new URL while the old request still runs.
+      await tester.pumpWidget(_avatar(fresh));
+      await tester.pump();
+      oldResponse.complete();
+
+      if (freshStatus == 200) {
+        await _pumpUntil(tester, find.byType(RawImage));
+        expect(find.byType(RawImage), findsOneWidget);
+      } else {
+        await _pumpWhile(tester, () => files.requests.length < 2);
+        var steps = 0;
+        await _pumpWhile(tester, () => steps++ < 5);
+        expect(find.text("S"), findsOneWidget);
+      }
+      // One more load for the fresh URL, and no loop after its own failure.
+      expect(files.requests, [Uri.parse(old), Uri.parse(fresh)]);
+    });
+  }
 
   testWidgets("a new presigned URL for a cached object key shows the cached "
       "image with no download, and a new key downloads", (tester) async {

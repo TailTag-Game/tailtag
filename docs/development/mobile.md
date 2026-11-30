@@ -859,11 +859,21 @@ The [catch journey checklist](catch-journey-checklist.md) proves reusable TailTa
   This includes sign-out, the sign-out after account deletion, and a session
   that Clerk ends. The next player on the phone then loads no images of the
   last player from disk.
+- Each empty starts a new cache session. A download that the last session
+  asked for cannot store its file or record after the empty. Its image fails,
+  and the cache deletes the downloaded file.
+- The empty is best effort. If it fails, the app still shows the signed-out
+  screen, and the files stay until the 200-file or 30-day limit removes them.
+  So the next player is not sure to find an empty cache.
+- Two URLs for one object key share one load. If a refresh gives a new URL
+  while the old URL's load fails, the avatar loads the new URL once more.
 
 Tests never open the app cache. `test/flutter_test_config.dart` gives each
 test a fresh in-memory `TestImageCache` from
 `test/support/image_cache_test_support.dart`. Its fake file service records
-each download and fails it with status 400 by default.
+each download and fails it with status 400 by default. A test can also hold a
+download open. `test/core/ui/image_cache_test.dart` runs the app's
+`SessionImageCacheManager` on an in-memory store instead.
 
 ### Fakes
 

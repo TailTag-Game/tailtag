@@ -137,6 +137,10 @@ final class FakeImageFileService extends FileService {
   /// answers to any HTTP request, so an image with no cached copy fails.
   int Function(Uri url) statusFor = (_) => 400;
 
+  /// Holds a request until the returned future completes, or answers it at
+  /// once when it returns null.
+  Future<void>? Function(Uri url) holdFor = (_) => null;
+
   /// Every request, by URL.
   final List<Uri> requests = [];
 
@@ -147,6 +151,7 @@ final class FakeImageFileService extends FileService {
   }) async {
     final uri = Uri.parse(url);
     requests.add(uri);
+    await holdFor(uri);
     return _Response(statusFor(uri));
   }
 }
