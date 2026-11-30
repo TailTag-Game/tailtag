@@ -21,6 +21,8 @@ import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
+import "package:tailtag_mobile/core/session/account_deletion_providers.dart";
+import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
 import "package:tailtag_mobile/core/session/current_user_repository.dart";
 import "package:tailtag_mobile/core/session/player_profile_providers.dart";
@@ -181,6 +183,7 @@ final class ScriptedNetwork extends http.BaseClient {
   final List<ConventionReply> _conventions = [];
   final List<ConventionReply> _enrollments = [];
   final List<ConventionReply> _writes = [];
+  final List<ConventionReply> _accountReplies = [];
   final Map<String, List<ConventionReply>> _suitReplies = {};
   final Map<String, List<ConventionReply>> _catchReplies = {};
   final List<Completer<http.StreamedResponse>> _heldCatches = [];
@@ -281,6 +284,10 @@ final class ScriptedNetwork extends http.BaseClient {
   /// `GET /api/profile/`.
   int count(String request) => log.where((item) => item == request).length;
 
+  /// Queues [reply] for the next `DELETE /api/account/` (#555). With no
+  /// queued reply, the request answers 500.
+  void enqueueAccount(ConventionReply reply) => _accountReplies.add(reply);
+
   /// Queues [reply] for the next selection read.
   void enqueueSelection(ConventionReply reply) => _selections.add(reply);
 
@@ -324,6 +331,15 @@ final class ScriptedNetwork extends http.BaseClient {
     log.add("${request.method} ${request.url.path}");
     if (request.url.path == "/api/profile/") {
       return await _sendProfile(request);
+    }
+    if (request.url.path == "/api/account/") {
+      final reply = _accountReplies.isNotEmpty
+          ? _accountReplies.removeAt(0)
+          : const ConventionReply(status: 500);
+      if (reply.fails) {
+        throw http.ClientException("connection broke", request.url);
+      }
+      return _replyWith(reply.status, reply.body);
     }
     if (request.url.path.startsWith("/api/catches/") ||
         RegExp(r"^/api/conventions/[0-9]+/$").hasMatch(request.url.path)) {
@@ -552,6 +568,9 @@ Future<AppHarness> pumpApp(
       catchRepositoryProvider.overrideWithValue(CatchRepository(transport)),
       featureFlagsRepositoryProvider.overrideWithValue(
         FeatureFlagsRepository(transport),
+      ),
+      accountDeletionRepositoryProvider.overrideWithValue(
+        AccountDeletionRepository(transport),
       ),
       // The camera and its permission are faked in every app test.
       qrScannerFactoryProvider.overrideWithValue(

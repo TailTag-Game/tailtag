@@ -179,6 +179,68 @@ final class EntryController extends Notifier<EntryStage> {
     unawaited(_bootstrap());
   }
 
+  /// Opens the account deletion screen from a settled signed-in stage
+  /// (#555). A disabled profile and an incomplete one can open it too.
+  void openAccountDeletion() {
+    final current = state;
+    if (!_signedIn ||
+        _signingOut ||
+        (current is! EntryConventionHome &&
+            current is! EntryConventionPicker &&
+            current is! EntryIdentityFailed &&
+            current is! EntryOnboarding &&
+            current is! EntryAccountUnavailable)) {
+      return;
+    }
+    _advanceScope();
+    state = const EntryAccountDeletion();
+  }
+
+  /// Closes the account deletion screen with a fresh bootstrap of the
+  /// session, so the coordinator derives the stage again.
+  void closeAccountDeletion() {
+    if (state is! EntryAccountDeletion) {
+      return;
+    }
+    _advanceScope();
+    unawaited(_bootstrap());
+  }
+
+  /// Signs out after the server deleted the account, and always ends on the
+  /// signed-out stage (#555).
+  ///
+  /// The Clerk user is already gone, so the native sign-out can fail. The
+  /// native SDK ends a deleted user's session on its own later: iOS within
+  /// about two minutes, Android on the next return to the foreground. So a
+  /// failure here still shows the account screen, with no error.
+  Future<void> finishDeletedAccount() async {
+    if (state is! EntryAccountDeletion || _signingOut || !_signedIn) {
+      return;
+    }
+    _signingOut = true;
+    _advanceScope();
+    state = const EntrySigningOut();
+    try {
+      await _session.signOut();
+      return;
+    } on Object {
+      // Fall through: ask Clerk once more, then leave regardless.
+    }
+    try {
+      await _session.recheckSession();
+    } on Object {
+      // The next native refresh ends the session.
+    }
+    if (!ref.mounted || !_signingOut) {
+      // A session-end event already moved the stage.
+      return;
+    }
+    _signedIn = false;
+    _signingOut = false;
+    _advanceScope();
+    state = _stageWithoutSession(const AuthSignedOut());
+  }
+
   /// Starts sign-out. Protected content hides at once.
   Future<void> signOut() async {
     if (_signingOut || !_signedIn) {

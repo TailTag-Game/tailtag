@@ -105,6 +105,19 @@ final class EntryPasskeys extends EntryStage {
   String toString() => "EntryPasskeys";
 }
 
+/// The signed-in player is on the account deletion screen (#555).
+///
+/// Like [EntryPasskeys], it needs an active session but no profile and no
+/// convention, and no bootstrap result changes it. Only closing it, a
+/// finished deletion, sign-out, or a session end leaves it.
+final class EntryAccountDeletion extends EntryStage {
+  /// Creates the stage.
+  const new() : super();
+
+  @override
+  String toString() => "EntryAccountDeletion";
+}
+
 /// The profile of an enabled player is incomplete.
 final class EntryOnboarding extends EntryStage {
   /// Creates the stage.

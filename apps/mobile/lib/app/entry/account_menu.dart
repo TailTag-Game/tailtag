@@ -18,6 +18,7 @@ class AccountMenuButton extends StatelessWidget {
   const new({
     required this.onManagePasskeys,
     required this.onSignOut,
+    this.onDeleteAccount,
     this.profile,
     this.onOpenAuthProof,
     super.key,
@@ -31,6 +32,10 @@ class AccountMenuButton extends StatelessWidget {
 
   /// Signs out.
   final VoidCallback onSignOut;
+
+  /// Opens the account deletion screen, or null when leaving the screen is
+  /// disabled (#555).
+  final VoidCallback? onDeleteAccount;
 
   /// Opens the debug proof screen in debug builds, or null.
   final VoidCallback? onOpenAuthProof;
@@ -62,6 +67,12 @@ class AccountMenuButton extends StatelessWidget {
           Navigator.of(sheetContext).pop();
           onSignOut();
         },
+        onDeleteAccount: onDeleteAccount == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onDeleteAccount!();
+              },
         onOpenAuthProof: onOpenAuthProof == null
             ? null
             : () {
@@ -106,12 +117,14 @@ class _AccountSheet extends ConsumerWidget {
     required this.profile,
     required this.onManagePasskeys,
     required this.onSignOut,
+    required this.onDeleteAccount,
     required this.onOpenAuthProof,
   });
 
   final PlayerProfile? profile;
   final VoidCallback? onManagePasskeys;
   final VoidCallback onSignOut;
+  final VoidCallback? onDeleteAccount;
   final VoidCallback? onOpenAuthProof;
 
   @override
@@ -171,6 +184,19 @@ class _AccountSheet extends ConsumerWidget {
               leading: const Icon(Icons.logout_outlined),
               title: const Text(EntryStrings.signOut),
               onTap: onSignOut,
+            ),
+            ListTile(
+              key: const Key("entry-delete-account"),
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                EntryStrings.deleteAccount,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              enabled: onDeleteAccount != null,
+              onTap: onDeleteAccount,
             ),
             if (onOpenAuthProof != null) ...[
               const Divider(height: TokenSpacing.md),

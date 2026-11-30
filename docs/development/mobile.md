@@ -747,6 +747,31 @@ Manager. Record each Clerk error code and provider value that the proof shows
 in the capability contract. Never write a passkey ID, a credential, an email
 address, or a token in the repository, in a log, or in a pull request.
 
+### Account deletion
+
+The account menu has a Delete account item on every signed-in screen that can
+leave ([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It opens
+`/account/delete`, which lists what TailTag deletes. A confirmation dialog
+sends `DELETE /api/account/` through `AccountDeletionRepository`.
+
+- A 204, or a 401 with code `account_deleted`, counts as deleted. That 401
+  can follow a lost 204, because the server tombstone rejects the old session.
+  Any other 401 shows the retry message, because an expired or missing token
+  deleted nothing.
+- After a deletion, the app signs out. If the native sign-out fails, the app
+  checks the session once more and still shows the account screen.
+- A 409 `account_deletion_blocked` explains that the account cannot be deleted
+  in the app. A 503 or a connection failure shows a retry message and keeps
+  the session.
+- The Clerk instance setting "Allow users to delete their accounts" stays off.
+  The app never deletes the Clerk user itself. See
+  [account deletion](../operations/account-deletion.md#clerk-delete-self-stays-off).
+
+A simulator probe on 11-29-2026 deleted a signed-in Development user in the
+Clerk dashboard. The iOS SDK ended the session on its own within about two
+minutes. The Android SDK ended it on the next return to the foreground. Neither
+got stuck in a signed-in state.
+
 ### Debug proof route and test user
 
 In debug builds only, the convention picker and home have an "Auth proof (debug)" button.

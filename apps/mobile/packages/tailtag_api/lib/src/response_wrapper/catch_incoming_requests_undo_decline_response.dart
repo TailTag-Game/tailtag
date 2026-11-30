@@ -5,11 +5,13 @@
 import 'dart:core' as _i3;
 
 import 'package:meta/meta.dart' as _i1;
-import 'package:tailtag_api/src/model/catch_request_action_error.dart' as _i6;
+import 'package:tailtag_api/src/model/api_catches_incoming_requests_id_undo_decline_post401_body_model.dart'
+    as _i4;
+import 'package:tailtag_api/src/model/catch_request_action_error.dart' as _i7;
 import 'package:tailtag_api/src/model/catch_request_action_not_found.dart'
-    as _i5;
-import 'package:tailtag_api/src/model/catch_request_error.dart' as _i7;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i4;
+    as _i6;
+import 'package:tailtag_api/src/model/catch_request_error.dart' as _i8;
+import 'package:tailtag_api/src/model/detail_error.dart' as _i5;
 import 'package:tailtag_api/src/model/owner_request.dart' as _i2;
 
 sealed class CatchIncomingRequestsUndoDeclineResponse {
@@ -39,7 +41,7 @@ class CatchIncomingRequestsUndoDeclineResponse401
     extends CatchIncomingRequestsUndoDeclineResponse {
   const CatchIncomingRequestsUndoDeclineResponse401({required this.body});
 
-  final _i4.DetailError body;
+  final _i4.ApiCatchesIncomingRequestsIdUndoDeclinePost401BodyModel body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -57,7 +59,7 @@ class CatchIncomingRequestsUndoDeclineResponse403
     extends CatchIncomingRequestsUndoDeclineResponse {
   const CatchIncomingRequestsUndoDeclineResponse403({required this.body});
 
-  final _i4.DetailError body;
+  final _i5.DetailError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -75,7 +77,7 @@ class CatchIncomingRequestsUndoDeclineResponse404
     extends CatchIncomingRequestsUndoDeclineResponse {
   const CatchIncomingRequestsUndoDeclineResponse404({required this.body});
 
-  final _i5.CatchRequestActionNotFound body;
+  final _i6.CatchRequestActionNotFound body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -93,7 +95,7 @@ class CatchIncomingRequestsUndoDeclineResponse409
     extends CatchIncomingRequestsUndoDeclineResponse {
   const CatchIncomingRequestsUndoDeclineResponse409({required this.body});
 
-  final _i6.CatchRequestActionError body;
+  final _i7.CatchRequestActionError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -111,7 +113,7 @@ class CatchIncomingRequestsUndoDeclineResponse500
     extends CatchIncomingRequestsUndoDeclineResponse {
   const CatchIncomingRequestsUndoDeclineResponse500({required this.body});
 
-  final _i7.CatchRequestError body;
+  final _i8.CatchRequestError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {

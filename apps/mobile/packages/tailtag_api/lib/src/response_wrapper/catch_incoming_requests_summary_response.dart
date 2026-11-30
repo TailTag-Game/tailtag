@@ -5,8 +5,10 @@
 import 'dart:core' as _i3;
 
 import 'package:meta/meta.dart' as _i1;
+import 'package:tailtag_api/src/model/api_catches_incoming_requests_summary_get401_body_model.dart'
+    as _i5;
 import 'package:tailtag_api/src/model/catch_request_error.dart' as _i4;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i5;
+import 'package:tailtag_api/src/model/detail_error.dart' as _i6;
 import 'package:tailtag_api/src/model/owner_request_summary.dart' as _i2;
 
 sealed class CatchIncomingRequestsSummaryResponse {
@@ -54,7 +56,7 @@ class CatchIncomingRequestsSummaryResponse401
     extends CatchIncomingRequestsSummaryResponse {
   const CatchIncomingRequestsSummaryResponse401({required this.body});
 
-  final _i5.DetailError body;
+  final _i5.ApiCatchesIncomingRequestsSummaryGet401BodyModel body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -72,7 +74,7 @@ class CatchIncomingRequestsSummaryResponse403
     extends CatchIncomingRequestsSummaryResponse {
   const CatchIncomingRequestsSummaryResponse403({required this.body});
 
-  final _i5.DetailError body;
+  final _i6.DetailError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -90,7 +92,7 @@ class CatchIncomingRequestsSummaryResponse404
     extends CatchIncomingRequestsSummaryResponse {
   const CatchIncomingRequestsSummaryResponse404({required this.body});
 
-  final _i5.DetailError body;
+  final _i6.DetailError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
