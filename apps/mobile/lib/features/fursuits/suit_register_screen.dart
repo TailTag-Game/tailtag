@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
+import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -12,7 +13,6 @@ import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
-import "package:tailtag_mobile/features/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/features/fursuits/register_controller.dart";
 
 /// The form that registers a suit with a name and a required photo.
@@ -69,7 +69,7 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
 
   Future<void> _pickPhoto() async {
     _closeKeyboard();
-    final outcome = await pickSuitPhoto(context, ref.read(photoSourceProvider));
+    final outcome = await pickPhoto(context, ref.read(photoSourceProvider));
     if (!mounted) {
       return;
     }

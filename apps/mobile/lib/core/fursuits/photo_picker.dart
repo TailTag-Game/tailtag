@@ -1,15 +1,15 @@
 import "package:flutter/material.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
+import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
-import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 
 /// What the photo choice produced.
 sealed class PhotoPickOutcome {
   const new();
 }
 
-/// The owner picked [photo].
+/// The player picked [photo].
 final class PhotoPicked extends PhotoPickOutcome {
   /// Creates the outcome.
   const new(this.photo);
@@ -18,7 +18,7 @@ final class PhotoPicked extends PhotoPickOutcome {
   final PickedPhoto photo;
 }
 
-/// The owner closed the sheet or the picker.
+/// The player closed the sheet or the picker.
 final class PhotoPickCancelled extends PhotoPickOutcome {
   /// Creates the outcome.
   const new();
@@ -34,7 +34,12 @@ final class PhotoPickProblem extends PhotoPickOutcome {
 }
 
 /// Shows the photo choice sheet, then the device picker.
-Future<PhotoPickOutcome> pickSuitPhoto(
+///
+/// Suit photos and the player avatar share it (#560). The picker scales and
+/// re-encodes each photo. On iPhone, a HEIC photo arrives as a JPEG. If a
+/// device returns a HEIC file anyway, the server refuses it with a 400, and
+/// the caller asks for another photo.
+Future<PhotoPickOutcome> pickPhoto(
   BuildContext context,
   PhotoSource source,
 ) async {
@@ -52,11 +57,11 @@ Future<PhotoPickOutcome> pickSuitPhoto(
     return photo == null ? const PhotoPickCancelled() : PhotoPicked(photo);
   } on PhotoAccessDenied catch (denied) {
     return PhotoPickProblem(switch (denied.origin) {
-      PhotoOrigin.camera => FursuitStrings.cameraDenied,
-      PhotoOrigin.library => FursuitStrings.libraryDenied,
+      PhotoOrigin.camera => PhotoStrings.cameraDenied,
+      PhotoOrigin.library => PhotoStrings.libraryDenied,
     });
   } on PhotoPickFailed {
-    return const PhotoPickProblem(FursuitStrings.pickFailed);
+    return const PhotoPickProblem(PhotoStrings.pickFailed);
   }
 }
 
@@ -78,13 +83,13 @@ class _PhotoChoiceSheet extends StatelessWidget {
           ListTile(
             key: const Key("photo-choose"),
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text(FursuitStrings.choosePhoto),
+            title: const Text(PhotoStrings.choosePhoto),
             onTap: () => Navigator.of(context).pop(PhotoOrigin.library),
           ),
           ListTile(
             key: const Key("photo-take"),
             leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text(FursuitStrings.takePhoto),
+            title: const Text(PhotoStrings.takePhoto),
             onTap: () => Navigator.of(context).pop(PhotoOrigin.camera),
           ),
         ],

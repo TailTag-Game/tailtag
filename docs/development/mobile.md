@@ -408,12 +408,12 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
 | Signed out | Account access | Create account, sign in, continue with Apple (iOS only), continue with Google |
 | Identity, profile, and selection loading | Loading | Sign out |
 | Identity, profile, or selection read failed | Error message | Try again, manage passkeys, sign out |
-| Onboarding | Handle and Display name form | Continue, manage passkeys, sign out |
+| Onboarding | Optional avatar control, then the Handle and Display name form | Add photo, continue, manage passkeys, sign out |
 | Account unavailable | Warning message | Refresh, manage passkeys, sign out |
 | Signing out | Loading | Wait |
 | Sign-out failed | Error message | Try again, return to TailTag |
-| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), manage passkeys, sign out |
-| Convention home | Name, dates, and status of the selected convention | Change convention, refresh, manage passkeys, sign out |
+| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), profile photo, manage passkeys, sign out |
+| Convention home | Name, dates, and status of the selected convention | Change convention, refresh, profile photo, manage passkeys, sign out |
 
 - The router `redirect` keeps every location inside the current stage's
   screens. A deep link to protected content goes to the stage's screen.
@@ -771,6 +771,38 @@ A simulator probe on 11-29-2026 deleted a signed-in Development user in the
 Clerk dashboard. The iOS SDK ended the session on its own within about two
 minutes. The Android SDK ended it on the next return to the foreground. Neither
 got stuck in a signed-in state.
+
+### Profile photo
+
+A player adds an avatar photo in onboarding, and changes or removes it later
+([#560](https://github.com/TailTag-Game/tailtag/issues/560)). In V0 only the
+player sees their own avatar. The code is in `lib/features/avatar/`.
+
+- The onboarding form has an optional avatar control above the handle field.
+  The app layer places it in the form. The upload starts when the player picks
+  a photo, and Continue waits until the upload ends. A player who picks no
+  photo continues as before.
+- On the convention picker and the home, the account menu has a Profile photo
+  item. It opens `/account/photo`, the avatar screen. The screen shows the
+  avatar at the large size, Choose photo, and Remove photo. Remove photo shows
+  only when an avatar exists, and it asks for confirmation first.
+- Both use `pickPhoto` in `lib/core/fursuits/photo_picker.dart`, the photo
+  sheet that suit photos use. It offers the library and the camera. It scales
+  the longest side to 2048 and re-encodes at quality 85. On iPhone, a HEIC
+  photo uploads as a JPEG. If a device returns a HEIC file anyway, the server
+  refuses it with a 400, and the app asks for another photo. The app does not
+  crop the photo.
+- `PlayerProfileRepository` sends `PUT /api/profile/avatar/` (multipart) and
+  `DELETE /api/profile/avatar/`. During an upload, the picked photo shows from
+  memory with a spinner, and the controls are off. The transport reports no
+  upload progress.
+- After a change, `EntryController.acceptProfileUpdate` puts the new profile on
+  the picker or home stage, so the account menu shows it at once. A `DELETE`
+  returns no body, so the app clears the address of the last known profile.
+- A 400 shows the server `avatar` message, or a general message. A 403 explains
+  that the profile is disabled. A 401 rechecks the session. A connection
+  failure, a timeout, a 429, or a 5xx shows Try again, which sends the same
+  photo again. A cancelled request shows nothing.
 
 ### Debug proof route and test user
 
