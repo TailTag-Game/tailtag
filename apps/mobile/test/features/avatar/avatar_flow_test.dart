@@ -1,10 +1,13 @@
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
+import "package:tailtag_mobile/app/entry/entry_stage.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
+import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
@@ -194,6 +197,10 @@ void main() {
         expect(_key("avatar-uploading"), findsOneWidget);
         expect(_enabled(tester, "avatar-choose"), isFalse);
         expect(_enabled(tester, "avatar-remove"), isFalse);
+        // Back waits for the upload, so its result reaches the menu.
+        await tester.pageBack();
+        await app.settle();
+        expect(_top(app), AppPaths.profilePhoto);
 
         app.network.releaseAvatar(
           0,
@@ -217,6 +224,37 @@ void main() {
         expect(identity.imageUrl, _newUrl);
       });
     }
+
+    testWidgets("a home reload that started before the change cannot bring "
+        "back the old avatar", (tester) async {
+      final photos = FakePhotoSource()..results.add(_photo);
+      final app = await _signedIn(tester, avatarUrl: _oldUrl, photos: photos);
+      app.network
+        ..enqueueAvatar(ConventionReply.stalled)
+        ..enqueueProfile(ProfileReply.stalled);
+      await _openAvatarScreen(app);
+      await _choose(app);
+
+      // Back from the device picker can fire the foreground reload.
+      app.container.read(foregroundSignalProvider.notifier).fire();
+      await app.settle();
+      app.network.releaseAvatar(
+        0,
+        ConventionReply(body: _profile(avatarUrl: _newUrl)),
+      );
+      await app.settle();
+      app.network.releaseProfile(
+        0,
+        ProfileReply(body: _profile(avatarUrl: _oldUrl)),
+      );
+      await app.settle();
+
+      final stage = app.container.read(entryControllerProvider);
+      expect(stage, isA<EntryConventionHome>());
+      expect((stage as EntryConventionHome).refreshing, isFalse);
+      await _back(app);
+      expect(_menuAvatar(tester), _newUrl);
+    });
 
     testWidgets("a refused camera shows the suit photo message and sends "
         "nothing", (tester) async {

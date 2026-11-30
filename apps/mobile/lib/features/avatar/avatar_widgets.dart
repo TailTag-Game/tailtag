@@ -78,7 +78,12 @@ class AvatarPreview extends StatelessWidget {
         children: [
           ClipOval(
             child: Image.memory(
-              Uint8List.fromList(picked.bytes),
+              // The picker returns a Uint8List. Reusing it keeps the decoded
+              // image when the form rebuilds, so the preview does not blink.
+              switch (picked.bytes) {
+                final Uint8List bytes => bytes,
+                final bytes => Uint8List.fromList(bytes),
+              },
               key: const Key("avatar-preview"),
               width: TokenSize.avatarLarge,
               height: TokenSize.avatarLarge,
