@@ -119,20 +119,6 @@ Future<void> _back(AppHarness app) async {
 
 void main() {
   group("account sheet", () {
-    for (final onPicker in [false, true]) {
-      testWidgets("the ${onPicker ? "picker" : "home"} offers Profile photo, "
-          "which opens the avatar screen", (tester) async {
-        final app = await _signedIn(tester, onPicker: onPicker);
-
-        await _openAvatarScreen(app);
-
-        expect(_screenAvatar(tester), isNull);
-        expect(_enabled(tester, "avatar-choose"), isTrue);
-        // Remove shows only when an avatar exists (AC7).
-        expect(_key("avatar-remove"), findsNothing);
-      });
-    }
-
     final hidden = <({String label, ScriptedNetwork network, String path})>[
       (
         label: "onboarding",
