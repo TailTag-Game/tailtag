@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -104,6 +105,12 @@ class AccountDeletionScreen extends ConsumerWidget {
                     state.deleting || failure == AccountDeletionFailure.blocked
                     ? null
                     : () => unawaited(_confirmDelete(context, ref)),
+              ),
+              const SizedBox(height: TokenSpacing.md),
+              const Center(
+                child: PrivacyPolicyLink(
+                  key: Key("account-deletion-privacy-policy"),
+                ),
               ),
             ],
           ),

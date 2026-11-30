@@ -767,6 +767,13 @@ sends `DELETE /api/account/` through `AccountDeletionRepository`.
   The app never deletes the Clerk user itself. See
   [account deletion](../operations/account-deletion.md#clerk-delete-self-stays-off).
 
+The sign-in screen, the account menu, and the deletion screen link to the
+privacy policy ([#562](https://github.com/TailTag-Game/tailtag/issues/562)).
+`lib/core/privacy/privacy_policy.dart` builds the URL from
+`TAILTAG_API_BASE_URL` plus `/privacy/` and opens it with `url_launcher` in the
+system browser. If the browser does not open, a dialog shows the address as
+selectable text. See [Privacy policy and store answers](../operations/privacy.md).
+
 A simulator probe on 11-29-2026 deleted a signed-in Development user in the
 Clerk dashboard. The iOS SDK ended the session on its own within about two
 minutes. The Android SDK ended it on the next return to the foreground. Neither

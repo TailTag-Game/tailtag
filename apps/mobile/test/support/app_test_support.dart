@@ -13,6 +13,8 @@ import "package:tailtag_mobile/core/catches/camera_permission.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
 import "package:tailtag_mobile/core/catches/catch_repository.dart";
 import "package:tailtag_mobile/core/catches/qr_scanner.dart";
+import "package:tailtag_mobile/core/config/app_config.dart";
+import "package:tailtag_mobile/core/config/app_config_provider.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/conventions/convention_repository.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
@@ -22,6 +24,7 @@ import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/account_deletion_providers.dart";
 import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
@@ -593,6 +596,7 @@ Future<AppHarness> pumpApp(
   TagShare? tagShare,
   FakeQrScanners? scanners,
   FakeCameraPermission? camera,
+  LinkOpener? linkOpener,
 }) async {
   final net = network ?? ScriptedNetwork();
   final transport = createTestTransport(net, tokenProvider: session);
@@ -627,6 +631,9 @@ Future<AppHarness> pumpApp(
         photoSourceProvider.overrideWithValue(photoSource),
       // The share sheet and its files are faked in every app test.
       tagShareProvider.overrideWithValue(tagShare ?? FakeTagShare()),
+      // The system browser is faked in every app test (#562).
+      appConfigProvider.overrideWithValue(testAppConfig),
+      linkOpenerProvider.overrideWithValue(linkOpener ?? FakeLinkOpener()),
     ],
   );
   addTearDown(container.dispose);
@@ -672,6 +679,29 @@ final class FakePhotoSource implements PhotoSource {
       throw result;
     }
     return result as PickedPhoto?;
+  }
+}
+
+/// The configuration of every app test. Its API host names the privacy
+/// policy URL.
+final AppConfig testAppConfig = AppConfig.parse({
+  apiBaseUrlKey: "https://api.tailtag.test",
+  clerkPublishableKeyKey: "pk_test_abc123",
+});
+
+/// The system browser, faked at the plugin boundary. It records each URL and
+/// answers with [opens].
+final class FakeLinkOpener implements LinkOpener {
+  /// Each URL that the app asked to open, in order.
+  final List<Uri> opened = [];
+
+  /// Whether the browser opens.
+  bool opens = true;
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return opens;
   }
 }
 
