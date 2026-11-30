@@ -204,7 +204,7 @@ check aborts it with `identity_mismatch`. Record that as a target change, not
 a performance regression. Follow the exact-run recovery, then rerun in a later
 window.
 
-**Staging alerts.** Monitors M1–M7 in the
+**Staging alerts.** Monitors M1–M8 in the
 [field-beta dashboard](field-beta-operations.md) watch Staging and may fire
 under weekend load, for example M3 latency or M7 authentication failures.
 Never suppress or edit a monitor to accommodate a run. When one fires during a
