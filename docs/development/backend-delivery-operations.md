@@ -170,27 +170,36 @@ evidence.
 ### Dry-run amendment (#546)
 
 Amended 11-28-2026 for the V0 dry run
-([#546](https://github.com/TailTag-Game/tailtag/issues/546)). This amendment
-changes the synthetic-data rule above for the dry-run window only.
+([#546](https://github.com/TailTag-Game/tailtag/issues/546)), and updated
+11-30-2026 for the new window, profile photos, and account deletion. This
+amendment changes the synthetic-data rule above for the dry-run window only.
 
-- Window: from 12-01-2026 through 12-07-2026.
+- Window: from 12-07-2026 through 12-13-2026. If the setup is ready earlier,
+  the owner moves the window and updates this line and the tester guide first.
 - Testers: the owner and up to four core contributors that the owner invites.
   The repository holds no tester names. The owner keeps the tester list in
   Play Console, App Store Connect, and the private tester channel.
 - Allowed tester data during the window:
   - Clerk Development accounts with real email addresses, Google accounts, and
     Apple accounts
-  - TailTag display names and handles
+  - TailTag display names, handles, and profile photos
   - suit names and suit photos
   - catches and catch requests
 - No other real person uses Development during the window.
-- Within 7 days after the window ends, the owner deletes the Clerk Development
-  user of each contributor tester and of each extra account made for the dry
-  run. The owner disables each of those TailTag profiles in the operator
-  console. The owner's standing Development account stays.
-- Display names, handles, suit photos, and catches stay in Development until
-  the next Development reset. The tester guide tells testers this before they
-  sign up.
+- Nobody deletes a tester account during the window. Account deletion also
+  deletes the catches that other players made of that player's suits, so it
+  removes other testers' results.
+- After the window ends, each contributor tester deletes each of their dry-run
+  accounts in the app, as [Account deletion](../operations/account-deletion.md)
+  describes. Within 7 days after the window ends, the owner runs
+  `delete_player_account` for each contributor account and each extra dry-run
+  account that still exists. Deletion removes the Clerk user, the profile,
+  profile photo, suits, suit photos, catches, and catch requests. The owner's
+  standing Development account stays.
+- Sign in with Apple tokens are not revoked yet
+  ([#561](https://github.com/TailTag-Game/tailtag/issues/561)). The tester
+  guide tells Apple testers how to remove TailTag in their Apple Account
+  settings.
 - During the window, nobody resets or wipes Development. A backend merge to
   `main` needs the owner's approval and never lands during a scheduled play
   session.

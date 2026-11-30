@@ -5,7 +5,8 @@ This guide is for the testers in the V0 dry run
 short test of TailTag on Render Development. The owner and up to four core
 contributors play one test convention together.
 
-The dry run runs from 12-01-2026 through 12-07-2026.
+The dry run runs from 12-07-2026 through 12-13-2026. If the owner moves the
+window, the owner updates this line and posts the change in the tester channel.
 
 ## Before you start
 
@@ -13,12 +14,16 @@ Read the data notice first:
 
 - TailTag Development is a test environment. During the dry run, it can hold
   your real email address and your Google or Apple account.
-- Within 7 days after the dry run ends, the owner deletes your Clerk account.
-  That account holds your email address and your Google or Apple sign-in. The
-  owner's own Development account stays.
-- Your display name, handle, suit names, suit photos, and catches stay in
-  Development until the next Development reset. If you do not want a real suit
+- It also holds your display name, handle, profile photo, suit names, suit
+  photos, and catches. The profile photo is optional. If you do not want a real
   photo there, use another picture.
+- Do not delete your account during the dry run. Deletion also removes the
+  catches that other testers made of your suits.
+- After the dry run ends, delete each account you made, as
+  [Delete your account](#delete-your-account) says. Within 7 days after the
+  dry run ends, the owner deletes any tester account that still exists.
+  Deletion removes your sign-in account and all your TailTag data. Render
+  backups keep a copy for up to 7 more days.
 - See the dry-run amendment in
   [Backend delivery operations](backend-delivery-operations.md#dry-run-amendment-546).
 
@@ -56,7 +61,8 @@ account on each platform:
    - Email: enter your email address, then the code from the email.
    - Google: tap "Continue with Google".
    - Apple (iPhone only): tap "Continue with Apple".
-2. Complete the profile form with a display name and a handle.
+2. Complete the profile form with a display name and a handle. A profile photo
+   is optional.
 3. Keep this account for the rest of the dry run.
 
 If the owner asks you to make a second account with another method, use a
@@ -118,6 +124,19 @@ A report holds:
 
 Never post a sign-in code, a token, an email address, or a screenshot that
 shows one. Crop or cover it first.
+
+## Delete your account
+
+Do this only after the owner says that the dry run has ended.
+
+1. Open the account menu and choose "Delete account".
+2. Read the list of what TailTag deletes, then tap "Delete my account".
+3. The app signs you out.
+4. If you have a second dry-run account, sign in to it and delete it too.
+
+If you signed in with Apple, also remove TailTag from your Apple Account. The
+delete screen links to Apple's steps. TailTag does not remove the Apple link
+for you yet ([#561](https://github.com/TailTag-Game/tailtag/issues/561)).
 
 ## Known issues
 
