@@ -179,4 +179,5 @@ count that reason. See
   The app and the page tell Apple players how to remove TailTag in their Apple
   Account settings. A follow-up issue adds REST revocation before public App
   Store review.
-- TailTag has no player-facing privacy policy yet. A separate issue owns it.
+- The player privacy policy is at `/privacy/`. See
+  [Privacy policy and store answers](privacy.md).

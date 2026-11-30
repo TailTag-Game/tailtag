@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
@@ -200,6 +201,12 @@ class _AccountSheet extends ConsumerWidget {
                 enabled: onManagePasskeys != null,
                 onTap: onManagePasskeys,
               ),
+            ListTile(
+              key: const Key("entry-privacy-policy"),
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text(PrivacyPolicyStrings.privacyPolicy),
+              onTap: () => unawaited(openPrivacyPolicy(context, ref)),
+            ),
             ListTile(
               key: const Key("entry-sign-out"),
               leading: const Icon(Icons.logout_outlined),

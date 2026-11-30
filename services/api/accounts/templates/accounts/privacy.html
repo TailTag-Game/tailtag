@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TailTag privacy policy</title>
+  <style>
+    body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0 auto; max-width: 40rem; padding: 1.5rem; color: #1c1b1f; }
+    h1 { font-size: 1.6rem; }
+    h2 { font-size: 1.2rem; margin-top: 2rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #c9c5d0; padding: 0.4rem; text-align: left; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TailTag privacy policy</h1>
+    <p>Last updated: 11-30-2026</p>
+
+    <h2>Who we are</h2>
+    <p>TailTag is a convention game where players find and catch fursuit characters. TailTag is a community project run by Finn the Panther. In this policy, "we" means TailTag.</p>
+    <p>Contact: <a href="mailto:finn@finnthepanther.com">finn@finnthepanther.com</a></p>
+    <p>This policy covers players of the TailTag app. TailTag is in an early test (V0). The test runs on test servers, and we can reset them.</p>
+
+    <h2>Who can use TailTag</h2>
+    <p>TailTag is for people 18 and over. If we learn that a player is under 18, we delete that account.</p>
+
+    <h2>What we collect, and why</h2>
+    <table>
+      <thead>
+        <tr><th>Data</th><th>Why we use it</th><th>Where it is stored</th><th>How long we keep it</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Your email address, the name that your Google or Apple account shares, your passkeys, and your sign-in sessions. A session records the IP address, the device, and the approximate location (city and country) that signed in.</td><td>To create your account, sign you in, and keep your account secure</td><td>Clerk</td><td>Until you delete your account</td></tr>
+        <tr><td>Your handle, display name, and profile photo</td><td>To show your profile in the app</td><td>TailTag database (Render) and photo storage (Cloudflare R2)</td><td>Until you delete your account</td></tr>
+        <tr><td>Your suits: their names, photos, and tags</td><td>To let other players scan and catch your suits</td><td>TailTag database (Render) and photo storage (Cloudflare R2)</td><td>Until you delete your account</td></tr>
+        <tr><td>Your catches and convention sign-ups</td><td>To run the game</td><td>TailTag database (Render)</td><td>Until you delete your account</td></tr>
+        <tr><td>Your catch requests and blocks</td><td>To let suit owners review catches</td><td>TailTag database (Render)</td><td>Until about one day after the convention's review deadline, or until you delete your account if that comes first</td></tr>
+        <tr><td>Server request logs: your IP address, your device or browser details, the request, and the time</td><td>Security and fixing problems</td><td>Render</td><td>14 days</td></tr>
+        <tr><td>Server error, trace, and performance reports. They hold no names, handles, or sign-in IDs.</td><td>Fixing problems</td><td>Sentry</td><td>30 days</td></tr>
+        <tr><td>Database backups</td><td>Restoring data after a failure</td><td>Render</td><td>7 days</td></tr>
+      </tbody>
+    </table>
+    <p>We keep your account data as the table says, or until we reset a test server. After you delete your account, we keep a one-way digest of your sign-in ID with no expiry. It stops a deleted account from coming back, and it holds no name or email address.</p>
+    <p>The app has no advertising and no tracking. Apart from Google ML Kit on Android, it has no analytics. We do not sell your data.</p>
+
+    <h2>Camera and photos</h2>
+    <p>The app uses the camera to read TailTag codes. Your phone reads the code. We do not upload camera images. A photo uploads only when you pick one for your profile or for a suit.</p>
+    <p>On Android, the app reads codes with Google ML Kit through Google Play services. ML Kit sends Google device and app details, device identifiers, and performance and error data for diagnostics and usage analytics.</p>
+
+    <h2>What other players see</h2>
+    <ul>
+      <li>A player who scans your suit's tag sees the suit name, the suit photo, and the convention.</li>
+      <li>When you ask to catch a suit, its owner sees your handle and display name, even if they decline.</li>
+      <li>No other player sees your profile photo or your email address.</li>
+    </ul>
+
+    <h2>Who processes your data</h2>
+    <ul>
+      <li>Clerk runs sign-in and sends sign-in codes by email.</li>
+      <li>Google and Apple sign you in when you choose them.</li>
+      <li>Google ML Kit reads TailTag codes on Android phones.</li>
+      <li>Render hosts the TailTag servers, database, logs, and backups.</li>
+      <li>Cloudflare R2 stores profile and suit photos.</li>
+      <li>Sentry stores server error and performance reports.</li>
+    </ul>
+    <p>Render, Clerk, and Sentry store data in the United States. Our providers can also process data in other countries where they work.</p>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li>Change your profile, profile photo, and suits in the app.</li>
+      <li>To get a copy of your data, send an email to <a href="mailto:finn@finnthepanther.com">finn@finnthepanther.com</a>. We reply within 30 days.</li>
+      <li>Delete your account in the app, or by email. See <a href="/account-deletion/">Delete your TailTag account</a> for the steps and for what we delete.</li>
+    </ul>
+
+    <h2>Changes to this policy</h2>
+    <p>When we change this policy, we change the date at the top. We tell players about large changes before they apply.</p>
+  </main>
+</body>
+</html>
