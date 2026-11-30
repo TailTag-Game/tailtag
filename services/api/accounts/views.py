@@ -145,3 +145,9 @@ class AccountDeletionPageView(TemplateView):
     """The public page that explains how to delete a TailTag account (#555)."""
 
     template_name = "accounts/account_deletion.html"
+
+
+class PrivacyPolicyPageView(TemplateView):
+    """The public privacy policy page for players (#562)."""
+
+    template_name = "accounts/privacy.html"

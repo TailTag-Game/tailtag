@@ -1,0 +1,101 @@
+# Privacy policy and store answers
+
+This doc supports the player privacy policy
+([#562](https://github.com/TailTag-Game/tailtag/issues/562)). The policy text
+lives in one place: `services/api/accounts/templates/accounts/privacy.html`.
+The API serves it at `/privacy/` on each API host, with no sign-in, no cookies,
+and no scripts. This doc holds the store answers, the store URLs, and the rule
+that keeps them current.
+
+## Where the policy is linked
+
+| Place | Link |
+| --- | --- |
+| The app sign-in screen, before sign-up | "Privacy policy" link |
+| The app account menu | "Privacy policy" item |
+| The app deletion screen | "Privacy policy" link |
+| `/account-deletion/` | A link to `/privacy/` |
+| `/privacy/` | A link to `/account-deletion/` |
+
+The app builds the URL from `TAILTAG_API_BASE_URL` plus `/privacy/`. Each build
+opens the page on its own API host. If the browser does not open, the app shows
+the address as selectable text.
+
+## Store URLs
+
+| Store field | URL |
+| --- | --- |
+| Play Console: App content › Privacy policy | `https://tailtag-api-development.onrender.com/privacy/` until Staging has this change, then `https://staging.tailtag.app/privacy/` |
+| Play Console: Data safety › Delete account URL | The same host, with `/account-deletion/` |
+| App Store Connect: App Privacy › Privacy Policy URL | The same URL as Play |
+| App Store Connect: TestFlight › Test Information › Privacy Policy URL | The same URL as Play |
+
+When the store host changes, the owner updates every field in this table.
+`tailtag.app` has no DNS records today. A stable `tailtag.app/privacy` address
+waits for a later decision.
+
+## App Store Connect App Privacy answers
+
+Tracking: No. TailTag shares no data with other companies for advertising and
+has no tracking SDK.
+
+| Data type | Collected | Linked to the player | Purpose | Policy row |
+| --- | --- | --- | --- | --- |
+| Contact Info › Email Address | Yes | Yes | App Functionality | Sign-in |
+| Contact Info › Name | Yes | Yes | App Functionality | Sign-in details from Google or Apple, and the display name |
+| User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
+| User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, and blocks |
+| Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
+| Diagnostics › Performance Data | Yes | No | App Functionality | Server error, trace, and performance reports |
+| Diagnostics › Other Diagnostic Data | Yes | No | App Functionality | Server request logs |
+| Location › Coarse Location | Yes | Yes | App Functionality | Sign-in sessions: Clerk records the city and country of each session |
+| Precise Location, Usage Data, Health, Financial, Contacts, Browsing History, Search History, Sensitive Info, Purchases | No | | | |
+
+Server request logs hold IP addresses. TailTag does not use them to find a
+location. Clerk records the approximate location of each sign-in session, so
+Coarse Location is Yes. The owner makes sure in the Clerk dashboard that the
+session list shows a city and country. If it does not, Coarse Location changes
+to No in the policy and here.
+
+iPhone tag scanning uses Apple's on-device Vision framework, so the App Privacy
+answers have no ML Kit rows.
+
+## Google Play Data safety answers
+
+| Question | Answer |
+| --- | --- |
+| Does the app collect or share any required user data types? | Yes |
+| Is all collected data encrypted in transit? | Yes, HTTPS only |
+| Do you provide a way for users to request that their data is deleted? | Yes, in the app and at `/account-deletion/` |
+| Is data shared with third parties? | No. Clerk, Render, Cloudflare, Sentry, and Google ML Kit process data for TailTag as service providers. ML Kit does not transfer its data to third parties. |
+
+| Data type | Collected | Required or optional | Purposes | Policy row |
+| --- | --- | --- | --- | --- |
+| Personal info › Email address | Yes | Required | App functionality, Account management | Sign-in |
+| Personal info › Name | Yes | Required | App functionality, Account management | Display name, and sign-in details from Google or Apple |
+| Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
+| Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
+| App activity › Other user-generated content | Yes | Required | App functionality | Suits, tags, catches, catch requests, and blocks |
+| App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, and Google ML Kit diagnostics |
+| Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
+| Device or other IDs | Yes | Required | Analytics | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics |
+| Precise location, Financial info, Health, Messages, Audio, Files, Calendar, Contacts, Web browsing | No | | | |
+
+## Keep the policy current
+
+A change that adds player data, moves it to another service, or keeps it longer
+must update these in the same pull request:
+
+- the policy text and its "Last updated" date
+- the store answers in this doc
+- the policy facts in `docs/operations/account-deletion.md`, when deletion or
+  retention changes
+
+After the merge, the owner updates the store answers in App Store Connect and
+Play Console. For a large change, the owner tells players before it applies.
+
+## Review
+
+The owner published the V0 policy without a legal review. TailTag runs a
+controlled test with adult testers. A legal review comes before a public store
+launch.
