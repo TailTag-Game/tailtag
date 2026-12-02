@@ -17,6 +17,7 @@ from feature_flags.views import PublicFeatureFlagsView
 from health import views as health_views
 
 urlpatterns: list[URLPattern | URLResolver] = [
+    path("", health_views.api_health),
     path("admin/", admin.site.urls),
     path("api/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/account/", AccountDeletionView.as_view(), name="account"),
