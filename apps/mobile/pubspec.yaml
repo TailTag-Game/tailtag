@@ -16,12 +16,12 @@ dependencies:
   barcode_widget: ^2.0.4
   # The image disk cache (#554). cached_network_image brings
   # flutter_cache_manager, and the app configures that cache manager itself.
-  cached_network_image: ^4.0.7
+  cached_network_image: ^4.1.1
   flutter:
     sdk: flutter
   flutter_cache_manager: ^3.5.0
   flutter_riverpod: ^3.5.0
-  go_router: ^18.1.4
+  go_router: ^18.1.5
   http: ^1.6.0
   image_picker: ^1.2.4
   mobile_scanner: ^7.5.0
@@ -37,7 +37,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
 flutter:
   uses-material-design: true
