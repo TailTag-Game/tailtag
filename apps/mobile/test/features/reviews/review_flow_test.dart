@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -230,8 +231,8 @@ void main() {
     expect(app.network.catchCount(_summary), greaterThan(summaries));
   });
 
-  group("a refused or unknown action reads the list again and never "
-      "repeats", () {
+  group("a refused or unknown action reads the list again, never repeats, "
+      "and the next read clears its banner", () {
     final cases =
         <
           ({
@@ -308,6 +309,7 @@ void main() {
         final app = await _openReview(tester, [
           rows,
           rows,
+          rows,
         ], setUp: (network) => network.enqueueCatch(c.request, c.reply));
 
         await app.tap(c.key);
@@ -315,6 +317,14 @@ void main() {
         expect(find.text(c.banner), findsOneWidget);
         expect(app.network.catchCount(c.request), 1);
         expect(app.network.catchCount(_list), 2);
+
+        // The banner describes one action result, so a later read clears it
+        // (#543).
+        await tester.tap(find.text(UiStrings.tryAgain));
+        await app.settle();
+
+        expect(app.network.catchCount(_list), 3);
+        expect(find.text(c.banner), findsNothing);
       });
     }
   });
