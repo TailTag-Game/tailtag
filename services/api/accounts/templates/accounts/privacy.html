@@ -10,6 +10,14 @@
     h2 { font-size: 1.2rem; margin-top: 2rem; }
     table { border-collapse: collapse; width: 100%; }
     th, td { border: 1px solid #c9c5d0; padding: 0.4rem; text-align: left; vertical-align: top; }
+    @media (max-width: 40rem) {
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+      tr { border: 1px solid #c9c5d0; margin-bottom: 1rem; }
+      td { border: none; }
+      td + td { border-top: 1px solid #c9c5d0; }
+      td::before { content: attr(data-label); display: block; font-weight: bold; }
+    }
   </style>
 </head>
 <body>
@@ -31,14 +39,14 @@
         <tr><th>Data</th><th>Why we use it</th><th>Where it is stored</th><th>How long we keep it</th></tr>
       </thead>
       <tbody>
-        <tr><td>Your email address, the name that your Google or Apple account shares, your passkeys, and your sign-in sessions. A session records the IP address, the device, and the approximate location (city and country) that signed in.</td><td>To create your account, sign you in, and keep your account secure</td><td>Clerk</td><td>Until you delete your account</td></tr>
-        <tr><td>Your handle, display name, and profile photo</td><td>To show your profile in the app</td><td>TailTag database (Render) and photo storage (Cloudflare R2)</td><td>Until you delete your account</td></tr>
-        <tr><td>Your suits: their names, photos, and tags</td><td>To let other players scan and catch your suits</td><td>TailTag database (Render) and photo storage (Cloudflare R2)</td><td>Until you delete your account</td></tr>
-        <tr><td>Your catches and convention sign-ups</td><td>To run the game</td><td>TailTag database (Render)</td><td>Until you delete your account</td></tr>
-        <tr><td>Your catch requests and blocks</td><td>To let suit owners review catches</td><td>TailTag database (Render)</td><td>Until about one day after the convention's review deadline, or until you delete your account if that comes first</td></tr>
-        <tr><td>Server request logs: your IP address, your device or browser details, the request, and the time</td><td>Security and fixing problems</td><td>Render</td><td>14 days</td></tr>
-        <tr><td>Server error, trace, and performance reports. They hold no names, handles, or sign-in IDs.</td><td>Fixing problems</td><td>Sentry</td><td>30 days</td></tr>
-        <tr><td>Database backups</td><td>Restoring data after a failure</td><td>Render</td><td>7 days</td></tr>
+        <tr><td data-label="Data">Your email address, the name that your Google or Apple account shares, your passkeys, and your sign-in sessions. A session records the IP address, the device, and the approximate location (city and country) that signed in.</td><td data-label="Why we use it">To create your account, sign you in, and keep your account secure</td><td data-label="Where it is stored">Clerk</td><td data-label="How long we keep it">Until you delete your account</td></tr>
+        <tr><td data-label="Data">Your handle, display name, and profile photo</td><td data-label="Why we use it">To show your profile in the app</td><td data-label="Where it is stored">TailTag database (Render) and photo storage (Cloudflare R2)</td><td data-label="How long we keep it">Until you delete your account</td></tr>
+        <tr><td data-label="Data">Your suits: their names, photos, and tags</td><td data-label="Why we use it">To let other players scan and catch your suits</td><td data-label="Where it is stored">TailTag database (Render) and photo storage (Cloudflare R2)</td><td data-label="How long we keep it">Until you delete your account</td></tr>
+        <tr><td data-label="Data">Your catches and convention sign-ups</td><td data-label="Why we use it">To run the game</td><td data-label="Where it is stored">TailTag database (Render)</td><td data-label="How long we keep it">Until you delete your account</td></tr>
+        <tr><td data-label="Data">Your catch requests and blocks</td><td data-label="Why we use it">To let suit owners review catches</td><td data-label="Where it is stored">TailTag database (Render)</td><td data-label="How long we keep it">Until about one day after the convention's review deadline, or until you delete your account if that comes first</td></tr>
+        <tr><td data-label="Data">Server request logs: your IP address, your device or browser details, the request, and the time</td><td data-label="Why we use it">Security and fixing problems</td><td data-label="Where it is stored">Render</td><td data-label="How long we keep it">14 days</td></tr>
+        <tr><td data-label="Data">Server error, trace, and performance reports. They hold no names, handles, or sign-in IDs.</td><td data-label="Why we use it">Fixing problems</td><td data-label="Where it is stored">Sentry</td><td data-label="How long we keep it">30 days</td></tr>
+        <tr><td data-label="Data">Database backups</td><td data-label="Why we use it">Restoring data after a failure</td><td data-label="Where it is stored">Render</td><td data-label="How long we keep it">7 days</td></tr>
       </tbody>
     </table>
     <p>We keep your account data as the table says, or until we reset a test server. After you delete your account, we keep a one-way digest of your sign-in ID with no expiry. It stops a deleted account from coming back, and it holds no name or email address.</p>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from html.parser import HTMLParser
 
 import pytest
 from django.test import Client
@@ -44,6 +45,49 @@ def test_the_policy_shows_a_last_updated_date() -> None:
     page = Client().get(PRIVACY_PATH).content.decode()
 
     assert re.search(r"Last updated: \d{2}-\d{2}-\d{4}", page)
+
+
+class _TableLabels(HTMLParser):
+    """Collect the column headers and the data-label of each body cell."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.headers: list[str] = []
+        self.rows: list[list[str | None]] = []
+        self._in_header = False
+        self._in_body = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "th":
+            self._in_header = True
+            self.headers.append("")
+        elif tag == "tbody":
+            self._in_body = True
+        elif tag == "tr" and self._in_body:
+            self.rows.append([])
+        elif tag == "td" and self._in_body:
+            self.rows[-1].append(dict(attrs).get("data-label"))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "th":
+            self._in_header = False
+        elif tag == "tbody":
+            self._in_body = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_header:
+            self.headers[-1] += data
+
+
+def test_each_table_cell_carries_its_column_label_for_narrow_screens() -> None:
+    """On a phone each row stacks and shows its labels (#584)."""
+    parser = _TableLabels()
+    parser.feed(Client().get(PRIVACY_PATH).content.decode())
+
+    assert len(parser.headers) == 4
+    assert parser.rows
+    for row in parser.rows:
+        assert row == parser.headers
 
 
 def test_the_deletion_page_links_to_the_policy() -> None:
