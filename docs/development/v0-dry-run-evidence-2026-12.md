@@ -2,7 +2,7 @@
 
 Issue: [#546](https://github.com/TailTag-Game/tailtag/issues/546). Spec: [refinement comment](https://github.com/TailTag-Game/tailtag/issues/546#issuecomment-7245273496) and [amendment](https://github.com/TailTag-Game/tailtag/issues/546#issuecomment-7286739249). Tester guide: [v0-dry-run-tester-guide.md](v0-dry-run-tester-guide.md).
 
-Status: the round is complete, and every result is recorded. AC36 is open, because the passkey flag was still on at the last check. The owner moved AC24, AC27, AC29, AC30, and AC32 to [#547](https://github.com/TailTag-Game/tailtag/issues/547).
+Status: the round and the close-out are complete, and every result is recorded. The owner moved AC24, AC27, AC29, AC30, and AC32 to [#547](https://github.com/TailTag-Game/tailtag/issues/547).
 
 This record names testers only by the labels T1 to T3. It holds no name, handle, email address, Clerk identifier, request ID, QR payload, or install link. All times are Eastern Time (ET) unless a row says UTC.
 
@@ -15,7 +15,7 @@ This record names testers only by the labels T1 to T3. It holds no name, handle,
 | Development API commit | `3d6414b129671141a52eb9623c129778402e786f`. It was live for the whole window. No deploy ran from 11-30-2026 to 12-08-2026. |
 | Store build | Build 2, version 0.1.0, on the Play internal track and in TestFlight. The owner did not record its `main` commit. |
 | Convention | "TailTag Dry Run", Active for the window, in Pacific Time |
-| Passkey flag | `passkeys_enabled` was on for the whole window. `/api/feature-flags/` returned `true` on 12-03-2026, 12-08-2026, and 12-09-2026. |
+| Passkey flag | `passkeys_enabled` was on for the whole window. `/api/feature-flags/` returned `true` on 12-03-2026 and 12-08-2026. The owner turned it off on 12-09-2026. |
 | Feedback channel | `#v0-dry-run` on the TailTag Discord |
 | Tag channel | `#v0-dry-run-tags`. Testers posted their shared tag images there. |
 | Freeze | Posted in `#v0-dry-run` before the window. No commit landed on `main` from 12-04-2026 to 12-08-2026. |
@@ -126,5 +126,5 @@ All 21 rejected reads were 401 responses in three bursts. Each burst rejected ev
 | AC | State | Notes |
 | --- | --- | --- |
 | AC35 | Done | The owner reported the close-out finished on 12-09-2026. The owner's standing Development account stays. |
-| AC36 | Open | The owner reported the close-out finished on 12-09-2026. On 12-09-2026, `/api/feature-flags/` still returned `passkeys_enabled: true`. The endpoint reads the stored flag on each request. The flag must be off before this record is complete. |
-| AC37 | Open | This record meets AC37 when AC36 is done. This pull request also returns the Development data rule to synthetic data only. |
+| AC36 | Done | The owner paused "TailTag Dry Run", set the paused conventions back to Active, and turned off `passkeys_enabled` on 12-09-2026. After that, `/api/feature-flags/` returned `passkeys_enabled: false`. |
+| AC37 | Done | This record. This pull request also returns the Development data rule to synthetic data only. |
