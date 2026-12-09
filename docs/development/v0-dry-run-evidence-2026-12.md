@@ -46,7 +46,7 @@ If more than four people tested, add rows T5 and up.
 | AC21 | Done | Owner confirmed one Active convention. |
 | AC22 | Not needed | Development builds accepted any Google account. The owner did not add test users. |
 | AC23 | Done | The owner invited each iPhone tester to App Store Connect and added them to the TestFlight group. |
-| AC24 | Not met | No contributor joined with an Android phone. On 12-04-2026, the owner chose to start with the owner's test Android phone. |
+| AC24 | Not met | No contributor joined with an Android phone. On 12-04-2026, the owner chose to start with the owner's test Android phone. On 12-08-2026, the owner moved this proof to [#547](https://github.com/TailTag-Game/tailtag/issues/547). |
 | AC25 | Done | `#v0-dry-run` is private. |
 | AC26 | Done | The owner posted the freeze and the install links in `#v0-dry-run`. |
 
@@ -56,7 +56,7 @@ Each result is Pass, Fail with a defect link, Not met with a reason, or TODO.
 
 | AC | Result | Notes |
 | --- | --- | --- |
-| AC27 | Not met | No contributor installed from the Play internal track. Only T1, the owner, used Android. |
+| AC27 | Not met | No contributor installed from the Play internal track. Only T1, the owner, used Android. On 12-08-2026, the owner moved this proof to [#547](https://github.com/TailTag-Game/tailtag/issues/547), so #546 closes without it. |
 | AC28 | TODO | Name the tester whose iPhone never had TailTag. |
 | AC29 | TODO | Record each sign-up method per platform. The Clerk Development dashboard shows the method of each new user. Copy no identifier. |
 | AC30 | TODO | Record one passkey sign-in on each platform. |
@@ -130,4 +130,4 @@ All 21 rejected reads were 401 responses in three bursts. Each burst rejected ev
 | --- | --- | --- |
 | AC35 | TODO | Delete each remaining contributor account and extra dry-run account by 12-15-2026. The owner's standing Development account stays. |
 | AC36 | TODO | Turn off `passkeys_enabled`, pause "TailTag Dry Run", and set each convention that the round paused back to Active. Record any convention that the readiness guard refuses. |
-| AC37 | This record | This pull request also returns the Development data rule to synthetic data only. |
+| AC37 | TODO | This record meets AC37 when every TODO above is filled and AC35 and AC36 are done. This pull request also returns the Development data rule to synthetic data only. |
