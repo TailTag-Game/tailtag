@@ -67,7 +67,7 @@ Each result is Pass, Fail with a defect link, Not met with a reason, or TODO.
 
 ## Server results
 
-These counts come from the Render Development logs, read on 12-08-2026. They use the API request log lines and their route templates. They cover 12-04-2026 00:00 to 12-08-2026 18:56.
+These counts come from the Render Development logs, read on 12-09-2026. They use the API request log lines and their route templates. They cover the full window, from 12-04-2026 00:00 through 12-08-2026 23:59.
 
 ### Activity
 
@@ -77,7 +77,7 @@ These counts come from the Render Development logs, read on 12-08-2026. They use
 | Saturday 12-05 | 1490 | 46 |
 | Sunday 12-06 | 318 | 4 |
 | Monday 12-07 | 299 | 2 |
-| Tuesday 12-08 | 118 | 2 |
+| Tuesday 12-08 | 119 | 2 |
 
 | Action | Requests |
 | --- | --- |
@@ -93,7 +93,7 @@ These counts come from the Render Development logs, read on 12-08-2026. They use
 | `POST catches/preview/` | 12: 10 found a suit, 1 refused a self-catch, and 1 found a suit that was not out for catching |
 | `POST catches/requests/` | 7 created and 1 repeat of an existing catch |
 | `POST catches/incoming-requests/{id}/approve/` | 6, all 200. No decline and no request left pending. |
-| `DELETE account/` | 2, both 204, at about 00:07 on 12-08 |
+| `DELETE account/` | 2, both 204, at about 00:07 and 02:07 on 12-08 |
 
 The domain outcomes agree. Catch sessions started 14 times. Owners ended 5, and 5 expired after 12 hours. The nightly `tailtag-cleanup-dev` job ran each night and deleted nothing.
 
@@ -121,7 +121,7 @@ All 21 rejected reads were 401 responses in three bursts. Each burst rejected ev
 | Server logs and a tester report on 12-04 | The 401 bursts above. A tester saw "TailTag could not confirm your account" and reported it at 19:33 on 12-04. The only 401s near that time are the 17:48 burst. | [#540](https://github.com/TailTag-Game/tailtag/issues/540), known before the round |
 | Tester report on 12-04 | A tester saw "The server is taking too long to answer" at about 22:28. No request reached Render from 22:10 to 22:28:43. Then about 20 requests arrived together and passed. The cause was on the phone or its network. | [#581](https://github.com/TailTag-Game/tailtag/issues/581) adds the app diagnostics that can show the cause |
 | Round setup | The tester guide and the data rule amendment showed the old window. This pull request corrects them. | None |
-| Server logs | Two accounts were deleted at about 00:07 on 12-08, on the last day of the window. The amendment asks testers to wait until the window ends. | None |
+| Server logs | Two accounts were deleted at about 00:07 and 02:07 on 12-08, on the last day of the window. The amendment asks testers to wait until the window ends. | None |
 | Discord | TODO(owner): add each confirmed report. | TODO |
 
 ## Close-out
