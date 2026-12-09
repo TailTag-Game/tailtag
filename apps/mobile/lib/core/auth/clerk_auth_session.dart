@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:tailtag_clerk/tailtag_clerk.dart";
+import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
@@ -67,16 +68,28 @@ final class ClerkAuthSession implements AuthSession {
     unawaited(_controller.close());
   }
 
+  /// Null unless signed in. A signed-in session with no token throws, so
+  /// the request is never sent without one (#540).
   @override
   Future<String?> token() async {
     if (_state is! AuthSignedIn) {
       return null;
     }
+    final String? token;
     try {
-      return await _bridge.getToken();
+      token = await _bridge.getToken();
+    } on ClerkBridgeException catch (error) {
+      throw error.category == ClerkBridgeErrorCategory.sessionEnded
+          ? const ApiUnauthenticatedFailure()
+          : const ApiConnectivityFailure();
     } on Object {
-      return null;
+      throw const ApiConnectivityFailure();
     }
+    if (token == null || token.isEmpty) {
+      // Native returns no token only when the session is not active.
+      throw const ApiUnauthenticatedFailure();
+    }
+    return token;
   }
 
   @override
