@@ -266,6 +266,8 @@ ApiFailure _failureForError(Object error, TonikCancellation token) {
     };
   }
   return switch (error) {
+    // A token provider failure: the request was never sent.
+    ApiFailure() => error,
     http.RequestAbortedException() => const ApiCancelledFailure(),
     http.ClientException() ||
     SocketException() ||

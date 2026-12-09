@@ -289,6 +289,28 @@ void main() {
     }
   });
 
+  // #540: when a signed-in session has no token, nothing reaches the wire
+  // and the provider's failure is the call's failure.
+  group("a token provider failure", () {
+    final failures = <ApiFailure>[
+      const ApiConnectivityFailure(),
+      const ApiUnauthenticatedFailure(),
+    ];
+
+    for (final failure in failures) {
+      test("${failure.category.name}: no request is sent", () async {
+        final inner = FakeHttpClient.respond(200, body: '{"id": 1}');
+        final transport = createTestTransport(
+          inner,
+          tokenProvider: FailingApiTokenProvider(failure),
+        );
+
+        await expectLater(_me(transport), throwsA(same(failure)));
+        expect(inner.requests, isEmpty);
+      });
+    }
+  });
+
   // The deadline and cancel() must not depend on something below the
   // transport already listening for the abort.
   group("a stall that never sees the abort", () {
