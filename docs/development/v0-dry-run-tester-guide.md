@@ -2,11 +2,12 @@
 
 This guide is for the testers in the V0 dry run
 ([#546](https://github.com/TailTag-Game/tailtag/issues/546)). The dry run is a
-short test of TailTag on Render Development. The owner and up to four core
-contributors play one test convention together.
+short test of TailTag on Render Development. The owner and the contributors
+that the owner invites play one test convention together.
 
-The dry run runs from 12-07-2026 through 12-13-2026. If the owner moves the
-window, the owner updates this line and posts the change in the tester channel.
+The dry run ran from 12-04-2026 through 12-08-2026. The results are in the
+[dry-run evidence](v0-dry-run-evidence-2026-12.md). This guide stays as a
+record of the round.
 
 ## Before you start
 
@@ -33,8 +34,8 @@ You need:
 - For Android: Android 8 or later. A passkey needs Android 9 or later.
 - For iPhone: an Apple Account that the owner added to the App Store Connect
   team. Accept the email invitation first.
-- For Google sign-in: the owner must add your Google account as a test user.
-  Tell the owner which Google account you will use.
+- For Google sign-in: any Google account works. You do not need to tell the
+  owner which account you will use.
 
 ## Install TailTag
 

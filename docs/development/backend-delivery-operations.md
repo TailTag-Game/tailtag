@@ -174,11 +174,17 @@ Amended 11-28-2026 for the V0 dry run
 11-30-2026 for the new window, profile photos, and account deletion. This
 amendment changes the synthetic-data rule above for the dry-run window only.
 
-- Window: from 12-07-2026 through 12-13-2026. If the setup is ready earlier,
-  the owner moves the window and updates this line and the tester guide first.
-- Testers: the owner and up to four core contributors that the owner invites.
-  The repository holds no tester names. The owner keeps the tester list in
-  Play Console, App Store Connect, and the private tester channel.
+The window ended on 12-08-2026. From 12-09-2026, the synthetic-data rule above
+applies again to all new data. The owner deletes the remaining tester accounts
+by 12-15-2026, as the deletion item below says. The
+[dry-run evidence](v0-dry-run-evidence-2026-12.md) records the round.
+
+- Window: from 12-04-2026 through 12-08-2026. On 12-03-2026, the owner moved
+  it from 12-07-2026 through 12-13-2026.
+- Testers: the owner and the contributors that the owner invited. On
+  12-02-2026, the owner removed the limit of four contributors. The repository
+  holds no tester names. The owner keeps the tester list in Play Console, App
+  Store Connect, and the private tester channel.
 - Allowed tester data during the window:
   - Clerk Development accounts with real email addresses, Google accounts, and
     Apple accounts
