@@ -1,4 +1,5 @@
 {
   "TAILTAG_API_BASE_URL": "https://tailtag-api-development.onrender.com",
-  "CLERK_PUBLISHABLE_KEY": ""
+  "CLERK_PUBLISHABLE_KEY": "",
+  "TAILTAG_DIAGNOSTICS_DSN": ""
 }

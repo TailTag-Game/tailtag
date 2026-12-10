@@ -46,10 +46,16 @@ has no tracking SDK.
 | User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
 | User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, and blocks |
 | Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
-| Diagnostics › Performance Data | Yes | No | App Functionality | Server error, trace, and performance reports |
-| Diagnostics › Other Diagnostic Data | Yes | No | App Functionality | Server request logs |
+| Diagnostics › Crash Data | Yes | No | App Functionality | App error reports |
+| Diagnostics › Performance Data | Yes | No | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
+| Diagnostics › Other Diagnostic Data | Yes | No | App Functionality | Server request logs, and the app events and network type in app error reports |
 | Location › Coarse Location | Yes | Yes | App Functionality | Sign-in sessions: Clerk records the city and country of each session |
 | Precise Location, Usage Data, Health, Financial, Contacts, Browsing History, Search History, Sensitive Info, Purchases | No | | | |
+
+App error reports hold no player or device identifier, so the app diagnostics
+rows say "not linked", the same as the server rows. A maintainer can join a
+report to a server log line by its `Rndr-Id`. See
+[ADR 0014](../adrs/0014-use-sentry-for-v0-mobile-diagnostics.md).
 
 Server request logs hold IP addresses. TailTag does not use them to find a
 location. Clerk records the approximate location of each sign-in session, so
@@ -77,7 +83,8 @@ answers have no ML Kit rows.
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
 | App activity › Other user-generated content | Yes | Required | App functionality | Suit names and tags |
 | App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups |
-| App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, and Google ML Kit diagnostics |
+| App info and performance › Crash logs | Yes | Required | App functionality | App error reports |
+| App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, app error reports, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
 | Device or other IDs | Yes | Required | Analytics | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics |
 | Precise location, Financial info, Health, Messages, Audio, Files, Calendar, Contacts, Web browsing | No | | | |

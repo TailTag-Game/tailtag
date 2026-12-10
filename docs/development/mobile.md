@@ -264,7 +264,7 @@ web devices.
 
 ## Configuration
 
-The app reads two compile-time Dart defines from a JSON file passed with
+The app reads three compile-time Dart defines from a JSON file passed with
 `--dart-define-from-file`. Copy `apps/mobile/config/development.example.json`
 to `apps/mobile/config/development.json`, which is gitignored; never commit it.
 
@@ -272,6 +272,7 @@ to `apps/mobile/config/development.json`, which is gitignored; never commit it.
 | --- | --- |
 | `TAILTAG_API_BASE_URL` | An absolute origin only: no path (other than an optional trailing `/`), query, fragment, or userinfo. The scheme is `https`, or `http` only when the host is exactly `127.0.0.1` or `localhost`. |
 | `CLERK_PUBLISHABLE_KEY` | Required. It must be a Clerk Development publishable key starting with `pk_test_`. Empty values, `pk_live_` keys, and `sk_` secret keys are rejected. |
+| `TAILTAG_DIAGNOSTICS_DSN` | Optional. The Sentry DSN of the `tailtag-mobile` project. Empty or missing turns diagnostics off. Any other value must be an `https` URL. Only the owner sets it. See [Diagnostics](#diagnostics). |
 
 One pure-Dart parser, `AppConfig`, is the only validator. It runs at app
 startup (a missing or invalid value fails fast, naming the key without echoing
@@ -1035,6 +1036,30 @@ gives the rules. Make sure that `/.well-known/assetlinks.json` lists every Play
 app signing SHA-256 before any tester signs in. The check is the same as in
 [Live passkey proof](#live-passkey-proof).
 
+### Diagnostics
+
+A release build with a `TAILTAG_DIAGNOSTICS_DSN` sends error reports to the
+Sentry `tailtag-mobile` project
+([ADR 0014](../adrs/0014-use-sentry-for-v0-mobile-diagnostics.md)). Debug
+builds, profile builds, tests, and builds with no DSN send nothing. The
+[mobile diagnostics privacy policy](../architecture/mobile/diagnostics-privacy.md)
+lists every field that a report can hold.
+
+- The owner keeps the DSN in the gitignored `config/development.json`. Never
+  commit it, and never paste it into an issue, a pull request, or a log.
+- When diagnostics are on, the account menu and every error banner show the
+  report code of the launch.
+- To send a test error, build a local release with the test define, then
+  choose "Send test error" in the account menu. Store builds never set this
+  define.
+
+  ```sh
+  fvm flutter run --release --dart-define-from-file=config/development.json --dart-define=TAILTAG_DIAGNOSTICS_TEST_ERROR=true
+  ```
+
+- The [mobile diagnostics runbook](../operations/mobile-diagnostics.md) goes
+  from a report code to the Render log line.
+
 ### Owner check of a store build
 
 Before any tester installs a new build, the owner installs it from the store on
@@ -1048,6 +1073,18 @@ feature that a store build has not run before. On each phone, the owner:
 - closes and reopens the app, then makes sure that the images show at once from
   the disk cache
 - signs up an extra throwaway account, then deletes it in the app.
+
+For the first store build with diagnostics, the owner also makes sure of these
+in Sentry:
+
+- The account menu shows a report code, and a reopened app shows a new one.
+- With the phone in airplane mode, a pull to refresh on the catches screen sends a `connectivity` or
+  `timeout` report after the phone reconnects. The report holds the network
+  changes before it.
+- A local release build with the test define sends a `crash` report. Its stack
+  frames show function names. If they do not, open a follow-up for
+  `--split-debug-info` and symbol upload.
+- A session with no errors sends nothing.
 
 On the Android phone, the owner also adds a passkey. If a check fails, fix it
 and upload build N+1.

@@ -171,6 +171,8 @@ final class ApiTransport {
           _Failed<R>(:final failure) => failure.category,
           _Succeeded<R>() => null,
         },
+        rndrId: settled.rndrId,
+        notSent: settled is _Failed<R> && settled.notSent,
       ),
     );
 
@@ -193,7 +195,12 @@ final class ApiTransport {
     try {
       result = await call(token);
     } on Object catch (error) {
-      return _Failed<R>(_failureForError(error, token), null);
+      return _Failed<R>(
+        _failureForError(error, token),
+        null,
+        // Only the token provider throws an `ApiFailure` before sending.
+        notSent: error is ApiFailure,
+      );
     }
 
     switch (result) {
@@ -204,16 +211,33 @@ final class ApiTransport {
             return _Failed<R>(
               const ApiUnexpectedFailure(),
               response.statusCode,
+              rndrId: _rndrId(response),
             );
           }
-          return _Succeeded<R>(value, response.statusCode);
+          return _Succeeded<R>(
+            value,
+            response.statusCode,
+            rndrId: _rndrId(response),
+          );
         }
-        return _Failed<R>(_failureForResponse(response), response.statusCode);
+        return _Failed<R>(
+          _failureForResponse(response),
+          response.statusCode,
+          rndrId: _rndrId(response),
+        );
       case TonikError<R, http.Response>(:final error, :final response):
         if (response != null) {
-          return _Failed<R>(_failureForResponse(response), response.statusCode);
+          return _Failed<R>(
+            _failureForResponse(response),
+            response.statusCode,
+            rndrId: _rndrId(response),
+          );
         }
-        return _Failed<R>(_failureForError(error, token), null);
+        return _Failed<R>(
+          _failureForError(error, token),
+          null,
+          notSent: error is ApiFailure,
+        );
     }
   }
 
@@ -227,6 +251,10 @@ final class ApiTransport {
 }
 
 bool _isSuccess(int status) => status >= 200 && status < 300;
+
+/// The `Rndr-Id` header of [response], or null when it has none. The
+/// diagnostics filter checks its shape before any report holds it.
+String? _rndrId(http.Response response) => response.headers["rndr-id"];
 
 bool _hasKeys(http.Response response, List<String> keys) {
   if (keys.isEmpty) {
@@ -350,21 +378,30 @@ final class _ErrorBody {
 }
 
 sealed class _Settled<R extends Object> {
-  const new(this.statusCode);
+  const new(this.statusCode, {this.rndrId});
 
   final int? statusCode;
+  final String? rndrId;
 }
 
 final class _Succeeded<R extends Object> extends _Settled<R> {
-  const new(this.value, int super.statusCode);
+  const new(this.value, int super.statusCode, {super.rndrId});
 
   final R value;
 }
 
 final class _Failed<R extends Object> extends _Settled<R> {
-  const new(this.failure, super.statusCode);
+  const new(
+    this.failure,
+    super.statusCode, {
+    super.rndrId,
+    this.notSent = false,
+  });
 
   final ApiFailure failure;
+
+  /// True when the token provider failed before the request was sent.
+  final bool notSent;
 }
 
 const Symbol _recordKey = #tailtagApiCallRecord;

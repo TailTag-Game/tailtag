@@ -3,6 +3,8 @@ import "dart:async";
 import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
+import "package:tailtag_mobile/core/diagnostics/diagnostics_setup.dart";
+import "package:tailtag_mobile/core/diagnostics/report_code.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
@@ -149,6 +151,7 @@ class _AccountSheet extends ConsumerWidget {
     final current = profile;
     final displayName = current?.displayName?.trim();
     final handle = current?.handle?.trim();
+    final reportCode = ReportCodeScope.maybeOf(context);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -226,6 +229,24 @@ class _AccountSheet extends ConsumerWidget {
               enabled: onDeleteAccount != null,
               onTap: onDeleteAccount,
             ),
+            if (reportCode != null) ...[
+              const Divider(height: TokenSpacing.md),
+              ListTile(
+                key: const Key("entry-report-code"),
+                leading: const Icon(Icons.support_outlined),
+                title: SelectableText(ReportCodeStrings.line(reportCode)),
+              ),
+            ],
+            if (diagnosticsTestErrorEnabled)
+              ListTile(
+                key: const Key("entry-send-test-error"),
+                leading: const Icon(Icons.error_outline),
+                title: const Text(ReportCodeStrings.sendTestError),
+                // An unhandled error, so that diagnostics report it as a
+                // crash. Only local release builds with the test define
+                // show this item (#581).
+                onTap: () => throw StateError("TailTag diagnostics test error"),
+              ),
             if (onOpenAuthProof != null) ...[
               const Divider(height: TokenSpacing.md),
               ListTile(

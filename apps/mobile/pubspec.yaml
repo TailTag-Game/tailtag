@@ -17,6 +17,7 @@ dependencies:
   # The image disk cache (#554). cached_network_image brings
   # flutter_cache_manager, and the app configures that cache manager itself.
   cached_network_image: ^4.0.7
+  connectivity_plus: ^7.3.2
   flutter:
     sdk: flutter
   flutter_cache_manager: ^3.5.0
@@ -25,7 +26,9 @@ dependencies:
   http: ^1.6.0
   image_picker: ^1.2.4
   mobile_scanner: ^7.5.0
+  package_info_plus: ^10.2.2
   permission_handler: ^13.0.2
+  sentry_flutter: ^10.8.0
   share_plus: ^13.3.1
   tailtag_api:
     path: packages/tailtag_api

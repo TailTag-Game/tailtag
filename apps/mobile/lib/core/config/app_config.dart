@@ -6,6 +6,10 @@ const String apiBaseUrlKey = "TAILTAG_API_BASE_URL";
 /// Dart-define key holding the Clerk publishable key.
 const String clerkPublishableKeyKey = "CLERK_PUBLISHABLE_KEY";
 
+/// Optional dart-define key holding the Sentry DSN for diagnostics (#581).
+/// Missing or empty turns diagnostics off.
+const String diagnosticsDsnKey = "TAILTAG_DIAGNOSTICS_DSN";
+
 /// Key used for problems that concern the whole define file, not one value.
 const String _fileKey = "file";
 
@@ -16,28 +20,34 @@ const String _clerkTestPrefix = "pk_test_";
 /// This library is pure Dart so the same validation runs inside the app and
 /// under `dart run` in the contributor tooling.
 final class AppConfig {
-  const new _({required this.apiBaseUrl, required this.clerkPublishableKey});
+  const new _({
+    required this.apiBaseUrl,
+    required this.clerkPublishableKey,
+    this.diagnosticsDsn = "",
+  });
 
-  /// Reads both keys with `String.fromEnvironment` and validates them.
+  /// Reads the keys with `String.fromEnvironment` and validates them.
   factory fromEnvironment() => AppConfig.parse({
     apiBaseUrlKey: const String.fromEnvironment(apiBaseUrlKey),
     clerkPublishableKeyKey: const String.fromEnvironment(
       clerkPublishableKeyKey,
     ),
+    diagnosticsDsnKey: const String.fromEnvironment(diagnosticsDsnKey),
   });
 
-  /// Validates raw string values keyed by the two configuration key names.
+  /// Validates raw string values keyed by the configuration key names.
   ///
   /// Missing keys are treated as empty strings. Throws [AppConfigException]
-  /// listing every problem, API URL first and Clerk key second.
+  /// listing every problem, API URL first, Clerk key second, and the
+  /// diagnostics DSN last.
   factory parse(Map<String, String> values) {
     return _build(values, const {});
   }
 
   /// Parses the text of a `--dart-define-from-file` JSON object.
   ///
-  /// Malformed JSON, a non-object document, or a non-string value for either
-  /// required key is reported as a problem. Other keys are ignored.
+  /// Malformed JSON, a non-object document, or a non-string value for a known
+  /// key is reported as a problem. Other keys are ignored.
   factory parseDefinesJson(String jsonText) {
     final Object? decoded;
     try {
@@ -55,7 +65,11 @@ final class AppConfig {
 
     final values = <String, String>{};
     final shapeProblems = <String, AppConfigProblem>{};
-    for (final key in [apiBaseUrlKey, clerkPublishableKeyKey]) {
+    for (final key in [
+      apiBaseUrlKey,
+      clerkPublishableKeyKey,
+      diagnosticsDsnKey,
+    ]) {
       final value = decoded[key];
       if (value == null) {
         continue;
@@ -77,6 +91,9 @@ final class AppConfig {
 
   /// The Clerk Development publishable key (`pk_test_...`).
   final String clerkPublishableKey;
+
+  /// The Sentry DSN for diagnostics, or empty when diagnostics are off.
+  final String diagnosticsDsn;
 }
 
 AppConfig _build(
@@ -115,10 +132,44 @@ AppConfig _build(
     }
   }
 
+  var diagnosticsDsn = "";
+  final dsnShapeProblem = shapeProblems[diagnosticsDsnKey];
+  if (dsnShapeProblem != null) {
+    problems.add(dsnShapeProblem);
+  } else {
+    final value = values[diagnosticsDsnKey] ?? "";
+    final problem = _validateDiagnosticsDsn(value);
+    if (problem == null) {
+      diagnosticsDsn = value;
+    } else {
+      problems.add(AppConfigProblem(key: diagnosticsDsnKey, message: problem));
+    }
+  }
+
   if (problems.isNotEmpty || apiBaseUrl == null || clerkKey == null) {
     throw AppConfigException(problems);
   }
-  return AppConfig._(apiBaseUrl: apiBaseUrl, clerkPublishableKey: clerkKey);
+  return AppConfig._(
+    apiBaseUrl: apiBaseUrl,
+    clerkPublishableKey: clerkKey,
+    diagnosticsDsn: diagnosticsDsn,
+  );
+}
+
+/// Empty is allowed and turns diagnostics off. The message never echoes the
+/// value, because a DSN is never written to logs or issues.
+String? _validateDiagnosticsDsn(String value) {
+  if (value.isEmpty) {
+    return null;
+  }
+  final uri = Uri.tryParse(value);
+  if (value != value.trim() ||
+      uri == null ||
+      uri.scheme != "https" ||
+      uri.host.isEmpty) {
+    return "must be empty or an https URL";
+  }
+  return null;
 }
 
 ({Uri? url, String? problem}) _validateApiBaseUrl(String value) {

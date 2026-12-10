@@ -250,4 +250,42 @@ void main() {
       }
     });
   });
+
+  // #581: the DSN is optional, and empty turns diagnostics off.
+  group("diagnostics DSN", () {
+    const accepted = <String, String>{
+      "missing": "",
+      "https://public@o1.ingest.sentry.io/2":
+          "https://public@o1.ingest.sentry.io/2",
+    };
+    accepted.forEach((label, value) {
+      test("accepts $label", () {
+        final config = AppConfig.parse({
+          apiBaseUrlKey: _validUrl,
+          clerkPublishableKeyKey: _validKey,
+          if (label != "missing") diagnosticsDsnKey: value,
+        });
+
+        expect(config.diagnosticsDsn, value);
+      });
+    });
+
+    const rejected = <String>[
+      "http://dsnsecret@o1.ingest.sentry.io/2",
+      " https://dsnsecret@o1.ingest.sentry.io/2",
+      "dsnsecret",
+    ];
+    for (final value in rejected) {
+      test("rejects $value without echoing it", () {
+        final error = _rejected({
+          apiBaseUrlKey: _validUrl,
+          clerkPublishableKeyKey: _validKey,
+          diagnosticsDsnKey: value,
+        });
+
+        expect(error.problems.single.key, diagnosticsDsnKey);
+        _expectNoEcho(error, value, "dsnsecret");
+      });
+    }
+  });
 }

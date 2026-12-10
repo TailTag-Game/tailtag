@@ -11,6 +11,12 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode"/>
+        <!-- Sentry's native (NDK) crash handler sends its own events, which
+             skip the Dart diagnostics filter. sentry_flutter cannot turn it
+             off, so the manifest does (#581, ADR 0014). -->
+        <meta-data
+            android:name="io.sentry.ndk.enable"
+            android:value="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

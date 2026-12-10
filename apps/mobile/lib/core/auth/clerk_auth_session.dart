@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/auth/token_fetch_categories.dart";
 
 /// The [AuthSession] backed by the native Clerk SDKs.
 ///
@@ -15,14 +16,28 @@ import "package:tailtag_mobile/core/auth/passkey.dart";
 /// in its own secure storage.
 final class ClerkAuthSession implements AuthSession {
   /// Creates a session over a native bridge. Call [start] before use.
-  new({required this._bridge, required this._publishableKey});
+  ///
+  /// `onTokenFetchFailure` receives the error category name of each failed
+  /// token fetch, for diagnostics (#581).
+  new({
+    required this._bridge,
+    required this._publishableKey,
+    this._onTokenFetchFailure,
+  });
 
   /// Creates a session over the real native bridge.
-  factory native({required String publishableKey}) =>
-      ClerkAuthSession(bridge: TailTagClerk(), publishableKey: publishableKey);
+  factory native({
+    required String publishableKey,
+    void Function(String category)? onTokenFetchFailure,
+  }) => ClerkAuthSession(
+    bridge: TailTagClerk(),
+    publishableKey: publishableKey,
+    onTokenFetchFailure: onTokenFetchFailure,
+  );
 
   final TailTagClerk _bridge;
   final String _publishableKey;
+  final void Function(String category)? _onTokenFetchFailure;
   final StreamController<AuthState> _controller =
       StreamController<AuthState>.broadcast();
   StreamSubscription<ClerkBridgeState>? _subscription;
@@ -79,17 +94,28 @@ final class ClerkAuthSession implements AuthSession {
     try {
       token = await _bridge.getToken();
     } on ClerkBridgeException catch (error) {
+      _reportTokenFetchFailure(error.category.name);
       throw error.category == ClerkBridgeErrorCategory.sessionEnded
           ? const ApiUnauthenticatedFailure()
           : const ApiConnectivityFailure();
     } on Object {
+      _reportTokenFetchFailure(ClerkBridgeErrorCategory.unexpected.name);
       throw const ApiConnectivityFailure();
     }
     if (token == null || token.isEmpty) {
       // Native returns no token only when the session is not active.
+      _reportTokenFetchFailure(missingTokenCategory);
       throw const ApiUnauthenticatedFailure();
     }
     return token;
+  }
+
+  void _reportTokenFetchFailure(String category) {
+    try {
+      _onTokenFetchFailure?.call(category);
+    } on Object {
+      // A broken diagnostics hook must never change the token outcome.
+    }
   }
 
   @override

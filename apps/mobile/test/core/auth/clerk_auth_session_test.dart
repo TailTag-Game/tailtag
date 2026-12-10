@@ -66,6 +66,7 @@ final class _NativeBridge {
 /// A started session over the mocked channels.
 Future<(ClerkAuthSession, _NativeBridge)> _startSession({
   Object? Function(MethodCall call)? onCall,
+  void Function(String category)? onTokenFetchFailure,
 }) async {
   final native = _NativeBridge()
     ..onCall = onCall
@@ -73,6 +74,7 @@ Future<(ClerkAuthSession, _NativeBridge)> _startSession({
   final session = ClerkAuthSession(
     bridge: TailTagClerk(),
     publishableKey: "pk_test_placeholder",
+    onTokenFetchFailure: onTokenFetchFailure,
   );
   addTearDown(session.dispose);
   await session.start();
@@ -463,17 +465,24 @@ void main() {
     // failure is thrown, never a null that sends the request bare.
     final failures =
         <
-          ({String label, Object? Function(MethodCall) native, Matcher failure})
+          ({
+            String label,
+            Object? Function(MethodCall) native,
+            Matcher failure,
+            String category,
+          })
         >[
           (
             label: "a connectivity error is a connectivity failure",
             native: (call) => throw _nativeError("connectivity"),
             failure: isA<ApiConnectivityFailure>(),
+            category: "connectivity",
           ),
           (
             label: "an unexpected error is a connectivity failure",
             native: (call) => throw _nativeError("unexpected"),
             failure: isA<ApiConnectivityFailure>(),
+            category: "unexpected",
           ),
           (
             label: "an ended session is an unauthenticated failure",
@@ -483,6 +492,7 @@ void main() {
               "statusCode",
               isNull,
             ),
+            category: "sessionEnded",
           ),
           (
             label: "no token is an unauthenticated failure",
@@ -492,16 +502,22 @@ void main() {
               "statusCode",
               isNull,
             ),
+            category: "missingToken",
           ),
         ];
     for (final c in failures) {
       test("while signed in, ${c.label}", () async {
-        final (session, native) = await _startSession();
+        final reported = <String>[];
+        final (session, native) = await _startSession(
+          onTokenFetchFailure: reported.add,
+        );
         await native.emit("signedIn");
         native.onCall = c.native;
 
         await expectLater(session.token(), throwsA(c.failure));
         expect(native.callsTo("getToken"), hasLength(1));
+        // #581: each failed fetch reports its category to diagnostics.
+        expect(reported, [c.category]);
       });
     }
   });
