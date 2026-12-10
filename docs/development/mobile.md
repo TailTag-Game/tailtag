@@ -272,7 +272,7 @@ to `apps/mobile/config/development.json`, which is gitignored; never commit it.
 | --- | --- |
 | `TAILTAG_API_BASE_URL` | An absolute origin only: no path (other than an optional trailing `/`), query, fragment, or userinfo. The scheme is `https`, or `http` only when the host is exactly `127.0.0.1` or `localhost`. |
 | `CLERK_PUBLISHABLE_KEY` | Required. It must be a Clerk Development publishable key starting with `pk_test_`. Empty values, `pk_live_` keys, and `sk_` secret keys are rejected. |
-| `TAILTAG_DIAGNOSTICS_DSN` | Optional. The Sentry DSN of the `tailtag-mobile` project. Empty or missing turns diagnostics off. Any other value must be an `https` URL. Only the owner sets it. See [Diagnostics](#diagnostics). |
+| `TAILTAG_DIAGNOSTICS_DSN` | Optional. The Sentry DSN of the `tailtag-mobile` project. Empty or missing turns diagnostics off. Any other value must be a Sentry DSN, in the form `https://key@host/project`. A JSON `null` is an error. Only the owner sets it. See [Diagnostics](#diagnostics). |
 
 One pure-Dart parser, `AppConfig`, is the only validator. It runs at app
 startup (a missing or invalid value fails fast, naming the key without echoing

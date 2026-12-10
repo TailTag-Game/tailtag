@@ -234,6 +234,20 @@ void main() {
       }
     });
 
+    test("a present null DSN is a shape problem, not a missing key", () {
+      try {
+        AppConfig.parseDefinesJson(
+          '{"$apiBaseUrlKey": "$_validUrl", '
+          '"$clerkPublishableKeyKey": "$_validKey", '
+          '"$diagnosticsDsnKey": null}',
+        );
+        fail("expected AppConfigException");
+      } on AppConfigException catch (error) {
+        expect(error.problems.single.key, diagnosticsDsnKey);
+        expect(error.problems.single.message, "must be a JSON string");
+      }
+    });
+
     test("applies the same value rules as parse", () {
       try {
         AppConfig.parseDefinesJson(
@@ -274,6 +288,9 @@ void main() {
       "http://dsnsecret@o1.ingest.sentry.io/2",
       " https://dsnsecret@o1.ingest.sentry.io/2",
       "dsnsecret",
+      "https://dsnsecret.ingest.sentry.io/2",
+      "https://dsnsecret@o1.ingest.sentry.io",
+      "https://dsnsecret@o1.ingest.sentry.io/",
     ];
     for (final value in rejected) {
       test("rejects $value without echoing it", () {

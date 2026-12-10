@@ -524,32 +524,46 @@ void main() {
 
   group("recheckSession() asks native once, bypassing the cache", () {
     final cases =
-        <({String label, Object? Function(MethodCall) native, Matcher state})>[
+        <
+          ({
+            String label,
+            Object? Function(MethodCall) native,
+            Matcher state,
+            List<String> reported,
+          })
+        >[
           (
             label: "no active session ends the session",
             native: (call) => null,
             state: isA<AuthSignedOut>(),
+            reported: [],
           ),
           (
             label: "a sessionEnded error ends the session",
             native: (call) => throw _nativeError("sessionEnded"),
             state: isA<AuthSignedOut>(),
+            reported: ["sessionEnded"],
           ),
           (
             label: "a returned token keeps the session",
             native: (call) => "placeholder-token",
             state: isA<AuthSignedIn>(),
+            reported: [],
           ),
           (
             label: "any other error keeps the session",
             native: (call) => throw _nativeError("connectivity"),
             state: isA<AuthSignedIn>(),
+            reported: ["connectivity"],
           ),
         ];
 
     for (final c in cases) {
       test(c.label, () async {
-        final (session, native) = await _startSession();
+        final reported = <String>[];
+        final (session, native) = await _startSession(
+          onTokenFetchFailure: reported.add,
+        );
         await native.emit("signedIn");
         native.onCall = c.native;
 
@@ -559,6 +573,8 @@ void main() {
         expect(native.callsTo("getToken").map((call) => call.arguments), [
           {"skipCache": true},
         ]);
+        // #581: a failed recheck reports its category to diagnostics.
+        expect(reported, c.reported);
       });
     }
   });

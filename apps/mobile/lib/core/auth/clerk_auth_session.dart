@@ -278,11 +278,14 @@ final class ClerkAuthSession implements AuthSession {
         _set(const AuthSignedOut());
       }
     } on ClerkBridgeException catch (error) {
+      // #581: a failed recheck is a failed token fetch, like in token().
+      _reportTokenFetchFailure(error.category.name);
       if (error.category == ClerkBridgeErrorCategory.sessionEnded) {
         _set(const AuthSignedOut());
       }
     } on Object {
       // Any other error leaves the state as it is.
+      _reportTokenFetchFailure(ClerkBridgeErrorCategory.unexpected.name);
     }
   }
 

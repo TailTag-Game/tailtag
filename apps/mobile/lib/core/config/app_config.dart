@@ -70,10 +70,12 @@ final class AppConfig {
       clerkPublishableKeyKey,
       diagnosticsDsnKey,
     ]) {
-      final value = decoded[key];
-      if (value == null) {
+      // A missing key is fine. Flutter passes a present JSON null as the
+      // text "null", so a null value is a shape problem (#581).
+      if (!decoded.containsKey(key)) {
         continue;
       }
+      final value = decoded[key];
       if (value is String) {
         values[key] = value;
       } else {
@@ -162,12 +164,16 @@ String? _validateDiagnosticsDsn(String value) {
   if (value.isEmpty) {
     return null;
   }
+  // Sentry needs a public key and a project ID, or its init throws before
+  // the app starts.
   final uri = Uri.tryParse(value);
   if (value != value.trim() ||
       uri == null ||
       uri.scheme != "https" ||
-      uri.host.isEmpty) {
-    return "must be empty or an https URL";
+      uri.host.isEmpty ||
+      uri.userInfo.isEmpty ||
+      uri.pathSegments.where((s) => s.isNotEmpty).isEmpty) {
+    return "must be empty or a Sentry DSN (https://key@host/project)";
   }
   return null;
 }

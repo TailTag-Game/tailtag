@@ -91,6 +91,7 @@ Sentry server-side scrubbing is a second layer, not the control.
 - Given a Clerk token fetch fails, the app sends one `token_fetch_failure` report. The API call that the app did not send goes into the history with `not_sent` set. It sends no second report.
 - Given more reports with the same `operation_id` and `failure_category` arrive within 60 seconds, the app sends the first one and adds the rest to the history.
 - Given more token fetch reports with the same `token_error_category` arrive within 60 seconds, the app sends the first one.
+- Given the session check after a `401` fails to get a token, the app sends a `token_fetch_failure` report the same way.
 - Given a launch has sent 25 reports, the app sends no more reports in that launch.
 - Given a session has no errors, the app sends nothing.
 

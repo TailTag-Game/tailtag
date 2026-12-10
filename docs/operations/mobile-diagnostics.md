@@ -28,7 +28,9 @@ A report code is a random value that the app makes at each launch, shown as `XXX
 5. If a report has an `rndr_id`, the request reached Render:
    - In Render, search the service logs for that value. It equals `edge_request_id` in the API log line and `requestID` in the Render HTTP request log. See [backend logging](backend-logging.md).
    - In Sentry, search the API project for `edge_request_id:<value>` to find any API error event for the same request.
-6. If a report has no `rndr_id`, no response reached the app. The request either never left the phone or got no answer. Check the history for a network change to `none` or a move to the background just before it.
+6. If a report has no `rndr_id`, read `http_response_status_code` first:
+   - If it has a status, a response arrived, but you cannot join it to a Render log line. The local API sends no `Rndr-Id`, and the filter drops a header value with the wrong shape.
+   - If it has no status, no response reached the app. The request either never left the phone or got no answer. Check the history for a network change to `none` or a move to the background just before it.
 7. To find the API path of an `operation_id`, search `services/api/openapi/schema.yaml` for `operationId: <value>`.
 
 ## Native crashes
