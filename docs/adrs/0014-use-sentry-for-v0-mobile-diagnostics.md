@@ -106,6 +106,7 @@ This follows [observability section 4](../architecture/backend/observability.md#
 | Project | `tailtag-mobile`, separate from the API project |
 | IP addresses | "Prevent Storing of IP Addresses" on. The SDK sets `sendDefaultPii` to false. |
 | Server-side scrubbing | Default data scrubbers on, as a second layer behind the filter on the phone |
+| Location | An advanced scrubbing rule, `[Remove] [Anything] from [$user.geo.**]`. Sentry finds a city from the connection IP address, even when it does not store that address. |
 | Retention | 30 days, fixed by the Sentry Developer plan ([telemetry retention section 3](../architecture/backend/telemetry-retention-access.md#3-retention-by-class)) |
 | Access | The observability owner only, as for the API project |
 
@@ -129,7 +130,7 @@ V0 test builds send reports with no toggle. The privacy policy states this. The 
 - New dependencies: `sentry_flutter` and `connectivity_plus`. `sentry_flutter` 10 and later needs Swift Package Manager on iOS. The app already uses it.
 - Shared quota: the Developer plan has one monthly error quota for every project in the organization. A mobile flood can use up the API quota. The app limits reports for each launch, as the privacy policy describes. The owner reads the current quota on Sentry's pricing page before approval.
 - Disk queue: unsent reports wait in the SDK disk queue until the SDK sends or drops them. A queued report holds its report code. The app itself never stores the code.
-- Store answers: the App Store and Play answers gain crash data rows. The app sends no identifier, so the new rows say "not linked to the player", the same as the current server rows. A maintainer can still join a `Rndr-Id` to a server log line. The owner can review the server rows separately.
+- Store answers: the App Store and Play answers gain crash data rows. The app sends no identifier. The App Store Diagnostics rows still say "linked to the player", because a player can quote a report code and a maintainer can join a `Rndr-Id` to a server log line. The owner chose this answer on 12-11-2026 for the app rows and the server rows.
 - Native crashes: Sentry does not see them. Play Console and TestFlight do, without a report code.
 - Readable stack traces: store builds do not use Dart obfuscation, so Dart frames keep their function names. If the first owner check of a store build shows no names, a follow-up adds `--split-debug-info` and symbol upload. That follow-up needs a Sentry auth token on the owner's machine.
 - Policy order: the privacy policy and store answers change before a store build with diagnostics ships.
@@ -147,8 +148,9 @@ The owner records each provider setting and the date it was set below, with no s
 
 | Setting | Set on |
 | --- | --- |
-| `tailtag-mobile` project created | Not yet |
-| Prevent Storing of IP Addresses | Not yet |
-| Default data scrubbers | Not yet |
+| `tailtag-mobile` project created | 12-11-2026 |
+| Prevent Storing of IP Addresses | On for the whole organization, seen on 12-11-2026 |
+| Default data scrubbers | On by default for the project, seen on 12-11-2026 |
+| Location removal rule | 12-11-2026. Reports sent after that show no location. |
 
 Rollback is two-way. An empty DSN turns diagnostics off with no app change. Removing the SDK returns the app to no telemetry, with no data migration. Sentry deletes stored reports after 30 days. A different provider needs a new ADR.

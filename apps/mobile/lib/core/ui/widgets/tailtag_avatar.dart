@@ -1,6 +1,6 @@
-import "package:material_ui/material_ui.dart";
 import "package:cached_network_image/cached_network_image.dart";
 import "package:flutter_cache_manager/flutter_cache_manager.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/image_cache.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
@@ -114,7 +114,6 @@ class TailTagAvatar extends StatelessWidget {
           }
           return imageWith((context, error, stackTrace) => placeholder);
         },
-        errorBuilder: (context, error, stackTrace) => placeholder,
       );
     }
 

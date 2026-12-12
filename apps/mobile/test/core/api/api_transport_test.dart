@@ -3,6 +3,7 @@ import "package:tailtag_api/tailtag_api.dart";
 import "package:tailtag_mobile/core/api/api_cancellation.dart";
 import "package:tailtag_mobile/core/api/api_diagnostic.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
+import "package:tailtag_mobile/core/api/api_token_provider.dart";
 import "package:tailtag_mobile/core/api/api_transport.dart";
 import "package:tonik_util/tonik_util.dart";
 
@@ -363,6 +364,7 @@ void main() {
             FakeHttpClient Function() client,
             int? status,
             bool failed,
+            String? rndrId,
           })
         >[
           (
@@ -370,13 +372,18 @@ void main() {
             client: () => FakeHttpClient.respond(200, body: '{"id": 1}'),
             status: 200,
             failed: false,
+            rndrId: null,
           ),
           (
             label: "server failure",
-            client: () =>
-                FakeHttpClient.respond(401, body: '{"detail": "$_secret"}'),
+            client: () => FakeHttpClient.respond(
+              401,
+              body: '{"detail": "$_secret"}',
+              headers: {"rndr-id": "edge-abc_123"},
+            ),
             status: 401,
             failed: true,
+            rndrId: "edge-abc_123",
           ),
         ];
 
@@ -402,8 +409,35 @@ void main() {
         expect(diagnostic.statusCode, c.status);
         expect(diagnostic.duration, greaterThanOrEqualTo(Duration.zero));
         expect(diagnostic.failure != null, c.failed);
+        expect(diagnostic.rndrId, c.rndrId);
+        expect(diagnostic.notSent, isFalse);
         expect(diagnostic.toString(), isNot(contains("SECRET")));
       });
     }
+
+    // #581: a token provider failure stops the request, and the diagnostic
+    // says so, so that diagnostics do not report it a second time.
+    test("a token provider failure is marked not sent", () async {
+      final diagnostics = <ApiDiagnostic>[];
+      final inner = FakeHttpClient.respond(200, body: '{"id": 1}');
+      final transport = createTestTransport(
+        inner,
+        tokenProvider: _FailingTokenProvider(),
+        diagnostics: diagnostics.add,
+      );
+
+      await expectLater(_me(transport), throwsA(isA<ApiConnectivityFailure>()));
+
+      final diagnostic = diagnostics.single;
+      expect(diagnostic.notSent, isTrue);
+      expect(diagnostic.statusCode, isNull);
+      expect(diagnostic.rndrId, isNull);
+      expect(diagnostic.failure, ApiFailureCategory.connectivity);
+    });
   });
+}
+
+final class _FailingTokenProvider implements ApiTokenProvider {
+  @override
+  Future<String?> token() async => throw const ApiConnectivityFailure();
 }

@@ -23,7 +23,7 @@
 <body>
   <main>
     <h1>TailTag privacy policy</h1>
-    <p>Last updated: 11-30-2026</p>
+    <p>Last updated: 12-10-2026</p>
 
     <h2>Who we are</h2>
     <p>TailTag is a convention game where players find and catch fursuit characters. TailTag is a community project run by Finn the Panther. In this policy, "we" means TailTag.</p>
@@ -46,11 +46,13 @@
         <tr><td data-label="Data">Your catch requests and blocks</td><td data-label="Why we use it">To let suit owners review catches</td><td data-label="Where it is stored">TailTag database (Render)</td><td data-label="How long we keep it">Until about one day after the convention's review deadline, or until you delete your account if that comes first</td></tr>
         <tr><td data-label="Data">Server request logs: your IP address, your device or browser details, the request, and the time</td><td data-label="Why we use it">Security and fixing problems</td><td data-label="Where it is stored">Render</td><td data-label="How long we keep it">14 days</td></tr>
         <tr><td data-label="Data">Server error, trace, and performance reports. They hold no names, handles, or sign-in IDs.</td><td data-label="Why we use it">Fixing problems</td><td data-label="Where it is stored">Sentry</td><td data-label="How long we keep it">30 days</td></tr>
+        <tr><td data-label="Data">App error reports. The app sends one only when something fails. A report holds the kind of error, the app version, the phone system and its major version, the network type, and app events from the 5 minutes before. It holds a report code that changes each time you open the app. Reports hold no names, handles, sign-in IDs, device IDs, IP addresses, or locations.</td><td data-label="Why we use it">Fixing problems</td><td data-label="Where it is stored">Sentry</td><td data-label="How long we keep it">30 days</td></tr>
         <tr><td data-label="Data">Database backups</td><td data-label="Why we use it">Restoring data after a failure</td><td data-label="Where it is stored">Render</td><td data-label="How long we keep it">7 days</td></tr>
       </tbody>
     </table>
     <p>We keep your account data as the table says, or until we reset a test server. After you delete your account, we keep a one-way digest of your sign-in ID with no expiry. It stops a deleted account from coming back, and it holds no name or email address.</p>
     <p>The app has no advertising and no tracking. Apart from Google ML Kit on Android, it has no analytics. We do not sell your data.</p>
+    <p>During the V0 test, the app sends error reports with no setting to turn them off. The app shows your report code in the account menu and in error messages. If you report a problem, you can tell us the code, and we use it to find the reports from that time.</p>
 
     <h2>Camera and photos</h2>
     <p>The app uses the camera to read TailTag codes. Your phone reads the code. We do not upload camera images. A photo uploads only when you pick one for your profile or for a suit.</p>
@@ -70,7 +72,7 @@
       <li>Google ML Kit reads TailTag codes on Android phones.</li>
       <li>Render hosts the TailTag servers, database, logs, and backups.</li>
       <li>Cloudflare R2 stores profile and suit photos.</li>
-      <li>Sentry stores server error and performance reports.</li>
+      <li>Sentry stores server error and performance reports, and app error reports.</li>
     </ul>
     <p>Render, Clerk, and Sentry store data in the United States. Our providers can also process data in other countries where they work.</p>
 

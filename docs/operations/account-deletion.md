@@ -51,7 +51,7 @@ The handle is free at once. Another player can take it.
 | A SHA-256 digest of the Clerk user ID | `accounts_deletedclerkidentity` | No expiry. It holds no raw ID, name, or email. |
 | A copy of the deleted rows | Render point-in-time recovery | Up to 7 days |
 | Request logs | Render | 14 days, with no player, Clerk, or suit IDs |
-| Error, trace, and metric data | Sentry | 30 days, with no player, Clerk, or suit IDs |
+| Error, trace, and metric data, and app error reports | Sentry | 30 days, with no player, Clerk, or suit IDs |
 | Operator audit rows that name a deleted record | `operator_audit_operatorauditevent` | No expiry. Rows keep the record number only. |
 | Any manual database export | Wherever the owner keeps it | Until the owner deletes it |
 

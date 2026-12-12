@@ -186,10 +186,25 @@ jobs:
       - name: Install pinned go-task
         uses: ./.github/actions/install-go-task-windows
 
+      # Windows image 20261207 has no unzip, and the Flutter action calls it.
+      # This defines unzip with the tar.exe of Windows, which reads zip files.
+      # BASH_ENV limits it to the Flutter step, so the native steps stay free of
+      # POSIX tools. Remove this step and BASH_ENV when a flutter-action release
+      # has the fix: https://github.com/subosito/flutter-action/issues/408
+      - name: Define unzip for the Flutter action
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/unzip-with-tar.sh" <<'EOF'
+          # The action calls: unzip -q -o <archive> -d <directory>
+          unzip() { "$(cygpath --sysdir)/tar.exe" -xf "$3" -C "$5"; }
+          EOF
+
       # Provides Dart for installing FVM. FVM then installs its own copy of the
       # same pinned SDK, which is what the task guards require.
       - name: Install Flutter (provides Dart)
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        env:
+          BASH_ENV: ${{ runner.temp }}/unzip-with-tar.sh
         with:
           flutter-version-file: apps/mobile/.fvmrc
 

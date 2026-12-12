@@ -1,5 +1,5 @@
-import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 
@@ -32,6 +32,21 @@ void main() {
       await app.tap("access-privacy-policy");
 
       expect(browser.opened, [_policy]);
+    });
+
+    // #581: the account menu shows the report code when diagnostics are on.
+    testWidgets("the account menu shows the report code", (tester) async {
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: ScriptedNetwork(const [200]),
+        reportCode: "AB12-CD34",
+      );
+
+      await app.tap("account-menu");
+
+      expect(find.text("Report code: AB12-CD34"), findsOneWidget);
+      expect(find.text("Send test error"), findsNothing);
     });
 
     testWidgets("the account menu opens the policy", (tester) async {

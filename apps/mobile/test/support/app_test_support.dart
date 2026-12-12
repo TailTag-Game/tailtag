@@ -17,6 +17,7 @@ import "package:tailtag_mobile/core/config/app_config.dart";
 import "package:tailtag_mobile/core/config/app_config_provider.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/conventions/convention_repository.dart";
+import "package:tailtag_mobile/core/diagnostics/report_code.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_repository.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
@@ -597,6 +598,7 @@ Future<AppHarness> pumpApp(
   FakeQrScanners? scanners,
   FakeCameraPermission? camera,
   LinkOpener? linkOpener,
+  String? reportCode,
 }) async {
   final net = network ?? ScriptedNetwork();
   final transport = createTestTransport(net, tokenProvider: session);
@@ -638,7 +640,10 @@ Future<AppHarness> pumpApp(
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const TailTagApp()),
+    UncontrolledProviderScope(
+      container: container,
+      child: ReportCodeScope(code: reportCode, child: const TailTagApp()),
+    ),
   );
   final harness = AppHarness(tester, container, session, net);
   await harness.settle();
