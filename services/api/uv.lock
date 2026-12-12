@@ -773,7 +773,7 @@ requires-dist = [
     { name = "djangorestframework", specifier = ">=3.16" },
     { name = "drf-spectacular", specifier = ">=0.28" },
     { name = "gunicorn", specifier = ">=23.0" },
-    { name = "pillow", specifier = "==13.0.0" },
+    { name = "pillow", specifier = ">=13.0,<14" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "python-dotenv", specifier = ">=1.1,<2" },
     { name = "sentry-sdk", specifier = ">=2.71,<3" },
