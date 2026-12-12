@@ -11,7 +11,7 @@ from observability.sentry import init_sentry, parse_traces_sample_rate
 
 from .base import *
 from .base import database_from_url
-from .clerk import load_clerk_authentication_configuration
+from .clerk import load_clerk_authentication_configuration, load_clerk_secret_key
 from .media import load_s3_media_configuration
 
 
@@ -54,6 +54,7 @@ DATABASES = {
 }
 
 CLERK_AUTHENTICATION = load_clerk_authentication_configuration(os.environ)
+CLERK_SECRET_KEY = load_clerk_secret_key(os.environ)
 
 MEDIA_STORAGE_CONFIGURATION = load_s3_media_configuration(os.environ)
 STORAGES = {  # pyright: ignore[reportConstantRedefinition]

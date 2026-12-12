@@ -8,42 +8,28 @@ import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 
 import "support/ui_test_app.dart";
 
-/// A valid 1 by 1 transparent PNG.
-const List<int> _png = [
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, //
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, //
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, //
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, //
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82, //
-];
-
-/// Runs [body] while every image request answers [statusCode] with [_png].
-///
-/// This fakes the network boundary that `Image.network` crosses. The hook
-/// must be unset before the test ends, so it is not a tear-down.
-Future<void> _servingImages(
-  int statusCode,
-  Future<void> Function() body,
-) async {
-  debugNetworkImageHttpClientProvider = () => _FakeHttpClient(statusCode);
-  try {
-    await body();
-  } finally {
-    debugNetworkImageHttpClientProvider = null;
-  }
+/// Pumps real time until [finder] matches, because the cache files and image
+/// decoding run outside the fake test clock.
+Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
+  await _pumpWhile(tester, () => finder.evaluate().isEmpty);
 }
 
-/// Pumps real time until [finder] matches, because image decoding runs
-/// outside the fake test clock.
-Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
-  for (var i = 0; i < 500 && finder.evaluate().isEmpty; i++) {
+/// Pumps real time while [waiting] is true, for at most five seconds.
+Future<void> _pumpWhile(WidgetTester tester, bool Function() waiting) async {
+  for (var i = 0; i < 500 && waiting(); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
-    await tester.pump();
+    // The image stream shows a frame on a frame callback, so test time must
+    // pass too.
+    await tester.pump(const Duration(milliseconds: 10));
   }
 }
+
+/// A small fursuit avatar of [url].
+Widget _avatar(String? url) => themed(
+  TailTagAvatar(name: "Sable", kind: AvatarKind.fursuit, imageUrl: url),
+);
 
 void main() {
   group("initials", () {
@@ -57,6 +43,22 @@ void main() {
     for (final MapEntry(key: name, value: initials) in cases.entries) {
       test("'$name' gives '$initials'", () {
         expect(TailTagAvatar.initialsOf(name), initials);
+      });
+    }
+  });
+
+  group("the image cache key", () {
+    const cases = {
+      "https://bucket.r2.example/images/a.png?X-Amz-Expires=600&X-Amz-Signature=1":
+          "https://bucket.r2.example/images/a.png",
+      "https://media.example/images/a%20b.png#top":
+          "https://media.example/images/a%20b.png",
+      "http://127.0.0.1:9/sample.bmp?x=1": "http://127.0.0.1:9/sample.bmp",
+      "not a url": "not a url",
+    };
+    for (final MapEntry(key: url, value: key) in cases.entries) {
+      test("of '$url' is '$key'", () {
+        expect(TailTagImageCache.keyFor(url), key);
       });
     }
   });
@@ -211,51 +213,131 @@ void main() {
   testWidgets("the placeholder shows while the image loads, then the image", (
     tester,
   ) async {
-    await _servingImages(200, () async {
-      await tester.pumpWidget(
-        themed(
-          const TailTagAvatar(
-            name: "Sable",
-            kind: AvatarKind.fursuit,
-            imageUrl: "https://media.example/sable.png",
-          ),
-        ),
-      );
-      expect(find.text("S"), findsOneWidget);
-      expect(find.byType(RawImage), findsNothing);
+    testImageCache.files.statusFor = (_) => 200;
+    await tester.pumpWidget(_avatar("https://media.example/sable.png"));
+    expect(find.text("S"), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
 
-      await _pumpUntil(tester, find.byType(RawImage));
-      expect(find.byType(RawImage), findsOneWidget);
-      expect(find.text("S"), findsNothing);
-    });
+    await _pumpUntil(tester, find.byType(RawImage));
+    expect(find.byType(RawImage), findsOneWidget);
+    expect(find.text("S"), findsNothing);
   });
 
   // An expired presigned media URL answers 403.
-  testWidgets("the placeholder stays when the image fails", (tester) async {
-    await _servingImages(403, () async {
-      await tester.pumpWidget(
-        themed(
-          const TailTagAvatar(
-            name: "Sable",
-            kind: AvatarKind.fursuit,
-            imageUrl: "https://media.example/expired.png",
-          ),
-        ),
-      );
-      // Wait until the image request has failed, so the error builder runs.
-      await tester.runAsync(
-        () => precacheImage(
-          const NetworkImage("https://media.example/expired.png"),
-          tester.element(find.byType(TailTagAvatar)),
-          onError: (_, _) {},
-        ),
-      );
-      await tester.pump();
+  testWidgets("the placeholder stays when an image with no cached copy fails", (
+    tester,
+  ) async {
+    testImageCache.files.statusFor = (_) => 403;
+    await tester.pumpWidget(_avatar("https://media.example/expired.png"));
+    // Wait until the image request has failed, so the error builder runs.
+    var failed = false;
+    tester
+        .widget<Image>(find.byType(Image))
+        .image
+        .resolve(ImageConfiguration.empty)
+        .addListener(
+          ImageStreamListener((_, _) {}, onError: (_, _) => failed = true),
+        );
+    await _pumpWhile(tester, () => !failed);
 
-      expect(tester.takeException(), isNull);
-      expect(find.text("S"), findsOneWidget);
-      expect(find.byType(RawImage), findsNothing);
+    expect(failed, isTrue);
+    expect(tester.takeException(), isNull);
+    expect(find.text("S"), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
+  });
+
+  testWidgets("a failed image loads again when a refresh gives a new URL for "
+      "the same object key", (tester) async {
+    // The first URL has expired. A refresh gives a fresh one.
+    testImageCache.files.statusFor = (url) =>
+        url.query == "X-Amz-Signature=fresh" ? 200 : 403;
+    await tester.pumpWidget(
+      _avatar("https://media.example/images/a.png?X-Amz-Signature=old"),
+    );
+    // Let the failed request reach the error builder.
+    var steps = 0;
+    await _pumpWhile(tester, () => steps++ < 5);
+    expect(testImageCache.files.requests, hasLength(1));
+    expect(find.text("S"), findsOneWidget);
+
+    // The same avatar element gets the new URL, as a pull to refresh does.
+    await tester.pumpWidget(
+      _avatar("https://media.example/images/a.png?X-Amz-Signature=fresh"),
+    );
+    await _pumpUntil(tester, find.byType(RawImage));
+    expect(find.byType(RawImage), findsOneWidget);
+  });
+
+  for (final freshStatus in [200, 403]) {
+    testWidgets("a refreshed URL that joined a failing older load for the same "
+        "object key loads once more (fresh URL answers $freshStatus)", (
+      tester,
+    ) async {
+      const old = "https://media.example/images/a.png?X-Amz-Signature=old";
+      const fresh = "https://media.example/images/a.png?X-Amz-Signature=fresh";
+      final files = testImageCache.files;
+      final oldResponse = Completer<void>();
+      files
+        ..holdFor = ((url) => url == Uri.parse(old) ? oldResponse.future : null)
+        ..statusFor = ((url) => url == Uri.parse(old) ? 403 : freshStatus);
+
+      await tester.pumpWidget(_avatar(old));
+      await _pumpWhile(tester, () => files.requests.isEmpty);
+      // The refresh gives a new URL while the old request still runs.
+      await tester.pumpWidget(_avatar(fresh));
+      await tester.pump();
+      oldResponse.complete();
+
+      if (freshStatus == 200) {
+        await _pumpUntil(tester, find.byType(RawImage));
+        expect(find.byType(RawImage), findsOneWidget);
+      } else {
+        await _pumpWhile(tester, () => files.requests.length < 2);
+        var steps = 0;
+        await _pumpWhile(tester, () => steps++ < 5);
+        expect(find.text("S"), findsOneWidget);
+      }
+      // One more load for the fresh URL, and no loop after its own failure.
+      expect(files.requests, [Uri.parse(old), Uri.parse(fresh)]);
     });
+  }
+
+  testWidgets("a new presigned URL for a cached object key shows the cached "
+      "image with no download, and a new key downloads", (tester) async {
+    // Only the first URL is fresh. Any later URL has expired.
+    testImageCache.files.statusFor = (url) =>
+        url.query == "X-Amz-Signature=first" ? 200 : 403;
+    final files = testImageCache.files;
+
+    await tester.pumpWidget(
+      _avatar("https://media.example/images/a.png?X-Amz-Signature=first"),
+    );
+    await _pumpUntil(tester, find.byType(RawImage));
+    expect(files.requests, hasLength(1));
+
+    // Drop the decoded image from memory, as an app restart does, so only
+    // the image cache can answer the next URL.
+    await tester.pumpWidget(_avatar(null));
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+
+    await tester.pumpWidget(
+      _avatar("https://media.example/images/a.png?X-Amz-Signature=second"),
+    );
+    await _pumpUntil(tester, find.byType(RawImage));
+    expect(find.byType(RawImage), findsOneWidget);
+    expect(files.requests, hasLength(1));
+
+    // A replaced photo has a new object key, so it downloads.
+    testImageCache.files.statusFor = (_) => 200;
+    await tester.pumpWidget(
+      _avatar("https://media.example/images/b.png?X-Amz-Signature=third"),
+    );
+    await _pumpWhile(tester, () => files.requests.length < 2);
+    expect(files.requests.last.path, "/images/b.png");
+    await _pumpUntil(tester, find.byType(RawImage));
+    expect(find.byType(RawImage), findsOneWidget);
   });
 
   testWidgets("the avatar adds nothing to the semantics tree", (tester) async {
@@ -266,59 +348,4 @@ void main() {
     expect(find.bySemanticsLabel(RegExp("SF")), findsNothing);
     semantics.dispose();
   });
-}
-
-final class _FakeHttpClient extends Fake implements HttpClient {
-  new(this.statusCode);
-
-  final int statusCode;
-
-  @override
-  bool autoUncompress = true;
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async => _FakeRequest(statusCode);
-}
-
-final class _FakeRequest extends Fake implements HttpClientRequest {
-  new(this.statusCode);
-
-  final int statusCode;
-
-  @override
-  Future<HttpClientResponse> close() async => _FakeResponse(statusCode);
-}
-
-final class _FakeResponse extends Stream<List<int>>
-    implements HttpClientResponse {
-  new(this.statusCode);
-
-  @override
-  final int statusCode;
-
-  @override
-  int get contentLength => _png.length;
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) {
-    return Stream<List<int>>.value(_png).listen(
-      onData,
-      onError: onError,
-      onDone: onDone,
-      cancelOnError: cancelOnError,
-    );
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError(invocation.memberName.toString());
 }

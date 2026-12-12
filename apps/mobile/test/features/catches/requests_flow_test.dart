@@ -2,6 +2,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -162,8 +163,8 @@ void main() {
     expect(_key("request-withdraw-2"), findsNothing);
   });
 
-  group("a withdrawal that does not land reads the list again and never "
-      "repeats", () {
+  group("a withdrawal that does not land reads the list again, never "
+      "repeats, and the next read clears its banner", () {
     final cases = <({String label, ConventionReply reply, String banner})>[
       (
         label: "another action won",
@@ -191,6 +192,7 @@ void main() {
         final app = await _openRequests(tester, [
           _requests([_request(id: 2)]),
           _requests([_request(id: 2, state: "approved")]),
+          _requests([_request(id: 2, state: "approved")]),
         ], setUp: (network) => network.enqueueCatch(_withdrawPath(2), c.reply));
 
         await app.tap("request-withdraw-2");
@@ -200,8 +202,51 @@ void main() {
         expect(app.network.catchCount(_list), 2);
         expect(app.network.catchCount(_withdrawPath(2)), 1);
         expect(find.text("Caught"), findsOneWidget);
+
+        // The banner describes one action result, so a later read clears it
+        // (#543).
+        await tester.tap(find.text(UiStrings.tryAgain));
+        await app.settle();
+
+        expect(app.network.catchCount(_list), 3);
+        expect(find.text(c.banner), findsNothing);
+        expect(_key("requests-banner"), findsNothing);
       });
     }
+  });
+
+  testWidgets("when the read after an unknown withdrawal fails, the next "
+      "read shows the banner and the read after it clears it", (tester) async {
+    final app = await _openRequests(
+      tester,
+      [
+        _requests([_request(id: 2)]),
+        ConventionReply.brokenConnection,
+        _requests([_request(id: 2, state: "withdrawn")]),
+        _requests([_request(id: 2, state: "withdrawn")]),
+      ],
+      setUp: (network) => network.enqueueCatch(
+        _withdrawPath(2),
+        ConventionReply.brokenConnection,
+      ),
+    );
+
+    await app.tap("request-withdraw-2");
+    await app.tap("withdraw-confirm");
+    expect(app.network.catchCount(_list), 2);
+    expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
+
+    await tester.tap(find.text(UiStrings.tryAgain));
+    await app.settle();
+    expect(app.network.catchCount(_list), 3);
+    expect(find.text(CatchStrings.withdrawUnknown), findsOneWidget);
+    expect(find.text("Withdrawn"), findsOneWidget);
+
+    await tester.tap(find.text(UiStrings.tryAgain));
+    await app.settle();
+    expect(app.network.catchCount(_list), 4);
+    expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
+    expect(_key("requests-banner"), findsNothing);
   });
 
   testWidgets("the list and the bar stay usable at 200% text scale, and an "

@@ -227,6 +227,7 @@ configuration is available:
 | `CLERK_AUTHENTICATION_ENABLED` | No; defaults to `false` | Enables Clerk bearer-token verification. |
 | `CLERK_JWT_KEY` | Yes when enabled | Configured Clerk instance JWT public key used for verification. |
 | `CLERK_AUTHORIZED_PARTIES` | Yes when enabled | Comma-separated list of authorized parties. The `azp` rule below uses it. |
+| `CLERK_SECRET_KEY` | No | Clerk Backend API secret key (`sk_...`) for account deletion only (#555). Without it, `DELETE /api/account/` returns 503. It must be absent when authentication is disabled. |
 
 The verifier checks the `azp` claim (authorized party, the web origin that asked
 for the token) itself. In Development and Staging, the rule is:
@@ -306,9 +307,18 @@ remain on the generic `500` path. Public responses do not expose credentials,
 external subjects, SQL, connection information, constraint details, or provider
 internals.
 
+`DELETE /api/account/` deletes the signed-in player's account
+([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It is the only
+code path that calls the Clerk Backend API, with the optional
+`CLERK_SECRET_KEY`. After a deletion, a tombstone makes the resolver reject
+the deleted subject with 401 and the body code `account_deleted` instead of
+creating a new user. The
+`delete_player_account` management command runs the same purge for a web
+request. See [account deletion](../../docs/operations/account-deletion.md).
+
 Issue #99 owns reusable and live developer tooling. Issue #100 owns the
-historical Railway validation. This README makes no claim about provider metadata sync, account
-lifecycle, webhooks, or production operations.
+historical Railway validation. This README makes no claim about provider metadata sync,
+webhooks, or production operations.
 
 ## V0 player profiles
 
@@ -772,6 +782,8 @@ With `task api-run` running, local development surfaces are:
 | `http://127.0.0.1:8000/health/identity` | Safe #201 runtime identity: source SHA, deployment ID, and environment. |
 | `http://127.0.0.1:8000/api/me/` | Authenticated TailTag identity proof; not a profile endpoint. |
 | `http://127.0.0.1:8000/api/feature-flags/` | Public feature flags. Needs no sign-in (#548). |
+| `http://127.0.0.1:8000/api/account/` | `DELETE` deletes the signed-in player's account, data, and Clerk user (#555). |
+| `http://127.0.0.1:8000/account-deletion/` | Public page that explains account deletion (#555). |
 | `http://127.0.0.1:8000/api/schema/` | Generated OpenAPI schema. |
 | `http://127.0.0.1:8000/api/docs/` | Interactive OpenAPI documentation. |
 | `http://127.0.0.1:8000/admin/` | Django development/operational administration. |

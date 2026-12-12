@@ -115,7 +115,7 @@ The V0 inventory has these components and no others.
 | [Text field](#text-field) | `TextFormField` | No | F1, F2, F4 |
 | [Card](#card) | `Card` | No | F3, F4, F7, F8, F11 |
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
-| [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image.network` | Yes | F2, F4, F8 to F11 |
+| [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image` with the cached image provider | Yes | F2, F4, F8 to F11 |
 | [Badge](#badge) | `Chip` | Yes | F3, F5, F6, F8, F10, F11 |
 | [Chip](#chip) | `FilterChip` | No | F9 |
 | [Dialog](#dialog) | `AlertDialog` | No | F5, F7, F10 |
@@ -138,7 +138,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 |------|------------|--------|
 | QR code display | F7 | One consumer. It draws the code with `barcode_widget`. |
 | QR scanner view | F8 | One consumer. It reads codes with `mobile_scanner` and asks for the camera with `permission_handler`. It has its own camera permission screens. |
-| Photo picker field | F2, F4 | It needs a photo package. The feature builds it from an [avatar](#avatar), a [button](#button), and a [bottom sheet](#bottom-sheet). |
+| Photo picker field | F2, F4 | It needs a photo package. `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet) and the device picker for suit photos and the player avatar. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
 
@@ -592,7 +592,7 @@ Flows: F2 the player avatar, F4 the fursuit photo, F8 the catch preview, F9 the 
 
 #### Flutter widget
 
-A TailTag widget. It clips the image to a circle with `ClipOval` for the circle variants, and with `ClipRRect` for the photo variant. It loads the image with `Image.network`, so the placeholder shows while the image loads and when it fails.
+A TailTag widget. It clips the image to a circle with `ClipOval` for the circle variants, and with `ClipRRect` for the photo variant. It loads the image through the app image cache with `CachedNetworkImageProvider`. A known image shows at once, also with a new presigned URL and after an app restart. The placeholder shows while an image loads and when an image with no cached copy fails. The image replaces the placeholder with no fade. [Image cache](../development/mobile.md#image-cache) explains the cache.
 
 The widget takes an image URL, a name, and a kind: player or fursuit.
 
@@ -620,7 +620,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 | Focused | Not applicable | Not applicable |
 | Disabled | Not applicable | Not applicable |
 | Loading | The placeholder shows until the image loads. | No spinner shows. |
-| Error | The placeholder shows if the image fails to load. | No error text shows. |
+| Error | The placeholder shows if the image fails to load and has no cached copy. A cached copy shows when its presigned URL has expired. | No error text shows. |
 
 #### Accessibility
 

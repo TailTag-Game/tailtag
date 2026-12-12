@@ -11,7 +11,7 @@ import 'package:tonik_util/tonik_util.dart' as _i1;
 @_i2.immutable
 class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
-  const ApiConventionsActivePut401BodyModel({required this.detail});
+  const ApiConventionsActivePut401BodyModel({required this.detail, this.code});
 
   factory ApiConventionsActivePut401BodyModel.fromSimple(
     _i3.String? value, {
@@ -21,7 +21,7 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'detail'},
+      expectedKeys: {r'detail', r'code'},
       listKeys: {},
       context: r'ApiConventionsActivePut401BodyModel',
       isHeader: isHeader,
@@ -30,6 +30,9 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
     return ApiConventionsActivePut401BodyModel(
       detail: _$values[r'detail'].decodeSimpleString(
         context: r'ApiConventionsActivePut401BodyModel.detail',
+      ),
+      code: _$values[r'code'].decodeSimpleNullableString(
+        context: r'ApiConventionsActivePut401BodyModel.code',
       ),
     );
   }
@@ -42,6 +45,9 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
       detail: _$map[r'detail'].decodeJsonString(
         context: r'ApiConventionsActivePut401BodyModel.detail',
       ),
+      code: _$map[r'code'].decodeJsonNullableString(
+        context: r'ApiConventionsActivePut401BodyModel.code',
+      ),
     );
   }
 
@@ -52,7 +58,7 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'detail'},
+      expectedKeys: {r'detail', r'code'},
       listKeys: {},
       context: r'ApiConventionsActivePut401BodyModel',
     );
@@ -60,29 +66,49 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
       detail: _$values[r'detail'].decodeFormString(
         context: r'ApiConventionsActivePut401BodyModel.detail',
       ),
+      code: _$values[r'code'].decodeFormNullableString(
+        context: r'ApiConventionsActivePut401BodyModel.code',
+      ),
     );
   }
 
   final _i3.String detail;
 
-  @_i3.override
-  _i3.Object? toJson() => {r'detail': this.detail};
+  final _i3.String? code;
 
-  ApiConventionsActivePut401BodyModel Function({_i3.String? detail})
+  @_i3.override
+  _i3.Object? toJson() => {
+    r'detail': this.detail,
+    if (this.code != null) r'code': this.code,
+  };
+
+  ApiConventionsActivePut401BodyModel Function({
+    _i3.String? detail,
+    _i3.String? code,
+  })
   get copyWith {
-    return ({_i3.String? detail}) =>
-        ApiConventionsActivePut401BodyModel(detail: detail ?? this.detail);
+    const _i3.Object _sentinel = _i3.Object();
+    return ({_i3.String? detail, _i3.Object? code = _sentinel}) =>
+        ApiConventionsActivePut401BodyModel(
+          detail: detail ?? this.detail,
+          code: _i3.identical(code, _sentinel)
+              ? this.code
+              : (code as _i3.String?),
+        );
   }
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
     if (_i3.identical(this, other)) return true;
     return other is ApiConventionsActivePut401BodyModel &&
-        other.detail == this.detail;
+        other.detail == this.detail &&
+        other.code == this.code;
   }
 
   @_i3.override
-  _i3.int get hashCode => this.detail.hashCode;
+  _i3.int get hashCode {
+    return _i3.Object.hashAll([this.detail, this.code]);
+  }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;
 
@@ -92,6 +118,9 @@ class ApiConventionsActivePut401BodyModel extends _i1.ObjectParameterEncodable
   }) {
     final _$result = <_i3.String, _i1.PropertyValue>{};
     _$result[r'detail'] = _i1.PropertyValue.scalar(this.detail);
+    if (this.code != null) {
+      _$result[r'code'] = _i1.PropertyValue.scalar(this.code!);
+    }
     return _$result;
   }
 

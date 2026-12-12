@@ -588,7 +588,8 @@ _SUBMISSION_OUTCOMES: dict[SubmissionOutcome, Outcome] = {
 }
 _NO_STORE = "no-store"
 _REQUESTS_401 = OpenApiResponse(
-    response=DETAIL_ERROR_SCHEMA,
+    # The optional code marks a deleted account (#555).
+    response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA,
     description="Authentication credentials were not provided.",
 )
 _REQUESTS_500 = OpenApiResponse(

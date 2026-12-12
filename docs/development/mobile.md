@@ -408,12 +408,12 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
 | Signed out | Account access | Create account, sign in, continue with Apple (iOS only), continue with Google |
 | Identity, profile, and selection loading | Loading | Sign out |
 | Identity, profile, or selection read failed | Error message | Try again, manage passkeys, sign out |
-| Onboarding | Handle and Display name form | Continue, manage passkeys, sign out |
+| Onboarding | Optional avatar control, then the Handle and Display name form | Add photo, continue, manage passkeys, sign out |
 | Account unavailable | Warning message | Refresh, manage passkeys, sign out |
 | Signing out | Loading | Wait |
 | Sign-out failed | Error message | Try again, return to TailTag |
-| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), manage passkeys, sign out |
-| Convention home | Name, dates, and status of the selected convention | Change convention, refresh, manage passkeys, sign out |
+| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), profile photo, manage passkeys, sign out |
+| Convention home | Name, dates, and status of the selected convention | Change convention, refresh, profile photo, manage passkeys, sign out |
 
 - The router `redirect` keeps every location inside the current stage's
   screens. A deep link to protected content goes to the stage's screen.
@@ -747,6 +747,70 @@ Manager. Record each Clerk error code and provider value that the proof shows
 in the capability contract. Never write a passkey ID, a credential, an email
 address, or a token in the repository, in a log, or in a pull request.
 
+### Account deletion
+
+The account menu has a Delete account item on every signed-in screen that can
+leave ([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It opens
+`/account/delete`, which lists what TailTag deletes. A confirmation dialog
+sends `DELETE /api/account/` through `AccountDeletionRepository`.
+
+- A 204, or a 401 with code `account_deleted`, counts as deleted. That 401
+  can follow a lost 204, because the server tombstone rejects the old session.
+  Any other 401 shows the retry message, because an expired or missing token
+  deleted nothing.
+- After a deletion, the app signs out. If the native sign-out fails, the app
+  checks the session once more and still shows the account screen.
+- A 409 `account_deletion_blocked` explains that the account cannot be deleted
+  in the app. A 503 or a connection failure shows a retry message and keeps
+  the session.
+- The Clerk instance setting "Allow users to delete their accounts" stays off.
+  The app never deletes the Clerk user itself. See
+  [account deletion](../operations/account-deletion.md#clerk-delete-self-stays-off).
+
+The sign-in screen, the account menu, and the deletion screen link to the
+privacy policy ([#562](https://github.com/TailTag-Game/tailtag/issues/562)).
+`lib/core/privacy/privacy_policy.dart` builds the URL from
+`TAILTAG_API_BASE_URL` plus `/privacy/` and opens it with `url_launcher` in the
+system browser. If the browser does not open, a dialog shows the address as
+selectable text. See [Privacy policy and store answers](../operations/privacy.md).
+
+A simulator probe on 11-29-2026 deleted a signed-in Development user in the
+Clerk dashboard. The iOS SDK ended the session on its own within about two
+minutes. The Android SDK ended it on the next return to the foreground. Neither
+got stuck in a signed-in state.
+
+### Profile photo
+
+A player adds an avatar photo in onboarding, and changes or removes it later
+([#560](https://github.com/TailTag-Game/tailtag/issues/560)). In V0 only the
+player sees their own avatar. The code is in `lib/features/avatar/`.
+
+- The onboarding form has an optional avatar control above the handle field.
+  The app layer places it in the form. The upload starts when the player picks
+  a photo, and Continue waits until the upload ends. A player who picks no
+  photo continues as before.
+- On the convention picker and the home, the account menu has a Profile photo
+  item. It opens `/account/photo`, the avatar screen. The screen shows the
+  avatar at the large size, Choose photo, and Remove photo. Remove photo shows
+  only when an avatar exists, and it asks for confirmation first.
+- Both use `pickPhoto` in `lib/core/fursuits/photo_picker.dart`, the photo
+  sheet that suit photos use. It offers the library and the camera. It scales
+  the longest side to 2048 and re-encodes at quality 85. On iPhone, a HEIC
+  photo uploads as a JPEG. If a device returns a HEIC file anyway, the server
+  refuses it with a 400, and the app asks for another photo. The app does not
+  crop the photo.
+- `PlayerProfileRepository` sends `PUT /api/profile/avatar/` (multipart) and
+  `DELETE /api/profile/avatar/`. During an upload, the picked photo shows from
+  memory with a spinner, and the controls are off. The transport reports no
+  upload progress.
+- After a change, `EntryController.acceptProfileUpdate` puts the new profile on
+  the picker or home stage, so the account menu shows it at once. A `DELETE`
+  returns no body, so the app clears the address of the last known profile.
+- A 400 shows the server `avatar` message, or a general message. A 403 explains
+  that the profile is disabled. A 401 rechecks the session. A connection
+  failure, a timeout, a 429, or a 5xx shows Try again, which sends the same
+  photo again. A cancelled request shows nothing.
+
 ### Debug proof route and test user
 
 In debug builds only, the convention picker and home have an "Auth proof (debug)" button.
@@ -779,6 +843,44 @@ The [journey checklist](mobile-journey-checklist.md) proves the full player jour
 ### Catch journey proof
 
 The [catch journey checklist](catch-journey-checklist.md) proves reusable TailTags and catch review on physical Android and iOS devices against Render Development. It covers suits, tags, scanning, requests, owner review, and review deadlines. Each pass records its results in a dated evidence file beside the checklist.
+
+### Image cache
+
+`TailTagAvatar` loads every player and fursuit image through one disk cache
+([#554](https://github.com/TailTag-Game/tailtag/issues/554)). The cache is in
+`lib/core/ui/image_cache.dart`. It uses `cached_network_image` with one
+`flutter_cache_manager` cache manager.
+
+- The API gives a new presigned URL on every read. A presigned URL is a
+  signed R2 link that expires after 600 seconds.
+- The cache key is the URL scheme, host, port, and path, with no query string
+  and no fragment. The object key in the path never changes, and a replaced
+  photo gets a new key. So a new presigned URL finds the cached file, and a
+  replaced photo downloads again.
+- The cache keeps at most 200 files. It removes a file that the app has not
+  used for 30 days. The files are in the OS cache folder, so the OS can also
+  remove them.
+- A file older than 7 days still shows at once. The cache then downloads it
+  again in the background with the current URL.
+- The app empties the cache each time the auth state becomes signed out.
+  This includes sign-out, the sign-out after account deletion, and a session
+  that Clerk ends. The next player on the phone then loads no images of the
+  last player from disk.
+- Each empty starts a new cache session. A download that the last session
+  asked for cannot store its file or record after the empty. Its image fails,
+  and the cache deletes the downloaded file.
+- The empty is best effort. If it fails, the app still shows the signed-out
+  screen, and the files stay until the 200-file or 30-day limit removes them.
+  So the next player is not sure to find an empty cache.
+- Two URLs for one object key share one load. If a refresh gives a new URL
+  while the old URL's load fails, the avatar loads the new URL once more.
+
+Tests never open the app cache. `test/flutter_test_config.dart` gives each
+test a fresh in-memory `TestImageCache` from
+`test/support/image_cache_test_support.dart`. Its fake file service records
+each download and fails it with status 400 by default. A test can also hold a
+download open. `test/core/ui/image_cache_test.dart` runs the app's
+`SessionImageCacheManager` on an in-memory store instead.
 
 ### Fakes
 
@@ -936,9 +1038,19 @@ app signing SHA-256 before any tester signs in. The check is the same as in
 ### Owner check of a store build
 
 Before any tester installs a new build, the owner installs it from the store on
-the owner's phones. On each phone, the owner signs in with email and with
-Google, opens the passkey screen, and scans one tag. On the Android phone, the
-owner also adds a passkey. If a check fails, fix it and upload build N+1.
+the owner's phones. R8 shrinks only release builds, so these checks cover each
+feature that a store build has not run before. On each phone, the owner:
+
+- signs in with email and with Google
+- opens the passkey screen
+- adds a profile photo
+- scans one tag
+- closes and reopens the app, then makes sure that the images show at once from
+  the disk cache
+- signs up an extra throwaway account, then deletes it in the app.
+
+On the Android phone, the owner also adds a passkey. If a check fails, fix it
+and upload build N+1.
 
 ## Troubleshooting
 

@@ -13,14 +13,20 @@ import "package:tailtag_mobile/core/catches/camera_permission.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
 import "package:tailtag_mobile/core/catches/catch_repository.dart";
 import "package:tailtag_mobile/core/catches/qr_scanner.dart";
+import "package:tailtag_mobile/core/config/app_config.dart";
+import "package:tailtag_mobile/core/config/app_config_provider.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/conventions/convention_repository.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_repository.dart";
+import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
+import "package:tailtag_mobile/core/session/account_deletion_providers.dart";
+import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
 import "package:tailtag_mobile/core/session/current_user_repository.dart";
 import "package:tailtag_mobile/core/session/player_profile_providers.dart";
@@ -181,10 +187,13 @@ final class ScriptedNetwork extends http.BaseClient {
   final List<ConventionReply> _conventions = [];
   final List<ConventionReply> _enrollments = [];
   final List<ConventionReply> _writes = [];
+  final List<ConventionReply> _accountReplies = [];
   final Map<String, List<ConventionReply>> _suitReplies = {};
   final Map<String, List<ConventionReply>> _catchReplies = {};
   final List<Completer<http.StreamedResponse>> _heldCatches = [];
   final List<Completer<http.StreamedResponse>> _heldSuits = [];
+  final List<ConventionReply> _avatarReplies = [];
+  final List<Completer<http.StreamedResponse>> _heldAvatars = [];
   final List<Completer<http.StreamedResponse>> _heldConventions = [];
   final List<Completer<http.StreamedResponse>> _held = [];
   final List<Completer<http.StreamedResponse>> _heldProfiles = [];
@@ -281,6 +290,25 @@ final class ScriptedNetwork extends http.BaseClient {
   /// `GET /api/profile/`.
   int count(String request) => log.where((item) => item == request).length;
 
+  /// Each `/api/profile/avatar/` request as `METHOD path` and its raw body
+  /// bytes, in order (#560).
+  final List<({String request, List<int> body})> avatarRequests = [];
+
+  /// The number of held avatar requests whose abort trigger fired.
+  int avatarAborts = 0;
+
+  /// Queues [reply] for the next `/api/profile/avatar/` request. With no
+  /// queued reply, the request answers 500.
+  void enqueueAvatar(ConventionReply reply) => _avatarReplies.add(reply);
+
+  /// Answers held avatar request [index] with [reply].
+  void releaseAvatar(int index, ConventionReply reply) =>
+      _heldAvatars[index].complete(_replyWith(reply.status, reply.body));
+
+  /// Queues [reply] for the next `DELETE /api/account/` (#555). With no
+  /// queued reply, the request answers 500.
+  void enqueueAccount(ConventionReply reply) => _accountReplies.add(reply);
+
   /// Queues [reply] for the next selection read.
   void enqueueSelection(ConventionReply reply) => _selections.add(reply);
 
@@ -325,6 +353,18 @@ final class ScriptedNetwork extends http.BaseClient {
     if (request.url.path == "/api/profile/") {
       return await _sendProfile(request);
     }
+    if (request.url.path == "/api/profile/avatar/") {
+      return await _sendAvatar(request);
+    }
+    if (request.url.path == "/api/account/") {
+      final reply = _accountReplies.isNotEmpty
+          ? _accountReplies.removeAt(0)
+          : const ConventionReply(status: 500);
+      if (reply.fails) {
+        throw http.ClientException("connection broke", request.url);
+      }
+      return _replyWith(reply.status, reply.body);
+    }
     if (request.url.path.startsWith("/api/catches/") ||
         RegExp(r"^/api/conventions/[0-9]+/$").hasMatch(request.url.path)) {
       return await _sendCatch(request);
@@ -365,6 +405,29 @@ final class ScriptedNetwork extends http.BaseClient {
     _heldProfiles.add(held);
     if (request case http.Abortable(:final abortTrigger?)) {
       unawaited(abortTrigger.then((_) => profileAborts++));
+    }
+    return await held.future;
+  }
+
+  Future<http.StreamedResponse> _sendAvatar(http.BaseRequest request) async {
+    final bytes = await request.finalize().toBytes();
+    avatarRequests.add((
+      request: "${request.method} ${request.url.path}",
+      body: bytes,
+    ));
+    final reply = _avatarReplies.isNotEmpty
+        ? _avatarReplies.removeAt(0)
+        : const ConventionReply(status: 500);
+    if (reply.fails) {
+      throw http.ClientException("connection broke", request.url);
+    }
+    if (!reply.held) {
+      return _replyWith(reply.status, reply.body);
+    }
+    final held = Completer<http.StreamedResponse>();
+    _heldAvatars.add(held);
+    if (request case http.Abortable(:final abortTrigger?)) {
+      unawaited(abortTrigger.then((_) => avatarAborts++));
     }
     return await held.future;
   }
@@ -533,6 +596,7 @@ Future<AppHarness> pumpApp(
   TagShare? tagShare,
   FakeQrScanners? scanners,
   FakeCameraPermission? camera,
+  LinkOpener? linkOpener,
 }) async {
   final net = network ?? ScriptedNetwork();
   final transport = createTestTransport(net, tokenProvider: session);
@@ -553,6 +617,9 @@ Future<AppHarness> pumpApp(
       featureFlagsRepositoryProvider.overrideWithValue(
         FeatureFlagsRepository(transport),
       ),
+      accountDeletionRepositoryProvider.overrideWithValue(
+        AccountDeletionRepository(transport),
+      ),
       // The camera and its permission are faked in every app test.
       qrScannerFactoryProvider.overrideWithValue(
         (scanners ?? FakeQrScanners()).create,
@@ -564,6 +631,9 @@ Future<AppHarness> pumpApp(
         photoSourceProvider.overrideWithValue(photoSource),
       // The share sheet and its files are faked in every app test.
       tagShareProvider.overrideWithValue(tagShare ?? FakeTagShare()),
+      // The system browser is faked in every app test (#562).
+      appConfigProvider.overrideWithValue(testAppConfig),
+      linkOpenerProvider.overrideWithValue(linkOpener ?? FakeLinkOpener()),
     ],
   );
   addTearDown(container.dispose);
@@ -589,6 +659,50 @@ void fakePlatformViews() {
     () =>
         messenger.setMockMethodCallHandler(SystemChannels.platform_views, null),
   );
+}
+
+/// The device photo picker, faked at the plugin boundary. Each pick returns
+/// the next queued result: a [PickedPhoto], null for a cancel, or an
+/// exception to throw.
+final class FakePhotoSource implements PhotoSource {
+  /// The queued results, in order.
+  final List<Object?> results = [];
+
+  /// The origin of each pick, in order.
+  final List<PhotoOrigin> calls = [];
+
+  @override
+  Future<PickedPhoto?> pick(PhotoOrigin origin) async {
+    calls.add(origin);
+    final result = results.isEmpty ? null : results.removeAt(0);
+    if (result is Exception) {
+      throw result;
+    }
+    return result as PickedPhoto?;
+  }
+}
+
+/// The configuration of every app test. Its API host names the privacy
+/// policy URL.
+final AppConfig testAppConfig = AppConfig.parse({
+  apiBaseUrlKey: "https://api.tailtag.test",
+  clerkPublishableKeyKey: "pk_test_abc123",
+});
+
+/// The system browser, faked at the plugin boundary. It records each URL and
+/// answers with [opens].
+final class FakeLinkOpener implements LinkOpener {
+  /// Each URL that the app asked to open, in order.
+  final List<Uri> opened = [];
+
+  /// Whether the browser opens.
+  bool opens = true;
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return opens;
+  }
 }
 
 /// The share sheet, faked at the plugin boundary. It records the file facts

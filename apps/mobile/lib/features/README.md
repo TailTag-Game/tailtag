@@ -15,3 +15,4 @@ navigation through callbacks, so a feature never imports `lib/app/`.
 | `account_access` | Email, Google, and Apple account access screens, the Google and Apple buttons, and the in-memory access flow (#477, #478, #479) |
 | `onboarding` | The handle and display name form, its save, and read-first recovery (#481) |
 | `conventions` | The convention picker and home, participation writes, and read-first recovery (#482) |
+| `avatar` | The onboarding avatar control, the avatar screen, and their uploads and removal (#560). The app layer places the control in the onboarding form. |

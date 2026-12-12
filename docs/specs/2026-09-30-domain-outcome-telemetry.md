@@ -122,7 +122,7 @@ The metric name and the log `event` are the same string.
 | `tailtag.conventions.catch_session` | `started` | none |
 | | `start_rejected` | `owner_ineligible`, `not_enrolled`, `activation_ineligible` |
 | | `ended` | `owner`, `operator`, `eligibility_lost`, `expired` (the `FursuitCatchSessionEndReason` values) |
-| `tailtag.authentication.verification` | `rejected` | `malformed_header`, `token_expired`, `token_not_yet_valid`, `token_invalid`, `claims_missing`, `verifier_misconfigured`, `user_resolution_unavailable`, `other` |
+| `tailtag.authentication.verification` | `rejected` | `malformed_header`, `token_expired`, `token_not_yet_valid`, `token_invalid`, `claims_missing`, `verifier_misconfigured`, `user_resolution_unavailable`, `account_deleted` (added by #555), `other` |
 
 Target reasons, checked in this order (first failing check wins):
 
@@ -158,6 +158,7 @@ Clerk reason mapping:
 | `claims_missing` | Signed in, but no usable `sid` or `sub` claim, or no payload |
 | `verifier_misconfigured` | `SECRET_KEY_MISSING` (both enumerations), `JWK_FAILED_TO_LOAD`, `JWK_REMOTE_INVALID`, `JWK_FAILED_TO_RESOLVE`, `SERVER_ERROR` |
 | `user_resolution_unavailable` | The existing 503 from `ApplicationUserResolutionUnavailable` |
+| `account_deleted` | A tombstone matches the verified subject, so the account was deleted (401). Added by #555. |
 | `other` | No reason, or the SDK raised `AttributeError` or `TypeError` |
 
 ## Scope

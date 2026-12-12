@@ -201,6 +201,8 @@ Use:
 
 Significant architectural decisions should be documented through the project’s approved decision process before implementation.
 
+A change that adds player data, moves it to another service, or keeps it longer must update the privacy policy, its date, and the store answers in the same pull request. See [Privacy policy and store answers](docs/operations/privacy.md).
+
 ## Licensing of contributions
 
 By submitting a contribution to this repository, you agree that your contribution may be distributed under the repository’s Apache License 2.0.

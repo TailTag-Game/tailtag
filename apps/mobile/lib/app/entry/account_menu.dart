@@ -4,9 +4,11 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
+import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
 
 /// The top app bar trigger that opens the account actions sheet.
@@ -18,6 +20,8 @@ class AccountMenuButton extends StatelessWidget {
   const new({
     required this.onManagePasskeys,
     required this.onSignOut,
+    this.onDeleteAccount,
+    this.onOpenProfilePhoto,
     this.profile,
     this.onOpenAuthProof,
     super.key,
@@ -31,6 +35,14 @@ class AccountMenuButton extends StatelessWidget {
 
   /// Signs out.
   final VoidCallback onSignOut;
+
+  /// Opens the account deletion screen, or null when leaving the screen is
+  /// disabled (#555).
+  final VoidCallback? onDeleteAccount;
+
+  /// Opens the avatar screen, or null to hide the item (#560). Only the
+  /// convention picker and the home pass it.
+  final VoidCallback? onOpenProfilePhoto;
 
   /// Opens the debug proof screen in debug builds, or null.
   final VoidCallback? onOpenAuthProof;
@@ -52,6 +64,12 @@ class AccountMenuButton extends StatelessWidget {
       useSafeArea: true,
       builder: (sheetContext) => _AccountSheet(
         profile: _hasIdentity ? profile : null,
+        onOpenProfilePhoto: onOpenProfilePhoto == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onOpenProfilePhoto!();
+              },
         onManagePasskeys: onManagePasskeys == null
             ? null
             : () {
@@ -62,6 +80,12 @@ class AccountMenuButton extends StatelessWidget {
           Navigator.of(sheetContext).pop();
           onSignOut();
         },
+        onDeleteAccount: onDeleteAccount == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onDeleteAccount!();
+              },
         onOpenAuthProof: onOpenAuthProof == null
             ? null
             : () {
@@ -104,14 +128,18 @@ class AccountMenuButton extends StatelessWidget {
 class _AccountSheet extends ConsumerWidget {
   const new({
     required this.profile,
+    required this.onOpenProfilePhoto,
     required this.onManagePasskeys,
     required this.onSignOut,
+    required this.onDeleteAccount,
     required this.onOpenAuthProof,
   });
 
   final PlayerProfile? profile;
+  final VoidCallback? onOpenProfilePhoto;
   final VoidCallback? onManagePasskeys;
   final VoidCallback onSignOut;
+  final VoidCallback? onDeleteAccount;
   final VoidCallback? onOpenAuthProof;
 
   @override
@@ -158,6 +186,13 @@ class _AccountSheet extends ConsumerWidget {
               ),
               const Divider(height: TokenSpacing.md),
             ],
+            if (onOpenProfilePhoto != null)
+              ListTile(
+                key: const Key("entry-profile-photo"),
+                leading: const Icon(Icons.add_a_photo_outlined),
+                title: const Text(AvatarStrings.profilePhoto),
+                onTap: onOpenProfilePhoto,
+              ),
             if (passkeysEnabled)
               ListTile(
                 key: const Key("entry-manage-passkeys"),
@@ -167,10 +202,29 @@ class _AccountSheet extends ConsumerWidget {
                 onTap: onManagePasskeys,
               ),
             ListTile(
+              key: const Key("entry-privacy-policy"),
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text(PrivacyPolicyStrings.privacyPolicy),
+              onTap: () => unawaited(openPrivacyPolicy(context, ref)),
+            ),
+            ListTile(
               key: const Key("entry-sign-out"),
               leading: const Icon(Icons.logout_outlined),
               title: const Text(EntryStrings.signOut),
               onTap: onSignOut,
+            ),
+            ListTile(
+              key: const Key("entry-delete-account"),
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                EntryStrings.deleteAccount,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              enabled: onDeleteAccount != null,
+              onTap: onDeleteAccount,
             ),
             if (onOpenAuthProof != null) ...[
               const Divider(height: TokenSpacing.md),

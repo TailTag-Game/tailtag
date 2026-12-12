@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from .base import *
 from .base import BASE_DIR, database_from_url
-from .clerk import load_clerk_authentication_configuration
+from .clerk import load_clerk_authentication_configuration, load_clerk_secret_key
 
 
 def required_environment_value(name: str) -> str:
@@ -43,3 +43,4 @@ DATABASES = {
 }
 
 CLERK_AUTHENTICATION = load_clerk_authentication_configuration(os.environ)
+CLERK_SECRET_KEY = load_clerk_secret_key(os.environ)

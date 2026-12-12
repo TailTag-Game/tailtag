@@ -48,30 +48,11 @@ abstract final class FursuitStrings {
   /// The subtitle of the Replace tag row in the tag overflow sheet.
   static const replaceTagWarning = "Old printed and saved tags stop working.";
 
-  /// The library choice of the photo sheet.
-  static const choosePhoto = "Choose photo";
-
-  /// The camera choice of the photo sheet.
-  static const takePhoto = "Take photo";
-
   /// The save button.
   static const save = "Save";
 
   /// The cancel button of a sheet or dialog.
   static const cancel = "Cancel";
-
-  /// The message when the device refused camera access.
-  static const cameraDenied =
-      "TailTag cannot use the camera. Allow camera access in Settings, "
-      "or choose a photo instead.";
-
-  /// The message when the device refused photo library access.
-  static const libraryDenied =
-      "TailTag cannot open your photos. Allow photo access in Settings, "
-      "or take a photo instead.";
-
-  /// The message when the picker failed for another reason.
-  static const pickFailed = "The photo could not be opened. Try another one.";
 
   /// The banner after a create with no definite answer.
   static const createUnknownOutcome =

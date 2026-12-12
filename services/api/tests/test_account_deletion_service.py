@@ -1,0 +1,386 @@
+"""The account deletion purge on real Postgres, with Clerk and storage faked (#555)."""
+
+from __future__ import annotations
+
+import itertools
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+import pytest
+from django.core.files.base import ContentFile
+from django.utils import timezone
+
+from accounts.clerk_users import ClerkUserDeletionFailed
+from accounts.deleted_identities import record_deleted_subject, subject_digest
+from accounts.deletion import (
+    DELETION_DEADLINE_SECONDS,
+    AccountDeletionBlocked,
+    AccountDeletionResult,
+    AccountDeletionUnavailable,
+    AccountNotFound,
+    delete_account,
+)
+from accounts.models import DeletedClerkIdentity, User
+from catches.models import Catch, CatchBlock, CatchRequest, CatchRequestState
+from conventions.models import (
+    ConventionEnrollment,
+    FursuitActivation,
+    FursuitCatchCredential,
+    FursuitCatchSession,
+)
+from fursuits.models import Fursuit, FursuitTag
+from observability.outcomes import Reason
+from operator_audit.models import (
+    OperatorActorClass,
+    OperatorAuditEvent,
+    OperatorAuditOutcome,
+    OperatorTargetType,
+)
+from profiles.models import PlayerProfile
+from rehearsal.models import StagingResetIdentity
+from tests.account_deletion_test_support import FakeDeleter
+from tests.catch_credential_test_support import create_credential
+from tests.fursuit_activation_test_support import create_activation_row
+from tests.fursuit_catch_session_test_support import create_catch_session
+from tests.fursuit_tag_test_support import (
+    PREVIEW_PATH,
+    PreviewScenario,
+    create_player,
+    create_preview_scenario,
+    create_suit,
+    read_payload,
+)
+from tests.profile_test_support import RecordingStorage
+
+AVATAR_KEY = "images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"
+SUIT_KEY = "images/0123456789abcdef0123456789abcdef.png"
+OTHER_SUIT_KEY = "images/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png"
+
+# Real commits, so deferred foreign keys are checked as in production.
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+@pytest.fixture(autouse=True)
+def gate_on(settings: Any) -> None:
+    settings.CATCH_REQUESTS_ENABLED = True
+
+
+class FailingDeleteStorage(RecordingStorage):
+    def delete(self, name: str) -> None:
+        raise OSError("synthetic storage failure")
+
+
+@dataclass(frozen=True)
+class World:
+    scenario: PreviewScenario
+    deleted: User
+    other: User
+    third: User
+    storage: RecordingStorage
+    old_tag_payload: str
+
+
+def _request(player: User, activation: FursuitActivation, session: object) -> None:
+    CatchRequest.objects.create(
+        player=player,
+        fursuit=activation.fursuit,
+        convention=activation.convention,
+        activation=activation,
+        catch_session=session,
+        state=CatchRequestState.PENDING,
+        requested_at=timezone.now(),
+    )
+
+
+def _catch(player: User, activation: FursuitActivation, session: object) -> None:
+    Catch.objects.create(
+        catcher_user=player,
+        fursuit=activation.fursuit,
+        convention=activation.convention,
+        activation=activation,
+        catch_session=session,
+    )
+
+
+def _build_world(storage: RecordingStorage | None = None) -> World:
+    """The deleted player and the other player catch, ask, and block both ways.
+
+    A third player's suit and the other player's own rows must survive.
+    """
+    storage = storage or RecordingStorage()
+    scenario = create_preview_scenario("purge")
+    deleted, other = scenario.owner, scenario.catcher
+    convention = scenario.convention
+    PlayerProfile.objects.filter(user=deleted).update(avatar_key=AVATAR_KEY)
+    create_credential(activation=scenario.activation)
+
+    other_suit = create_suit(other)
+    other_activation = create_activation_row(
+        fursuit=other_suit, convention=convention, active=True
+    )
+    other_session = create_catch_session(activation=other_activation)
+    third, _ = create_player("purge_third")
+    third_suit = create_suit(third)
+    third_activation = create_activation_row(
+        fursuit=third_suit, convention=convention, active=True
+    )
+    third_session = create_catch_session(activation=third_activation)
+
+    _catch(other, scenario.activation, scenario.session)
+    _catch(deleted, other_activation, other_session)
+    _catch(other, third_activation, third_session)
+    _request(other, scenario.activation, scenario.session)
+    _request(deleted, other_activation, other_session)
+    _request(other, third_activation, third_session)
+    now = timezone.now()
+    CatchBlock.objects.create(
+        player=other, fursuit=scenario.fursuit, convention=convention, created_at=now
+    )
+    CatchBlock.objects.create(
+        player=deleted, fursuit=other_suit, convention=convention, created_at=now
+    )
+
+    for key in (AVATAR_KEY, SUIT_KEY, OTHER_SUIT_KEY):
+        storage.save(key, ContentFile(b"image"))
+    Fursuit.objects.filter(pk=other_suit.pk).update(photo_key=OTHER_SUIT_KEY)
+    return World(
+        scenario=scenario,
+        deleted=deleted,
+        other=other,
+        third=third,
+        storage=storage,
+        old_tag_payload=scenario.payload,
+    )
+
+
+def _owned_row_counts(user_id: int) -> dict[str, int]:
+    suits = Fursuit.objects.filter(owner_id=user_id)
+    return {
+        "user": User.objects.filter(pk=user_id).count(),
+        "profile": PlayerProfile.objects.filter(user_id=user_id).count(),
+        "enrollments": ConventionEnrollment.objects.filter(user_id=user_id).count(),
+        "suits": suits.count(),
+        "tags": FursuitTag.objects.filter(fursuit__owner_id=user_id).count(),
+        "activations": FursuitActivation.objects.filter(
+            fursuit__owner_id=user_id
+        ).count(),
+        "catches": Catch.objects.filter(catcher_user_id=user_id).count()
+        + Catch.objects.filter(fursuit__owner_id=user_id).count(),
+        "requests": CatchRequest.objects.filter(player_id=user_id).count()
+        + CatchRequest.objects.filter(fursuit__owner_id=user_id).count(),
+        "blocks": CatchBlock.objects.filter(player_id=user_id).count()
+        + CatchBlock.objects.filter(fursuit__owner_id=user_id).count(),
+    }
+
+
+def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
+    world = _build_world()
+    deleter = FakeDeleter()
+    other_before = (
+        Fursuit.objects.filter(owner=world.other).count(),
+        Catch.objects.filter(fursuit__owner=world.third).count(),
+        CatchRequest.objects.filter(fursuit__owner=world.third).count(),
+    )
+    deleted_id = world.deleted.pk
+    handle = PlayerProfile.objects.get(user_id=deleted_id).handle
+    assert handle is not None
+
+    # The AC12 check below starts from a live tag.
+    assert read_payload(world.deleted, world.scenario.fursuit) == world.old_tag_payload
+
+    result = delete_account(
+        world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+    )
+
+    assert result is AccountDeletionResult.DELETED
+    assert set(_owned_row_counts(deleted_id).values()) == {0}
+    assert not FursuitCatchCredential.objects.filter(
+        activation_id=world.scenario.activation.pk
+    ).exists()
+    assert not FursuitCatchSession.objects.filter(
+        activation_id=world.scenario.activation.pk
+    ).exists()
+    # AC6, AC8: the other player's catch, request, and block of the deleted
+    # suit are gone. Their catch and request of the third suit stay.
+    assert Catch.objects.filter(catcher_user=world.other).count() == 1
+    assert CatchRequest.objects.filter(player=world.other).count() == 1
+    assert not CatchBlock.objects.exists()
+    # The other and third players keep everything that never touched the account.
+    assert (
+        Fursuit.objects.filter(owner=world.other).count(),
+        Catch.objects.filter(fursuit__owner=world.third).count(),
+        CatchRequest.objects.filter(fursuit__owner=world.third).count(),
+    ) == other_before
+    assert PlayerProfile.objects.filter(user=world.other).exists()
+    assert world.storage.exists(OTHER_SUIT_KEY)
+    # AC13: the avatar and suit photo objects are gone.
+    assert not world.storage.exists(AVATAR_KEY)
+    assert not world.storage.exists(SUIT_KEY)
+    # AC15, AC1: one tombstone with no raw ID, and one Clerk call.
+    tombstone = DeletedClerkIdentity.objects.get()
+    assert tombstone.subject_digest == subject_digest(world.deleted.clerk_user_id)
+    assert world.deleted.clerk_user_id not in tombstone.subject_digest
+    assert deleter.calls == [world.deleted.clerk_user_id]
+    # AC14: someone else can take the handle at once.
+    PlayerProfile.objects.filter(user=world.third).update(handle=handle)
+    # AC12: the old tag shows no player data.
+    response = world.scenario.catcher_client().post(
+        PREVIEW_PATH, {"payload": world.old_tag_payload}, format="json"
+    )
+    assert response.status_code == 404, response.content
+    assert response.json()["code"] == "catch_target_unavailable"
+    assert handle not in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("storage_factory", "deleter_error", "clock", "reason"),
+    [
+        (FailingDeleteStorage, None, None, Reason.STORAGE_UNAVAILABLE),
+        (
+            RecordingStorage,
+            ClerkUserDeletionFailed("x"),
+            None,
+            Reason.CLERK_UNAVAILABLE,
+        ),
+        (
+            RecordingStorage,
+            None,
+            itertools.count(0, DELETION_DEADLINE_SECONDS + 1).__next__,
+            Reason.DEADLINE_EXCEEDED,
+        ),
+    ],
+    ids=["storage", "clerk", "deadline"],
+)
+def test_an_external_failure_rolls_back_every_row(
+    storage_factory: type[RecordingStorage],
+    deleter_error: Exception | None,
+    clock: Callable[[], float] | None,
+    reason: Reason,
+) -> None:
+    world = _build_world(storage_factory())
+    deleted_id = world.deleted.pk
+    before = _owned_row_counts(deleted_id)
+    deleter = FakeDeleter(error=deleter_error)
+    options = {} if clock is None else {"monotonic": clock}
+
+    with pytest.raises(AccountDeletionUnavailable) as raised:
+        delete_account(
+            world.deleted.clerk_user_id,
+            storage=world.storage,
+            deleter=deleter,
+            **options,  # pyright: ignore[reportArgumentType]
+        )
+
+    assert raised.value.reason is reason
+    assert _owned_row_counts(deleted_id) == before
+    assert not DeletedClerkIdentity.objects.exists()
+    if reason is Reason.DEADLINE_EXCEEDED:
+        assert deleter.calls == []
+
+
+def test_a_retry_after_a_partial_attempt_finishes_the_deletion() -> None:
+    """AC5, AC5a: images already gone and a Clerk user already gone both count."""
+    world = _build_world()
+    with pytest.raises(AccountDeletionUnavailable):
+        delete_account(
+            world.deleted.clerk_user_id,
+            storage=world.storage,
+            deleter=FakeDeleter(error=ClerkUserDeletionFailed("x")),
+        )
+    assert not world.storage.exists(AVATAR_KEY)
+
+    deleter = FakeDeleter()
+    result = delete_account(
+        world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+    )
+
+    assert result is AccountDeletionResult.DELETED
+    assert not User.objects.filter(pk=world.deleted.pk).exists()
+    again = delete_account(
+        world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+    )
+    assert again is AccountDeletionResult.ALREADY_DELETED
+    assert deleter.calls == [world.deleted.clerk_user_id]
+
+
+def _make_staff(user: User) -> None:
+    User.objects.filter(pk=user.pk).update(is_staff=True)
+
+
+def _make_audit_actor(user: User) -> None:
+    OperatorAuditEvent.objects.create(
+        action="set_profile_enabled",
+        actor=user,
+        actor_class=OperatorActorClass.OPERATOR,
+        affected_record_type=OperatorTargetType.PLAYER_PROFILE,
+        affected_record_id=1,
+        outcome=OperatorAuditOutcome.SUCCEEDED,
+    )
+
+
+def _rehearsal(role: str) -> Callable[[User], None]:
+    def link(user: User) -> None:
+        stand_in, _ = create_player(f"rehearsal_{role}")
+        owner, catcher = (user, stand_in) if role == "owner" else (stand_in, user)
+        StagingResetIdentity.objects.create(
+            id=1,
+            environment_id="00000000-0000-0000-0000-000000000001",
+            cluster_identifier="cluster",
+            database_name="database",
+            owner=owner,
+            catcher=catcher,
+            media_key=SUIT_KEY,
+        )
+
+    return link
+
+
+@pytest.mark.parametrize(
+    "block",
+    [_make_staff, _make_audit_actor, _rehearsal("owner"), _rehearsal("catcher")],
+    ids=["staff", "audit-actor", "rehearsal-owner", "rehearsal-catcher"],
+)
+def test_a_blocked_account_changes_nothing(block: Callable[[User], None]) -> None:
+    world = _build_world()
+    block(world.deleted)
+    before = _owned_row_counts(world.deleted.pk)
+    deleter = FakeDeleter()
+
+    with pytest.raises(AccountDeletionBlocked):
+        delete_account(
+            world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+        )
+
+    assert _owned_row_counts(world.deleted.pk) == before
+    assert deleter.calls == []
+    assert world.storage.exists(AVATAR_KEY)
+
+
+@pytest.mark.parametrize("profile", ["disabled", "none"])
+def test_disabled_and_unonboarded_players_can_delete(profile: str) -> None:
+    """AC19, AC20."""
+    if profile == "disabled":
+        user, _ = create_player("disabled", enabled=False)
+    else:
+        user = User.objects.create_user(clerk_user_id="user_no_profile")
+
+    result = delete_account(
+        user.clerk_user_id, storage=RecordingStorage(), deleter=FakeDeleter()
+    )
+
+    assert result is AccountDeletionResult.DELETED
+    assert not User.objects.filter(pk=user.pk).exists()
+
+
+def test_an_unknown_account_is_not_found_and_a_tombstone_is_already_deleted() -> None:
+    with pytest.raises(AccountNotFound):
+        delete_account(
+            "user_unknown", storage=RecordingStorage(), deleter=FakeDeleter()
+        )
+
+    record_deleted_subject("user_gone")
+    result = delete_account(
+        "user_gone", storage=RecordingStorage(), deleter=FakeDeleter()
+    )
+    assert result is AccountDeletionResult.ALREADY_DELETED

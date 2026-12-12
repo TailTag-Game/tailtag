@@ -27,6 +27,16 @@ final class HangingApiTokenProvider implements ApiTokenProvider {
   Future<String?> token() => Completer<String?>().future;
 }
 
+/// A token provider for a signed-in session that cannot get a token.
+final class FailingApiTokenProvider implements ApiTokenProvider {
+  new(this.failure);
+
+  final Object failure;
+
+  @override
+  Future<String?> token() => Future<String?>.error(failure);
+}
+
 /// What a [FakeHttpClient] saw at the wire, captured after the body was
 /// finalized so that generated multipart headers are present.
 final class RecordedRequest {

@@ -15,6 +15,7 @@ import "package:tailtag_mobile/core/ui/ui_strings.dart";
 
 import "../support/app_test_support.dart";
 import "../support/auth_test_support.dart";
+import "../support/image_cache_test_support.dart";
 
 final Finder _landing = find.byKey(const Key("convention-home"));
 final Finder _tryAgain = find.text(UiStrings.tryAgain);
@@ -573,9 +574,24 @@ void main() {
       return app;
     }
 
+    testWidgets("a native session that restores before it signs out still "
+        "empties the image cache", (tester) async {
+      final app = await signedIn(tester);
+      await seedTestImage();
+
+      app.session.emit(const AuthRestoring());
+      await app.settle();
+      app.session.emit(const AuthSignedOut());
+      await app.settle();
+
+      expect(app.path, AppPaths.access);
+      expect(testImageCache.keys, isEmpty);
+    });
+
     testWidgets("hides content at once, ends on account access, and Back "
         "cannot return", (tester) async {
       final app = await signedIn(tester);
+      await seedTestImage();
       final epoch = app.container.read(playerScopeProvider).epoch;
       app.session.gate = Completer<void>();
 
@@ -590,9 +606,13 @@ void main() {
       expect(app.path, AppPaths.signingOut);
       expect(app.container.read(playerScopeProvider).epoch, epoch + 1);
 
+      expect(testImageCache.keys, isNotEmpty);
+
       app.session.gate!.complete();
       await app.settle();
       expect(app.path, AppPaths.access);
+      // No player image stays on disk for the next player.
+      expect(testImageCache.keys, isEmpty);
 
       await tester.binding.handlePopRoute();
       await app.settle();

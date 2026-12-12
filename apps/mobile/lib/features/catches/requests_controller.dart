@@ -93,7 +93,8 @@ final class RequestsState {
   );
 }
 
-/// The banners that a successful read makes stale.
+/// The banners that describe a read, not an action. A successful read
+/// always clears them.
 const Set<RequestsBanner> _readBanners = {
   RequestsBanner.serviceOff,
   RequestsBanner.ineligible,
@@ -110,6 +111,11 @@ final class RequestsController extends Notifier<RequestsState> {
   int _lastRead = 0;
   Timer? _deadline;
 
+  /// Whether the action banner stays through the next successful read. An
+  /// action that reads again sets it, so the banner shows next to the
+  /// current state once. The read after that clears it (#543).
+  bool _keepBanner = false;
+
   @override
   RequestsState build() {
     ref
@@ -117,6 +123,7 @@ final class RequestsController extends Notifier<RequestsState> {
       ..listen(foregroundSignalProvider, (_, _) => unawaited(read()))
       ..onDispose(() => _deadline?.cancel());
     _lastRead++;
+    _keepBanner = false;
     _deadline?.cancel();
     return const RequestsState(reading: true);
   }
@@ -146,11 +153,13 @@ final class RequestsController extends Notifier<RequestsState> {
       if (conventions == null) {
         return;
       }
+      final keep = _keepBanner && !_readBanners.contains(state.banner);
+      _keepBanner = false;
       state = RequestsState(
         requests: requests,
         conventions: conventions,
-        banner: _readBanners.contains(state.banner) ? null : state.banner,
-        failure: state.failure,
+        banner: keep ? state.banner : null,
+        failure: keep ? state.failure : null,
       );
       _armDeadline(requests);
     } on ApiFailure catch (failure) {
@@ -169,6 +178,7 @@ final class RequestsController extends Notifier<RequestsState> {
     bool live() => ref.mounted && scope.isActive;
     // A read that runs now can carry the state from before the withdrawal.
     _lastRead++;
+    _keepBanner = false;
     state = state._copy(
       reading: false,
       withdrawing: request.id,
@@ -208,6 +218,7 @@ final class RequestsController extends Notifier<RequestsState> {
   ) async {
     void showAndRead(RequestsBanner banner) {
       state = state._copy(banner: banner);
+      _keepBanner = true;
       unawaited(read());
     }
 

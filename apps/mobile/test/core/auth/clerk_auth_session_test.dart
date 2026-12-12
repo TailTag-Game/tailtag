@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:tailtag_clerk/tailtag_clerk.dart";
+import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
@@ -458,14 +459,51 @@ void main() {
       expect(native.callsTo("getToken"), isEmpty);
     });
 
-    test("is null, not an error, when native fails", () async {
-      final (session, native) = await _startSession();
-      await native.emit("signedIn");
-      native.onCall = (call) => throw _nativeError("connectivity");
+    // #540: a signed-in session with no token must stop the request, so the
+    // failure is thrown, never a null that sends the request bare.
+    final failures =
+        <
+          ({String label, Object? Function(MethodCall) native, Matcher failure})
+        >[
+          (
+            label: "a connectivity error is a connectivity failure",
+            native: (call) => throw _nativeError("connectivity"),
+            failure: isA<ApiConnectivityFailure>(),
+          ),
+          (
+            label: "an unexpected error is a connectivity failure",
+            native: (call) => throw _nativeError("unexpected"),
+            failure: isA<ApiConnectivityFailure>(),
+          ),
+          (
+            label: "an ended session is an unauthenticated failure",
+            native: (call) => throw _nativeError("sessionEnded"),
+            failure: isA<ApiUnauthenticatedFailure>().having(
+              (failure) => failure.statusCode,
+              "statusCode",
+              isNull,
+            ),
+          ),
+          (
+            label: "no token is an unauthenticated failure",
+            native: (call) => null,
+            failure: isA<ApiUnauthenticatedFailure>().having(
+              (failure) => failure.statusCode,
+              "statusCode",
+              isNull,
+            ),
+          ),
+        ];
+    for (final c in failures) {
+      test("while signed in, ${c.label}", () async {
+        final (session, native) = await _startSession();
+        await native.emit("signedIn");
+        native.onCall = c.native;
 
-      expect(await session.token(), isNull);
-      expect(native.callsTo("getToken"), hasLength(1));
-    });
+        await expectLater(session.token(), throwsA(c.failure));
+        expect(native.callsTo("getToken"), hasLength(1));
+      });
+    }
   });
 
   group("recheckSession() asks native once, bypassing the cache", () {

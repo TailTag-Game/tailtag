@@ -1,4 +1,7 @@
 import "package:material_ui/material_ui.dart";
+import "package:cached_network_image/cached_network_image.dart";
+import "package:flutter_cache_manager/flutter_cache_manager.dart";
+import "package:tailtag_mobile/core/ui/image_cache.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
 /// Whose image an avatar shows.
@@ -47,10 +50,15 @@ class TailTagAvatar extends StatelessWidget {
 
   /// The image URL from the API.
   ///
+  /// The image loads through [TailTagImageCache], which keys it by the URL
+  /// without its query string. So a cached image shows at once, also with a
+  /// new presigned URL or an expired one.
+  ///
   /// The placeholder shows while the image loads, and when the URL is null
-  /// or the image fails. API image URLs are presigned and expire, so a
-  /// failed image shows the placeholder until the screen reloads with a new
-  /// URL.
+  /// or an image with no cached copy fails. API image URLs are presigned and
+  /// expire, so a failed image shows the placeholder until the screen reloads
+  /// with a new URL. A new URL loads the image again, also when it joined the
+  /// load of an older URL that failed.
   final String? imageUrl;
 
   /// The size and shape.
@@ -70,13 +78,41 @@ class TailTagAvatar extends StatelessWidget {
       if (url == null) {
         return placeholder;
       }
-      return Image.network(
-        url,
-        fit: BoxFit.cover,
-        cacheWidth: cacheWidth,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          final loaded = wasSynchronouslyLoaded || frame != null;
-          return loaded ? child : placeholder;
+      final image = ResizeImage.resizeIfNeeded(
+        cacheWidth,
+        null,
+        CachedNetworkImageProvider(
+          url,
+          cacheKey: TailTagImageCache.keyFor(url),
+          cacheManager: TailTagImageCache.manager,
+        ),
+      );
+      // The image replaces the placeholder with no fade, so a cached image
+      // shows with the rest of the screen.
+      Widget imageWith(ImageErrorWidgetBuilder errorBuilder, {Key? key}) =>
+          Image(
+            key: key,
+            image: image,
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              final loaded = wasSynchronouslyLoaded || frame != null;
+              return loaded ? child : placeholder;
+            },
+            errorBuilder: errorBuilder,
+          );
+      return imageWith(
+        // Two URLs for one object key give equal providers, so the image
+        // would not load again after a failure. A new URL gets a new image
+        // state, and a cached image still shows in its first frame.
+        key: ValueKey(url),
+        (context, error, stackTrace) {
+          // A new URL can join the load of an older URL for the same object
+          // key. If the older URL failed, this URL loads once more.
+          final failedUrl = error is HttpExceptionWithStatus ? error.uri : null;
+          if (failedUrl == null || failedUrl == Uri.tryParse(url)) {
+            return placeholder;
+          }
+          return imageWith((context, error, stackTrace) => placeholder);
         },
         errorBuilder: (context, error, stackTrace) => placeholder,
       );

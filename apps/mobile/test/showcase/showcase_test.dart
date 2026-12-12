@@ -7,6 +7,7 @@ import "package:tailtag_mobile/showcase/showcase_parts.dart";
 import "package:tailtag_mobile/showcase/token_catalog.dart";
 
 import "../core/ui/support/ui_test_app.dart";
+import "../support/image_cache_test_support.dart";
 
 /// `docs/design/components.md`, read from the `apps/mobile` package root.
 final File _componentsFile = File(
@@ -32,38 +33,36 @@ List<String> _inventory() {
 }
 
 /// Every request that the showcase makes through `dart:io`, by URL.
-final List<Uri> _requests = [];
+final List<Uri> _ioRequests = [];
+
+/// Every request that the showcase makes, by URL: image downloads through
+/// the test image cache, and any other `dart:io` request.
+List<Uri> get _requests => [...testImageCache.files.requests, ..._ioRequests];
 
 /// Pumps the showcase on [size] while every HTTP request is recorded and
 /// fails, so no test reaches a network.
 ///
 /// The showcase gets loopback image URLs, as `lib/showcase/main.dart` gives
-/// it. The image hook must be unset before the test ends, so it is not a
-/// tear-down.
+/// it. Images load through the test image cache, which fails each download.
 Future<void> _pumpShowcase(
   WidgetTester tester,
   Future<void> Function() body, {
   Size size = smallPhone,
 }) async {
   useScreen(tester, size);
-  _requests.clear();
-  debugNetworkImageHttpClientProvider = _RecordingHttpClient.new;
-  try {
-    await HttpOverrides.runZoned(() async {
-      await tester.pumpWidget(
-        const ShowcaseApp(
-          sampleImage: "http://127.0.0.1:9/sample.bmp",
-          missingImage: "http://127.0.0.1:9/missing.bmp",
-        ),
-      );
-      await tester.pump();
-      await body();
-      // Let the 500 ms loading delays and the spinners run out.
-      await tester.pump(const Duration(seconds: 1));
-    }, createHttpClient: (_) => _RecordingHttpClient());
-  } finally {
-    debugNetworkImageHttpClientProvider = null;
-  }
+  _ioRequests.clear();
+  await HttpOverrides.runZoned(() async {
+    await tester.pumpWidget(
+      const ShowcaseApp(
+        sampleImage: "http://127.0.0.1:9/sample.bmp",
+        missingImage: "http://127.0.0.1:9/missing.bmp",
+      ),
+    );
+    await tester.pump();
+    await body();
+    // Let the 500 ms loading delays and the spinners run out.
+    await tester.pump(const Duration(seconds: 1));
+  }, createHttpClient: (_) => _RecordingHttpClient());
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
@@ -182,7 +181,7 @@ final class _RecordingHttpClient extends Fake implements HttpClient {
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
-    _requests.add(url);
+    _ioRequests.add(url);
     throw const SocketException("The showcase test blocks the network.");
   }
 }

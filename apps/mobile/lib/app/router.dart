@@ -14,6 +14,10 @@ import "package:tailtag_mobile/features/account_access/access_flow_controller.da
 import "package:tailtag_mobile/features/account_access/account_access_screen.dart";
 import "package:tailtag_mobile/features/account_access/code_entry_screen.dart";
 import "package:tailtag_mobile/features/account_access/email_entry_screen.dart";
+import "package:tailtag_mobile/features/account_deletion/account_deletion_screen.dart";
+import "package:tailtag_mobile/features/avatar/avatar_control.dart";
+import "package:tailtag_mobile/features/avatar/avatar_controller.dart";
+import "package:tailtag_mobile/features/avatar/avatar_screen.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
 import "package:tailtag_mobile/features/catches/catches_screen.dart";
@@ -72,6 +76,9 @@ abstract final class AppPaths {
   /// The passkey screen.
   static const passkeys = "/passkeys";
 
+  /// The account deletion screen (#555).
+  static const accountDeletion = "/account/delete";
+
   /// The onboarding form.
   static const onboarding = "/onboarding";
 
@@ -83,6 +90,9 @@ abstract final class AppPaths {
 
   /// The home of the selected convention.
   static const home = "/";
+
+  /// The avatar screen, above the picker or the home (#560).
+  static const profilePhoto = "/account/photo";
 
   /// The debug-only Clerk proof screen, above the picker or the home.
   static const authProof = "/debug/auth";
@@ -152,6 +162,7 @@ String pathForStage(EntryStage stage) => switch (stage) {
   EntryIdentityLoading() => AppPaths.identity,
   EntryIdentityFailed() => AppPaths.identityFailed,
   EntryPasskeys() => AppPaths.passkeys,
+  EntryAccountDeletion() => AppPaths.accountDeletion,
   EntryOnboarding() => AppPaths.onboarding,
   EntryAccountUnavailable() => AppPaths.accountUnavailable,
   EntryConventionPicker() => AppPaths.conventionPicker,
@@ -184,9 +195,12 @@ String? redirectFor(
           location == AppPaths.scan ||
           location == AppPaths.catches ||
           location == AppPaths.requests ||
+          location == AppPaths.profilePhoto ||
           (kDebugMode && location == AppPaths.authProof),
     EntryConventionPicker() =>
-      location == home || (kDebugMode && location == AppPaths.authProof),
+      location == home ||
+          location == AppPaths.profilePhoto ||
+          (kDebugMode && location == AppPaths.authProof),
     _ => location == home,
   };
   if (allowed) {
@@ -290,17 +304,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: AppPaths.onboarding,
+        path: AppPaths.accountDeletion,
         builder: (context, state) {
           final entry = ref.read(entryControllerProvider.notifier);
-          return OnboardingScreen(
-            onResolved: entry.acceptProfile,
-            accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
-              onManagePasskeys: canLeave ? entry.openPasskeys : null,
-              onSignOut: entry.signOut,
-            ),
+          return AccountDeletionScreen(
+            onClose: entry.closeAccountDeletion,
+            onDeleted: entry.finishDeletedAccount,
           );
         },
+      ),
+      GoRoute(
+        path: AppPaths.onboarding,
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final entry = ref.read(entryControllerProvider.notifier);
+            return OnboardingScreen(
+              onResolved: entry.acceptProfile,
+              // The avatar feature owns the control. Continue waits for its
+              // upload (#560 G3).
+              avatarControlBuilder: ({required enabled}) =>
+                  AvatarControl(enabled: enabled),
+              avatarBusy: ref.watch(
+                avatarControllerProvider.select((state) => state.busy),
+              ),
+              accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
+                onManagePasskeys: canLeave ? entry.openPasskeys : null,
+                onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
+                onSignOut: entry.signOut,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: AppPaths.accountUnavailable,
@@ -320,7 +354,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : null,
             accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
               profile: profile,
+              onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
               onManagePasskeys: canLeave ? entry.openPasskeys : null,
+              onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
               onSignOut: entry.signOut,
               onOpenAuthProof: kDebugMode
                   ? () => context.push(AppPaths.authProof)
@@ -490,6 +526,25 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
       ),
+      // The avatar screen covers the bar of the home (#560 G4).
+      GoRoute(
+        path: AppPaths.profilePhoto,
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final stage = ref.watch(entryControllerProvider);
+            return AvatarScreen(
+              profile: switch (stage) {
+                EntryConventionPicker(:final profile) => profile,
+                EntryConventionHome(:final profile) => profile,
+                _ => null,
+              },
+              onProfileUpdated: ref
+                  .read(entryControllerProvider.notifier)
+                  .acceptProfileUpdate,
+            );
+          },
+        ),
+      ),
       if (kDebugMode)
         GoRoute(
           path: AppPaths.authProof,
@@ -649,7 +704,9 @@ class _ConventionHomeRoute extends ConsumerWidget {
       ),
       accountMenu: AccountMenuButton(
         profile: stage.profile,
+        onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
         onManagePasskeys: entry.openPasskeys,
+        onDeleteAccount: entry.openAccountDeletion,
         onSignOut: entry.signOut,
         onOpenAuthProof: onOpenAuthProof,
       ),

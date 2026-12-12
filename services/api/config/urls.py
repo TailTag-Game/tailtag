@@ -7,13 +7,29 @@ from django.urls import URLPattern, URLResolver, include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 
-from accounts.views import CurrentUserView
+from accounts.views import (
+    AccountDeletionPageView,
+    AccountDeletionView,
+    CurrentUserView,
+    PrivacyPolicyPageView,
+)
 from feature_flags.views import PublicFeatureFlagsView
 from health import views as health_views
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
     path("api/me/", CurrentUserView.as_view(), name="current-user"),
+    path("api/account/", AccountDeletionView.as_view(), name="account"),
+    path(
+        "account-deletion/",
+        AccountDeletionPageView.as_view(),
+        name="account-deletion-page",
+    ),
+    path(
+        "privacy/",
+        PrivacyPolicyPageView.as_view(),
+        name="privacy-policy-page",
+    ),
     path(
         "api/feature-flags/",
         PublicFeatureFlagsView.as_view(),
