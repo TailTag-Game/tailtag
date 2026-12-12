@@ -46,15 +46,18 @@ has no tracking SDK.
 | User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
 | User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, and blocks |
 | Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
-| Diagnostics › Crash Data | Yes | No | App Functionality | App error reports |
-| Diagnostics › Performance Data | Yes | No | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
-| Diagnostics › Other Diagnostic Data | Yes | No | App Functionality | Server request logs, and the app events and network type in app error reports |
+| Diagnostics › Crash Data | Yes | Yes | App Functionality | App error reports |
+| Diagnostics › Performance Data | Yes | Yes | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
+| Diagnostics › Other Diagnostic Data | Yes | Yes | App Functionality | Server request logs, and the app events and network type in app error reports |
 | Location › Coarse Location | Yes | Yes | App Functionality | Sign-in sessions: Clerk records the city and country of each session |
 | Precise Location, Usage Data, Health, Financial, Contacts, Browsing History, Search History, Sensitive Info, Purchases | No | | | |
 
-App error reports hold no player or device identifier, so the app diagnostics
-rows say "not linked", the same as the server rows. A maintainer can join a
-report to a server log line by its `Rndr-Id`. See
+App error reports hold no player or device identifier. The three Diagnostics
+rows still say "linked", because TailTag can connect a report to a player in
+two ways. A player can quote the report code to a maintainer. A maintainer can
+also join a report to a server log line by its `Rndr-Id`, and Render request
+logs hold IP addresses. Apple counts data as linked when the developer can
+connect it back to a person. See
 [ADR 0014](../adrs/0014-use-sentry-for-v0-mobile-diagnostics.md).
 
 Server request logs hold IP addresses. TailTag does not use them to find a
@@ -81,13 +84,17 @@ answers have no ML Kit rows.
 | Personal info › Name | Yes | Required | App functionality, Account management | Display name, and sign-in details from Google or Apple |
 | Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
-| App activity › Other user-generated content | Yes | Required | App functionality | Suit names and tags |
+| App activity › Other user-generated content | Yes | Optional | App functionality | Suit names and tags |
 | App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups |
-| App info and performance › Crash logs | Yes | Required | App functionality | App error reports |
+| App info and performance › Crash logs | Yes | Required | App functionality, Analytics | App error reports |
 | App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, app error reports, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
 | Device or other IDs | Yes | Required | Analytics | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics |
 | Precise location, Financial info, Health, Messages, Audio, Files, Calendar, Contacts, Web browsing | No | | | |
+
+Crash logs list Analytics because Google's definition of Analytics includes
+finding and fixing crashes. Suit names and tags are Optional because a player
+chooses whether to add a suit.
 
 ## Keep the policy current
 

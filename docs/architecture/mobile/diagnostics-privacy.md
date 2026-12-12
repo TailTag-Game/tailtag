@@ -136,7 +136,7 @@ The native SDK runs only to store and send Dart reports when the phone is offlin
 - Native crashes are not in Sentry. Play Console Android vitals and TestFlight crash reports hold them, without a report code.
 - A maintainer can join a `rndr_id` to a Render log line, and that log line can hold an internal user ID. The app itself sends no identifier.
 - The SDK adds an envelope header to each report, outside the filter. It holds the event ID, the SDK name and version, the send time, the release, the environment, the DSN public key, and a random trace ID for the launch. None of these identifies a player or a device. The app sends no trace ID on API requests, so the #260 rule still holds.
-- Render and Sentry see the IP address of each connection. Sentry does not store it, because "Prevent Storing of IP Addresses" is on.
+- Render and Sentry see the IP address of each connection. Sentry does not store it, because "Prevent Storing of IP Addresses" is on. Sentry also finds a city from that address. A scrubbing rule on the project, `[Remove] [Anything] from [$user.geo.**]`, removes the city before storage. A new Sentry project needs the same rule.
 
 ## 9. Extending the policy
 
