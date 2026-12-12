@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 import "package:tailtag_mobile/showcase/token_catalog.dart";

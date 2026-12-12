@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -355,7 +355,7 @@ class _SheetSectionState extends State<_SheetSection> {
           child: _StartButton(
             label: "Change photo",
             icon: Icons.photo_camera_outlined,
-            onPressed: () => unawaited(
+            onPressed: () => (
               showModalBottomSheet<void>(
                 context: context,
                 useSafeArea: true,
@@ -368,7 +368,7 @@ class _SheetSectionState extends State<_SheetSection> {
           label: "Live: form sheet with the keyboard",
           child: _StartButton(
             label: "Rename fursuit",
-            onPressed: () => unawaited(
+            onPressed: () => (
               showModalBottomSheet<void>(
                 context: context,
                 useSafeArea: true,
