@@ -8,12 +8,14 @@ import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/clerk_auth_session.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
 import "package:tailtag_mobile/core/config/app_config_provider.dart";
+import "package:tailtag_mobile/core/diagnostics/diagnostics_providers.dart";
 
 /// The player's session. In production it is a [ClerkAuthSession] built from
 /// the validated configuration, started once, and disposed with the provider.
 final authSessionProvider = Provider<AuthSession>((ref) {
   final session = ClerkAuthSession.native(
     publishableKey: ref.watch(appConfigProvider).clerkPublishableKey,
+    onTokenFetchFailure: ref.watch(diagnosticsProvider).recordTokenFetchFailure,
   );
   ref.onDispose(session.dispose);
   unawaited(session.start());

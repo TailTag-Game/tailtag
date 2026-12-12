@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:tailtag_mobile/core/diagnostics/report_code.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -194,6 +195,27 @@ void main() {
         isSemantics(isLiveRegion: true),
       );
       semantics.dispose();
+    });
+
+    // #581: an error banner shows the launch's report code when
+    // diagnostics are on, so that a player can quote it.
+    testWidgets("only an error banner shows the report code", (tester) async {
+      Widget banner(StatusTone tone, {String? code}) => themed(
+        ReportCodeScope(
+          code: code,
+          child: StatusBanner(tone: tone, message: "Something went wrong."),
+        ),
+      );
+      const line = "Report code: AB12-CD34";
+
+      await tester.pumpWidget(banner(StatusTone.error, code: "AB12-CD34"));
+      expect(find.text(line), findsOneWidget);
+
+      await tester.pumpWidget(banner(StatusTone.warning, code: "AB12-CD34"));
+      expect(find.text(line), findsNothing);
+
+      await tester.pumpWidget(banner(StatusTone.error));
+      expect(find.textContaining("Report code"), findsNothing);
     });
 
     test("a success banner is refused, because success uses a snackbar", () {

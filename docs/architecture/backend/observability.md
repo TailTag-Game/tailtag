@@ -164,8 +164,10 @@ Render's log explorer has text, wildcard, and RE2 regex search, plus fixed filte
 This architecture does not include:
 
 - product or engagement analytics;
-- mobile or frontend telemetry;
+- web frontend telemetry;
 - simulation tooling (#199);
 - any self-hosted collector or observability stack;
 - any new public API for observability;
 - a 24/7 on-call program.
+
+Mobile error reports are outside this backend architecture. [ADR 0014](../../adrs/0014-use-sentry-for-v0-mobile-diagnostics.md) and the [mobile diagnostics privacy policy](../mobile/diagnostics-privacy.md) govern them ([#581](https://github.com/TailTag-Game/tailtag/issues/581)).

@@ -234,6 +234,20 @@ void main() {
       }
     });
 
+    test("a present null DSN is a shape problem, not a missing key", () {
+      try {
+        AppConfig.parseDefinesJson(
+          '{"$apiBaseUrlKey": "$_validUrl", '
+          '"$clerkPublishableKeyKey": "$_validKey", '
+          '"$diagnosticsDsnKey": null}',
+        );
+        fail("expected AppConfigException");
+      } on AppConfigException catch (error) {
+        expect(error.problems.single.key, diagnosticsDsnKey);
+        expect(error.problems.single.message, "must be a JSON string");
+      }
+    });
+
     test("applies the same value rules as parse", () {
       try {
         AppConfig.parseDefinesJson(
@@ -249,5 +263,46 @@ void main() {
         _expectNoEcho(error, "sk_live_filesecret", "pathsecret");
       }
     });
+  });
+
+  // #581: the DSN is optional, and empty turns diagnostics off.
+  group("diagnostics DSN", () {
+    const accepted = <String, String>{
+      "missing": "",
+      "https://public@o1.ingest.sentry.io/2":
+          "https://public@o1.ingest.sentry.io/2",
+    };
+    accepted.forEach((label, value) {
+      test("accepts $label", () {
+        final config = AppConfig.parse({
+          apiBaseUrlKey: _validUrl,
+          clerkPublishableKeyKey: _validKey,
+          if (label != "missing") diagnosticsDsnKey: value,
+        });
+
+        expect(config.diagnosticsDsn, value);
+      });
+    });
+
+    const rejected = <String>[
+      "http://dsnsecret@o1.ingest.sentry.io/2",
+      " https://dsnsecret@o1.ingest.sentry.io/2",
+      "dsnsecret",
+      "https://dsnsecret.ingest.sentry.io/2",
+      "https://dsnsecret@o1.ingest.sentry.io",
+      "https://dsnsecret@o1.ingest.sentry.io/",
+    ];
+    for (final value in rejected) {
+      test("rejects $value without echoing it", () {
+        final error = _rejected({
+          apiBaseUrlKey: _validUrl,
+          clerkPublishableKeyKey: _validKey,
+          diagnosticsDsnKey: value,
+        });
+
+        expect(error.problems.single.key, diagnosticsDsnKey);
+        _expectNoEcho(error, value, "dsnsecret");
+      });
+    }
   });
 }

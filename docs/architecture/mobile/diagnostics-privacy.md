@@ -37,6 +37,8 @@ The filter keeps only the fields in this section. It drops every other field.
 | `sdk.name`, `sdk.version` | Set by the SDK | Every report |
 | `exception.type` | The Dart error type, such as `StateError` | `crash` only |
 | `exception.stacktrace.frames` | Each frame keeps only `function`, `module`, `filename`, `abs_path`, `lineno`, `colno`, `in_app`, `platform`, and `instruction_addr` | `crash` only |
+| `message` | A title that the filter builds from tag values that passed, such as `api_failure meRetrieve timeout` | `api_failure` and `token_fetch_failure` |
+| `fingerprint` | The same tag values as a list, so that Sentry groups reports by kind | `api_failure` and `token_fetch_failure` |
 
 ### Tags
 
@@ -75,7 +77,8 @@ The app does not record the inactive or detached lifecycle states.
 The filter is the Sentry `beforeSend` hook. It runs on every Dart event before the SDK stores or sends it.
 
 - It builds a new event from the allowed fields in section 2. It does not delete known bad fields from the original event. A field that a later SDK version adds is therefore dropped.
-- It checks each tag and breadcrumb value against its allowed values. It drops a value that does not match.
+- It checks each tag and breadcrumb value against its allowed values. It drops a value that does not match. For `operation_id`, the check is the lower camel case shape of an operationId, which no path, query, or entity ID can match.
+- It builds `message` and `fingerprint` itself from tag values that passed. It never copies them from the original event.
 - If the filter throws, the SDK drops the event.
 - A test builds an event that holds each item in section 1, an exception message, and each field outside section 2. The filter must remove all of them and keep every allowed field.
 
@@ -87,6 +90,9 @@ Sentry server-side scrubbing is a second layer, not the control.
 - Given a failed API call with category `permission`, `notFound`, `conflict`, `validation`, or `cancelled`, the app adds a history entry and sends no report.
 - Given a Clerk token fetch fails, the app sends one `token_fetch_failure` report. The API call that the app did not send goes into the history with `not_sent` set. It sends no second report.
 - Given more reports with the same `operation_id` and `failure_category` arrive within 60 seconds, the app sends the first one and adds the rest to the history.
+- Given more token fetch reports with the same `token_error_category` arrive within 60 seconds, the app sends the first one.
+- Given the session check after a `401` fails with an error, the app sends a `token_fetch_failure` report the same way.
+- Given the session check after a `401` finds no active session, the app signs the player out and sends no token report.
 - Given a launch has sent 25 reports, the app sends no more reports in that launch.
 - Given a session has no errors, the app sends nothing.
 
@@ -101,7 +107,8 @@ Sentry server-side scrubbing is a second layer, not the control.
 
 - The app makes a new code at each launch: 8 characters of Crockford base32 from `Random.secure`, shown as `XXXX-XXXX`. Crockford base32 leaves out letters that look like digits.
 - A resume from the background keeps the same code.
-- The account menu shows the code as selectable text. Generic error banners and the entry screen for "TailTag could not confirm your account" show a second line: "Report code: XXXX-XXXX".
+- The account menu shows the code as selectable text. Every error status banner shows a second line: "Report code: XXXX-XXXX". That includes the generic error banners and each banner for "TailTag could not confirm your account".
+- When diagnostics are off, the app shows no code.
 - The app never writes the code to its own storage.
 - Unsent reports in the SDK disk queue hold their code until the SDK sends or drops them.
 
@@ -120,6 +127,7 @@ These `sentry_flutter` settings are fixed in code:
 | `attachScreenshot` and `attachViewHierarchy` | `false` |
 | Automatic native and Flutter breadcrumbs | Off. Only the history in section 5 adds breadcrumbs. |
 | Tracing and profiling | Off |
+| Android NDK crash handler | Off, through `io.sentry.ndk.enable` set to `false` in `AndroidManifest.xml`. `sentry_flutter` has no Dart setting for it. A test checks the manifest. |
 
 The native SDK runs only to store and send Dart reports when the phone is offline. If a setting name changes in a later SDK version, the replacement keeps the same effect.
 
@@ -127,6 +135,7 @@ The native SDK runs only to store and send Dart reports when the phone is offlin
 
 - Native crashes are not in Sentry. Play Console Android vitals and TestFlight crash reports hold them, without a report code.
 - A maintainer can join a `rndr_id` to a Render log line, and that log line can hold an internal user ID. The app itself sends no identifier.
+- The SDK adds an envelope header to each report, outside the filter. It holds the event ID, the SDK name and version, the send time, the release, the environment, the DSN public key, and a random trace ID for the launch. None of these identifies a player or a device. The app sends no trace ID on API requests, so the #260 rule still holds.
 - Render and Sentry see the IP address of each connection. Sentry does not store it, because "Prevent Storing of IP Addresses" is on.
 
 ## 9. Extending the policy
