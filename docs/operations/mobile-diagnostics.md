@@ -25,13 +25,13 @@ A report code is a random value that the app makes at each launch, shown as `XXX
    | `crash` | An unhandled Dart error. Read the error type and the stack frames. |
 
 4. Read the history (Sentry breadcrumbs) of each report. It holds the lifecycle changes, network changes, and failed API calls from the 5 minutes before the report. An `api_failure` entry with `not_sent` set is a call that a token fetch failure stopped.
-5. If a report has an `rndr_id`, the request reached Render:
+5. If a report, or an `api_failure` entry in its history, has an `rndr_id`, that request reached Render:
    - In Render, search the service logs for that value. It equals `edge_request_id` in the API log line and `requestID` in the Render HTTP request log. See [backend logging](backend-logging.md).
    - In Sentry, search the API project for `edge_request_id:<value>` to find any API error event for the same request.
 6. If an `api_failure` report has no `rndr_id`, read `http_response_status_code` first. A `token_fetch_failure` report never has either value, so use its history instead. A `401` entry there means that a response reached the app.
    - If it has a status, a response arrived, but you cannot join it to a Render log line. The local API sends no `Rndr-Id`, and the filter drops a header value with the wrong shape.
    - If it has no status, no response reached the app. The request either never left the phone or got no answer. Check the history for a network change to `none` or a move to the background just before it.
-7. To find the API path of an `operation_id`, search `services/api/openapi/schema.yaml` for `operationId: <value>`.
+7. To find the API path of an `operation_id`, change each capital letter to an underscore and the lowercase letter. For example, `catchPreview` becomes `catch_preview`. Then search `services/api/openapi/schema.yaml` for `operationId: <changed value>`.
 
 ## Native crashes
 
