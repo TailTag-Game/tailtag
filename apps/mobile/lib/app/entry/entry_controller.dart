@@ -14,6 +14,7 @@ import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/session/player_profile_providers.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/ui/image_cache.dart";
 
 /// The entry coordinator. It selects the [EntryStage] from the auth state,
 /// the bootstrap reads, and sign-out.
@@ -98,6 +99,30 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
+  /// Shows the [profile] that an avatar change returned (#560) on the picker
+  /// or the home. A result from a closed [scope] or another stage is
+  /// dropped.
+  ///
+  /// A running silent reload read the profile before the change, so it
+  /// loses its right to change the stage.
+  void acceptProfileUpdate(PlayerScope scope, PlayerProfile profile) {
+    if (!_isCurrent(scope)) {
+      return;
+    }
+    final current = state;
+    if (current is EntryConventionPicker) {
+      state = EntryConventionPicker(current: current.current, profile: profile);
+    } else if (current is EntryConventionHome) {
+      _dropReload();
+      state = EntryConventionHome(
+        current.enrollment,
+        profile: profile,
+        refreshFailure: current.refreshFailure,
+        apiAccess: current.apiAccess,
+      );
+    }
+  }
+
   /// Leaves the picker when a fresh [profile] is no longer eligible. A
   /// result from a closed [scope] or another stage is dropped.
   void acceptIneligibleProfile(PlayerScope scope, PlayerProfile profile) {
@@ -179,6 +204,69 @@ final class EntryController extends Notifier<EntryStage> {
     unawaited(_bootstrap());
   }
 
+  /// Opens the account deletion screen from a settled signed-in stage
+  /// (#555). A disabled profile and an incomplete one can open it too.
+  void openAccountDeletion() {
+    final current = state;
+    if (!_signedIn ||
+        _signingOut ||
+        (current is! EntryConventionHome &&
+            current is! EntryConventionPicker &&
+            current is! EntryIdentityFailed &&
+            current is! EntryOnboarding &&
+            current is! EntryAccountUnavailable)) {
+      return;
+    }
+    _advanceScope();
+    state = const EntryAccountDeletion();
+  }
+
+  /// Closes the account deletion screen with a fresh bootstrap of the
+  /// session, so the coordinator derives the stage again.
+  void closeAccountDeletion() {
+    if (state is! EntryAccountDeletion) {
+      return;
+    }
+    _advanceScope();
+    unawaited(_bootstrap());
+  }
+
+  /// Signs out after the server deleted the account, and always ends on the
+  /// signed-out stage (#555).
+  ///
+  /// The Clerk user is already gone, so the native sign-out can fail. The
+  /// native SDK ends a deleted user's session on its own later: iOS within
+  /// about two minutes, Android on the next return to the foreground. So a
+  /// failure here still shows the account screen, with no error.
+  Future<void> finishDeletedAccount() async {
+    if (state is! EntryAccountDeletion || _signingOut || !_signedIn) {
+      return;
+    }
+    _signingOut = true;
+    _advanceScope();
+    state = const EntrySigningOut();
+    try {
+      await _session.signOut();
+      return;
+    } on Object {
+      // Fall through: ask Clerk once more, then leave regardless.
+    }
+    try {
+      await _session.recheckSession();
+    } on Object {
+      // The next native refresh ends the session.
+    }
+    if (!ref.mounted || !_signingOut) {
+      // A session-end event already moved the stage.
+      return;
+    }
+    _signedIn = false;
+    _signingOut = false;
+    _advanceScope();
+    unawaited(TailTagImageCache.empty());
+    state = _stageWithoutSession(const AuthSignedOut());
+  }
+
   /// Starts sign-out. Protected content hides at once.
   Future<void> signOut() async {
     if (_signingOut || !_signedIn) {
@@ -238,6 +326,12 @@ final class EntryController extends Notifier<EntryStage> {
     if (_signedIn) {
       _signedIn = false;
       _advanceScope();
+    }
+    if (next is AuthSignedOut) {
+      // A sign-out, after account deletion too, leaves no player images on
+      // disk for the next player (#554). The native session can pass
+      // through other states first, so every signed-out state empties it.
+      unawaited(TailTagImageCache.empty());
     }
     _signingOut = false;
     state = _stageWithoutSession(next);

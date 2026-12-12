@@ -73,6 +73,7 @@ AUTHENTICATION_ERROR_RESPONSE_SCHEMA = {
         "detail": {
             "type": "string",
         },
+        "code": {"type": "string"},
     },
     "required": ["detail"],
 }

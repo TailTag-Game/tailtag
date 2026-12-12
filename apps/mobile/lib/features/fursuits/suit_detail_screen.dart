@@ -5,11 +5,11 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
+import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
-import "package:tailtag_mobile/features/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
@@ -113,7 +113,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   }
 
   Future<void> _changePhoto() async {
-    final outcome = await pickSuitPhoto(context, ref.read(photoSourceProvider));
+    final outcome = await pickPhoto(context, ref.read(photoSourceProvider));
     if (!mounted) {
       return;
     }

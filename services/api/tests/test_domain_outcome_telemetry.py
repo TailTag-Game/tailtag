@@ -11,6 +11,7 @@ so a renamed enum member cannot silently pass; tests construct enums by value.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import time
 from collections.abc import Iterator
@@ -34,6 +35,14 @@ from pytest import MonkeyPatch
 from rest_framework.test import APIClient
 from sentry_sdk.types import Metric
 
+from accounts.clerk_users import ClerkUserDeletionFailed
+from accounts.deleted_identities import record_deleted_subject
+from accounts.deletion import (
+    AccountDeletionBlocked,
+    AccountDeletionUnavailable,
+    delete_account,
+)
+from accounts.models import User
 from accounts.resolution import ApplicationUserResolutionUnavailable
 from authentication import clerk as clerk_adapter
 from authentication import drf as drf_adapter
@@ -53,6 +62,7 @@ from conventions.models import (
 )
 from observability.outcomes import Outcome, Reason, Signal
 from observability.privacy import scrub_metric
+from tests.account_deletion_test_support import FakeDeleter
 from tests.authentication_support import (
     TEST_CLERK_CONFIGURATION,
     force_authenticated_client,
@@ -107,6 +117,7 @@ INVALID_PAYLOAD = "tailtag:catch:v0:" + "Z" * 43
 # The frozen taxonomy. Values are add-only, so the code must contain at least these.
 CLEANUP_SIGNAL = "tailtag.catches.request_cleanup"
 DECISION_SIGNAL = "tailtag.catches.request_decision"
+DELETION_SIGNAL = "tailtag.accounts.deletion"
 EXPECTED_SIGNALS = {
     CATCH_SIGNAL,
     RESOLUTION_SIGNAL,
@@ -114,6 +125,7 @@ EXPECTED_SIGNALS = {
     AUTH_SIGNAL,
     CLEANUP_SIGNAL,
     DECISION_SIGNAL,
+    DELETION_SIGNAL,
 }
 EXPECTED_OUTCOMES = {
     "created",
@@ -166,6 +178,7 @@ EXPECTED_REASONS = {
     "claims_missing",
     "verifier_misconfigured",
     "user_resolution_unavailable",
+    "account_deleted",
     "other",
     "approved",
     "declined",
@@ -174,6 +187,11 @@ EXPECTED_REASONS = {
     "activation_removed",
     "enrollment_removed",
     "convention_cancelled",
+    "deletion_not_configured",
+    "storage_unavailable",
+    "clerk_unavailable",
+    "deadline_exceeded",
+    "database_unavailable",
 }
 
 
@@ -834,6 +852,12 @@ VALID_CLAIMS = {
             "user_resolution_unavailable",
             id="user-resolution-unavailable",
         ),
+        pytest.param(
+            "Bearer synthetic.token.value",
+            _signed_in(VALID_CLAIMS),
+            "account_deleted",
+            id="account-deleted",
+        ),
     ],
 )
 def test_each_authentication_failure_records_one_rejected_outcome_with_its_reason(
@@ -865,6 +889,9 @@ def test_each_authentication_failure_records_one_rejected_outcome_with_its_reaso
         monkeypatch.setattr(
             drf_adapter, "resolve_application_user", resolution_unavailable
         )
+    if reason == "account_deleted":
+        # #555: a still-valid token of a deleted account gets 401, not a new user.
+        record_deleted_subject(str(VALID_CLAIMS["sub"]))
 
     response = Client().get("/api/me/", HTTP_AUTHORIZATION=authorization)
 
@@ -872,6 +899,11 @@ def test_each_authentication_failure_records_one_rejected_outcome_with_its_reaso
         503 if reason == "user_resolution_unavailable" else 401
     )
     assert telemetry.outcomes() == [(AUTH_SIGNAL, "rejected", reason)]
+    assert not User.objects.filter(clerk_user_id=str(VALID_CLAIMS["sub"])).exists()
+    # #555 F1: only the deleted-account 401 carries a code, so the app can
+    # tell it from an expired or missing token, which deletes nothing.
+    expected_code = "account_deleted" if reason == "account_deleted" else None
+    assert response.json().get("code") == expected_code
     emitted = telemetry.emitted_text()
     for secret in ("synthetic.token.value", "user_sentinel_subject", "sess_sentinel"):
         assert secret not in emitted
@@ -1215,3 +1247,33 @@ def test_invalidations_record_their_cause_and_count_only_when_rows_change(
         ("invalidated", "convention_cancelled", 1),
     ]
     _assert_decision_metrics_carry_no_identifiers(telemetry)
+
+
+# --- #555: account deletion ---
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("prepare", "expected"),
+    [
+        ("plain", ("succeeded", None)),
+        ("staff", ("rejected", "blocked")),
+        ("clerk-failure", ("failed", "clerk_unavailable")),
+    ],
+)
+def test_account_deletion_records_one_outcome_without_identifiers(
+    telemetry: Telemetry, prepare: str, expected: tuple[str, str | None]
+) -> None:
+    subject = "user_deletion_sentinel"
+    user = User.objects.create_user(clerk_user_id=subject, is_staff=False)
+    if prepare == "staff":
+        User.objects.filter(pk=user.pk).update(is_staff=True)
+    deleter = FakeDeleter(
+        error=ClerkUserDeletionFailed("x") if prepare == "clerk-failure" else None
+    )
+
+    with contextlib.suppress(AccountDeletionBlocked, AccountDeletionUnavailable):
+        delete_account(subject, deleter=deleter)
+
+    assert telemetry.outcomes() == [(DELETION_SIGNAL, *expected)]
+    assert subject not in telemetry.emitted_text()

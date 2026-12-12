@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- White behind the scheme.primary tag glyph (docs/design/tokens.json). -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

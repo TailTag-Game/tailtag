@@ -4,6 +4,68 @@ info:
   version: 0.1.0
   description: TailTag V0 API foundation.
 paths:
+  /api/account/:
+    delete:
+      operationId: account_destroy
+      description: Deletes the authenticated player's TailTag data, stored images,
+        and Clerk user. Catches, catch requests, and blocks that involve the player's
+        suits are deleted too. After deletion the same session token gets 401.
+      tags:
+      - account
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: The account, its data, and its Clerk user are deleted.
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
+          description: 'code account_deleted: the account was already deleted, so
+            the deletion is done. Any other 401 deleted nothing.'
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                required:
+                - code
+                - detail
+          description: 'account_deletion_blocked: operator records protect this account.
+            Nothing changed.'
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                required:
+                - code
+                - detail
+          description: 'account_deletion_unavailable: the deletion did not finish.
+            The database rows are unchanged, but some images, and in a rare case the
+            Clerk user, can already be gone. The player can try again, and a retry
+            finishes the job.'
   /api/catches/:
     get:
       operationId: catch_history_list
@@ -80,6 +142,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -171,6 +235,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -281,7 +347,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -327,7 +401,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -377,7 +459,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -442,7 +532,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -495,7 +593,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -548,7 +654,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -607,7 +721,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -705,6 +827,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -804,7 +928,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -869,7 +1001,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -933,7 +1073,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
           description: Authentication credentials were not provided.
         '403':
           content:
@@ -986,6 +1134,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1076,6 +1226,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1233,6 +1385,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1352,6 +1506,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1447,6 +1603,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided.
@@ -1541,6 +1699,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1706,6 +1866,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided or are invalid.
@@ -1746,6 +1908,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1800,6 +1964,8 @@ paths:
                 properties:
                   detail:
                     type: string
+                  code:
+                    type: string
                 required:
                 - detail
           description: Authentication credentials were not provided or are invalid.
@@ -1834,6 +2000,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1877,6 +2045,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -1935,6 +2105,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail
@@ -2576,6 +2748,8 @@ paths:
                 additionalProperties: false
                 properties:
                   detail:
+                    type: string
+                  code:
                     type: string
                 required:
                 - detail

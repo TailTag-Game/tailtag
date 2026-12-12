@@ -62,7 +62,9 @@ has.
 
 M6, D6, D7, and D10 were built for
 [#217](https://github.com/TailTag-Game/tailtag/issues/217) on 2026-10-01, once
-Staging had emitted their metrics. The rest was built for #216.
+Staging had emitted their metrics. M8 was built for
+[#560](https://github.com/TailTag-Game/tailtag/issues/560) on 11-29-2026. The
+rest was built for #216.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -78,6 +80,7 @@ to one alert that emails the observability owner.
 | M5 | Catch confirmation server errors | Application Metrics: `sum` of `tailtag.http.server.requests`, `http.route` is `api/catches/confirm/` and `http.response.status_class` is `5xx` | 10 minutes | Above 1 |
 | M6 | Catch payload rejections | Application Metrics: `sum` of `tailtag.catches.confirmation`, `tailtag.reason` is `payload_invalid` | 10 minutes | Above 4 |
 | M7 | Authentication failures | Application Metrics: `sum` of `tailtag.authentication.verification`, `tailtag.reason` is `token_invalid` or `claims_missing` or `verifier_misconfigured` or `user_resolution_unavailable` or `other` | 10 minutes | Above 4 |
+| M8 | Media delete failures | Application Metrics: `sum` of `tailtag.media.storage.operations`, `rpc.method` is `DeleteObject` and `tailtag.outcome` is `failed` | 10 minutes | Above 0 |
 
 ### Why these thresholds
 
@@ -104,6 +107,11 @@ without a real problem.
   configuration problem. Normal player outcomes such as `self_catch`,
   `session_expired`, or `credential_revoked`, and client token outcomes such as
   `token_expired` and `malformed_header`, stay on the dashboard.
+- **M8** fires on one failed R2 delete. A failed delete after an avatar or suit
+  photo replacement or removal leaves an object that nothing references. V0
+  has no sweep for these objects, so each one needs a look (#560). A failed
+  delete during account deletion also counts, but that request returns 503
+  and a retry finishes it.
 
 ## When an alert fires
 
@@ -120,6 +128,7 @@ without a real problem.
 | M4 | D8 for the reason (`timeout`, `too_many_connections`, `unreachable`, `rejected`, `other`) | [Database unavailable or degraded](staging-first-response.md#database-unavailable-or-degraded) |
 | M5, M6 | D6 and D7; Sentry issues on the catch route | [Elevated catch-confirmation failures](staging-first-response.md#elevated-catch-confirmation-failures) |
 | M7 | D9 for which reason rose | [Clerk or authentication failure](staging-first-response.md#clerk-or-authentication-failure) |
+| M8 | `tailtag.media.storage.operations` grouped by `tailtag.reason`; Render logs for "Media cleanup failed after" | [Storage or media failure](staging-first-response.md#storage-or-media-failure) |
 
 Response is best effort by the observability owner. There is no on-call
 rotation. When preserving anything about the incident, follow the
@@ -157,7 +166,7 @@ Saving the shared alert, including after using **Send Test Notification**, can
 replace its connected monitors with "Issue Stream: All Projects". That
 disconnects every monitor and makes the alert fire on any issue in any
 environment. After any edit to the alert, check that it is still connected to
-exactly M1 to M7.
+exactly M1 to M8.
 
 The recipient's own Sentry notification settings must allow issue alert email
 for the project (**User Settings → Notifications → Issue Alerts**, including

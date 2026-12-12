@@ -8,12 +8,13 @@ import 'dart:core' as _i3;
 import 'package:http/http.dart' as _i5;
 import 'package:tailtag_api/src/model/api_catches_requests_post400_body_model.dart'
     as _i9;
+import 'package:tailtag_api/src/model/api_catches_requests_post401_body_model.dart'
+    as _i10;
 import 'package:tailtag_api/src/model/catch_request_error.dart' as _i11;
 import 'package:tailtag_api/src/model/catch_request_not_found.dart' as _i12;
 import 'package:tailtag_api/src/model/catch_request_payload.dart' as _i6;
 import 'package:tailtag_api/src/model/catch_request_refusal.dart' as _i13;
 import 'package:tailtag_api/src/model/catch_request_submission.dart' as _i8;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i10;
 import 'package:tailtag_api/src/operation/http_operation.dart' as _i1;
 import 'package:tailtag_api/src/response/api_catches_requests_post429_response.dart'
     as _i14;
@@ -96,7 +97,7 @@ final class CatchRequestsCreate
         );
       case (401, r'application/json'):
         final _$json = _i4.decodeResponseJson<_i3.Object?>(response.bodyBytes);
-        final _$body = _i10.DetailError.fromJson(_$json);
+        final _$body = _i10.ApiCatchesRequestsPost401BodyModel.fromJson(_$json);
         return _i2.CatchRequestsCreateResponse401(body: _$body);
       case (401, _):
         final _$content = response.headers['content-type'] ?? 'not specified';

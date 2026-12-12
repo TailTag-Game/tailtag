@@ -4,6 +4,7 @@ import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
+import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
@@ -57,22 +58,6 @@ String _activation({
     '"deactivated_at": null, "catch_session": ${session ?? "null"}}';
 
 ConventionReply _rows(List<String> items) => ConventionReply.list(items);
-
-/// The device picker, faked at the plugin boundary.
-final class _FakePhotoSource implements PhotoSource {
-  final List<Object?> results = [];
-  final List<PhotoOrigin> calls = [];
-
-  @override
-  Future<PickedPhoto?> pick(PhotoOrigin origin) async {
-    calls.add(origin);
-    final result = results.isEmpty ? null : results.removeAt(0);
-    if (result is Exception) {
-      throw result;
-    }
-    return result as PickedPhoto?;
-  }
-}
 
 const _photo = PickedPhoto(bytes: [0xFF, 0xD8, 0xFF, 0xD9], name: "suit.jpg");
 
@@ -150,7 +135,7 @@ void main() {
   group("register", () {
     testWidgets("an empty list offers registration, and a save sends the "
         "name and the photo, then opens the new suit", (tester) async {
-      final photos = _FakePhotoSource()..results.add(_photo);
+      final photos = FakePhotoSource()..results.add(_photo);
       final network = ScriptedNetwork([200])
         ..enqueueSuit(_list, _rows(const []))
         ..enqueueSuit(_create, ConventionReply(status: 201, body: _fursuit()))
@@ -192,7 +177,7 @@ void main() {
 
     testWidgets("a server field error shows under its field and keeps the "
         "values", (tester) async {
-      final photos = _FakePhotoSource()..results.add(_photo);
+      final photos = FakePhotoSource()..results.add(_photo);
       final network = ScriptedNetwork([200])
         ..enqueueSuit(
           _create,
@@ -220,7 +205,7 @@ void main() {
 
     testWidgets("a lost create response is never sent again: the list is "
         "read again and the form stays", (tester) async {
-      final photos = _FakePhotoSource()..results.add(_photo);
+      final photos = FakePhotoSource()..results.add(_photo);
       final network = ScriptedNetwork([200])
         ..enqueueSuit(_create, ConventionReply.brokenConnection);
       final app = await _openSuits(tester, network, photoSource: photos);
@@ -239,7 +224,7 @@ void main() {
 
     testWidgets("a refused camera shows a message, and the library still "
         "works", (tester) async {
-      final photos = _FakePhotoSource()
+      final photos = FakePhotoSource()
         ..results.addAll([const PhotoAccessDenied(PhotoOrigin.camera), _photo]);
       final app = await _openSuits(
         tester,
@@ -249,12 +234,12 @@ void main() {
       await app.tap("suits-register");
       await app.tap("register-photo");
       await app.tap("photo-take");
-      expect(find.text(FursuitStrings.cameraDenied), findsOneWidget);
+      expect(find.text(PhotoStrings.cameraDenied), findsOneWidget);
 
       await app.tap("register-photo");
       await app.tap("photo-choose");
 
-      expect(find.text(FursuitStrings.cameraDenied), findsNothing);
+      expect(find.text(PhotoStrings.cameraDenied), findsNothing);
       expect(_key("register-photo-preview"), findsOneWidget);
     });
   });

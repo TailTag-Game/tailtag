@@ -133,7 +133,8 @@ def test_current_user_openapi_contract_is_authenticated_and_exact(
         schema, unauthenticated_response["content"]["application/json"]["schema"]
     )
     assert unauthenticated_schema["type"] == "object"
-    assert set(unauthenticated_schema["properties"]) == {"detail"}
+    # #555 F1: the optional code marks a deleted account's still-valid token.
+    assert set(unauthenticated_schema["properties"]) == {"detail", "code"}
     assert unauthenticated_schema["properties"]["detail"]["type"] == "string"
     assert unauthenticated_schema["required"] == ["detail"]
     assert unauthenticated_schema.get("additionalProperties") is False
@@ -171,6 +172,7 @@ def test_product_routes_remain_unversioned_and_do_not_add_public_user_surfaces(
         "/api/catches/incoming-requests/{id}/restore/",
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
+        "/api/account/",
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",

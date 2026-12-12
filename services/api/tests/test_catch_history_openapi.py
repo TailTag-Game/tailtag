@@ -113,12 +113,16 @@ def _serialized_operation_material(
 
 
 def _assert_closed_object(
-    schema: Mapping[str, Any], value: Mapping[str, Any], *, fields: set[str]
+    schema: Mapping[str, Any],
+    value: Mapping[str, Any],
+    *,
+    fields: set[str],
+    optional: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     result = _deref(schema, value)
     assert result.get("additionalProperties") is False
     assert set(result["required"]) == fields
-    assert set(cast(Mapping[str, Any], result["properties"])) == fields
+    assert set(cast(Mapping[str, Any], result["properties"])) == fields | optional
     return result
 
 
@@ -411,6 +415,8 @@ def test_catch_history_openapi_documents_every_closed_response() -> None:
         schema,
         _response_schema(cast(Mapping[str, Any], responses["401"])),
         fields={"detail"},
+        # #555: the optional code marks a deleted account.
+        optional=frozenset({"code"}),
     )
     assert _without_generator_presentation_metadata(
         authentication["properties"]["detail"]

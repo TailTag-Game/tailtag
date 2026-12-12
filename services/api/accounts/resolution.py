@@ -9,6 +9,7 @@ import psycopg
 from django.db import IntegrityError, OperationalError, transaction
 from psycopg.pq import ConnStatus
 
+from accounts.deleted_identities import is_deleted_subject
 from accounts.models import User
 
 EXPECTED_CLERK_USER_ID_UNIQUE_CONSTRAINT: Final[str] = "accounts_user_clerk_user_id_key"
@@ -16,6 +17,10 @@ EXPECTED_CLERK_USER_ID_UNIQUE_CONSTRAINT: Final[str] = "accounts_user_clerk_user
 
 class ApplicationUserResolutionUnavailable(Exception):
     """A transient application-user persistence dependency failure."""
+
+
+class ApplicationUserDeleted(Exception):
+    """The verified Clerk subject belongs to a deleted account (#555)."""
 
 
 def resolve_application_user(clerk_user_id: str) -> User:
@@ -33,6 +38,11 @@ def _resolve_application_user(clerk_user_id: str) -> User:
         return User.objects.get(clerk_user_id=clerk_user_id)
     except User.DoesNotExist:
         pass
+
+    # Deletion removes the user row and writes the tombstone in one transaction,
+    # so a missing row with a tombstone is a deleted account, never a new one.
+    if is_deleted_subject(clerk_user_id):
+        raise ApplicationUserDeleted()
 
     try:
         with transaction.atomic():

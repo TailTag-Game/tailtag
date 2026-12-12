@@ -18,6 +18,8 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   const new({
     required this.onResolved,
     required this.accountMenuBuilder,
+    this.avatarControlBuilder,
+    this.avatarBusy = false,
     super.key,
   });
 
@@ -26,6 +28,13 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
   /// Builds the top app bar account menu, gating passkeys on `canLeave`.
   final Widget Function({required bool canLeave}) accountMenuBuilder;
+
+  /// Builds the optional avatar control above the handle field (#560). It
+  /// is off while the form saves.
+  final Widget Function({required bool enabled})? avatarControlBuilder;
+
+  /// Whether an avatar upload runs. Continue waits for it.
+  final bool avatarBusy;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -45,6 +54,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _submit() {
+    if (widget.avatarBusy) {
+      return;
+    }
     setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
@@ -97,6 +109,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     actionLoading: state.pending == OnboardingPending.read,
                     onAction: state.writesLocked ? controller.retry : null,
                   ),
+                ?widget.avatarControlBuilder?.call(enabled: idle),
                 TextFormField(
                   key: const Key("onboarding-handle"),
                   controller: _handle,
@@ -140,7 +153,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   key: const Key("onboarding-continue"),
                   label: OnboardingStrings.submit,
                   loading: state.pending == OnboardingPending.save,
-                  onPressed: state.canContinue ? _submit : null,
+                  onPressed: state.canContinue && !widget.avatarBusy
+                      ? _submit
+                      : null,
                 ),
               ],
             ),

@@ -57,6 +57,7 @@ from .owner_requests import (
     owner_request_rows,
     pending_summary,
 )
+from .serializers import AUTHENTICATION_ERROR_RESPONSE_SCHEMA
 
 _LOGGER = logging.getLogger(__name__)
 _NO_STORE = "no-store"
@@ -70,7 +71,8 @@ _ERROR_DETAILS = {
 }
 
 _401 = OpenApiResponse(
-    response=DETAIL_ERROR_SCHEMA,
+    # The optional code marks a deleted account (#555).
+    response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA,
     description="Authentication credentials were not provided.",
 )
 _403_OWNER = OpenApiResponse(

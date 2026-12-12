@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from django.conf import settings
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import status
 from rest_framework.authentication import BaseAuthentication
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, AuthenticationFailed
 
 from accounts.models import User
 from accounts.resolution import (
+    ApplicationUserDeleted,
     ApplicationUserResolutionUnavailable,
     resolve_application_user,
 )
@@ -20,6 +21,9 @@ from observability.outcomes import Outcome, Reason, Signal, record_outcome
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
+
+# The 401 code for a still-valid token of a deleted account (#555).
+ACCOUNT_DELETED_CODE: Final = "account_deleted"
 
 
 class _ServiceUnavailable(APIException):
@@ -42,6 +46,18 @@ class TailTagAuthentication(BaseAuthentication):
 
         try:
             user = resolve_application_user(identity.subject)
+        except ApplicationUserDeleted:
+            # A still-valid token of a deleted account must not create a new one.
+            record_outcome(
+                Signal.AUTHENTICATION_VERIFICATION,
+                Outcome.REJECTED,
+                Reason.ACCOUNT_DELETED,
+            )
+            # The code lets the app tell this 401 from an expired or missing
+            # token, which deletes nothing (#555 F1).
+            raise AuthenticationFailed(
+                {"detail": "This account was deleted.", "code": ACCOUNT_DELETED_CODE}
+            ) from None
         except ApplicationUserResolutionUnavailable:
             record_outcome(
                 Signal.AUTHENTICATION_VERIFICATION,

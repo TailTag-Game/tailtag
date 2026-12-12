@@ -170,27 +170,42 @@ evidence.
 ### Dry-run amendment (#546)
 
 Amended 11-28-2026 for the V0 dry run
-([#546](https://github.com/TailTag-Game/tailtag/issues/546)). This amendment
-changes the synthetic-data rule above for the dry-run window only.
+([#546](https://github.com/TailTag-Game/tailtag/issues/546)), and updated
+11-30-2026 for the new window, profile photos, and account deletion. This
+amendment changes the synthetic-data rule above for the dry-run window only.
 
-- Window: from 12-01-2026 through 12-07-2026.
-- Testers: the owner and up to four core contributors that the owner invites.
-  The repository holds no tester names. The owner keeps the tester list in
-  Play Console, App Store Connect, and the private tester channel.
+The window ended on 12-08-2026. From 12-09-2026, the synthetic-data rule above
+applies again to all new data. The owner deletes the remaining tester accounts
+by 12-15-2026, as the deletion item below says. The
+[dry-run evidence](v0-dry-run-evidence-2026-12.md) records the round.
+
+- Window: from 12-04-2026 through 12-08-2026. On 12-03-2026, the owner moved
+  it from 12-07-2026 through 12-13-2026.
+- Testers: the owner and the contributors that the owner invited. On
+  12-02-2026, the owner removed the limit of four contributors. The repository
+  holds no tester names. The owner keeps the tester list in Play Console, App
+  Store Connect, and the private tester channel.
 - Allowed tester data during the window:
   - Clerk Development accounts with real email addresses, Google accounts, and
     Apple accounts
-  - TailTag display names and handles
+  - TailTag display names, handles, and profile photos
   - suit names and suit photos
   - catches and catch requests
 - No other real person uses Development during the window.
-- Within 7 days after the window ends, the owner deletes the Clerk Development
-  user of each contributor tester and of each extra account made for the dry
-  run. The owner disables each of those TailTag profiles in the operator
-  console. The owner's standing Development account stays.
-- Display names, handles, suit photos, and catches stay in Development until
-  the next Development reset. The tester guide tells testers this before they
-  sign up.
+- Nobody deletes a tester account during the window. Account deletion also
+  deletes the catches that other players made of that player's suits, so it
+  removes other testers' results.
+- After the window ends, each contributor tester deletes each of their dry-run
+  accounts in the app, as [Account deletion](../operations/account-deletion.md)
+  describes. Within 7 days after the window ends, the owner runs
+  `delete_player_account` for each contributor account and each extra dry-run
+  account that still exists. Deletion removes the Clerk user, the profile,
+  profile photo, suits, suit photos, catches, and catch requests. The owner's
+  standing Development account stays.
+- Sign in with Apple tokens are not revoked yet
+  ([#561](https://github.com/TailTag-Game/tailtag/issues/561)). The tester
+  guide tells Apple testers how to remove TailTag in their Apple Account
+  settings.
 - During the window, nobody resets or wipes Development. A backend merge to
   `main` needs the owner's approval and never lands during a scheduled play
   session.
@@ -517,6 +532,7 @@ or forward-recovery decision.
 | `CLERK_AUTHENTICATION_ENABLED` | TailTag-owned Development authentication switch. The Blueprint sets exactly `true`. Do not enable it without the two complete verification inputs below. |
 | `CLERK_JWT_KEY` | Clerk Development instance RSA JWKS Public Key used for offline verification. It is not a Clerk secret key, but manage it on the Environment page and do not copy its contents into source, issues, reviews, logs, or chat. |
 | `CLERK_AUTHORIZED_PARTIES` | Development requires the ordered pair of the synthetic backend-tooling origin `http://localhost:3000` and its separately code-pinned hosted Clerk Account Portal origin, as defined by the [replacement amendment](../specs/2026-09-24-replacement-development-portal-auth.md). Never add the Render API destination or an unpinned origin. |
+| `CLERK_SECRET_KEY` | Clerk Development instance secret key for account deletion only (#555). It has full admin power over the instance. Set it on the web service's Environment page as a secret, never on the cron job, and never copy it anywhere else. See [account deletion](../operations/account-deletion.md#clerk-secret-key). |
 | `MEDIA_STORAGE_ENDPOINT_URL` | Private R2 S3-compatible HTTPS root endpoint for the Development bucket. Set it on the Environment page and never copy its rendered value into repository artifacts. |
 | `MEDIA_STORAGE_BUCKET_NAME` | Dedicated private R2 Development bucket name. Set it on the Environment page and do not reuse a production or unrelated bucket. |
 | `MEDIA_STORAGE_REGION` | S3-compatible region for the private Development bucket. The Blueprint sets `auto`. |

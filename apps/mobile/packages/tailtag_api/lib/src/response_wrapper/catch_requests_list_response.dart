@@ -5,8 +5,10 @@
 import 'dart:core' as _i3;
 
 import 'package:meta/meta.dart' as _i1;
+import 'package:tailtag_api/src/model/api_catches_requests_get401_body_model.dart'
+    as _i5;
 import 'package:tailtag_api/src/model/catch_request_error.dart' as _i4;
-import 'package:tailtag_api/src/model/detail_error.dart' as _i5;
+import 'package:tailtag_api/src/model/detail_error.dart' as _i6;
 import 'package:tailtag_api/src/model/player_request_list.dart' as _i2;
 
 sealed class CatchRequestsListResponse {
@@ -49,7 +51,7 @@ class CatchRequestsListResponse400 extends CatchRequestsListResponse {
 class CatchRequestsListResponse401 extends CatchRequestsListResponse {
   const CatchRequestsListResponse401({required this.body});
 
-  final _i5.DetailError body;
+  final _i5.ApiCatchesRequestsGet401BodyModel body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {
@@ -81,7 +83,7 @@ class CatchRequestsListResponse403 extends CatchRequestsListResponse {
 class CatchRequestsListResponse404 extends CatchRequestsListResponse {
   const CatchRequestsListResponse404({required this.body});
 
-  final _i5.DetailError body;
+  final _i6.DetailError body;
 
   @_i3.override
   _i3.bool operator ==(_i3.Object other) {

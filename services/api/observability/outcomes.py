@@ -23,6 +23,7 @@ class Signal(StrEnum):
     AUTHENTICATION_VERIFICATION = "tailtag.authentication.verification"
     REQUEST_CLEANUP = "tailtag.catches.request_cleanup"
     REQUEST_DECISION = "tailtag.catches.request_decision"
+    ACCOUNT_DELETION = "tailtag.accounts.deletion"
 
 
 class Outcome(StrEnum):
@@ -87,6 +88,7 @@ class Reason(StrEnum):
     CLAIMS_MISSING = "claims_missing"
     VERIFIER_MISCONFIGURED = "verifier_misconfigured"
     USER_RESOLUTION_UNAVAILABLE = "user_resolution_unavailable"
+    ACCOUNT_DELETED = "account_deleted"
     OTHER = "other"
     # Catch request cleanup: the state of each deleted row (#507). A pending row
     # counts as `expired`, the session end reason above.
@@ -99,6 +101,13 @@ class Reason(StrEnum):
     ACTIVATION_REMOVED = "activation_removed"
     ENROLLMENT_REMOVED = "enrollment_removed"
     CONVENTION_CANCELLED = "convention_cancelled"
+    # Account deletion failures (#555). A blocked account uses `blocked` above,
+    # and an unexpected failure uses `other`.
+    DELETION_NOT_CONFIGURED = "deletion_not_configured"
+    STORAGE_UNAVAILABLE = "storage_unavailable"
+    CLERK_UNAVAILABLE = "clerk_unavailable"
+    DEADLINE_EXCEEDED = "deadline_exceeded"
+    DATABASE_UNAVAILABLE = "database_unavailable"
 
 
 def record_outcome(

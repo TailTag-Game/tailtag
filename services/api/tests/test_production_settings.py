@@ -79,6 +79,7 @@ def run_settings_import(
     inspect_static_configuration: bool = False,
     inspect_tracing: bool = False,
     inspect_database: bool = False,
+    inspect_clerk_secret_key: bool = False,
     pre_import_patch: str = "",
     capture_improperly_configured: bool = False,
 ) -> subprocess.CompletedProcess[str]:
@@ -116,9 +117,16 @@ def run_settings_import(
         "database = settings.DATABASES['default']; "
         "print(database['CONN_MAX_AGE'], database['CONN_HEALTH_CHECKS'])"
     )
+    secret_key_inspection = (
+        "import os; "
+        "from django.conf import settings; "
+        "print(settings.CLERK_SECRET_KEY == os.environ['CLERK_SECRET_KEY'])"
+    )
     command = pre_import_patch + (
         inspection
         if inspect_clerk_configuration
+        else secret_key_inspection
+        if inspect_clerk_secret_key
         else database_inspection
         if inspect_database
         else static_inspection
@@ -447,3 +455,22 @@ def test_production_settings_expose_immutable_clerk_configuration_when_enabled(
         "'http://localhost:3000')|True|True|True|"
     )
     assert valid_clerk_public_key.splitlines()[1] not in completed.stdout
+
+
+def test_production_settings_load_the_clerk_secret_key_for_account_deletion(
+    valid_clerk_public_key: str,
+) -> None:
+    """#555 AC1: the deployed web service reads the key from its environment."""
+    completed = run_settings_import(
+        {
+            **VALID_ENVIRONMENT,
+            "CLERK_AUTHENTICATION_ENABLED": "true",
+            "CLERK_JWT_KEY": valid_clerk_public_key,
+            "CLERK_AUTHORIZED_PARTIES": "https://app.example.test",
+            "CLERK_SECRET_KEY": "sk_test_settings_sentinel",
+        },
+        inspect_clerk_secret_key=True,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "True"

@@ -69,6 +69,9 @@ projects:
                 sync: false
               - key: CLERK_AUTHORIZED_PARTIES
                 sync: false
+              # Account deletion only (#555). Only the web service gets it, never the cron job.
+              - key: CLERK_SECRET_KEY
+                sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false
               - key: MEDIA_STORAGE_BUCKET_NAME
@@ -190,6 +193,9 @@ projects:
                 sync: false
               - key: CLERK_AUTHORIZED_PARTIES
                 value: https://accounts.staging.tailtag.app,https://simulator.staging.tailtag.app
+              # Account deletion only (#555). Only the web service gets it, never the cron job.
+              - key: CLERK_SECRET_KEY
+                sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false
               - key: MEDIA_STORAGE_BUCKET_NAME

@@ -126,7 +126,8 @@ final class ReviewState {
   );
 }
 
-/// The banners that a successful read makes stale.
+/// The banners that describe a read, not an action. A successful read
+/// always clears them.
 const Set<ReviewBanner> _readBanners = {
   ReviewBanner.serviceOff,
   ReviewBanner.ineligible,
@@ -154,6 +155,11 @@ final class ReviewController extends Notifier<ReviewState> {
   int _lastRead = 0;
   Timer? _deadline;
 
+  /// Whether the action banner stays through the next successful read. An
+  /// action that reads again sets it, so the banner shows next to the
+  /// current state once. The read after that clears it (#543).
+  bool _keepBanner = false;
+
   @override
   ReviewState build() {
     ref
@@ -161,6 +167,7 @@ final class ReviewController extends Notifier<ReviewState> {
       ..listen(foregroundSignalProvider, (_, _) => unawaited(read()))
       ..onDispose(() => _deadline?.cancel());
     _lastRead++;
+    _keepBanner = false;
     _deadline?.cancel();
     return const ReviewState(reading: true);
   }
@@ -191,11 +198,13 @@ final class ReviewController extends Notifier<ReviewState> {
       if (conventions == null) {
         return;
       }
+      final keep = _keepBanner && !_readBanners.contains(state.banner);
+      _keepBanner = false;
       state = ReviewState(
         requests: requests,
         conventions: conventions,
-        banner: _readBanners.contains(state.banner) ? null : state.banner,
-        failure: state.failure,
+        banner: keep ? state.banner : null,
+        failure: keep ? state.failure : null,
         acting: state.acting,
       );
       _armDeadline(requests);
@@ -272,6 +281,7 @@ final class ReviewController extends Notifier<ReviewState> {
     bool live() => ref.mounted && scope.isActive;
     // A read that runs now can carry the state from before the action.
     _lastRead++;
+    _keepBanner = false;
     state = state._copy(
       reading: false,
       acting: (id: id, action: action),
@@ -324,6 +334,7 @@ final class ReviewController extends Notifier<ReviewState> {
   ) async {
     void showAndRead(ReviewBanner banner) {
       state = state._copy(banner: banner);
+      _keepBanner = true;
       unawaited(read());
     }
 
@@ -361,6 +372,7 @@ final class ReviewController extends Notifier<ReviewState> {
         }
       case ApiFailure():
         state = state._copy(banner: ReviewBanner.failed, failure: failure);
+        _keepBanner = true;
         unawaited(read());
     }
   }

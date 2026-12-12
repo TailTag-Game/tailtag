@@ -16,6 +16,8 @@ from authentication.clerk import ClerkVerificationConfiguration
 _ENABLED_VARIABLE = "CLERK_AUTHENTICATION_ENABLED"
 _JWT_KEY_VARIABLE = "CLERK_JWT_KEY"
 _AUTHORIZED_PARTIES_VARIABLE = "CLERK_AUTHORIZED_PARTIES"
+_SECRET_KEY_VARIABLE = "CLERK_SECRET_KEY"
+_SECRET_KEY_PREFIX = "sk_"
 
 
 def load_clerk_authentication_configuration(
@@ -36,6 +38,26 @@ def load_clerk_authentication_configuration(
         jwt_key=jwt_key,
         authorized_parties=authorized_parties,
     )
+
+
+def load_clerk_secret_key(environment: Mapping[str, str]) -> str | None:
+    """Load the optional Clerk Backend API key used only for account deletion (#555).
+
+    With authentication disabled the key must be absent. With it enabled the key
+    is optional: a missing key leaves account deletion unavailable, not the app.
+    """
+    if not _authentication_is_enabled(environment):
+        if _SECRET_KEY_VARIABLE in environment:
+            _invalid_variable(_SECRET_KEY_VARIABLE)
+        return None
+    if _SECRET_KEY_VARIABLE not in environment:
+        return None
+    value = environment[_SECRET_KEY_VARIABLE]
+    if not value.startswith(_SECRET_KEY_PREFIX) or any(
+        character.isspace() for character in value
+    ):
+        _invalid_variable(_SECRET_KEY_VARIABLE)
+    return value
 
 
 def _authentication_is_enabled(environment: Mapping[str, str]) -> bool:

@@ -21,13 +21,23 @@ def _deref(schema: Mapping[str, Any], value: Mapping[str, Any]) -> dict[str, Any
     return result
 
 
+# #555 F1: every 401 may carry a code. The account endpoint documents its value.
+_ACCOUNT_DELETED_CODE_PROPERTY = {"type": "string"}
+
+
 def _assert_detail_error(
-    schema: Mapping[str, Any], response: Mapping[str, Any]
+    schema: Mapping[str, Any],
+    response: Mapping[str, Any],
+    *,
+    authentication: bool = False,
 ) -> None:
     error = _deref(schema, response["content"]["application/json"]["schema"])
     assert error.get("additionalProperties") is False
     assert error["required"] == ["detail"]
-    assert error["properties"] == {"detail": {"type": "string"}}
+    expected: dict[str, object] = {"detail": {"type": "string"}}
+    if authentication:
+        expected["code"] = _ACCOUNT_DELETED_CODE_PROPERTY
+    assert error["properties"] == expected
 
 
 def _assert_payload_validation_error(
@@ -190,7 +200,11 @@ def test_credential_openapi_is_exact_closed_authenticated_and_has_no_rendering_b
         paths[resolve]["post"],
     ):
         for status in ("401", "403", "404", "405"):
-            _assert_detail_error(schema, operation["responses"][status])
+            _assert_detail_error(
+                schema,
+                operation["responses"][status],
+                authentication=status == "401",
+            )
     for operation in (paths[owner]["get"], paths[rotate]["post"]):
         _assert_detail_error(schema, operation["responses"]["400"])
     _assert_payload_validation_error(schema, paths[resolve]["post"]["responses"]["400"])

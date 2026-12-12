@@ -2,9 +2,12 @@ import "package:tailtag_api/tailtag_api.dart";
 import "package:tailtag_mobile/core/api/api_cancellation.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/api/api_transport.dart";
+import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
+import "package:tonik_util/tonik_util.dart";
 
-/// Reads and saves the signed-in player's profile at `/api/profile/`.
+/// Reads and saves the signed-in player's profile at `/api/profile/`, and
+/// replaces or removes the avatar at `/api/profile/avatar/`.
 ///
 /// Wire types stay inside this class: callers get a [PlayerProfile] or an
 /// [ApiFailure].
@@ -62,6 +65,54 @@ final class PlayerProfileRepository {
       // The transport throws for every non-2xx status before this point.
       ProfileUpdateResponse() => throw const ApiUnexpectedFailure(),
     };
+  }
+
+  /// Replaces the avatar with [photo] and returns the new profile; throws an
+  /// [ApiFailure] on any failure. The server checks and normalizes the image.
+  Future<PlayerProfile> replaceAvatar({
+    required PickedPhoto photo,
+    ApiCancellation? cancellation,
+  }) async {
+    final response = await _transport.execute(
+      operationId: "profileAvatarUpdate",
+      cancellation: cancellation,
+      multipart: true,
+      call: (token) => _transport.profile.profileAvatarUpdate(
+        body: AvatarPut(
+          avatar: TonikFileBytes(photo.bytes, fileName: photo.name),
+        ),
+        cancellation: token,
+      ),
+    );
+    return switch (response) {
+      ProfileAvatarUpdateResponse200(:final body) => _profile(
+        handle: body.handle,
+        displayName: body.displayName,
+        avatarUrl: body.avatarUrl,
+        onboardingComplete: body.onboardingComplete,
+        isEnabled: body.isEnabled,
+      ),
+      // The transport throws for every non-2xx status before this point.
+      ProfileAvatarUpdateResponse() => throw const ApiUnexpectedFailure(),
+    };
+  }
+
+  /// Removes the avatar; throws an [ApiFailure] on any failure. The server
+  /// answers 204 with no body.
+  Future<void> removeAvatar({ApiCancellation? cancellation}) async {
+    final response = await _transport.execute(
+      operationId: "profileAvatarDestroy",
+      cancellation: cancellation,
+      call: (token) =>
+          _transport.profile.profileAvatarDestroy(cancellation: token),
+    );
+    switch (response) {
+      case ProfileAvatarDestroyResponse204():
+        return;
+      // The transport throws for every non-2xx status before this point.
+      case ProfileAvatarDestroyResponse():
+        throw const ApiUnexpectedFailure();
+    }
   }
 
   /// The generated model makes the state flags optional. A response without

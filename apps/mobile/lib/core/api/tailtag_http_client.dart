@@ -8,6 +8,8 @@ import "package:tailtag_mobile/core/api/api_token_provider.dart";
 /// - `Authorization: Bearer <token>` is sent only over HTTPS to the
 ///   configured API origin (same scheme, host, and effective port), and only
 ///   when the token is non-empty. Any other request has the header removed.
+/// - If the token provider throws, the request is not sent and the error
+///   reaches the caller (#540).
 ///
 /// The request is mutated and forwarded as the same object, so an
 /// `Abortable` request's abort trigger still reaches the inner client.

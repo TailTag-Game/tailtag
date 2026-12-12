@@ -107,13 +107,20 @@ def _assert_payload_validation_error(
     }
 
 
+# #555 F1: every 401 may carry a code. The account endpoint documents its value.
+_ACCOUNT_DELETED_CODE_PROPERTY = {"type": "string"}
+
+
 def _assert_authentication_error(
     schema: Mapping[str, Any], response: Mapping[str, Any]
 ) -> None:
     error = _deref(schema, _response_schema(response))
     assert error.get("additionalProperties") is False
     assert error["required"] == ["detail"]
-    assert error["properties"] == {"detail": {"type": "string"}}
+    assert error["properties"] == {
+        "detail": {"type": "string"},
+        "code": _ACCOUNT_DELETED_CODE_PROPERTY,
+    }
 
 
 def _documented_domain_codes(

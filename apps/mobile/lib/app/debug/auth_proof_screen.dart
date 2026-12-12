@@ -44,7 +44,13 @@ class _AuthProofScreenState extends ConsumerState<AuthProofScreen> {
           ? error.category.name
           : "${error.category.name} (HTTP $status)";
     }
-    final token = await session.token();
+    String? token;
+    try {
+      token = await session.token();
+    } on ApiFailure {
+      // A signed-in session with no token: the azp check has nothing to read.
+      token = null;
+    }
     final hasAzp = token != null && tokenHasAzpClaim(token);
     if (failure is ApiUnauthenticatedFailure && session.state is AuthSignedIn) {
       await session.recheckSession();

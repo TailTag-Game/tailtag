@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:tailtag_mobile/core/diagnostics/report_code.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -8,6 +9,9 @@ import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 /// It sits at the top of the content area, below the top app bar, inset by
 /// the screen side padding. It is a live region, so a screen reader reads it
 /// when it shows.
+///
+/// An error banner adds the launch's report code as a second line when
+/// diagnostics are on, so that a player can quote it (#581).
 class StatusBanner extends StatelessWidget {
   /// Creates a status banner.
   const new({
@@ -42,6 +46,9 @@ class StatusBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final style = context.statusStyle(tone);
     final label = actionLabel;
+    final reportCode = tone == StatusTone.error
+        ? ReportCodeScope.maybeOf(context)
+        : null;
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
       color: style.onContainer,
     );
@@ -90,7 +97,20 @@ class StatusBanner extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(top: offset < 0 ? -offset : 0),
-                      child: Text(message, style: textStyle),
+                      child: reportCode == null
+                          ? Text(message, style: textStyle)
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(message, style: textStyle),
+                                const SizedBox(height: TokenSpacing.xs),
+                                SelectableText(
+                                  ReportCodeStrings.line(reportCode),
+                                  key: const Key("status-banner-report-code"),
+                                  style: textStyle,
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ],

@@ -15,6 +15,7 @@ import pytest
 from convention_support import (
     CONFIG,
     REQUEST_CONFIG,
+    RUN_HANG_GUARD_SECONDS,
     BlockedHttp,
     PopulationFixtures,
     Rig,
@@ -198,7 +199,7 @@ def test_pool_finalization_keeps_its_reserve_after_execution_deadline(
             )
         )
         try:
-            await asyncio.wait_for(entered.wait(), 3)
+            await asyncio.wait_for(entered.wait(), RUN_HANG_GUARD_SECONDS)
             await time.settle()
             assert time.now == 0
             await time.advance(1)
@@ -209,7 +210,7 @@ def test_pool_finalization_keeps_its_reserve_after_execution_deadline(
             )
             assert not task.done()
             await time.advance(1)
-            code = await asyncio.wait_for(task, 3)
+            code = await asyncio.wait_for(task, RUN_HANG_GUARD_SECONDS)
             assert not (set(asyncio.all_tasks()) - existing)
             return code
         finally:
@@ -347,8 +348,7 @@ def test_aborted_convention_cancels_work_and_applies_target_safe_finalization(
             guarded_convention(value, runtime, httpx.MockTransport(respond))
         )
         try:
-            # Generous startup allowance; slower runners (Windows CI) exceeded 3 s.
-            await asyncio.wait_for(blocked.entered.wait(), 30)
+            await asyncio.wait_for(blocked.entered.wait(), RUN_HANG_GUARD_SECONDS)
             await time.settle()
             changed = True
             if cause == "resource_saturation":
@@ -372,7 +372,7 @@ def test_aborted_convention_cancels_work_and_applies_target_safe_finalization(
                         == 1
                     )
                     await time.advance(10)
-            code = await asyncio.wait_for(task, 3)
+            code = await asyncio.wait_for(task, RUN_HANG_GUARD_SECONDS)
             assert not (set(asyncio.all_tasks()) - existing)
             return code
         finally:
@@ -447,11 +447,11 @@ def test_cancelled_provision_reply_cannot_readmit_possibly_owned_fixtures(
             guarded_convention(value, runtime, value.world.api_transport)
         )
         try:
-            await asyncio.wait_for(entered.wait(), 3)
+            await asyncio.wait_for(entered.wait(), RUN_HANG_GUARD_SECONDS)
             possibly_owned.update(value.leases.indexes("leased"))
             assert possibly_owned and value.fixtures.state.enrollments
             runtime.abort("resource_saturation")
-            code = await asyncio.wait_for(task, 3)
+            code = await asyncio.wait_for(task, RUN_HANG_GUARD_SECONDS)
             assert cancelled.is_set()
             assert not (set(asyncio.all_tasks()) - existing)
             return code
@@ -763,12 +763,12 @@ def test_pending_setup_cooldown_obeys_interruptions_before_another_identity(
             if cause in {"cancel", "failed-then-cancel"}:
                 task.cancel()
                 with pytest.raises(asyncio.CancelledError):
-                    await asyncio.wait_for(task, 3)
+                    await asyncio.wait_for(task, RUN_HANG_GUARD_SECONDS)
                 code = None
             else:
                 changed = cause == "identity_mismatch"
                 await time.advance(1 if cause == "duration_ceiling" else 10)
-                code = await asyncio.wait_for(task, 3)
+                code = await asyncio.wait_for(task, RUN_HANG_GUARD_SECONDS)
             assert cancelled.is_set()
             assert lookups == [f"sim-pool-{POOL}-0", f"sim-pool-{POOL}-0"]
             assert world.tickets == [0]

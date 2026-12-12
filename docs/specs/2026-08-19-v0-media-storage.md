@@ -135,6 +135,12 @@ place and may create an orphan. General account deletion, fursuit deletion,
 scheduled garbage collection, bucket inventory reconciliation, and a generic
 asset lifecycle platform remain outside this issue.
 
+Account deletion
+([#555](https://github.com/TailTag-Game/tailtag/issues/555)) later added one
+more delete path. It deletes the avatar and suit photos inside the purge
+transaction, before the commit. See
+[account deletion](../operations/account-deletion.md).
+
 ## Configuration and operations
 
 Production settings require generic S3-compatible values for:

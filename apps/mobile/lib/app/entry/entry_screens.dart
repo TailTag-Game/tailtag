@@ -50,6 +50,9 @@ abstract final class EntryStrings {
   /// The sign-out action.
   static const signOut = "Sign out";
 
+  /// The account sheet item that opens account deletion (#555).
+  static const deleteAccount = "Delete account";
+
   /// The action that opens the passkey screen.
   static const managePasskeys = "Manage passkeys";
 
@@ -219,6 +222,7 @@ class IdentityFailedScreen extends ConsumerWidget {
       appBarActions: [
         AccountMenuButton(
           onManagePasskeys: controller.openPasskeys,
+          onDeleteAccount: controller.openAccountDeletion,
           onSignOut: controller.signOut,
         ),
       ],
@@ -257,6 +261,7 @@ class AccountUnavailableScreen extends ConsumerWidget {
       appBarActions: [
         AccountMenuButton(
           onManagePasskeys: controller.openPasskeys,
+          onDeleteAccount: controller.openAccountDeletion,
           onSignOut: controller.signOut,
         ),
       ],

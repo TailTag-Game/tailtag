@@ -4,6 +4,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
+import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -158,6 +159,8 @@ class AccountAccessScreen extends ConsumerWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
+                // Players can read the policy before they sign up (#562).
+                const PrivacyPolicyLink(key: Key("access-privacy-policy")),
               ],
             ),
           ),
