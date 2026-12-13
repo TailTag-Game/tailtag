@@ -319,13 +319,16 @@ def test_host_mode_reports_each_condition(
 
 
 def test_a_hung_tool_fails_its_check_instead_of_hanging_doctor(tmp_path: Path) -> None:
+    hang_seconds = 60
     fixture = make_fixture(tmp_path)
-    fixture.tools.configure(docker_info_seconds=30)
+    fixture.tools.configure(docker_info_seconds=hang_seconds)
     started = time.monotonic()
 
-    outcome = fixture.run(command_timeout="1")
+    # The timeout applies to every tool, so it leaves time for a healthy fake to
+    # start on a slow runner.
+    outcome = fixture.run(command_timeout="5")
 
-    assert time.monotonic() - started < 20
+    assert time.monotonic() - started < hang_seconds
     assert_outcome(
         outcome,
         Expect(
