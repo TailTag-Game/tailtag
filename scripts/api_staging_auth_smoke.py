@@ -38,6 +38,11 @@ os = SimpleNamespace(environ=_stdlib_os.environ, path=_stdlib_os.path)
 # eb6daf25d12b85eb was the retired Staging generation (#219 finding, #409).
 STAGING_CLERK_INSTANCE_FINGERPRINT: Final = "328b851879c17392"
 STAGING_CLERK_PORTAL_ORIGIN: Final = "https://accounts.staging.tailtag.app"
+# Must match canonical Staging readiness in services/api/health/configuration.py (#219, #284).
+STAGING_CLERK_AUTHORIZED_PARTIES: Final = (
+    STAGING_CLERK_PORTAL_ORIGIN,
+    "https://simulator.staging.tailtag.app",
+)
 # Clerk documents ordinary session tokens as short-lived (60 seconds):
 # https://clerk.com/docs/guides/development/testing/postman-or-insomnia
 # Smoke/provider safety bound; not a TailTag application auth contract.
@@ -321,9 +326,8 @@ def _staging_verifier() -> ClerkSessionVerifier:
     parties = tuple(
         value.strip()
         for value in os.environ.get("CLERK_AUTHORIZED_PARTIES", "").split(",")
-        if value.strip()
     )
-    if not jwt_key or parties != (STAGING_CLERK_PORTAL_ORIGIN,):
+    if not jwt_key or parties != STAGING_CLERK_AUTHORIZED_PARTIES:
         raise SmokeFailure(_TOKEN_FAILURE)
     return ClerkSessionVerifier(
         ClerkVerificationConfiguration(jwt_key=jwt_key, authorized_parties=parties)

@@ -31,6 +31,7 @@ from pytest import MonkeyPatch
 from rest_framework.exceptions import AuthenticationFailed
 
 from authentication.clerk import ClerkSessionVerifier, ClerkVerificationConfiguration
+from health import configuration as health_configuration
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 if str(REPOSITORY_ROOT) not in sys.path:
@@ -62,6 +63,8 @@ SYNTHETIC_PORTAL_ORIGIN = "https://accounts.staging.synthetic.invalid"
 SYNTHETIC_INSTANCE_ID = "ins_staging_synthetic"
 FROZEN_INSTANCE_FINGERPRINT = "328b851879c17392"
 FROZEN_PORTAL_ORIGIN = "https://accounts.staging.tailtag.app"
+FROZEN_SIMULATOR_ORIGIN = "https://simulator.staging.tailtag.app"
+FROZEN_AUTHORIZED_PARTIES = (FROZEN_PORTAL_ORIGIN, FROZEN_SIMULATOR_ORIGIN)
 SUCCESS_LINES = (
     "PASS target staging/api",
     "PASS baseline API smoke",
@@ -334,14 +337,21 @@ def instance_fingerprint(instance_id: str = SYNTHETIC_INSTANCE_ID) -> str:
     return hashlib.sha256(instance_id.encode("utf-8")).hexdigest()[:16]
 
 
-def staging_verifier(signing_key: rsa.RSAPrivateKey) -> ClerkSessionVerifier:
-    public_key = signing_key.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+def public_key_pem(signing_key: rsa.RSAPrivateKey) -> str:
+    return (
+        signing_key.public_key()
+        .public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode("ascii")
     )
+
+
+def staging_verifier(signing_key: rsa.RSAPrivateKey) -> ClerkSessionVerifier:
     return ClerkSessionVerifier(
         ClerkVerificationConfiguration(
-            jwt_key=public_key.decode("ascii"),
+            jwt_key=public_key_pem(signing_key),
             authorized_parties=(SYNTHETIC_PORTAL_ORIGIN,),
         )
     )
@@ -407,6 +417,11 @@ def test_canonical_production_instance_and_portal_origin_are_frozen_public_const
         staging_smoke.STAGING_CLERK_INSTANCE_FINGERPRINT == FROZEN_INSTANCE_FINGERPRINT
     )
     assert staging_smoke.STAGING_CLERK_PORTAL_ORIGIN == FROZEN_PORTAL_ORIGIN
+    assert staging_smoke.STAGING_CLERK_AUTHORIZED_PARTIES == FROZEN_AUTHORIZED_PARTIES
+    assert (
+        staging_smoke.STAGING_CLERK_AUTHORIZED_PARTIES
+        == health_configuration._CANONICAL_STAGING_PARTIES  # pyright: ignore[reportPrivateUsage]
+    )
 
 
 def test_authoritative_staging_flow_orders_selection_before_cleanup_and_token_use(
@@ -1613,3 +1628,151 @@ def test_concrete_api_boundary_rejects_redirects_and_malformed_responses(
         runtime.request_current_user(  # type: ignore[attr-defined]
             base_url=STAGING_URL, bearer_token=PROMPTED_TOKEN
         )
+
+
+def test_default_verifier_accepts_canonical_staging_authorized_parties_and_portal_token(
+    staging_smoke: ModuleType,
+    monkeypatch: MonkeyPatch,
+    signing_key: rsa.RSAPrivateKey,
+) -> None:
+    """#284: default verifier requires canonical Staging parties and accepts portal tokens."""
+    monkeypatch.setattr(
+        staging_smoke.os,
+        "environ",
+        {
+            **STAGING_ENVIRONMENT,
+            "CLERK_JWT_KEY": public_key_pem(signing_key),
+            "CLERK_AUTHORIZED_PARTIES": ",".join(FROZEN_AUTHORIZED_PARTIES),
+        },
+    )
+    runtime = staging_smoke.DefaultSmokeRuntime(
+        opener=RecordingOpener(ApiResponse(200, b'{"id": 1}'))
+    )
+
+    runtime.verify_session_token(
+        token=issue_session_token(signing_key, {"azp": FROZEN_PORTAL_ORIGIN}),
+        session_id=SYNTHETIC_SESSION_ID,
+        user_id=SYNTHETIC_USER_ID,
+    )
+
+
+@pytest.mark.parametrize("token_kind", ("simulator-origin", "native-no-azp"))
+def test_default_verifier_rejects_non_portal_tokens_under_canonical_parties(
+    staging_smoke: ModuleType,
+    monkeypatch: MonkeyPatch,
+    signing_key: rsa.RSAPrivateKey,
+    token_kind: str,
+) -> None:
+    """#284 SECURITY: simulator and native tokens cannot pass the portal auth smoke."""
+    monkeypatch.setattr(
+        staging_smoke.os,
+        "environ",
+        {
+            **STAGING_ENVIRONMENT,
+            "CLERK_JWT_KEY": public_key_pem(signing_key),
+            "CLERK_AUTHORIZED_PARTIES": ",".join(FROZEN_AUTHORIZED_PARTIES),
+        },
+    )
+    runtime = staging_smoke.DefaultSmokeRuntime(
+        opener=RecordingOpener(ApiResponse(200, b'{"id": 1}'))
+    )
+    smoke_failure = cast(type[Exception], staging_smoke.SmokeFailure)
+    if token_kind == "simulator-origin":
+        token = issue_session_token(signing_key, {"azp": FROZEN_SIMULATOR_ORIGIN})
+    else:
+        now = int(time.time())
+        token = jwt.encode(
+            {
+                "sid": SYNTHETIC_SESSION_ID,
+                "sub": SYNTHETIC_USER_ID,
+                "iat": now,
+                "nbf": now - 1,
+                "exp": now + 60,
+            },
+            signing_key,
+            algorithm="RS256",
+        )
+
+    with pytest.raises(smoke_failure) as raised:
+        runtime.verify_session_token(
+            token=token,
+            session_id=SYNTHETIC_SESSION_ID,
+            user_id=SYNTHETIC_USER_ID,
+        )
+
+    assert str(raised.value) == "session token"
+
+
+@pytest.mark.parametrize(
+    "verifier_env",
+    (
+        {"CLERK_AUTHORIZED_PARTIES": ",".join(FROZEN_AUTHORIZED_PARTIES)},
+        {
+            "CLERK_JWT_KEY": "",
+            "CLERK_AUTHORIZED_PARTIES": ",".join(FROZEN_AUTHORIZED_PARTIES),
+        },
+        {},
+        {"CLERK_AUTHORIZED_PARTIES": ""},
+        {"CLERK_AUTHORIZED_PARTIES": FROZEN_PORTAL_ORIGIN},
+        {"CLERK_AUTHORIZED_PARTIES": FROZEN_SIMULATOR_ORIGIN},
+        {
+            "CLERK_AUTHORIZED_PARTIES": (
+                f"{FROZEN_SIMULATOR_ORIGIN},{FROZEN_PORTAL_ORIGIN}"
+            )
+        },
+        {
+            "CLERK_AUTHORIZED_PARTIES": (
+                f"{FROZEN_PORTAL_ORIGIN},{FROZEN_SIMULATOR_ORIGIN},https://extra.invalid"
+            )
+        },
+        {
+            "CLERK_AUTHORIZED_PARTIES": (
+                f"{FROZEN_PORTAL_ORIGIN},,{FROZEN_SIMULATOR_ORIGIN}"
+            )
+        },
+        {
+            "CLERK_AUTHORIZED_PARTIES": (
+                f"{FROZEN_PORTAL_ORIGIN},{FROZEN_SIMULATOR_ORIGIN},"
+            )
+        },
+    ),
+    ids=(
+        "missing-jwt-key",
+        "empty-jwt-key",
+        "missing-authorized-parties",
+        "empty-authorized-parties",
+        "single-portal-origin-only",
+        "single-simulator-origin-only",
+        "reversed-order",
+        "extra-party",
+        "empty-middle-segment",
+        "trailing-comma",
+    ),
+)
+def test_default_verifier_rejects_noncanonical_configuration(
+    staging_smoke: ModuleType,
+    monkeypatch: MonkeyPatch,
+    signing_key: rsa.RSAPrivateKey,
+    verifier_env: Mapping[str, str],
+) -> None:
+    """#284 SECURITY: only the exact canonical Staging party pair and key pass."""
+    environment = {**STAGING_ENVIRONMENT}
+    if "CLERK_JWT_KEY" not in verifier_env and verifier_env != {
+        "CLERK_AUTHORIZED_PARTIES": ",".join(FROZEN_AUTHORIZED_PARTIES)
+    }:
+        environment["CLERK_JWT_KEY"] = public_key_pem(signing_key)
+    environment.update(verifier_env)
+    monkeypatch.setattr(staging_smoke.os, "environ", environment)
+    runtime = staging_smoke.DefaultSmokeRuntime(
+        opener=RecordingOpener(ApiResponse(200, b'{"id": 1}'))
+    )
+    smoke_failure = cast(type[Exception], staging_smoke.SmokeFailure)
+
+    with pytest.raises(smoke_failure) as raised:
+        runtime.verify_session_token(
+            token=issue_session_token(signing_key, {"azp": FROZEN_PORTAL_ORIGIN}),
+            session_id=SYNTHETIC_SESSION_ID,
+            user_id=SYNTHETIC_USER_ID,
+        )
+
+    assert str(raised.value) == "session token"
