@@ -904,7 +904,7 @@ def test_semgrep_is_isolated_from_the_api_dependency_resolution() -> None:
     semgrep_lockfile = (REPOSITORY_ROOT / ".semgrep" / "uv.lock").read_text()
     dockerfile = (REPOSITORY_ROOT / "services" / "api" / "Dockerfile").read_text()
 
-    assert semgrep_pyproject["project"]["dependencies"] == ["semgrep==1.173.0"]
+    assert semgrep_pyproject["project"]["dependencies"] == ["semgrep==1.189.0"]
     assert semgrep_pyproject["tool"]["uv"]["package"] is False
     assert 'name = "semgrep"' in semgrep_lockfile
     api_dependencies = [
