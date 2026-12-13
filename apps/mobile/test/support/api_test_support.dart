@@ -17,7 +17,7 @@ final class FakeApiTokenProvider implements ApiTokenProvider {
   final String? value;
 
   @override
-  Future<String?> token() => Future<String?>.value(value);
+  Future<String?> token() => Future<String?>.syncValue(value);
 }
 
 /// A token provider whose refresh never completes, as an offline Clerk
