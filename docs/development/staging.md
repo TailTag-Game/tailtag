@@ -215,7 +215,9 @@ macOS shell, like the other blocks on this page.
 The smoke verifies the session token with the API's own verifier, which loads
 the production settings. The block sets the Clerk values and harmless
 placeholders for the other required settings. The smoke does not connect to
-the database or to media storage.
+the database or to media storage. It requires the canonical Staging
+`CLERK_AUTHORIZED_PARTIES` pair, and the `azp` claim of the browser token must
+still equal `https://accounts.staging.tailtag.app`.
 
 The Clerk JWT public key is not a secret, and it has several lines. Paste the
 whole PEM block at the prompt. Make sure that the cursor is on an empty line
@@ -229,7 +231,7 @@ print 'Paste CLERK_JWT_KEY, then press Ctrl-D on an empty line:'
 CLERK_JWT_KEY="$(cat)"
 export CLERK_STAGING_SMOKE_USER_ID RENDER_SERVICE_ID CLERK_JWT_KEY
 RENDER=true CLERK_AUTHENTICATION_ENABLED=true \
-CLERK_AUTHORIZED_PARTIES=https://accounts.staging.tailtag.app \
+CLERK_AUTHORIZED_PARTIES=https://accounts.staging.tailtag.app,https://simulator.staging.tailtag.app \
 DJANGO_SETTINGS_MODULE=config.settings.production \
 DJANGO_SECRET_KEY=local-auth-smoke-placeholder \
 DJANGO_ALLOWED_HOSTS=localhost DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost \
