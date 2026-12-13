@@ -21,6 +21,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -319,13 +320,16 @@ def test_host_mode_reports_each_condition(
 
 
 def test_a_hung_tool_fails_its_check_instead_of_hanging_doctor(tmp_path: Path) -> None:
+    hang_seconds = 60
     fixture = make_fixture(tmp_path)
-    fixture.tools.configure(docker_info_seconds=30)
+    fixture.tools.configure(docker_info_seconds=hang_seconds)
     started = time.monotonic()
 
-    outcome = fixture.run(command_timeout="1")
+    # The timeout applies to every tool, so it leaves time for a healthy fake to
+    # start on a slow runner.
+    outcome = fixture.run(command_timeout="5")
 
-    assert time.monotonic() - started < 20
+    assert time.monotonic() - started < hang_seconds
     assert_outcome(
         outcome,
         Expect(
@@ -334,6 +338,23 @@ def test_a_hung_tool_fails_its_check_instead_of_hanging_doctor(tmp_path: Path) -
             lines=(("PASS", "Docker Compose is available"),),
         ),
     )
+
+
+def test_a_hung_tool_stops_at_the_configured_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "path", [str(SCRIPTS_DIRECTORY), *sys.path])
+    import fvm_sdk
+
+    monkeypatch.setenv("TAILTAG_DOCTOR_COMMAND_TIMEOUT", "1")
+    started = time.monotonic()
+
+    status, _, _ = fvm_sdk.run_command(
+        [sys.executable, "-I", "-c", "import time; time.sleep(60)"]
+    )
+
+    assert status == fvm_sdk.TIMED_OUT
+    assert time.monotonic() - started < 20
 
 
 def test_devcontainer_mode_passes_and_runs_only_backend_checks(tmp_path: Path) -> None:
