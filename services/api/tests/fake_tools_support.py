@@ -47,7 +47,7 @@ DEFAULT_DEVICES: list[dict[str, object]] = [
     },
 ]
 DEFAULT_FLUTTER_DOCTOR = """Doctor summary (to see all details, run flutter doctor -v):
-[✓] Flutter (Channel stable, 3.47.2, on macOS 26.6.2 25G83 darwin-arm64, locale en-US)
+[✓] Flutter (Channel stable, 3.50.1, on macOS 26.6.2 25G83 darwin-arm64, locale en-US)
 [✓] Android toolchain - develop for Android devices (Android SDK version 36.0.0)
 [✓] Xcode - develop for iOS and macOS (Xcode 27.0)
 [✓] Chrome - develop for the web
@@ -101,7 +101,7 @@ DEFAULTS: dict[str, object] = {
     "uv_status": 0,
     "python3_status": 0,
     "adb_status": 0,
-    "fvm_list": fvm_list(["3.47.1", "3.47.2"]),
+    "fvm_list": fvm_list(["3.50.1", "3.50.2"]),
     "flutter_doctor": DEFAULT_FLUTTER_DOCTOR,
     "devices": DEFAULT_DEVICES,
     "devices_text": DEFAULT_DEVICES_TEXT,

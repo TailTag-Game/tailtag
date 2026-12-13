@@ -1,8 +1,8 @@
 import "dart:ui" as ui;
 
 import "package:barcode_widget/barcode_widget.dart";
-import "package:flutter/material.dart";
 import "package:flutter/rendering.dart";
+import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 

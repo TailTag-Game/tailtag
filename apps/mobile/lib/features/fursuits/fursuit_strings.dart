@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 
 /// The English text of the suit screens. V0 is English only.
 abstract final class FursuitStrings {

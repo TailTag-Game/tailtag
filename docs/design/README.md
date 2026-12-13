@@ -43,11 +43,11 @@ The color roles come from one seed color. A seed color is the single brand color
 |------|-------|
 | Seed color | `#7C4DFF` (violet) |
 | Scheme variant | `DynamicSchemeVariant.vibrant` |
-| Tool | `ColorScheme.fromSeed` in Flutter 3.47.2 |
+| Tool | `ColorScheme.fromSeed` in Flutter 3.50.1 |
 
 The project owner chose the Vibrant variant over the default Tonal Spot variant. Tonal Spot mutes this seed to a dusty violet.
 
-To make the palette again, run this in Flutter 3.47.2 and read each role:
+To make the palette again, run this in Flutter 3.50.1 and read each role:
 
 ```dart
 ColorScheme.fromSeed(
@@ -60,7 +60,7 @@ Shared widgets read the values from `tokens.json`. They do not call `ColorScheme
 
 ### Material color roles
 
-The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role in Flutter 3.47.2. Each token name is the Flutter property name. An "on" role is the text and icon color for the role that it names.
+The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role in Flutter 3.50.1. Each token name is the Flutter property name. An "on" role is the text and icon color for the role that it names.
 
 | Roles | Use |
 |-------|-----|
@@ -111,7 +111,7 @@ The token names are Material role names, so a later dark set can use the same na
 
 Text uses the platform system font, `font.family.system`. Flutter uses Roboto on Android and SF Pro on iOS. The repository bundles no font file.
 
-The `typography` group holds the 15 Material 3 text styles from Flutter 3.47.2 `Typography.englishLike2021`. Three styles are heavier than the Material default: `headlineSmall`, `titleLarge`, and `titleMedium` use weight 600, so screen, card, and row titles read clearly from a distance.
+The `typography` group holds the 15 Material 3 text styles from Flutter 3.50.1 `Typography.englishLike2021`. Three styles are heavier than the Material default: `headlineSmall`, `titleLarge`, and `titleMedium` use weight 600, so screen, card, and row titles read clearly from a distance.
 
 | Styles | Use |
 |--------|-----|
