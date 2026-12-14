@@ -34,6 +34,11 @@ def _runtime_environment() -> str:
         "TAILTAG_STAGING_TARGET_PHASE"
     ) not in {"candidate", "canonical"}:
         raise _GuardFailure
+    if environment == "development":
+        try:
+            replacement_target_binding.development_target_phase(os.environ)
+        except replacement_target_binding.TargetBindingError:
+            raise _GuardFailure from None
     # Render has no runtime deploy ID. The database digest binds the
     # physical cluster to the pinned API service instead.
     return environment

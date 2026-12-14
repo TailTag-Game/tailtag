@@ -18,6 +18,10 @@ void main() {
 
   test("the environment follows the API host", () {
     expect(
+      diagnosticsEnvironment(Uri.parse("https://dev.tailtag.app")),
+      "development",
+    );
+    expect(
       diagnosticsEnvironment(
         Uri.parse("https://tailtag-api-development.onrender.com"),
       ),

@@ -132,17 +132,26 @@ _FETCH_LATENCY_SECONDS: Final = 1.5
 
 
 RENDER_DEVELOPMENT_ORIGIN: Final = "https://tailtag-api-development.onrender.com"
+RENDER_DEVELOPMENT_PUBLIC_ORIGIN: Final = f"https://{DEVELOPMENT_HOST}"
 RENDER_DEVELOPMENT_IDENTITY: Final = {**DEVELOPMENT_IDENTITY, "deployment_id": None}
 
 
 @pytest.mark.parametrize(
+    "origin",
+    (RENDER_DEVELOPMENT_ORIGIN, RENDER_DEVELOPMENT_PUBLIC_ORIGIN),
+    ids=("render-host", "public-dev-host"),
+)
+@pytest.mark.parametrize(
     "expected_sha", (None, RENDER_DEVELOPMENT_IDENTITY["source_sha"])
 )
 def test_render_development_preflight_accepts_null_deployment_on_pinned_host(
-    preflight: ModuleType, monkeypatch: MonkeyPatch, expected_sha: str | None
+    preflight: ModuleType,
+    monkeypatch: MonkeyPatch,
+    origin: str,
+    expected_sha: str | None,
 ) -> None:
-    """#408 AC18: the pinned Render host reports no runtime deploy ID."""
-    monkeypatch.setenv("TAILTAG_DEVELOPMENT_API_BASE_URL", RENDER_DEVELOPMENT_ORIGIN)
+    """#408 AC18, #580 AC2: Development preflight accepts dev.tailtag.app and pinned host."""
+    monkeypatch.setenv("TAILTAG_DEVELOPMENT_API_BASE_URL", origin)
     calls: list[str] = []
     responses: list[object] = [
         RENDER_DEVELOPMENT_IDENTITY,
@@ -160,10 +169,43 @@ def test_render_development_preflight_accepts_null_deployment_on_pinned_host(
         == RENDER_DEVELOPMENT_IDENTITY
     )
     assert calls == [
-        RENDER_DEVELOPMENT_ORIGIN + "/health/identity",
-        RENDER_DEVELOPMENT_ORIGIN + "/health/ready",
-        RENDER_DEVELOPMENT_ORIGIN + "/health/identity",
+        origin + "/health/identity",
+        origin + "/health/ready",
+        origin + "/health/identity",
     ]
+
+
+@pytest.mark.parametrize(
+    "origin",
+    (
+        "https://other.tailtag.app",
+        "https://staging.tailtag.app",
+        "https://dev.tailtag.app/",
+        "http://dev.tailtag.app",
+        "https://DEV.TAILTAG.APP",
+        "https://other-api.onrender.com",
+    ),
+    ids=(
+        "other-tailtag-host",
+        "staging-host",
+        "trailing-slash",
+        "insecure-scheme",
+        "uppercase-host",
+        "unpinned-render-host",
+    ),
+)
+def test_render_development_preflight_rejects_unapproved_origins(
+    preflight: ModuleType, monkeypatch: MonkeyPatch, origin: str
+) -> None:
+    """#580 AC2: Development preflight rejects any unapproved origin before transport."""
+    monkeypatch.setenv("TAILTAG_DEVELOPMENT_API_BASE_URL", origin)
+
+    def unexpected_fetch(_: str) -> object:
+        raise AssertionError("unapproved origin must not reach transport")
+
+    monkeypatch.setattr(preflight, "_fetch_json", unexpected_fetch)
+    with pytest.raises(preflight.TargetSafetyError):
+        preflight.validate_development_candidate_target(None)
 
 
 def test_render_development_preflight_waits_through_a_full_render_deploy(

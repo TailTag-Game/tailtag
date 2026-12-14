@@ -334,3 +334,41 @@ def test_render_runtime_guard_denies_unpinned_incomplete_or_retired_hosts(
     """AC11: an unknown service or any Railway marker fails closed."""
     _install_render_pins(binding, monkeypatch)
     _assert_fixed_denial(binding, lambda: binding.validate_runtime_target(actual))
+
+
+@pytest.mark.parametrize(
+    ("actual", "expected"),
+    (
+        ({}, "candidate"),
+        ({"TAILTAG_DEVELOPMENT_TARGET_PHASE": "candidate"}, "candidate"),
+        ({"TAILTAG_DEVELOPMENT_TARGET_PHASE": "canonical"}, "canonical"),
+    ),
+    ids=("unset-defaults-candidate", "explicit-candidate", "explicit-canonical"),
+)
+def test_development_target_phase_accepts_unset_or_known_phases(
+    binding: ModuleType, actual: Mapping[str, str], expected: str
+) -> None:
+    """#580 AC1: Development phase defaults to candidate and accepts canonical."""
+    assert binding.development_target_phase(actual) == expected
+
+
+@pytest.mark.parametrize(
+    "phase",
+    ("", "preview", "Canonical", " candidate", "staging"),
+    ids=("empty", "preview", "wrong-case", "whitespace", "other-word"),
+)
+def test_development_target_phase_denies_unknown_values(
+    binding: ModuleType, phase: str
+) -> None:
+    """#580 AC1: any unknown or empty Development phase fails closed."""
+    _assert_fixed_denial(
+        binding,
+        lambda: binding.development_target_phase(
+            {"TAILTAG_DEVELOPMENT_TARGET_PHASE": phase}
+        ),
+    )
+
+
+def test_development_public_host_is_dev_tailtag_app(binding: ModuleType) -> None:
+    """#580 G1: the canonical public Development host is dev.tailtag.app."""
+    assert binding.DEVELOPMENT_PUBLIC_HOST == "dev.tailtag.app"

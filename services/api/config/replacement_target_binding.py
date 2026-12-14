@@ -25,6 +25,8 @@ _EXPECTED_DEVELOPMENT_CLERK_PORTAL_ORIGIN_DIGEST: Final = (
 )
 
 _RENDER_ENVIRONMENTS: Final = ("development", "staging")
+DEVELOPMENT_PUBLIC_HOST: Final = "dev.tailtag.app"
+_DEVELOPMENT_TARGET_PHASES: Final = frozenset({"candidate", "canonical"})
 _RENDER_SERVICE_ID: Final = re.compile(r"srv-[a-z0-9]{1,60}")
 _RENDER_CRON_JOB_ID: Final = re.compile(r"crn-[a-z0-9]{1,60}")
 _EXPECTED_RENDER_DIGESTS: Final[dict[str, str]] = {
@@ -236,6 +238,14 @@ def pinned_render_origin(environment: str, hostname: str) -> str:
     ):
         raise TargetBindingError
     return f"https://{hostname}"
+
+
+def development_target_phase(actual: Mapping[str, str]) -> str:
+    """Return the Development host-guard phase, defaulting to candidate (#580)."""
+    phase = actual.get("TAILTAG_DEVELOPMENT_TARGET_PHASE", "candidate")
+    if phase not in _DEVELOPMENT_TARGET_PHASES:
+        raise TargetBindingError
+    return phase
 
 
 def load_render_staging_service_id() -> str:

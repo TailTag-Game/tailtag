@@ -106,7 +106,7 @@ def _validate_deployed_settings() -> None:
     if environment == "staging":
         _validate_staging_phase(identity["source_sha"], host)
     else:
-        _validate_development_candidate(identity["source_sha"], host)
+        _validate_development_phase(identity["source_sha"], host)
 
 
 def _single_candidate_host(probe_hosts: frozenset[str]) -> str:
@@ -116,17 +116,33 @@ def _single_candidate_host(probe_hosts: frozenset[str]) -> str:
     return candidate_hosts.pop()
 
 
-def _validate_development_candidate(source_sha: str | None, host: str) -> None:
+def _validate_development_phase(source_sha: str | None, host: str) -> None:
+    phase = replacement_target_binding.development_target_phase(os.environ)
     if source_sha is None:
         raise ValueError
     probe_hosts = _HEALTHCHECK_HOSTS[host]
-    hostname = _single_candidate_host(probe_hosts)
-    origin = replacement_target_binding.pinned_render_origin("development", hostname)
+    if phase == "candidate":
+        hostname = _single_candidate_host(probe_hosts)
+        origin = replacement_target_binding.pinned_render_origin(
+            "development", hostname
+        )
+    else:
+        public_host = replacement_target_binding.DEVELOPMENT_PUBLIC_HOST
+        origin = f"https://{public_host}"
+        if host == "render":
+            # Render health checks send the onrender host until the custom
+            # domain is verified, and existing store builds still target it (#580).
+            render_hosts = set(settings.ALLOWED_HOSTS) - {public_host}
+            if len(render_hosts) != 1:
+                raise ValueError
+            render_host = render_hosts.pop()
+            replacement_target_binding.pinned_render_origin("development", render_host)
+            probe_hosts = frozenset({render_host})
+    public_host = origin.removeprefix("https://")
     parties = settings.CLERK_AUTHENTICATION.authorized_parties
     if (
         len(settings.ALLOWED_HOSTS) != 1 + len(probe_hosts)
-        or set(settings.ALLOWED_HOSTS)
-        != {origin.removeprefix("https://"), *probe_hosts}
+        or set(settings.ALLOWED_HOSTS) != {public_host, *probe_hosts}
         or settings.CSRF_TRUSTED_ORIGINS != [origin]
         or len(parties) != 2
         or parties[0] != "http://localhost:3000"
