@@ -377,7 +377,13 @@ def test_contributor_commands_and_ci_share_the_api_foundation_contract() -> None
     )
     assert pull_request_trigger
     pull_request_configuration = pull_request_trigger.group("configuration")
-    assert pull_request_configuration.partition("    paths:\n")[2] == push_paths
+    # Pull requests admit apps/site/** so required API foundation checks report
+    # green via backend_ci_relevance.py instead of hanging pending, while push
+    # to main excludes apps/site/**.
+    pull_request_paths = pull_request_configuration.partition("    paths:\n")[2]
+    assert "      - '!apps/site/**'\n" in push_paths
+    assert "      - '!apps/site/**'\n" not in pull_request_paths
+    assert pull_request_paths == push_paths.replace("      - '!apps/site/**'\n", "", 1)
     assert "    paths-ignore:" not in pull_request_configuration
     assert 'python-version: "3.13"' in workflow
     assert "postgres:17" in workflow
