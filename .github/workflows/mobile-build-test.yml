@@ -1,14 +1,15 @@
 name: Mobile App Build Test
 on:
-  # Documentation-only changes start no app workflow. Keep this list equal to
+  # Documentation-only changes start no app workflow. Keep push.paths equal to
   # _MOBILE_PATHS in scripts/render_development_deploy.py. It adds the design
-  # token values, which the mobile token parity test reads.
+  # token values, which the mobile token parity test reads. Pull requests keep
+  # apps/site/** admitted so required "Mobile validation" still reports green
+  # while dorny/paths-filter skips the Android and iOS build jobs.
   pull_request:
     paths:
       - '**'
       - '!docs/**'
       - '!**/*.md'
-      - '!apps/site/**'
       - 'services/api/**'
       - '.semgrep/**'
       - 'docs/operations/simulation-host.md'

@@ -74,6 +74,8 @@ def classify_paths(tmp_path: Path, paths: list[str]) -> bool:
         ([".devcontainer/devcontainer.json"], False),
         ([".github/workflows/repository-checks.yml"], False),
         (["apps/mobile/src/App.tsx"], False),
+        (["apps/site/index.html"], False),
+        (["apps/site/t/index.html"], False),
     ],
 )
 def test_classification_matches_the_backend_path_contract(

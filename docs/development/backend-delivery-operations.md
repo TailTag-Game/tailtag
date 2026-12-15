@@ -567,20 +567,29 @@ in `DJANGO_ALLOWED_HOSTS` while restricting `DJANGO_CSRF_TRUSTED_ORIGINS` to
 `https://dev.tailtag.app`. This keeps existing TestFlight and Play tester
 builds working during the `#580` cutover and matches Staging host-guard rules.
 
-The owner can remove `tailtag-api-development.onrender.com` from
-`DJANGO_ALLOWED_HOSTS`, `services/api/health/configuration.py`,
-`scripts/api_staging_preflight.py`, and
-`apps/mobile/lib/core/diagnostics/diagnostics_setup.dart` after two conditions
-hold:
+Because `canonical` phase in `services/api/health/configuration.py` requires
+both hosts in `DJANGO_ALLOWED_HOSTS`, removing
+`tailtag-api-development.onrender.com` from Render before updating the guard
+causes `/health/ready` to return 503. Follow this sequence when removing the
+`onrender.com` host:
 
-1. Every active TestFlight and Play internal testing build targets
-   `https://dev.tailtag.app` and prior `onrender.com` builds expire or stop
-   sending traffic.
-2. Live Render deploy logs make sure that Render health checks to
-   `/health/ready` pass with `dev.tailtag.app` alone. Render sends the
-   `onrender.com` host on health checks until a custom domain is verified, so
-   keep the `onrender.com` host if any future rebuild or re-verification needs
-   it.
+1. Make sure that every active TestFlight and Play internal testing build
+   targets `https://dev.tailtag.app` and prior `onrender.com` builds expire or
+   stop sending traffic.
+2. Inspect live Render deploy logs on `tailtag-api-dev` to see which `Host`
+   header Render sends to `/health/ready` while `dev.tailtag.app` is verified.
+   Render sends the `onrender.com` host until a custom domain is verified, so
+   keep the `onrender.com` host if future rebuilds or re-verification need it.
+3. Merge an expand pull request that updates
+   `services/api/health/configuration.py` to support a custom-host-only
+   Development guard phase (or dual transition support) alongside updates to
+   `scripts/api_staging_preflight.py` and
+   `apps/mobile/lib/core/diagnostics/diagnostics_setup.dart`.
+4. After that expand pull request deploys, remove
+   `tailtag-api-development.onrender.com` from `DJANGO_ALLOWED_HOSTS` on Render
+   `tailtag-api-dev` (and select the new guard phase), make sure that
+   `/health/ready` returns HTTP 200 on the live deploy, and then clean up the
+   retired transition phase.
 
 For all operational work:
 

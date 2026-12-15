@@ -34,9 +34,11 @@ directly from its content delivery network with no backend process.
 | Redirect custom domain | `www.tailtag.app` (301 redirect to `https://tailtag.app`) |
 
 When a pull request changes `apps/site/**` and merges to `main`, Render deploys
-the static site. The API, mobile, and Windows CI workflows exclude
-`apps/site/**`, so homepage edits do not trigger backend deploys or mobile
-builds.
+the static site. Push triggers for the API, mobile, and Windows workflows
+exclude `apps/site/**`, so homepage-only merges do not run backend deploys or
+mobile builds. Pull requests touching only `apps/site/**` still report the
+required `API foundation checks` and `Mobile validation` status checks while
+skipping the backend test suite and mobile build jobs.
 
 The static site stays outside `render.yaml` until `#547` runs its controlled
 Staging promotion cycle. Keeping it standalone prevents a Blueprint sync from
