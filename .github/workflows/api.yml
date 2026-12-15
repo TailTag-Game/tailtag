@@ -1,8 +1,10 @@
 name: TailTag API
 
 on:
-  # Documentation-only changes start no app workflow. Keep this list equal to
-  # _APP_PATHS in scripts/render_development_deploy.py.
+  # Documentation-only changes start no app workflow. Keep push.paths equal to
+  # _APP_PATHS in scripts/render_development_deploy.py. Pull requests keep
+  # apps/site/** admitted so required "API foundation checks" still reports
+  # green via scripts/backend_ci_relevance.py instead of staying pending.
   pull_request:
     paths:
       - '**'
@@ -26,6 +28,7 @@ on:
       - '**'
       - '!docs/**'
       - '!**/*.md'
+      - '!apps/site/**'
       - 'services/api/**'
       - '.semgrep/**'
       - 'docs/operations/simulation-host.md'

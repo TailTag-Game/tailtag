@@ -37,7 +37,7 @@ The fixed test code and the `+clerk_test` rule are in [Debug proof route and tes
 1. The owner posts a readiness note on the issue. It confirms the phones and OS versions, the Development gate, the Development API commit, operator access, a printer, and the fixtures.
 2. In Django admin, make sure that C1, C2, and C3 are Active and have a time zone. C3 must have an end date in the future.
 3. Choose the frozen commit on `main` and record its full hash.
-4. Read the Development API commit from `https://tailtag-api-development.onrender.com/health/identity`. Run `git diff --stat <API commit> <frozen commit> -- services/api`. If the diff is not empty, the owner deploys the frozen commit to Development before the pass.
+4. Read the Development API commit from `https://dev.tailtag.app/health/identity`. Run `git diff --stat <API commit> <frozen commit> -- services/api`. If the diff is not empty, the owner deploys the frozen commit to Development before the pass.
 5. Make sure that the gate is on. An unauthenticated `POST /api/catches/preview/` must return 401. A 404 means that the gate is off, and the pass is blocked.
 6. On the build host, check out the frozen commit with no local application changes. Do not add a temporary patch. A patched build is a different commit.
 7. Uninstall TailTag from both phones, so that K-01 starts from a fresh install.

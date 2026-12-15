@@ -30,7 +30,7 @@ Railway Development environment is frozen. Do not use it. #412 retires it.
 | API service | `tailtag-api-dev` |
 | Database | `tailtag-postgres-dev` |
 | Region | Oregon |
-| Public API | `https://tailtag-api-development.onrender.com` (the host keeps the original service name) |
+| Public API | `https://dev.tailtag.app` |
 
 ### Delivery
 
@@ -107,8 +107,8 @@ deploy. To check the current deploy by hand, run that workflow with
 Run the authenticated smoke from a repository checkout:
 
 ```bash
-TAILTAG_DEVELOPMENT_API_BASE_URL=https://tailtag-api-development.onrender.com \
-API_BASE_URL=https://tailtag-api-development.onrender.com \
+TAILTAG_DEVELOPMENT_API_BASE_URL=https://dev.tailtag.app \
+API_BASE_URL=https://dev.tailtag.app \
 CLERK_SMOKE_USER_ID=<opaque-development-user-id> \
 task api-auth-smoke
 ```
@@ -527,8 +527,9 @@ or forward-recovery decision.
 | --- | --- |
 | `DATABASE_URL` | The Blueprint supplies it from `tailtag-postgres-dev` (`fromDatabase`). Do not replace it with copied credentials or expose PostgreSQL publicly. The database allows no outside connections. |
 | `DJANGO_SECRET_KEY` | Render generates it for the development API. Never copy it into source, documentation, or tickets. |
-| `DJANGO_ALLOWED_HOSTS` | Development `api` requires exactly `tailtag-api-development.onrender.com`. |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | Development `api` requires exactly `https://tailtag-api-development.onrender.com`. |
+| `TAILTAG_DEVELOPMENT_TARGET_PHASE` | Development host-guard phase. Default when unset is `candidate`. Set `canonical` on `tailtag-api-dev` after `dev.tailtag.app` is live. |
+| `DJANGO_ALLOWED_HOSTS` | In `canonical` phase, Development `api` requires `dev.tailtag.app` and `tailtag-api-development.onrender.com`. In `candidate` phase, it requires only `tailtag-api-development.onrender.com`. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | In `canonical` phase, Development `api` requires `https://dev.tailtag.app`. In `candidate` phase, it requires `https://tailtag-api-development.onrender.com`. |
 | `CLERK_AUTHENTICATION_ENABLED` | TailTag-owned Development authentication switch. The Blueprint sets exactly `true`. Do not enable it without the two complete verification inputs below. |
 | `CLERK_JWT_KEY` | Clerk Development instance RSA JWKS Public Key used for offline verification. It is not a Clerk secret key, but manage it on the Environment page and do not copy its contents into source, issues, reviews, logs, or chat. |
 | `CLERK_AUTHORIZED_PARTIES` | Development requires the ordered pair of the synthetic backend-tooling origin `http://localhost:3000` and its separately code-pinned hosted Clerk Account Portal origin, as defined by the [replacement amendment](../specs/2026-09-24-replacement-development-portal-auth.md). Never add the Render API destination or an unpinned origin. |
@@ -558,6 +559,37 @@ inputs.
 
 Use Render references for service-to-service configuration, as the Blueprint
 does for `DATABASE_URL`, so values are not copied between services.
+
+### Development `onrender.com` host removal review (2026-12-14)
+
+In `canonical` phase, Development keeps `tailtag-api-development.onrender.com`
+in `DJANGO_ALLOWED_HOSTS` while restricting `DJANGO_CSRF_TRUSTED_ORIGINS` to
+`https://dev.tailtag.app`. This keeps existing TestFlight and Play tester
+builds working during the `#580` cutover and matches Staging host-guard rules.
+
+Because `canonical` phase in `services/api/health/configuration.py` requires
+both hosts in `DJANGO_ALLOWED_HOSTS`, removing
+`tailtag-api-development.onrender.com` from Render before updating the guard
+causes `/health/ready` to return 503. Follow this sequence when removing the
+`onrender.com` host:
+
+1. Make sure that every active TestFlight and Play internal testing build
+   targets `https://dev.tailtag.app` and prior `onrender.com` builds expire or
+   stop sending traffic.
+2. Inspect live Render deploy logs on `tailtag-api-dev` to see which `Host`
+   header Render sends to `/health/ready` while `dev.tailtag.app` is verified.
+   Render sends the `onrender.com` host until a custom domain is verified, so
+   keep the `onrender.com` host if future rebuilds or re-verification need it.
+3. Merge an expand pull request that updates
+   `services/api/health/configuration.py` to support a custom-host-only
+   Development guard phase (or dual transition support) alongside updates to
+   `scripts/api_staging_preflight.py` and
+   `apps/mobile/lib/core/diagnostics/diagnostics_setup.dart`.
+4. After that expand pull request deploys, remove
+   `tailtag-api-development.onrender.com` from `DJANGO_ALLOWED_HOSTS` on Render
+   `tailtag-api-dev` (and select the new guard phase), make sure that
+   `/health/ready` returns HTTP 200 on the live deploy, and then clean up the
+   retired transition phase.
 
 For all operational work:
 

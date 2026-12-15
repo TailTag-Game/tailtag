@@ -166,6 +166,7 @@ def test_ci_state_requires_every_other_workflow_to_pass(
         (["docs/design/tokens.json"], frozenset({"Mobile App Build Test"})),
         (["docs/design/components.md"], frozenset({"Mobile App Build Test"})),
         (["docs/design/README.md"], frozenset[str]()),
+        (["apps/site/index.html", "apps/site/t/index.html"], frozenset[str]()),
     ),
     ids=(
         "backend",
@@ -180,6 +181,7 @@ def test_ci_state_requires_every_other_workflow_to_pass(
         "design-tokens",
         "design-components",
         "design-readme",
+        "static-site-only",
     ),
 )
 def test_expected_workflows_follow_each_path_filter(
@@ -440,3 +442,18 @@ def test_gate_tables_match_the_real_workflows() -> None:
     assert push_workflows == dict(
         deploy._PUSH_WORKFLOWS  # pyright: ignore[reportPrivateUsage]
     )
+
+
+def test_required_pr_workflows_admit_static_site_changes() -> None:
+    """Required PR checks must still trigger on apps/site/** so merges do not hang."""
+    site_file = deploy.PurePosixPath("apps/site/index.html")
+    for filename in ("api.yml", "mobile-build-test.yml"):
+        pr_paths = tuple(_workflow(filename)[True]["pull_request"]["paths"])
+        assert deploy._starts_workflow(site_file, pr_paths)  # pyright: ignore[reportPrivateUsage]
+
+    mobile_steps = _workflow("mobile-build-test.yml")["jobs"]["changes"]["steps"]
+    filter_step = next(
+        step for step in mobile_steps if "dorny/paths-filter" in step.get("uses", "")
+    )
+    filters = cast(dict[str, list[str]], yaml.safe_load(filter_step["with"]["filters"]))
+    assert "!apps/site/**" in filters["mobile"]
