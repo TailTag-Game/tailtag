@@ -13,7 +13,7 @@ bool diagnosticsEnabled({required bool releaseMode, required String dsn}) =>
 /// The report environment for the API this build targets. It follows the
 /// build's target, not a separate value that can drift.
 String diagnosticsEnvironment(Uri apiBaseUrl) => switch (apiBaseUrl.host) {
-  "tailtag-api-development.onrender.com" => "development",
+  "dev.tailtag.app" || "tailtag-api-development.onrender.com" => "development",
   "127.0.0.1" || "localhost" => "local",
   _ => "unknown",
 };

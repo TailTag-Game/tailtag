@@ -819,17 +819,19 @@ def render_settings(
 ) -> dict[str, object]:
     """Return the exact effective profile for one Render environment."""
     if environment == "development":
-        host = RENDER_DEVELOPMENT_HOST
+        host = "dev.tailtag.app" if phase == "canonical" else RENDER_DEVELOPMENT_HOST
+        render_host = RENDER_DEVELOPMENT_HOST
         parties: tuple[str, ...] = (
             "http://localhost:3000",
             DEVELOPMENT_CLERK_PORTAL_ORIGIN,
         )
     else:
         host = RENDER_STAGING_HOST if phase == "candidate" else "staging.tailtag.app"
+        render_host = RENDER_STAGING_HOST
         parties = CANONICAL_STAGING_PARTIES
     # Render health checks send the onrender host until the custom domain is
-    # verified, so the canonical Render profile allows both hosts (#409 AC14).
-    allowed_hosts = [host, RENDER_STAGING_HOST] if phase == "canonical" else [host]
+    # verified, so canonical Render profiles allow both hosts (#409 AC14, #580 AC1).
+    allowed_hosts = [host, render_host] if phase == "canonical" else [host]
     return {
         **configured_deployed_settings(clerk_public_key),
         "ALLOWED_HOSTS": allowed_hosts,
@@ -845,6 +847,9 @@ def render_settings(
     ("environment", "phase", "host"),
     (
         ("development", None, RENDER_DEVELOPMENT_HOST),
+        ("development", "candidate", RENDER_DEVELOPMENT_HOST),
+        ("development", "canonical", "dev.tailtag.app"),
+        ("development", "canonical", RENDER_DEVELOPMENT_HOST),
         ("staging", "candidate", RENDER_STAGING_HOST),
         ("staging", "canonical", "staging.tailtag.app"),
         ("staging", "canonical", RENDER_STAGING_HOST),
@@ -859,17 +864,25 @@ def test_readiness_accepts_complete_render_profiles(
     phase: str | None,
     host: str,
 ) -> None:
-    """AC5/AC12/AC13/G14: pinned service and host pass with no healthcheck host."""
+    """AC5/AC12/AC13/G14/#580: pinned service and host pass with no healthcheck host."""
     configure_render_identity(monkeypatch, tmp_path, environment=environment)
     monkeypatch.delenv("TAILTAG_STAGING_TARGET_PHASE", raising=False)
+    monkeypatch.delenv("TAILTAG_DEVELOPMENT_TARGET_PHASE", raising=False)
     if phase is not None:
-        monkeypatch.setenv("TAILTAG_STAGING_TARGET_PHASE", phase)
+        env_var = (
+            "TAILTAG_STAGING_TARGET_PHASE"
+            if environment == "staging"
+            else "TAILTAG_DEVELOPMENT_TARGET_PHASE"
+        )
+        monkeypatch.setenv(env_var, phase)
     monkeypatch.setattr("media.storage.boto3.client", fail_vendor_call)
     monkeypatch.setattr("authentication.clerk.authenticate_request", fail_vendor_call)
 
     with override_settings(
         **render_settings(
-            valid_clerk_public_key, environment=environment, phase=phase or ""
+            valid_clerk_public_key,
+            environment=environment,
+            phase=phase or "candidate",
         )
     ):
         response = client.get("/health/ready", HTTP_HOST=host)
@@ -927,6 +940,8 @@ def test_readiness_fails_closed_when_a_retired_host_marker_is_present(
         ),
         ("development", {"RENDER_SERVICE_ID": RENDER_STAGING_SERVICE}, {}, True),
         ("development", {"RENDER_SERVICE_ID": "srv-d0unpinned00000000000"}, {}, True),
+        ("development", {"TAILTAG_DEVELOPMENT_TARGET_PHASE": "preview"}, {}, True),
+        ("development", {"TAILTAG_DEVELOPMENT_TARGET_PHASE": ""}, {}, True),
         ("development", {}, {}, False),
         ("staging", {}, {}, False),
         (
@@ -942,6 +957,8 @@ def test_readiness_fails_closed_when_a_retired_host_marker_is_present(
         "unpinned-host",
         "other-environment-service",
         "unpinned-service",
+        "development-unknown-phase",
+        "development-empty-phase",
         "development-without-sha",
         "staging-without-sha",
         "staging-next-parties",
@@ -959,6 +976,7 @@ def test_readiness_denies_render_profiles_outside_the_pins(
 ) -> None:
     """AC10/AC11/AC12/AC13/G14: each Render mismatch returns the fixed failure."""
     configure_render_identity(monkeypatch, tmp_path, environment=environment)
+    monkeypatch.delenv("TAILTAG_DEVELOPMENT_TARGET_PHASE", raising=False)
     monkeypatch.setenv("TAILTAG_STAGING_TARGET_PHASE", "candidate")
     if not write_sha:
         (tmp_path / "build-identity.json").unlink()
@@ -1015,6 +1033,60 @@ def test_readiness_denies_render_canonical_profiles_outside_the_pins(
     monkeypatch.setenv("TAILTAG_STAGING_TARGET_PHASE", "canonical")
     effective = render_settings(
         valid_clerk_public_key, environment="staging", phase="canonical"
+    )
+    effective.update(settings_override)
+
+    with override_settings(**effective), pytest.raises(ImproperlyConfigured) as caught:
+        validate_configuration()
+
+    assert str(caught.value) == "Health configuration unavailable"
+
+
+@pytest.mark.parametrize(
+    "settings_override",
+    (
+        {"ALLOWED_HOSTS": ["dev.tailtag.app"]},
+        {"ALLOWED_HOSTS": [RENDER_DEVELOPMENT_HOST]},
+        {"ALLOWED_HOSTS": ["dev.tailtag.app", "other-api.onrender.com"]},
+        {"ALLOWED_HOSTS": ["dev.tailtag.app", RENDER_STAGING_HOST]},
+        {
+            "ALLOWED_HOSTS": [
+                "dev.tailtag.app",
+                RENDER_DEVELOPMENT_HOST,
+                "other-api.onrender.com",
+            ]
+        },
+        {"ALLOWED_HOSTS": ["dev.tailtag.app", "dev.tailtag.app"]},
+        {"CSRF_TRUSTED_ORIGINS": [f"https://{RENDER_DEVELOPMENT_HOST}"]},
+        {
+            "CSRF_TRUSTED_ORIGINS": [
+                "https://dev.tailtag.app",
+                f"https://{RENDER_DEVELOPMENT_HOST}",
+            ]
+        },
+    ),
+    ids=(
+        "development-host-only",
+        "render-host-only",
+        "unpinned-render-host",
+        "staging-render-host",
+        "extra-host",
+        "duplicate-development-host",
+        "render-csrf-origin",
+        "extra-csrf-origin",
+    ),
+)
+def test_readiness_denies_render_development_canonical_profiles_outside_the_pins(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+    valid_clerk_public_key: str,
+    settings_override: dict[str, object],
+) -> None:
+    """#580 AC1: canonical Render Development allows exactly dev.tailtag.app and pinned host."""
+    configure_render_identity(monkeypatch, tmp_path, environment="development")
+    monkeypatch.setenv("TAILTAG_DEVELOPMENT_TARGET_PHASE", "canonical")
+    effective = render_settings(
+        valid_clerk_public_key, environment="development", phase="canonical"
     )
     effective.update(settings_override)
 

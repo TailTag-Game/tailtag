@@ -271,6 +271,40 @@ def test_staging_requires_a_finite_explicit_phase_before_setup(
     assert not migration_marker.exists()
 
 
+@pytest.mark.parametrize("phase", ("", "ready", "Canonical", PRIVATE_SENTINEL))
+def test_development_rejects_invalid_phase_before_setup(
+    tmp_path: Path,
+    disposable_database: tuple[str, str, str],
+    phase: str,
+) -> None:
+    """#580 AC1: an explicit invalid Development phase fails closed before setup."""
+    url, name, cluster = disposable_database
+    environment = _environment(
+        url,
+        {
+            **_runtime("development"),
+            "TAILTAG_DEVELOPMENT_TARGET_PHASE": phase,
+        },
+    )
+    completed, setup_marker, migration_marker = _run_wrapper(
+        tmp_path,
+        environment=environment,
+        database_digests={
+            "development": _database_digest("development", name, cluster)
+        },
+        before_import=(
+            "import django.core.management as management\n"
+            "management.call_command = lambda *args, **kwargs: None\n"
+        ),
+        observe_setup=True,
+        observe_migration=True,
+    )
+
+    _assert_classification(completed, "FAIL_GUARD")
+    assert not setup_marker.exists()
+    assert not migration_marker.exists()
+
+
 def test_staging_missing_phase_stops_before_setup(tmp_path: Path) -> None:
     """M-1: Staging cannot default to candidate or canonical mode."""
     environment = _environment(

@@ -151,18 +151,22 @@ def validate_development_candidate_target(
         sys.path.insert(0, str(api_directory))
     from config import replacement_target_binding
 
+    public_origin = f"https://{replacement_target_binding.DEVELOPMENT_PUBLIC_HOST}"
     configured_url = os.environ.get("TAILTAG_DEVELOPMENT_API_BASE_URL")
     if not isinstance(configured_url, str) or not configured_url.startswith("https://"):
         raise TargetSafetyError
-    hostname = configured_url.removeprefix("https://")
-    try:
-        origin = replacement_target_binding.pinned_render_origin(
-            "development", hostname
-        )
-    except replacement_target_binding.TargetBindingError:
-        raise TargetSafetyError from None
-    if configured_url != origin:
-        raise TargetSafetyError
+    if configured_url == public_origin:
+        origin = public_origin
+    else:
+        hostname = configured_url.removeprefix("https://")
+        try:
+            origin = replacement_target_binding.pinned_render_origin(
+                "development", hostname
+            )
+        except replacement_target_binding.TargetBindingError:
+            raise TargetSafetyError from None
+        if configured_url != origin:
+            raise TargetSafetyError
     if expected_sha is not None and _SOURCE_SHA.fullmatch(expected_sha) is None:
         raise TargetSafetyError
     if expected_sha is None:
