@@ -166,6 +166,7 @@ def test_ci_state_requires_every_other_workflow_to_pass(
         (["docs/design/tokens.json"], frozenset({"Mobile App Build Test"})),
         (["docs/design/components.md"], frozenset({"Mobile App Build Test"})),
         (["docs/design/README.md"], frozenset[str]()),
+        (["apps/site/index.html", "apps/site/t/index.html"], frozenset[str]()),
     ),
     ids=(
         "backend",
@@ -180,6 +181,7 @@ def test_ci_state_requires_every_other_workflow_to_pass(
         "design-tokens",
         "design-components",
         "design-readme",
+        "static-site-only",
     ),
 )
 def test_expected_workflows_follow_each_path_filter(

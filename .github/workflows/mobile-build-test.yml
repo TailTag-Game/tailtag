@@ -8,6 +8,7 @@ on:
       - '**'
       - '!docs/**'
       - '!**/*.md'
+      - '!apps/site/**'
       - 'services/api/**'
       - '.semgrep/**'
       - 'docs/operations/simulation-host.md'
@@ -28,6 +29,7 @@ on:
       - '**'
       - '!docs/**'
       - '!**/*.md'
+      - '!apps/site/**'
       - 'services/api/**'
       - '.semgrep/**'
       - 'docs/operations/simulation-host.md'
@@ -78,6 +80,7 @@ jobs:
             mobile:
               - '**'
               - '!services/api/**'
+              - '!apps/site/**'
               - '!tools/simulator/**'
               - '!.semgrep/**'
               - '!docs/**'

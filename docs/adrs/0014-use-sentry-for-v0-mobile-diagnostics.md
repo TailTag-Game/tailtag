@@ -93,11 +93,14 @@ Each report carries an `environment` that the app takes from the API base URL ho
 
 | API host | Environment |
 | --- | --- |
-| `tailtag-api-development.onrender.com` | `development` |
+| `dev.tailtag.app` | `development` |
 | `127.0.0.1` or `localhost` | `local` |
 | Any other host | `unknown` |
 
-This follows [observability section 4](../architecture/backend/observability.md#4-environments): the environment comes from what the build targets, not from a separate value that can drift. Staging and Production rows join this table when builds target them.
+During the `#580` transition, `diagnostics_setup.dart` also maps the legacy
+Render Development host (`tailtag-api-development.onrender.com`) to
+`development` until existing tester builds move to `dev.tailtag.app`. This
+follows [observability section 4](../architecture/backend/observability.md#4-environments): the environment comes from what the build targets, not from a separate value that can drift. Staging and Production rows join this table when builds target them.
 
 ### Provider settings
 

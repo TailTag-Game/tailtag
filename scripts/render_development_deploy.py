@@ -30,6 +30,7 @@ _APP_PATHS: Final = (
     "**",
     "!docs/**",
     "!**/*.md",
+    "!apps/site/**",
     "services/api/**",
     ".semgrep/**",
     "docs/operations/simulation-host.md",

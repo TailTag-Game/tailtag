@@ -16,6 +16,7 @@ that keeps them current.
 | The app deletion screen | "Privacy policy" link |
 | `/account-deletion/` | A link to `/privacy/` |
 | `/privacy/` | A link to `/account-deletion/` |
+| `https://tailtag.app` homepage | "Privacy policy" link |
 
 The app builds the URL from `TAILTAG_API_BASE_URL` plus `/privacy/`. Each build
 opens the page on its own API host. If the browser does not open, the app shows
@@ -25,14 +26,16 @@ the address as selectable text.
 
 | Store field | URL |
 | --- | --- |
-| Play Console: App content › Privacy policy | `https://tailtag-api-development.onrender.com/privacy/` until Staging has this change, then `https://staging.tailtag.app/privacy/` |
+| Play Console: App content › Privacy policy | `https://dev.tailtag.app/privacy/` until `#547` promotes Staging past `150fbe5`, then `https://staging.tailtag.app/privacy/` |
 | Play Console: Data safety › Delete account URL | The same host, with `/account-deletion/` |
 | App Store Connect: App Privacy › Privacy Policy URL | The same URL as Play |
 | App Store Connect: TestFlight › Test Information › Privacy Policy URL | The same URL as Play |
 
-When the store host changes, the owner updates every field in this table.
-`tailtag.app` has no DNS records today. A stable `tailtag.app/privacy` address
-waits for a later decision.
+When `#547` promotes Staging past `150fbe5`, the owner updates every field in
+this table, Google Auth Platform, and the `https://tailtag.app` homepage from
+`dev.tailtag.app` to `staging.tailtag.app`. The public homepage runs at
+`https://tailtag.app` (see [public homepage](homepage.md)). Moving the policy
+pages themselves to `tailtag.app/privacy` waits for a later decision.
 
 ## App Store Connect App Privacy answers
 

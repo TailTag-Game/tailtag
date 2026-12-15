@@ -47,7 +47,7 @@ the Oregon region ([ADR 0011](adrs/0011-move-v0-hosting-from-railway-to-render.m
 | Docker context | `services/api`, using `services/api/Dockerfile` |
 | Runtime | The existing production image and its Gunicorn CMD on port 8000. The Blueprint sets `PORT=8000`. |
 | PostgreSQL | Render Postgres `tailtag-postgres-dev` (PostgreSQL 18). The API reads it through `DATABASE_URL`. The Blueprint sets an empty IP allow list. |
-| Public API endpoint | `https://tailtag-api-development.onrender.com` |
+| Public API endpoint | `https://dev.tailtag.app` |
 | Platform health check | `/health/ready` |
 
 The Blueprint names the development variables without recording secret values.

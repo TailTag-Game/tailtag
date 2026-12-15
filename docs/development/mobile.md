@@ -291,13 +291,13 @@ The configuration selects the API, rather than using flavors or schemes:
 | Environment | Approved backend API root |
 | --- | --- |
 | Local | `http://127.0.0.1:8000` |
-| Render Development | `https://tailtag-api-development.onrender.com` |
+| Render Development | `https://dev.tailtag.app` |
 
 ### Render Development
 
 Render Development is the shared, HTTPS development API. The committed example
 file already contains its approved root,
-`https://tailtag-api-development.onrender.com`. Supply it through your own
+`https://dev.tailtag.app`. Supply it through your own
 `development.json`. Choosing it implies no production access
 and no production configuration. Use it whenever the Local API is unreachable
 from your device (see below) or when you need authenticated requests, because
@@ -1105,7 +1105,7 @@ these messages.
 | `Unable to find application named 'Simulator'` | `open -a Simulator` on Xcode 27 | Xcode 27 has no Simulator.app. Run `xcrun simctl boot "<device>"`, then open Device Hub. You can also open Device Hub and start a simulator there. |
 | `Mobile configuration is missing` | `task mobile-doctor` (WARN), `task mobile-run` | Run `cp apps/mobile/config/development.example.json apps/mobile/config/development.json`, then set `CLERK_PUBLISHABLE_KEY`. |
 | `Mobile configuration is invalid` | `task mobile-doctor` (FAIL), `task mobile-run` | Fix the key that the message names. [Configuration](#configuration) gives the rule for each key. |
-| `API at <origin> did not answer /health/live from this host` | `task mobile-doctor` (WARN) | For Local, start the backend in the devcontainer with `task api-run`. For Render Development, make sure that the URL is `https://tailtag-api-development.onrender.com`. |
+| `API at <origin> did not answer /health/live from this host` | `task mobile-doctor` (WARN) | For Local, start the backend in the devcontainer with `task api-run`. For Render Development, make sure that the URL is `https://dev.tailtag.app`. |
 | `connectivity` or `timeout` after "Call /api/me/" | Debug proof screen | The device cannot reach the API. Make sure that the doctor probe passes. Then use the target mapping in [Local API connectivity](#local-api-connectivity). A physical iOS device and a Wi-Fi-only Android device must use Render Development. |
 | `unauthenticated (HTTP 401)` after "Call /api/me/" | Debug proof screen | With a Local `http` URL, this result is expected: the app sends no token over HTTP. With Render Development and `Auth state: signedOut`, the session ended. Sign in again. |
 | `Verify code failed: invalidCode` | Debug proof screen | Enter the code again, or tap "Send code" for a new one. |
