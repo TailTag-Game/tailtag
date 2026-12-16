@@ -63,6 +63,9 @@ projects:
                 sync: false
               - key: DJANGO_CSRF_TRUSTED_ORIGINS
                 sync: false
+              # dev.tailtag.app serves Development since the #580 cutover.
+              - key: TAILTAG_DEVELOPMENT_TARGET_PHASE
+                value: canonical
               - key: CLERK_AUTHENTICATION_ENABLED
                 value: "true"
               - key: CLERK_JWT_KEY
