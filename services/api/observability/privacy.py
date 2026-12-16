@@ -37,11 +37,13 @@ _TEXT_REDACTIONS: Final = (
     (re.compile(r"tailtag:catch:v1:[\w-]+"), _REDACTED),
     # A Clerk user ID. Clerk Backend API URLs carry one in the path.
     (re.compile(r"\buser_[0-9A-Za-z]{20,}"), _REDACTED),
+    # An image key (see `media.keys`). R2 URLs carry one in the path.
+    (re.compile(r"images/[0-9a-f]{32}\.(?:jpg|png|webp)"), _REDACTED),
     (re.compile(r"\?[\w.~%-]+=[^\s\"'<>]*"), f"?{_REDACTED}"),
 )
 _URL_TAIL: Final = re.compile(r"[?#]\S*")
 
-_URL_DATA_KEYS: Final = ("url", "http.url", "url.full")
+_URL_DATA_KEYS: Final = ("url", "http.url", "url.full", "aws.request.url")
 _REMOVED_URL_PART_KEYS: Final = ("http.query", "http.fragment")
 _SQL_PARAMETER_PREFIXES: Final = ("db.params", "db.query.parameter.")
 

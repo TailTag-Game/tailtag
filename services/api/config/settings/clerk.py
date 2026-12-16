@@ -43,13 +43,10 @@ def load_clerk_authentication_configuration(
 def load_clerk_secret_key(environment: Mapping[str, str]) -> str | None:
     """Load the optional Clerk Backend API key used only for account deletion (#555).
 
-    With authentication disabled the key must be absent. With it enabled the key
-    is optional: a missing key leaves account deletion unavailable, not the app.
+    The key does not depend on request authentication. The daily cron job has
+    authentication off and needs the key to finish account deletions (#559). A
+    missing key leaves account deletion unavailable, not the app.
     """
-    if not _authentication_is_enabled(environment):
-        if _SECRET_KEY_VARIABLE in environment:
-            _invalid_variable(_SECRET_KEY_VARIABLE)
-        return None
     if _SECRET_KEY_VARIABLE not in environment:
         return None
     value = environment[_SECRET_KEY_VARIABLE]

@@ -144,9 +144,16 @@ def test_no_configured_key_makes_deletion_unavailable(
     [
         ({}, None),
         ({"CLERK_AUTHENTICATION_ENABLED": "true"}, None),
+        # #559 AC22: the daily cron job has authentication off and needs the key.
+        ({"CLERK_SECRET_KEY": SECRET}, SECRET),
         ({"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": SECRET}, SECRET),
     ],
-    ids=["disabled", "enabled-without-key", "enabled-with-key"],
+    ids=[
+        "disabled",
+        "enabled-without-key",
+        "disabled-with-key",
+        "enabled-with-key",
+    ],
 )
 def test_the_secret_key_loader_accepts(
     environment: dict[str, str], expected: str | None
@@ -157,12 +164,12 @@ def test_the_secret_key_loader_accepts(
 @pytest.mark.parametrize(
     "environment",
     [
-        {"CLERK_SECRET_KEY": SECRET},
+        {"CLERK_SECRET_KEY": "pk_test_public"},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": ""},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": "pk_test_public"},
         {"CLERK_AUTHENTICATION_ENABLED": "true", "CLERK_SECRET_KEY": "sk_test_ bad"},
     ],
-    ids=["disabled", "empty", "publishable-key", "whitespace"],
+    ids=["disabled-publishable-key", "empty", "publishable-key", "whitespace"],
 )
 def test_the_secret_key_loader_rejects_without_echoing(
     environment: dict[str, str],

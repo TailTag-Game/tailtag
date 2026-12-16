@@ -249,9 +249,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppPaths.access,
-        builder: (context, state) => AccountAccessScreen(
-          onChoose: () => context.go(AppPaths.email),
-          onProviderCode: () => context.go(AppPaths.providerCode),
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final stage = ref.watch(entryControllerProvider);
+            return AccountAccessScreen(
+              onChoose: () => context.go(AppPaths.email),
+              onProviderCode: () => context.go(AppPaths.providerCode),
+              accountDeleted: stage is EntrySignedOut && stage.accountDeleted,
+            );
+          },
         ),
         routes: [
           GoRoute(

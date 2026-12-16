@@ -17,7 +17,7 @@ class AccountApi {
 
   final _i2.AccountDestroy _accountDestroy;
 
-  /// Deletes the authenticated player's TailTag data, stored images, and Clerk user. Catches, catch requests, and blocks that involve the player's suits are deleted too. After deletion the same session token gets 401.
+  /// Deletes the authenticated player's TailTag data, Clerk user, and stored images. Catches, catch requests, and blocks that involve the player's suits are deleted too. After a 204 the same session token gets 401 with code account_deleted, and no request can cancel the deletion.
   ///
   /// Security:
   /// - HTTP Bearer

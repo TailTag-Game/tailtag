@@ -41,7 +41,11 @@ final class EntryAuthRecovery extends EntryStage {
 /// No session is active.
 final class EntrySignedOut extends EntryStage {
   /// Creates the stage.
-  const new() : super();
+  const new({this.accountDeleted = false}) : super();
+
+  /// Whether the app signed the player out because the server says that the
+  /// account was deleted (#559).
+  final bool accountDeleted;
 
   @override
   String toString() => "EntrySignedOut";

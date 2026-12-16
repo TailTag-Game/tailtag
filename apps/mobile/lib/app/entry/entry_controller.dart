@@ -9,6 +9,7 @@ import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/conventions/convention_providers.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
+import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
@@ -32,6 +33,10 @@ final class EntryController extends Notifier<EntryStage> {
 
   /// Whether sign-out started and the session has not ended yet.
   bool _signingOut = false;
+
+  /// Whether the last session ended because a read said that its account was
+  /// deleted. The account screen explains it until the next sign-in (#559).
+  bool _accountDeleted = false;
 
   /// The ID of the running silent reload, or null. A reload whose ID is no
   /// longer here lost its right to change the stage.
@@ -234,7 +239,7 @@ final class EntryController extends Notifier<EntryStage> {
   /// Signs out after the server deleted the account, and always ends on the
   /// signed-out stage (#555).
   ///
-  /// The Clerk user is already gone, so the native sign-out can fail. The
+  /// The Clerk user is usually gone, so the native sign-out can fail. The
   /// native SDK ends a deleted user's session on its own later: iOS within
   /// about two minutes, Android on the next return to the foreground. So a
   /// failure here still shows the account screen, with no error.
@@ -265,6 +270,17 @@ final class EntryController extends Notifier<EntryStage> {
     _advanceScope();
     unawaited(TailTagImageCache.empty());
     state = _stageWithoutSession(const AuthSignedOut());
+  }
+
+  /// Signs out a session whose account the server already deleted (#559).
+  ///
+  /// Clerk can keep the player's sign-in account for about a day after the
+  /// deletion, so a player can sign in again too early. No retry can work,
+  /// so the account screen explains the wait. The native session can still be
+  /// active, so a failed sign-out offers a retry like any other.
+  Future<void> _endDeletedSession() async {
+    _accountDeleted = true;
+    await signOut();
   }
 
   /// Starts sign-out. Protected content hides at once.
@@ -319,6 +335,7 @@ final class EntryController extends Notifier<EntryStage> {
       }
       _signedIn = true;
       _signingOut = false;
+      _accountDeleted = false;
       _advanceScope();
       unawaited(_bootstrap());
       return;
@@ -404,8 +421,12 @@ final class EntryController extends Notifier<EntryStage> {
       await read();
     } on ApiCancelledFailure {
       return;
-    } on ApiUnauthenticatedFailure {
+    } on ApiUnauthenticatedFailure catch (failure) {
       if (!_isCurrent(scope)) {
+        return;
+      }
+      if (failure.code == accountDeletedCode) {
+        await _endDeletedSession();
         return;
       }
       await _session.recheckSession();
@@ -459,8 +480,12 @@ final class EntryController extends Notifier<EntryStage> {
       }
     } on ApiCancelledFailure {
       return;
-    } on ApiUnauthenticatedFailure {
+    } on ApiUnauthenticatedFailure catch (failure) {
       if (!live()) {
+        return;
+      }
+      if (failure.code == accountDeletedCode) {
+        await _endDeletedSession();
         return;
       }
       await _session.recheckSession();
@@ -520,9 +545,9 @@ final class EntryController extends Notifier<EntryStage> {
       ? EntryConventionPicker(profile: profile)
       : EntryConventionHome(selection, profile: profile);
 
-  static EntryStage _stageWithoutSession(AuthState state) => switch (state) {
+  EntryStage _stageWithoutSession(AuthState state) => switch (state) {
     AuthRestoring() => const EntryRestoring(),
-    AuthSignedOut() => const EntrySignedOut(),
+    AuthSignedOut() => EntrySignedOut(accountDeleted: _accountDeleted),
     AuthFailed(:final failure) => EntryAuthRecovery(failure),
     // Handled by the callers before they get here.
     AuthSignedIn() => const EntryIdentityLoading(),

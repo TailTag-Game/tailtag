@@ -24,6 +24,7 @@ class Signal(StrEnum):
     REQUEST_CLEANUP = "tailtag.catches.request_cleanup"
     REQUEST_DECISION = "tailtag.catches.request_decision"
     ACCOUNT_DELETION = "tailtag.accounts.deletion"
+    ACCOUNT_DELETION_SWEEP = "tailtag.accounts.deletion_sweep"
 
 
 class Outcome(StrEnum):
@@ -101,8 +102,8 @@ class Reason(StrEnum):
     ACTIVATION_REMOVED = "activation_removed"
     ENROLLMENT_REMOVED = "enrollment_removed"
     CONVENTION_CANCELLED = "convention_cancelled"
-    # Account deletion failures (#555). A blocked account uses `blocked` above,
-    # and an unexpected failure uses `other`.
+    # Account deletion failures and unfinished steps (#555, #559). A blocked
+    # account uses `blocked` above, and an unexpected failure uses `other`.
     DELETION_NOT_CONFIGURED = "deletion_not_configured"
     STORAGE_UNAVAILABLE = "storage_unavailable"
     CLERK_UNAVAILABLE = "clerk_unavailable"

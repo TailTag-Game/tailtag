@@ -179,3 +179,31 @@ class DeletedClerkIdentity(models.Model):
     def __str__(self) -> str:
         """Represent the tombstone without its digest."""
         return f"Deleted identity {self.pk}"
+
+
+class UnfinishedAccountDeletion(models.Model):
+    """What the server still needs to finish an accepted account deletion (#559).
+
+    The transaction that deletes the player's rows adds this row. It goes away
+    when the Clerk user and the images are gone. It holds a raw Clerk user ID,
+    because Clerk accepts nothing else, so no log, metric, or console shows it.
+    """
+
+    id: int
+    pk: int
+    clerk_user_id: models.CharField[str, str] = models.CharField(
+        max_length=255,
+        unique=True,
+        editable=False,
+    )
+    image_keys: models.JSONField[list[str], list[str]] = models.JSONField(
+        default=list,
+        editable=False,
+    )
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    def __str__(self) -> str:
+        """Represent the row without the Clerk user ID or the image keys."""
+        return f"Unfinished account deletion {self.pk}"

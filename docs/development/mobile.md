@@ -390,6 +390,9 @@ It does not use `clerk_flutter`.
   entry coordinator checks once with `recheckSession`. If no session is active,
   the state becomes signed out. Otherwise, the app shows an API-access error
   with Retry and Sign out. The app does not retry the call on its own.
+- If an entry coordinator read returns 401 with the code `account_deleted`, the
+  app signs out without that check (#559). The account screen then says that the
+  account was deleted, and that a new one can take about a day.
 
 `test/core/api/import_guard_test.dart` enforces the boundary. Only
 `lib/core/auth/` can import `package:tailtag_clerk`. A feature can import only

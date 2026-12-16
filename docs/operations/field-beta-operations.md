@@ -1,6 +1,6 @@
 # Field-beta operations dashboard and alerts
 
-This guide describes the one Sentry dashboard and the seven monitors that watch
+This guide describes the one Sentry dashboard and the nine monitors that watch
 TailTag Staging during rehearsal and field beta. It covers what each widget and
 monitor uses, why its threshold was chosen, how to respond when it fires, and
 how to build or change the configuration.
@@ -64,7 +64,9 @@ M6, D6, D7, and D10 were built for
 [#217](https://github.com/TailTag-Game/tailtag/issues/217) on 2026-10-01, once
 Staging had emitted their metrics. M8 was built for
 [#560](https://github.com/TailTag-Game/tailtag/issues/560) on 11-29-2026. The
-rest was built for #216.
+rest was built for #216. M9 belongs to
+[#559](https://github.com/TailTag-Game/tailtag/issues/559). The owner builds it
+after the Staging deploy, as [building M9](#building-m9) describes.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -81,6 +83,7 @@ to one alert that emails the observability owner.
 | M6 | Catch payload rejections | Application Metrics: `sum` of `tailtag.catches.confirmation`, `tailtag.reason` is `payload_invalid` | 10 minutes | Above 4 |
 | M7 | Authentication failures | Application Metrics: `sum` of `tailtag.authentication.verification`, `tailtag.reason` is `token_invalid` or `claims_missing` or `verifier_misconfigured` or `user_resolution_unavailable` or `other` | 10 minutes | Above 4 |
 | M8 | Media delete failures | Application Metrics: `sum` of `tailtag.media.storage.operations`, `rpc.method` is `DeleteObject` and `tailtag.outcome` is `failed` | 10 minutes | Above 0 |
+| M9 | Account deletion sweep failures | Application Metrics: `sum` of `tailtag.accounts.deletion_sweep`, `tailtag.outcome` is `failed` | 10 minutes | Above 0 |
 
 ### Why these thresholds
 
@@ -110,8 +113,11 @@ without a real problem.
 - **M8** fires on one failed R2 delete. A failed delete after an avatar or suit
   photo replacement or removal leaves an object that nothing references. V0
   has no sweep for these objects, so each one needs a look (#560). A failed
-  delete during account deletion also counts, but that request returns 503
-  and a retry finishes it.
+  delete during account deletion also counts, but it leaves no lost object.
+  The daily sweep deletes the image later (#559).
+- **M9** fires when one daily sweep cannot finish one account deletion. The
+  player's Clerk user or images are then still there about a day after the
+  request (#559). It also fires when the sweep cannot read its records. One sweep runs each day, so a higher threshold hides a failure.
 
 ## When an alert fires
 
@@ -129,6 +135,7 @@ without a real problem.
 | M5, M6 | D6 and D7; Sentry issues on the catch route | [Elevated catch-confirmation failures](staging-first-response.md#elevated-catch-confirmation-failures) |
 | M7 | D9 for which reason rose | [Clerk or authentication failure](staging-first-response.md#clerk-or-authentication-failure) |
 | M8 | `tailtag.media.storage.operations` grouped by `tailtag.reason`; Render logs for "Media cleanup failed after" | [Storage or media failure](staging-first-response.md#storage-or-media-failure) |
+| M9 | `tailtag.accounts.deletion_sweep` grouped by `tailtag.reason`; the Render log of the last `tailtag-cleanup-stg` run | [Find and finish unfinished deletions](account-deletion.md#find-and-finish-unfinished-deletions) |
 
 Response is best effort by the observability owner. There is no on-call
 rotation. When preserving anything about the incident, follow the
@@ -166,12 +173,37 @@ Saving the shared alert, including after using **Send Test Notification**, can
 replace its connected monitors with "Issue Stream: All Projects". That
 disconnects every monitor and makes the alert fire on any issue in any
 environment. After any edit to the alert, check that it is still connected to
-exactly M1 to M8.
+exactly M1 to M9.
 
 The recipient's own Sentry notification settings must allow issue alert email
 for the project (**User Settings → Notifications → Issue Alerts**, including
 any project override). If they do not, the alert fires and no email is sent.
 The #216 rehearsal hit this.
+
+#### Building M9
+
+A sweep emits its metric only when it has an unfinished deletion to try, so the
+M9 query returns no data at first. To get data without a real failure, let the
+sweep finish one synthetic record:
+
+1. Open a shell on `tailtag-api-stg`. Add the record. Its Clerk user does not
+   exist, and it has no images:
+
+   ```bash
+   python manage.py shell -c "from accounts.models import UnfinishedAccountDeletion as U; U.objects.create(clerk_user_id='user_monitor_rehearsal', image_keys=[])"
+   ```
+
+2. Run `python manage.py sweep_account_deletions`. Make sure that the output
+   shows `0 unfinished`. The sweep then deleted the record and recorded one
+   `succeeded` outcome.
+3. If the output shows that a deletion stays unfinished, do not build M9 yet.
+   [Find the reason](account-deletion.md#find-and-finish-unfinished-deletions)
+   first. The synthetic record goes away in the next sweep that succeeds.
+4. Follow the steps above, but use `succeeded` in the query instead of `failed`.
+5. Do the R-9 check in the [rehearsal](#rehearsal). It ends with the filter set
+   to `failed`. Make sure that the saved monitor shows `failed`.
+
+#### Building M1
 
 To build the uptime monitor, choose **Uptime** as the monitor type and use the
 M1 row. Set the environment to `staging`. Leave trace sampling off and
@@ -209,6 +241,7 @@ change to a monitor's query.
 | R-6 | M6 | None | 5 or more malformed `POST /api/catches/confirm/` from an approved Staging test player | Issue and email; resolves |
 | R-7 | M7 | None | 5 or more `GET /api/me/` with `Authorization: Bearer` and a non-token value | Issue and email (`token_invalid`); resolves |
 | R-8 | Dashboard | None | Traffic from R-1 to R-7 | D2 to D9 and D11 show the rehearsal; D11 shows the Staging `source_sha` |
+| R-9 | M9 | `failed` → `succeeded` | The synthetic record in [building M9](#building-m9), steps 1 and 2 again | Issue and email; restore; resolves |
 
 R-6 needs authenticated catch traffic. Replacement Staging has no committed
 launcher for it; #217 used a temporary probe reviewed before it ran, as

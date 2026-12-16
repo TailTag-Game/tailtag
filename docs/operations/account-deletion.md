@@ -1,14 +1,20 @@
 # Account deletion
 
 This runbook covers player account deletion
-([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It says what
+([#555](https://github.com/TailTag-Game/tailtag/issues/555),
+[#559](https://github.com/TailTag-Game/tailtag/issues/559)). It says what
 TailTag deletes, and what it keeps and for how long. It also covers deletion
-requests from the web and recovery after a failed deletion.
+requests from the web and deletions that are still unfinished.
 
 Terms used here:
 
-- The purge is the server step that deletes a player's TailTag rows, stored
-  images, and Clerk user.
+- The deletion commit is the one database transaction that deletes a player's
+  TailTag rows. After it, the deletion is accepted, and nobody can cancel it.
+- The outside steps are the Clerk user delete and the R2 image deletes.
+- An unfinished record is a database row that holds what the outside steps still
+  need. The deletion commit adds it.
+- The sweep is the daily task that runs the outside steps again for each
+  unfinished record.
 - A tombstone is a stored SHA-256 digest of a deleted Clerk user ID. Sign-in
   rejects that subject with 401 and the code `account_deleted`.
 - A blocked account is a staff user, an operator audit actor, or a user that a
@@ -28,8 +34,19 @@ reach the owner.
 
 ## What TailTag deletes
 
-The purge runs in one database transaction. It deletes the rows, writes the
-tombstone, deletes the images, calls Clerk last, and then commits.
+The server works in this order:
+
+1. The deletion commit deletes the rows, writes the tombstone, and adds one
+   unfinished record. If it fails, the API returns 503, and nothing changed.
+   [Time limits](#time-limits) describes one rare exception.
+2. The same request deletes the Clerk user, and then each image. If one step
+   fails, the others still run.
+3. When every outside step is done, the server deletes the unfinished record.
+
+After step 1 the API returns 204, even if an outside step failed. The player's
+game data is gone, and the old session gets 401 `account_deleted`. The
+[sweep](#the-daily-sweep) finishes the outside steps. This usually takes less
+than a day.
 
 | System | Deleted |
 | --- | --- |
@@ -49,6 +66,7 @@ The handle is free at once. Another player can take it.
 | Data | Where | Kept |
 | --- | --- | --- |
 | A SHA-256 digest of the Clerk user ID | `accounts_deletedclerkidentity` | No expiry. It holds no raw ID, name, or email. |
+| The raw Clerk user ID, the image keys, and the time of an unfinished deletion | `accounts_unfinishedaccountdeletion` | Until the Clerk user and the images are gone. It has no expiry. |
 | A copy of the deleted rows | Render point-in-time recovery | Up to 7 days |
 | Request logs | Render | 14 days, with no player, Clerk, or suit IDs |
 | Error, trace, and metric data, and app error reports | Sentry | 30 days, with no player, Clerk, or suit IDs |
@@ -60,14 +78,69 @@ for the log and Sentry limits.
 
 ### After a database restore
 
-A restore to a point before a deletion brings the deleted rows back. Nobody
-can sign in to that account, because its Clerk user is gone. Delete it again:
+A restore to a point before a deletion brings the deleted rows back. It also
+removes the tombstone and the unfinished record. The restored database then
+does not know which Clerk user and images were still left. So finish every
+deletion first, and then repeat the deletions in the restored database.
 
-1. Before the restore, save the `subject_digest` values from
-   `accounts_deletedclerkidentity`.
-2. After the restore, find each user whose Clerk ID digest is on that list.
-3. Run `delete_player_account` for each one, as in
-   [web deletion requests](#web-deletion-requests) step 4.
+Before the restore:
+
+1. Make sure that no player can start a deletion until the restored database
+   serves traffic.
+2. On the environment's web service, run
+   `python manage.py sweep_account_deletions`. Run it again until the output shows `0 unfinished`.
+   If a record stays unfinished,
+   [find the reason](#find-and-finish-unfinished-deletions) and fix it.
+3. Save the tombstones. Run this command. Copy the count and the long line that
+   it prints:
+
+   ```bash
+   python manage.py shell -c "from accounts.models import DeletedClerkIdentity as D; print(D.objects.count()); print(*D.objects.values_list('subject_digest', flat=True))"
+   ```
+
+If step 2 or step 3 is not possible, stop. Keep the old database, and do not let
+the restored database serve traffic. The old database then holds the only list
+of what is left, and the next step needs a reviewed plan.
+
+After the restore, and before the restored database serves traffic:
+
+1. Point one shell at the restored database, as in
+   [catch request cleanup](catch-request-cleanup.md#after-a-database-restore)
+   steps 2 to 4.
+2. Run this command, and then paste the saved long line:
+
+   ```bash
+   read -r TOMBSTONES && export TOMBSTONES
+   ```
+
+3. Run this command. It adds each tombstone, and then deletes each restored
+   account. It prints one result for each account, with no Clerk ID:
+
+   ```bash
+   python manage.py shell -c "
+   import os
+   from accounts.deleted_identities import subject_digest
+   from accounts.deletion import delete_account
+   from accounts.models import DeletedClerkIdentity, User
+   digests = set(os.environ['TOMBSTONES'].split())
+   for digest in digests:
+       DeletedClerkIdentity.objects.get_or_create(subject_digest=digest)
+   for subject in list(User.objects.values_list('clerk_user_id', flat=True)):
+       if subject_digest(subject) in digests:
+           print(delete_account(subject).result)
+   print(len(digests), 'tombstones checked')
+   "
+   ```
+
+4. Make sure that the last line shows the saved count. A terminal can cut a long
+   pasted line. If the count is lower, set `TOMBSTONES` again in smaller parts,
+   and run step 3 for each part.
+5. Make sure that each result is `deleted`. If a result is `unfinished`, run
+   `python manage.py sweep_account_deletions` in the same shell session until the
+   output shows `0 unfinished`.
+
+A restore can also bring back an unfinished record that was already finished.
+The sweep repeats its steps with no harm.
 
 ## Web deletion requests
 
@@ -96,33 +169,67 @@ TailTag stores no email address, so the owner matches the sender in Clerk.
    | `already deleted` | 0 | Done. A tombstone exists. |
    | `not found` | 1 | TailTag has no row for this user. Delete the user in the Clerk dashboard. |
    | `blocked` | 2 | The account is staff, an audit actor, or a rehearsal user. The owner decides by hand. |
-   | `unavailable: <reason>` | 3 | The deletion did not finish. Fix the reason, then run the command again. |
+   | `unavailable: <reason>` | 3 | The deletion did not finish. Fix the reason, then run the command again. A second run is always safe. |
+   | `unfinished: <reason>` | 4 | The game data is gone. The sweep finishes the rest. To finish it sooner, fix the reason, then run the command again. |
 
-6. Reply to the player within 30 days of the request.
+6. Reply to the player within 30 days of the request. Reply only after the
+   command prints `deleted` or `already deleted`.
 
 Copy no email address, Clerk ID, handle, or name into an issue, a pull request,
 or the repository.
 
-## Recovering a failed deletion
+## Unfinished deletions
 
-The app shows a retry message after any 503. The database rows are unchanged,
-and a retry is safe. Some images can already be gone, because R2 deletes do
-not roll back. A retry finishes the job, because a missing image and a Clerk
-404 both count as deleted.
+A Clerk fault, an R2 fault, or a stopped server process can leave outside steps
+undone after the deletion commit. The unfinished record then stays, and the
+sweep finishes the deletion. The player has nothing left to do.
 
-One case leaves data behind. If Clerk deleted the user and the database commit
-then failed, the rows come back, but nobody can sign in. To finish it:
+If the player signs in again before the Clerk user is gone, the API returns 401
+`account_deleted`. The app signs out and says that a new account can take about
+a day.
 
-1. Find the profile by handle in the
-   [operator console](operator-console.md). Note its TailTag user number. The
-   console never shows a Clerk ID.
-2. On the environment's web service, open `python manage.py shell` and read
-   `User.objects.get(pk=<number>).clerk_user_id` from `accounts.models`. Do not
-   copy the value anywhere.
-3. Run `delete_player_account` with that ID. Clerk returns 404, which counts as
-   deleted, and the command commits the purge.
+### The daily sweep
 
-No automatic check finds this case.
+The cron jobs `tailtag-cleanup-dev` and `tailtag-cleanup-stg` run
+`python manage.py run_daily_jobs` at 10:00 UTC each day. That command runs the
+[catch request cleanup](catch-request-cleanup.md) first, and then
+`sweep_account_deletions`. If the first task fails, the second task still runs.
+
+The sweep tries each unfinished record once. If one record fails, the sweep
+continues with the next one, and the next run tries the failed record again. Two
+sweeps can overlap with no harm, because a missing image and a Clerk 404 both
+count as deleted.
+
+If any record stays unfinished, the cron run exits with status 1. On Staging,
+monitor M9 also sends an alert. See
+[field beta operations](field-beta-operations.md#monitors).
+
+### Find and finish unfinished deletions
+
+1. Open a shell on the environment's web service. Run:
+
+   ```bash
+   python manage.py sweep_account_deletions
+   ```
+
+2. Read the output. It shows how many deletions the run finished, how many stay
+   unfinished, and the age of the oldest one. It shows no Clerk ID and no image
+   key. The exit status is 0 when none stay unfinished.
+3. If some stay unfinished, find the reason. Read `tailtag_reason` on the
+   `tailtag.accounts.deletion_sweep` log lines of that run:
+
+   | Reason | Next step |
+   | --- | --- |
+   | `clerk_unavailable` | Check the Clerk status page, and make sure that `CLERK_SECRET_KEY` is the current key of this environment. |
+   | `storage_unavailable` | Follow [storage or media failure](staging-first-response.md#storage-or-media-failure). |
+   | `deletion_not_configured` | [Add the Clerk secret key](#clerk-secret-key) to the service. |
+   | `database_unavailable` | Follow [database unavailable or degraded](staging-first-response.md#database-unavailable-or-degraded). |
+   | `other` | Read the log line `Unexpected account deletion failure.` It names the error type. |
+
+4. Run the command again.
+
+To finish one known account, run `delete_player_account` with its Clerk user ID.
+It runs the outside steps that are left.
 
 ## Configuration
 
@@ -133,13 +240,24 @@ full admin power over its Clerk instance.
 
 - Only `services/api/accounts/clerk_users.py` reads it. No log, response, or
   error message carries it.
-- Set it as a Render secret on the web service only. `render.yaml` lists it
-  with `sync: false` on `tailtag-api-dev` and `tailtag-api-stg`.
-- The cron jobs run with Clerk authentication off. The settings refuse the key
-  there, so never add it to a cron job.
-- Without the key, `DELETE /api/account/` returns 503
-  `account_deletion_unavailable`, and the rest of the API works.
-- Use the key of the same Clerk instance as `CLERK_JWT_KEY`.
+- Set it as a Render secret on the web service and on the cron job of the same
+  environment. Set it nowhere else. `render.yaml` lists it with `sync: false`
+  on all four services.
+- A Blueprint sync does not add a new `sync: false` value to an existing
+  service. Add the key to each cron job by hand, on its **Environment** page.
+  Do this only after the cron job runs an image that includes #559. An older
+  image refuses to start with the key, and then no daily task runs.
+- Copy the key from the web service of the same environment. With the key of
+  another Clerk instance, Clerk answers 404 for every user. The sweep counts 404
+  as deleted, so it removes the records and sends no alert. The Clerk users
+  then stay, and no later sweep can find them.
+- The cron jobs keep Clerk request authentication off. They serve no HTTP
+  traffic, and only the sweep uses the key.
+- Without the key on the web service, `DELETE /api/account/` returns 503
+  `account_deletion_unavailable` and changes nothing. The rest of the API works.
+- Without the key on the cron job, the sweep deletes the images. It cannot
+  delete the Clerk users, so each unfinished record stays and the run fails.
+- On the web service, use the key of the same Clerk instance as `CLERK_JWT_KEY`.
 
 | Environment | Owner |
 | --- | --- |
@@ -147,27 +265,40 @@ full admin power over its Clerk instance.
 | Staging | [#547](https://github.com/TailTag-Game/tailtag/issues/547) |
 | Production | A later issue |
 
-If the key leaks, roll it in the Clerk dashboard under API keys, then update
-the Render secret.
+If the key leaks, roll it in the Clerk dashboard under API keys. Then update the
+Render secret on the web service and on the cron job.
 
 ### Clerk "delete self" stays off
 
 Keep "Allow users to delete their accounts" off on every Clerk instance. With
-it on, a client can delete its Clerk user directly. That skips the purge and
+it on, a client can delete its Clerk user directly. That skips the server and
 leaves the player's TailTag data behind with no way to sign in.
 
 ### Time limits
 
-The purge keeps one database transaction open across the R2 and Clerk calls.
-The Clerk call has short limits for each phase: connect 2 s, read 4 s, write
-1 s, and pool 1 s. A normal call stays well under 8 s. The limits are not a
-hard wall-clock limit, and DNS lookup time is not covered. If 20 s have passed
-before the Clerk call starts, the purge rolls back and returns 503. This keeps
-the call inside the 30 s Gunicorn worker timeout in normal conditions.
+The deletion commit makes no network call to Clerk or R2. The outside steps run
+after it, with no open transaction.
+
+The request stops before the 30 s Gunicorn worker limit. It starts a step only
+if the longest normal run of that step ends within 28 s of the start of the
+deletion:
+
+- The Clerk delete takes at most about 8 s, so it starts in the first 20 s.
+- One image delete takes at most about 15 s, so it starts in the first 13 s.
+
+These limits do not count DNS lookup time. If the worker stops anyway, the
+unfinished record stays, and the sweep finishes the work. The sweep has no time
+limit of its own.
+
+One rare case looks wrong but is safe. If the database connection breaks during
+the deletion commit, the API can return 503 although the commit succeeded. The
+retry then gets 401 `account_deleted`, and the sweep finishes the deletion.
 
 ## Monitoring
 
-`tailtag.accounts.deletion` records one outcome per request. A sign-in with the
+`tailtag.accounts.deletion` records one outcome per request.
+`tailtag.accounts.deletion_sweep` records one outcome for each record that a
+sweep tries, and monitor M9 watches its failures. A sign-in with the
 token of a deleted account records `tailtag.authentication.verification` as
 `rejected` with reason `account_deleted`. The M7 authentication alert does not
 count that reason. See

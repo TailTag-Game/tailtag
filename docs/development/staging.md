@@ -196,7 +196,8 @@ with auto-deploy off. After such a deploy, promote the intended SHA with this
 command before any Staging proof counts.
 
 The Staging cleanup cron job, `tailtag-cleanup-stg`, has auto-deploy off.
-After each promotion, deploy it at the promoted commit. See
+After each promotion, you must deploy it at the promoted commit. An older image
+can skip the account deletion sweep with no error, or fail every daily task. See
 [deploy the Staging cron job](../operations/catch-request-cleanup.md#deploy-the-staging-cron-job).
 
 ### Render Staging smoke checks
@@ -654,6 +655,11 @@ approval. It is a paid resource. Record its create time, delete time, and cost.
 A restored database can hold catch request rows that cleanup already deleted.
 Before a restored database serves traffic, run cleanup against it. See
 [after a database restore](../operations/catch-request-cleanup.md#after-a-database-restore).
+
+A restored database can also bring back accounts that players deleted. Before
+the restore, finish the unfinished deletions and save the tombstones. Before the
+restored database serves traffic, delete those accounts again. See
+[account deletion after a database restore](../operations/account-deletion.md#after-a-database-restore).
 
 The practice drill on 2026-11-01 passed: all 25 tables matched. The #410 issue
 holds the record. Moving Staging to a restored database is a different

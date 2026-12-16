@@ -227,7 +227,7 @@ configuration is available:
 | `CLERK_AUTHENTICATION_ENABLED` | No; defaults to `false` | Enables Clerk bearer-token verification. |
 | `CLERK_JWT_KEY` | Yes when enabled | Configured Clerk instance JWT public key used for verification. |
 | `CLERK_AUTHORIZED_PARTIES` | Yes when enabled | Comma-separated list of authorized parties. The `azp` rule below uses it. |
-| `CLERK_SECRET_KEY` | No | Clerk Backend API secret key (`sk_...`) for account deletion only (#555). Without it, `DELETE /api/account/` returns 503. It must be absent when authentication is disabled. |
+| `CLERK_SECRET_KEY` | No | Clerk Backend API secret key (`sk_...`) for account deletion only (#555). Without it, `DELETE /api/account/` returns 503. The daily cron job also needs it, with authentication disabled, to finish account deletions (#559). |
 
 The verifier checks the `azp` claim (authorized party, the web origin that asked
 for the token) itself. In Development and Staging, the rule is:
@@ -308,12 +308,15 @@ external subjects, SQL, connection information, constraint details, or provider
 internals.
 
 `DELETE /api/account/` deletes the signed-in player's account
-([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It is the only
-code path that calls the Clerk Backend API, with the optional
-`CLERK_SECRET_KEY`. After a deletion, a tombstone makes the resolver reject
+([#555](https://github.com/TailTag-Game/tailtag/issues/555)). Account deletion
+is the only code that calls the Clerk Backend API, with the optional
+`CLERK_SECRET_KEY`. The server commits the deletion first, and then deletes the
+Clerk user and the images. If one of those steps fails, the daily
+`sweep_account_deletions` command finishes it
+([#559](https://github.com/TailTag-Game/tailtag/issues/559)). After a deletion, a tombstone makes the resolver reject
 the deleted subject with 401 and the body code `account_deleted` instead of
 creating a new user. The
-`delete_player_account` management command runs the same purge for a web
+`delete_player_account` management command runs the same deletion for a web
 request. See [account deletion](../../docs/operations/account-deletion.md).
 
 Issue #99 owns reusable and live developer tooling. Issue #100 owns the
