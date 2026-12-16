@@ -367,6 +367,7 @@ def test_transaction_spans_and_trace_context_are_scrubbed() -> None:
         "boto3",
         "s3transfer",
         "urllib3",
+        "httpx",
         "django.db.backends",
     ],
 )

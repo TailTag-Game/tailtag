@@ -35,6 +35,8 @@ _TEXT_REDACTIONS: Final = (
     (re.compile(r"(?i)\bBearer\s+[^\s,;\"']+"), f"Bearer {_REDACTED}"),
     (re.compile(r"\beyJ[\w-]*\.[\w-]+\.[\w-]*"), _REDACTED),
     (re.compile(r"tailtag:catch:v1:[\w-]+"), _REDACTED),
+    # A Clerk user ID. Clerk Backend API URLs carry one in the path.
+    (re.compile(r"\buser_[0-9A-Za-z]{20,}"), _REDACTED),
     (re.compile(r"\?[\w.~%-]+=[^\s\"'<>]*"), f"?{_REDACTED}"),
 )
 _URL_TAIL: Final = re.compile(r"[?#]\S*")
@@ -120,10 +122,13 @@ def scrub_event_text(event: dict[str, Any]) -> None:
 
 
 def scrub_url_data(data: dict[str, Any]) -> None:
-    """Remove query strings, fragments, and SQL parameters from span/breadcrumb data."""
+    """Remove query strings, fragments, and SQL parameters from span/breadcrumb data.
+
+    What remains of a URL gets the text backstop, because a path can hold an ID.
+    """
     for key in _URL_DATA_KEYS:
         if isinstance(data.get(key), str):
-            data[key] = strip_query_and_fragment(data[key])
+            data[key] = redact_text(strip_query_and_fragment(data[key]))
     # Breadcrumb data is caller-supplied, so a key may not be a string.
     for key in [
         key

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+import sentry_sdk
 from django.core.exceptions import ImproperlyConfigured
 from pytest_django.fixtures import SettingsWrapper
 
@@ -16,9 +17,16 @@ from accounts.clerk_users import (
     get_clerk_user_deleter,
 )
 from config.settings.clerk import load_clerk_secret_key
+from tests.observability_test_support import (
+    capture_json_stdout,
+    identity,
+    sentry_capturing,
+)
 
 SECRET = "sk_test_secret_sentinel"
 SUBJECT = "user_subject_sentinel"
+# Synthetic, with the length and alphabet of a real Clerk user ID.
+REAL_SHAPED_SUBJECT = "user_0SyntheticClerkSubject00000"
 
 
 def _deleter(handler: httpx.MockTransport) -> ClerkBackendUserDeleter:
@@ -91,6 +99,32 @@ def test_a_network_failure_fails_without_the_url() -> None:
 
     assert SUBJECT not in str(raised.value)
     assert raised.value.__cause__ is None
+
+
+def test_the_clerk_user_id_in_the_url_reaches_neither_stdout_nor_sentry() -> None:
+    """The ID is in the request path, which httpx logs and Sentry traces."""
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"id": REAL_SHAPED_SUBJECT, "deleted": True, "object": "user"}
+        )
+
+    with (
+        sentry_capturing(identity(), traces_sample_rate=1.0) as transport,
+        capture_json_stdout() as stdout,
+    ):
+        with sentry_sdk.start_transaction(name="synthetic-deletion"):
+            _deleter(httpx.MockTransport(handler)).delete(REAL_SHAPED_SUBJECT)
+        sentry_sdk.capture_message("synthetic-event-after-the-call")
+        sentry_sdk.flush()
+
+    [transaction] = transport.transactions()
+    [event] = transport.events()
+    # Sentry still records the call, so these checks see the URL it was given.
+    assert any("api.clerk.com" in str(span) for span in transaction["spans"])
+    assert "api.clerk.com" in str(event["breadcrumbs"])
+    assert REAL_SHAPED_SUBJECT not in transport.serialized()
+    assert REAL_SHAPED_SUBJECT not in stdout.text
 
 
 def test_the_deleter_repr_hides_the_secret() -> None:

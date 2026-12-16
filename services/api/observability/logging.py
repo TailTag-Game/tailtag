@@ -37,6 +37,7 @@ _QUIET_THIRD_PARTY_LOGGERS: Final = (
     "boto3",
     "s3transfer",
     "urllib3",
+    "httpx",
     "django.db.backends",
     # Enabled by Gunicorn's `logconfig_dict`; carries client IP, raw path, and user agent.
     "gunicorn.access",

@@ -118,17 +118,17 @@ has none.
 
 Events never include the incoming request's body, query string, or cookies,
 request headers, stack-frame local variables, or user IP.
-Breadcrumbs for outgoing HTTP calls have the query string and fragment removed
-from the called URL. ERROR log lines become Sentry events. INFO and above become
-breadcrumbs. Sentry Logs is not enabled. Tracing is enabled only when
-`SENTRY_TRACES_SAMPLE_RATE` is set; see
+Breadcrumbs for outgoing HTTP calls have the query string, the fragment, and any
+Clerk user ID removed from the called URL. ERROR log lines become Sentry events.
+INFO and above become breadcrumbs. Sentry Logs is not enabled. Tracing is
+enabled only when `SENTRY_TRACES_SAMPLE_RATE` is set; see
 [backend service signals](backend-service-signals.md).
 
 As a backstop, the `message` on stdout, on breadcrumbs, and on Sentry events has
-`Bearer` tokens, JWT-shaped strings, `tailtag:catch:v1:` payloads, and URL query
-strings replaced with `[redacted]`. Records from `botocore`, `boto3`,
-`s3transfer`, `urllib3`, `django.db.backends`, and `gunicorn.access` below
-WARNING are not written.
+`Bearer` tokens, JWT-shaped strings, `tailtag:catch:v1:` payloads, Clerk user
+IDs, and URL query strings replaced with `[redacted]`. Records from `botocore`,
+`boto3`, `s3transfer`, `urllib3`, `httpx`, `django.db.backends`, and
+`gunicorn.access` below WARNING are not written.
 Neither is a reason to log sensitive values; Semgrep fails CI on interpolated
 log messages and on sensitive-named logger arguments. Details are in the
 [telemetry privacy policy](../architecture/backend/telemetry-privacy.md).
