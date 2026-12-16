@@ -109,8 +109,9 @@ class AccountDeletionView(APIView):
             503: OpenApiResponse(
                 response=ACCOUNT_DELETION_ERROR_RESPONSE_SCHEMA,
                 description=(
-                    "account_deletion_unavailable: the deletion did not start. "
-                    "Nothing changed, and a retry is safe."
+                    "account_deletion_unavailable: the deletion did not finish. "
+                    "Nothing changed, unless the database connection broke "
+                    "during the commit. A retry is safe in both cases."
                 ),
             ),
         },
@@ -139,7 +140,7 @@ class AccountDeletionView(APIView):
             return Response(
                 {
                     "code": "account_deletion_unavailable",
-                    "detail": "The account deletion did not start. Try again.",
+                    "detail": "The account deletion did not finish. Try again.",
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )

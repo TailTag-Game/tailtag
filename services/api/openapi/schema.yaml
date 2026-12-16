@@ -65,8 +65,9 @@ paths:
                 required:
                 - code
                 - detail
-          description: 'account_deletion_unavailable: the deletion did not start.
-            Nothing changed, and a retry is safe.'
+          description: 'account_deletion_unavailable: the deletion did not finish.
+            Nothing changed, unless the database connection broke during the commit.
+            A retry is safe in both cases.'
   /api/catches/:
     get:
       operationId: catch_history_list

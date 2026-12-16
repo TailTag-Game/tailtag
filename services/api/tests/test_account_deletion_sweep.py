@@ -14,7 +14,7 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import CommandError, call_command
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
 from pytest import MonkeyPatch
 from pytest_django.fixtures import SettingsWrapper
@@ -164,6 +164,21 @@ def test_a_broken_database_connection_does_not_stop_the_later_records() -> None:
     assert (result.finished, result.unfinished) == (2, 1)
     assert deleter.calls == list(SUBJECTS)
     assert UnfinishedAccountDeletion.objects.get().clerk_user_id == SUBJECTS[0]
+
+
+def test_a_sweep_that_cannot_read_the_records_records_a_failure(
+    telemetry: Telemetry,
+) -> None:
+    """AC28: the alert counts failed outcomes, so this failure needs one too."""
+    _unfinished()
+    connection.connection.close()
+
+    with pytest.raises(OperationalError):
+        sweep_unfinished_deletions(deleter=FakeDeleter())
+
+    connection.close()
+    assert _sweep_outcomes(telemetry) == [("failed", "database_unavailable")]
+    assert UnfinishedAccountDeletion.objects.count() == 3
 
 
 def test_overlapping_sweeps_both_end_without_an_error() -> None:

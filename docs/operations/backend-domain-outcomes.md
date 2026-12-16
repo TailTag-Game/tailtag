@@ -124,7 +124,7 @@ account or for an account that is already fully deleted. See the
 | `pending` | `other` | The rows are gone (HTTP 204). The Clerk call failed in an unexpected way. The sweep retries it. |
 | `rejected` | `blocked` | A staff user, an operator audit actor, or a rehearsal user asked. Nothing changed (HTTP 409). |
 | `failed` | `deletion_not_configured` | The web service has no `CLERK_SECRET_KEY`. Nothing changed (HTTP 503). |
-| `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit. Nothing changed (HTTP 503). |
+| `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit (HTTP 503). Nothing changed, unless the connection broke during the commit. A retry is safe. |
 | `failed` | `other` | An unexpected error. Nothing changed (HTTP 503). |
 
 When more than one step is left, the reason names the first one. Each `other`
@@ -134,7 +134,8 @@ type.
 ### Account deletion sweep
 
 The sweep records this signal once for each unfinished record that it tries
-(#559). A sweep with no unfinished record records nothing. A record that failed
+(#559). A sweep with no unfinished record records nothing. A sweep that cannot
+read the records records one `failed` outcome with `database_unavailable`. A record that failed
 before records a new outcome in each later sweep.
 
 | Outcome | Reason | Meaning |

@@ -37,7 +37,8 @@ reach the owner.
 The server works in this order:
 
 1. The deletion commit deletes the rows, writes the tombstone, and adds one
-   unfinished record. If it fails, nothing changed, and the API returns 503.
+   unfinished record. If it fails, the API returns 503, and nothing changed.
+   [Time limits](#time-limits) describes one rare exception.
 2. The same request deletes the Clerk user, and then each image. If one step
    fails, the others still run.
 3. When every outside step is done, the server deletes the unfinished record.
@@ -77,16 +78,66 @@ for the log and Sentry limits.
 
 ### After a database restore
 
-A restore to a point before a deletion brings the deleted rows back, and it
-removes the tombstone. If the deletion was unfinished, the Clerk user can still
-exist, so the player can sign in again. Delete each account again before the
-restored database serves traffic:
+A restore to a point before a deletion brings the deleted rows back. It also
+removes the tombstone and the unfinished record. The restored database then
+does not know which Clerk user and images were still left. So finish every
+deletion first, and then repeat the deletions in the restored database.
 
-1. Before the restore, save the `subject_digest` values from
-   `accounts_deletedclerkidentity`.
-2. After the restore, find each user whose Clerk ID digest is on that list.
-3. Run `delete_player_account` for each one, as in
-   [web deletion requests](#web-deletion-requests) step 4.
+Before the restore:
+
+1. Make sure that no player can start a deletion until the restored database
+   serves traffic.
+2. On the environment's web service, run
+   `python manage.py sweep_account_deletions`. Run it again until the output shows `0 unfinished`.
+   If a record stays unfinished,
+   [find the reason](#find-and-finish-unfinished-deletions) and fix it.
+3. Save the tombstones. Run this command. Copy the count and the long line that
+   it prints:
+
+   ```bash
+   python manage.py shell -c "from accounts.models import DeletedClerkIdentity as D; print(D.objects.count()); print(*D.objects.values_list('subject_digest', flat=True))"
+   ```
+
+If step 2 or step 3 is not possible, stop. Keep the old database, and do not let
+the restored database serve traffic. The old database then holds the only list
+of what is left, and the next step needs a reviewed plan.
+
+After the restore, and before the restored database serves traffic:
+
+1. Point one shell at the restored database, as in
+   [catch request cleanup](catch-request-cleanup.md#after-a-database-restore)
+   steps 2 to 4.
+2. Run this command, and then paste the saved long line:
+
+   ```bash
+   read -r TOMBSTONES && export TOMBSTONES
+   ```
+
+3. Run this command. It adds each tombstone, and then deletes each restored
+   account. It prints one result for each account, with no Clerk ID:
+
+   ```bash
+   python manage.py shell -c "
+   import os
+   from accounts.deleted_identities import subject_digest
+   from accounts.deletion import delete_account
+   from accounts.models import DeletedClerkIdentity, User
+   digests = set(os.environ['TOMBSTONES'].split())
+   for digest in digests:
+       DeletedClerkIdentity.objects.get_or_create(subject_digest=digest)
+   for subject in list(User.objects.values_list('clerk_user_id', flat=True)):
+       if subject_digest(subject) in digests:
+           print(delete_account(subject).result)
+   print(len(digests), 'tombstones checked')
+   "
+   ```
+
+4. Make sure that the last line shows the saved count. A terminal can cut a long
+   pasted line. If the count is lower, set `TOMBSTONES` again in smaller parts,
+   and run step 3 for each part.
+5. Make sure that each result is `deleted`. If a result is `unfinished`, run
+   `python manage.py sweep_account_deletions` in the same shell session until the
+   output shows `0 unfinished`.
 
 A restore can also bring back an unfinished record that was already finished.
 The sweep repeats its steps with no harm.
@@ -118,7 +169,7 @@ TailTag stores no email address, so the owner matches the sender in Clerk.
    | `already deleted` | 0 | Done. A tombstone exists. |
    | `not found` | 1 | TailTag has no row for this user. Delete the user in the Clerk dashboard. |
    | `blocked` | 2 | The account is staff, an audit actor, or a rehearsal user. The owner decides by hand. |
-   | `unavailable: <reason>` | 3 | Nothing changed. Fix the reason, then run the command again. |
+   | `unavailable: <reason>` | 3 | The deletion did not finish. Fix the reason, then run the command again. A second run is always safe. |
    | `unfinished: <reason>` | 4 | The game data is gone. The sweep finishes the rest. To finish it sooner, fix the reason, then run the command again. |
 
 6. Reply to the player within 30 days of the request. Reply only after the

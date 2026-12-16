@@ -35,12 +35,22 @@ class SweepResult:
 def sweep_unfinished_deletions(
     *, storage: Storage | None = None, deleter: ClerkUserDeleter | None = None
 ) -> SweepResult:
-    """Try every unfinished record once and record one outcome for each."""
-    records = list(
-        UnfinishedAccountDeletion.objects.order_by("created_at", "pk").values_list(
-            "pk", "created_at"
+    """Try every unfinished record once and record one outcome for each.
+
+    A sweep that cannot read the records raises. It records one failed outcome
+    first, so that the failure alert sees it.
+    """
+    try:
+        records = list(
+            UnfinishedAccountDeletion.objects.order_by("created_at", "pk").values_list(
+                "pk", "created_at"
+            )
         )
-    )
+    except Error:
+        record_outcome(
+            Signal.ACCOUNT_DELETION_SWEEP, Outcome.FAILED, Reason.DATABASE_UNAVAILABLE
+        )
+        raise
     if records and deleter is None:
         deleter = _configured_deleter()
     finished = 0

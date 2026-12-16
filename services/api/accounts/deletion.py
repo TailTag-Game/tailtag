@@ -79,7 +79,11 @@ class AccountDeletionBlocked(Exception):
 
 
 class AccountDeletionUnavailable(Exception):
-    """Nothing was committed and no outside step ran, so a retry is safe."""
+    """No outside step ran, and a retry is safe.
+
+    Nothing was committed either, with one exception. If the connection breaks
+    during the commit, the server cannot know whether the commit succeeded.
+    """
 
     def __init__(self, reason: Reason) -> None:
         super().__init__(str(reason))

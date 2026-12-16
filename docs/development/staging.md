@@ -656,6 +656,11 @@ A restored database can hold catch request rows that cleanup already deleted.
 Before a restored database serves traffic, run cleanup against it. See
 [after a database restore](../operations/catch-request-cleanup.md#after-a-database-restore).
 
+A restored database can also bring back accounts that players deleted. Before
+the restore, finish the unfinished deletions and save the tombstones. Before the
+restored database serves traffic, delete those accounts again. See
+[account deletion after a database restore](../operations/account-deletion.md#after-a-database-restore).
+
 The practice drill on 2026-11-01 passed: all 25 tables matched. The #410 issue
 holds the record. Moving Staging to a restored database is a different
 operation. It changes the pinned database identity of the guards, so it needs

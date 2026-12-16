@@ -66,7 +66,7 @@ Staging had emitted their metrics. M8 was built for
 [#560](https://github.com/TailTag-Game/tailtag/issues/560) on 11-29-2026. The
 rest was built for #216. M9 belongs to
 [#559](https://github.com/TailTag-Game/tailtag/issues/559). The owner builds it
-after the Staging deploy.
+after the Staging deploy, as [building M9](#building-m9) describes.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -117,7 +117,7 @@ without a real problem.
   The daily sweep deletes the image later (#559).
 - **M9** fires when one daily sweep cannot finish one account deletion. The
   player's Clerk user or images are then still there about a day after the
-  request (#559). One sweep runs each day, so a higher threshold hides a failure.
+  request (#559). It also fires when the sweep cannot read its records. One sweep runs each day, so a higher threshold hides a failure.
 
 ## When an alert fires
 
@@ -180,6 +180,31 @@ for the project (**User Settings → Notifications → Issue Alerts**, including
 any project override). If they do not, the alert fires and no email is sent.
 The #216 rehearsal hit this.
 
+#### Building M9
+
+A sweep emits its metric only when it has an unfinished deletion to try, so the
+M9 query returns no data at first. To get data without a real failure, let the
+sweep finish one synthetic record:
+
+1. Open a shell on `tailtag-api-stg`. Add the record. Its Clerk user does not
+   exist, and it has no images:
+
+   ```bash
+   python manage.py shell -c "from accounts.models import UnfinishedAccountDeletion as U; U.objects.create(clerk_user_id='user_monitor_rehearsal', image_keys=[])"
+   ```
+
+2. Run `python manage.py sweep_account_deletions`. Make sure that the output
+   shows `0 unfinished`. The sweep then deleted the record and recorded one
+   `succeeded` outcome.
+3. If the output shows that a deletion stays unfinished, do not build M9 yet.
+   [Find the reason](account-deletion.md#find-and-finish-unfinished-deletions)
+   first. The synthetic record goes away in the next sweep that succeeds.
+4. Follow the steps above, but use `succeeded` in the query instead of `failed`.
+5. Do the R-9 check in the [rehearsal](#rehearsal). It ends with the filter set
+   to `failed`. Make sure that the saved monitor shows `failed`.
+
+#### Building M1
+
 To build the uptime monitor, choose **Uptime** as the monitor type and use the
 M1 row. Set the environment to `staging`. Leave trace sampling off and
 response capture on: on a failed check Sentry keeps the response status,
@@ -216,6 +241,7 @@ change to a monitor's query.
 | R-6 | M6 | None | 5 or more malformed `POST /api/catches/confirm/` from an approved Staging test player | Issue and email; resolves |
 | R-7 | M7 | None | 5 or more `GET /api/me/` with `Authorization: Bearer` and a non-token value | Issue and email (`token_invalid`); resolves |
 | R-8 | Dashboard | None | Traffic from R-1 to R-7 | D2 to D9 and D11 show the rehearsal; D11 shows the Staging `source_sha` |
+| R-9 | M9 | `failed` → `succeeded` | The synthetic record in [building M9](#building-m9), steps 1 and 2 again | Issue and email; restore; resolves |
 
 R-6 needs authenticated catch traffic. Replacement Staging has no committed
 launcher for it; #217 used a temporary probe reviewed before it ran, as
