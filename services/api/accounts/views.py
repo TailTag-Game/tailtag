@@ -85,13 +85,18 @@ class AccountDeletionView(APIView):
         request=None,
         responses={
             204: OpenApiResponse(
-                description="The account, its data, and its Clerk user are deleted."
+                description=(
+                    "The deletion is accepted and cannot be undone. The account "
+                    "and its TailTag data are deleted. The Clerk user and the "
+                    "stored images are usually gone too, but they can take about "
+                    "a day longer."
+                )
             ),
             401: OpenApiResponse(
                 response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA,
                 description=(
-                    "code account_deleted: the account was already deleted, so "
-                    "the deletion is done. Any other 401 deleted nothing."
+                    "code account_deleted: the account was already deleted. Any "
+                    "other 401 deleted nothing."
                 ),
             ),
             409: OpenApiResponse(
@@ -104,23 +109,23 @@ class AccountDeletionView(APIView):
             503: OpenApiResponse(
                 response=ACCOUNT_DELETION_ERROR_RESPONSE_SCHEMA,
                 description=(
-                    "account_deletion_unavailable: the deletion did not finish. "
-                    "The database rows are unchanged, but some images, and in "
-                    "a rare case the Clerk user, can already be gone. The "
-                    "player can try again, and a retry finishes the job."
+                    "account_deletion_unavailable: the deletion did not start. "
+                    "Nothing changed, and a retry is safe."
                 ),
             ),
         },
         description=(
-            "Deletes the authenticated player's TailTag data, stored images, and "
-            "Clerk user. Catches, catch requests, and blocks that involve the "
-            "player's suits are deleted too. After deletion the same session "
-            "token gets 401."
+            "Deletes the authenticated player's TailTag data, Clerk user, and "
+            "stored images. Catches, catch requests, and blocks that involve the "
+            "player's suits are deleted too. After a 204 the same session token "
+            "gets 401 with code account_deleted, and no request can cancel the "
+            "deletion."
         ),
     )
     def delete(self, request: Request) -> Response:
         user = cast("User", request.user)
         try:
+            # An unfinished deletion is accepted too. The sweep finishes it (#559).
             delete_account(user.clerk_user_id)
         except AccountDeletionBlocked:
             return Response(
@@ -134,7 +139,7 @@ class AccountDeletionView(APIView):
             return Response(
                 {
                     "code": "account_deletion_unavailable",
-                    "detail": "The account deletion did not finish. Try again.",
+                    "detail": "The account deletion did not start. Try again.",
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )

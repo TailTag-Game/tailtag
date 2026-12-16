@@ -13,10 +13,10 @@ import httpx
 from clerk_backend_api import Clerk, models
 from django.conf import settings
 
-# Account deletion keeps one database transaction open across this call, so it
+# A request has little time left for this call after the deletion commit, so it
 # gets short per-phase limits and no SDK retries. The phases add up to 8 s. That
 # is not a hard wall-clock limit: each socket read gets its own limit, and DNS
-# lookup time is not covered. The caller retries the whole purge.
+# lookup time is not covered. The daily sweep retries a failed call (#559).
 CLERK_DELETE_TIMEOUT: Final = httpx.Timeout(connect=2.0, read=4.0, write=1.0, pool=1.0)
 CLERK_DELETE_MAX_SECONDS: Final = 8.0
 _NOT_FOUND: Final = 404

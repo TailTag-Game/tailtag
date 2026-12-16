@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 class FakeDeleter:
     """The Clerk boundary: records each call and can fail."""
 
-    error: Exception | None = None
+    error: BaseException | None = None
     calls: list[str] = field(default_factory=list[str])
 
     def delete(self, clerk_user_id: str) -> None:

@@ -12,6 +12,7 @@ import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/features/account_access/account_access_strings.dart";
 
 import "../support/app_test_support.dart";
 import "../support/auth_test_support.dart";
@@ -210,6 +211,70 @@ void main() {
         expect(app.session.recheckCalls, c.rechecks);
       });
     }
+  });
+
+  group("a read that says that the account was deleted (#559)", () {
+    const deleted = ProfileReply(
+      status: 401,
+      body: '{"detail": "x", "code": "account_deleted"}',
+    );
+    final notice = find.text(AccountAccessStrings.accountDeleted);
+
+    testWidgets("after a sign-in, signs out and explains it, also after a "
+        "failed sign-out", (tester) async {
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(
+          initial: const AuthSignedIn(),
+          sessionEndsOnRecheck: false,
+        )..signOutFailure = const AuthConnectivityFailure(),
+        network: ScriptedNetwork([200], [deleted]),
+      );
+      // The native session is still active, so the player must be able to
+      // end it.
+      expect(app.path, AppPaths.signOutFailed);
+
+      app.session.signOutFailure = null;
+      await app.tap("entry-retry-sign-out");
+
+      expect(app.path, AppPaths.access);
+      expect(app.session.signOutCalls, 2);
+      expect(notice, findsOneWidget);
+    });
+
+    testWidgets(
+      "on the home, signs out, and the next sign-in clears the note",
+      (tester) async {
+        final app = await pumpApp(
+          tester,
+          session: FakeAuthSession(
+            initial: const AuthSignedIn(),
+            sessionEndsOnRecheck: false,
+          ),
+          network: ScriptedNetwork([200], [ProfileReply.complete, deleted]),
+        );
+        expect(app.path, AppPaths.home);
+
+        // A return to the foreground reads the profile again.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await app.settle();
+        expect(app.path, AppPaths.access);
+        expect(notice, findsOneWidget);
+
+        app.network.enqueue(200);
+        app.session.emit(const AuthSignedIn());
+        await app.settle();
+        expect(app.path, AppPaths.home);
+        app.session.emit(const AuthSignedOut());
+        await app.settle();
+        expect(app.path, AppPaths.access);
+        expect(notice, findsNothing);
+      },
+    );
   });
 
   group("the account-loading screen", () {

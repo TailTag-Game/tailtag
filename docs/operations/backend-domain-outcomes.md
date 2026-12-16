@@ -39,7 +39,8 @@ session ID, and never a credential or token.
 | `tailtag.authentication.verification` | Why are presented tokens being rejected? |
 | `tailtag.catches.request_cleanup` | Did the daily cleanup delete closed request history, and how many rows in each state? |
 | `tailtag.catches.request_decision` | How are catch requests resolved: approved, declined, undone, restored, withdrawn, or invalidated, and why? |
-| `tailtag.accounts.deletion` | Did a player account deletion finish, get refused, or fail, and why? |
+| `tailtag.accounts.deletion` | Did a player account deletion finish, stay unfinished, get refused, or fail, and why? |
+| `tailtag.accounts.deletion_sweep` | Did the daily sweep finish each unfinished account deletion, and if not, why? |
 
 ## Outcomes and reasons
 
@@ -109,26 +110,41 @@ The daily cleanup job records this signal once per state that it deleted, and on
 ### Account deletion
 
 `DELETE /api/account/` and the `delete_player_account` command record this
-signal once per attempt (#555). The command records nothing for an unknown
-account. A success records after the commit. A failure
-records after the rollback. The database rows are unchanged, but images that
-the purge already deleted stay deleted. See the
+signal once per attempt (#555, #559). The command records nothing for an unknown
+account or for an account that is already fully deleted. See the
 [account deletion runbook](account-deletion.md).
 
 | Outcome | Reason | Meaning |
 | --- | --- | --- |
-| `succeeded` | | The rows, images, and Clerk user are gone. |
+| `succeeded` | | The rows, the Clerk user, and the images are gone. |
+| `pending` | `clerk_unavailable` | The rows are gone (HTTP 204). Clerk did not confirm the user deletion. The sweep retries it. |
+| `pending` | `storage_unavailable` | The rows are gone (HTTP 204). An R2 delete failed. The sweep retries it. |
+| `pending` | `deadline_exceeded` | The rows are gone (HTTP 204). The request had no time left for an outside step. The sweep runs it. |
+| `pending` | `database_unavailable` | Everything is gone (HTTP 204), but the unfinished record is still there. The sweep removes it. |
+| `pending` | `other` | The rows are gone (HTTP 204). The Clerk call failed in an unexpected way. The sweep retries it. |
 | `rejected` | `blocked` | A staff user, an operator audit actor, or a rehearsal user asked. Nothing changed (HTTP 409). |
-| `failed` | `deletion_not_configured` | The web service has no `CLERK_SECRET_KEY` (HTTP 503). |
-| `failed` | `storage_unavailable` | An R2 delete failed. Some images can be gone until the retry (HTTP 503). |
-| `failed` | `clerk_unavailable` | Clerk did not confirm the user deletion. Images can be gone until the retry (HTTP 503). |
-| `failed` | `deadline_exceeded` | 20 s passed before the Clerk call, so the purge rolled back. Images can be gone until the retry (HTTP 503). |
-| `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit (HTTP 503). |
-| `failed` | `other` | An unexpected error. The log line `Unexpected account deletion failure.` names the stage (HTTP 503). |
+| `failed` | `deletion_not_configured` | The web service has no `CLERK_SECRET_KEY`. Nothing changed (HTTP 503). |
+| `failed` | `database_unavailable` | A database error, a deadlock, a late constraint failure, or a failed commit. Nothing changed (HTTP 503). |
+| `failed` | `other` | An unexpected error. Nothing changed (HTTP 503). |
 
-A `failed` line with `database_unavailable` right after a Clerk call can mean
-that Clerk deleted the user but the commit failed. The runbook says how to
-[finish that deletion](account-deletion.md#recovering-a-failed-deletion).
+When more than one step is left, the reason names the first one. Each `other`
+also writes the log line `Unexpected account deletion failure.` with the error
+type.
+
+### Account deletion sweep
+
+The sweep records this signal once for each unfinished record that it tries
+(#559). A sweep with no unfinished record records nothing. A record that failed
+before records a new outcome in each later sweep.
+
+| Outcome | Reason | Meaning |
+| --- | --- | --- |
+| `succeeded` | | The Clerk user and the images are gone, and so is the record. |
+| `failed` | `clerk_unavailable`, `storage_unavailable`, `database_unavailable`, or `other` | A step failed. The next sweep retries it. |
+| `failed` | `deletion_not_configured` | The service that ran the sweep has no `CLERK_SECRET_KEY`. |
+
+Monitor M9 fires on one `failed` outcome. See
+[field beta operations](field-beta-operations.md#monitors).
 
 ### Credential resolution
 

@@ -8,6 +8,7 @@ This runbook covers the daily job that deletes catch request history after each 
 - A block is an owner's refusal of one player for one suit at one convention.
 - The review deadline is the instant when the owner review window closes for a convention.
 - Cleanup is the `cleanup_catch_requests` management command.
+- The daily job is the `run_daily_jobs` management command. It runs cleanup first, and then the [account deletion sweep](account-deletion.md#the-daily-sweep) (#559).
 - A check-in is a run report that the job sends to the Sentry Crons monitor.
 
 ## What cleanup does
@@ -43,6 +44,8 @@ The outcome is `running` until the run ends, then `succeeded` or `failed`. If th
 
 ## Schedule
 
+The cron jobs run the daily job. Both tasks always run, even if the first one fails. If either task fails, the run exits with status 1.
+
 | Environment | Render service | Schedule | Deploys |
 | --- | --- | --- | --- |
 | Development | `tailtag-cleanup-dev` | 10:00 UTC daily | On each `main` commit that changes `services/api`, by [Render auto-deploy](#deploy-the-development-cron-job) |
@@ -54,7 +57,7 @@ Render runs one run at a time. If a run is still active at the next scheduled ti
 
 ### Sentry Crons monitor
 
-The command reports to the monitor `catch-request-cleanup`. It sends `in_progress` at the start, then `ok` or `error`. The command sets the monitor schedule from code: daily at 10:00 UTC, a 60-minute check-in margin, and a 30-minute maximum run time. One failed or missed check-in opens a Sentry issue.
+Cleanup reports to the monitor `catch-request-cleanup`. The monitor covers cleanup only. A failed account deletion sweep does not change its check-ins. It sends `in_progress` at the start, then `ok` or `error`. Cleanup sets the monitor schedule from code: daily at 10:00 UTC, a 60-minute check-in margin, and a 30-minute maximum run time. One failed or missed check-in opens a Sentry issue.
 
 Sentry gives each environment its own monitor environment. A cron job without a [pin](#pin-the-cron-services) reports as environment `unknown`. Then an `ok` check-in from one environment can hide a missed run in the other, so pin a new cron job soon after it is created.
 
@@ -68,7 +71,7 @@ Each run records `tailtag.catches.request_cleanup` on the usual domain outcome c
 | `succeeded` | | 1 | Every closed convention was cleaned. |
 | `failed` | | 1 | At least one convention failed, or the run stopped. |
 
-A failure for one convention writes one ERROR log line with `error_type` only, and the run continues with the next convention. The run then exits with status 1.
+A failure for one convention writes one ERROR log line with `error_type` only, and the run continues with the next convention. Cleanup then exits with status 1.
 
 Render also emails a failed run when failure notifications are on for the service.
 
@@ -77,14 +80,14 @@ Render also emails a failed run when failure notifications are on for the servic
 These steps are separate authorized owner actions. The #507 pull request does none of them.
 
 1. In the Render dashboard, sync the Blueprint. Make sure that the sync creates `tailtag-cleanup-dev` and `tailtag-cleanup-stg`.
-2. At the sync prompt, enter the `sync: false` values for each cron job. Copy `SENTRY_DSN` and the four media storage values from the web service of the same environment.
+2. At the sync prompt, enter the `sync: false` values for each cron job. Copy `SENTRY_DSN` and the four media storage values from the web service of the same environment. Copy `CLERK_SECRET_KEY` from the same web service too, never from another environment. If the cron job already exists, the sync does not ask for a new value. After the sync deploys the new image, [add the key by hand](account-deletion.md#clerk-secret-key).
 3. A Blueprint sync deploys the latest `main` commit to every service, even with auto-deploy off. Promote the intended Staging commit again with `scripts/api_staging_render_promote.py`. See [deploys outside the promotion](../development/staging.md#deploys-outside-the-promotion).
 4. [Deploy the Staging cron job](#deploy-the-staging-cron-job) at the same commit.
 5. In Sentry, after the first check-in creates the monitor, create one alert for the `catch-request-cleanup` monitor. Send it to the owner.
 6. Send the two cron job IDs (`crn-…`) for the [pin pull request](#pin-the-cron-services).
 7. Make sure that the first scheduled run in each environment shows an `ok` check-in and a `succeeded` outcome.
 
-The cron job gets only the variables that production settings need. Clerk stays off. The hosts values are placeholders, because the job serves no HTTP traffic. Production settings require the media storage values at startup, so the job holds them but never uses them.
+The cron job gets only the variables that production settings need. Clerk request authentication stays off, and only the account deletion sweep uses `CLERK_SECRET_KEY`. The hosts values are placeholders, because the job serves no HTTP traffic. Production settings require the media storage values at startup, and the account deletion sweep uses them to delete images. Cleanup never uses them.
 
 ## Deploy the Development cron job
 
@@ -96,13 +99,18 @@ Make sure that the cron job's **Settings** in the Render dashboard show auto-dep
 
 ## Deploy the Staging cron job
 
-The Staging cron job has auto-deploy off. After each Staging promotion:
+The Staging cron job has auto-deploy off. This deploy is a required step of each Staging promotion:
 
 1. Open `tailtag-cleanup-stg` in the Render dashboard.
 2. Choose **Manual Deploy**, then **Deploy a specific commit**.
 3. Choose the commit that the promotion deployed to `tailtag-api-stg`.
 
-If you skip this step, the cron job keeps its older image. The command touches only `CatchRequest`, `CatchBlock`, and `Convention`, so an older image still deletes the right rows.
+If you skip this step, the cron job keeps its older image. Cleanup touches only `CatchRequest`, `CatchBlock`, and `Convention`, so an older image that includes #559 still deletes the right rows.
+
+An image from before #559 is different:
+
+- With the command `cleanup_catch_requests` and no `CLERK_SECRET_KEY`, the image runs cleanup. It skips the account deletion sweep with no error, so unfinished deletions stay and no alert fires.
+- With the command `run_daily_jobs` or with the key, the run fails, and cleanup stops too. To run such an image, first do the [ADR 0013 rollback](../adrs/0013-run-catch-request-cleanup-as-render-cron-jobs.md#rollback).
 
 ## Pin the cron services
 
@@ -129,7 +137,7 @@ The next scheduled run retries every convention that still has history. To retry
 
 1. Read the Sentry issue and the Render log of the failed run. The ERROR line names only `error_type`.
 2. Fix the cause, if it is not temporary.
-3. Open the cron job in the Render dashboard and choose **Trigger Run**. A manual trigger cancels a run that is still active.
+3. Open the cron job in the Render dashboard and choose **Trigger Run**. A manual trigger cancels a run that is still active. It also runs the account deletion sweep.
 4. Make sure that the new run shows an `ok` check-in.
 
 ## After a database restore

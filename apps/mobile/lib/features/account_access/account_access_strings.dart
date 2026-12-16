@@ -10,6 +10,11 @@ abstract final class AccountAccessStrings {
   /// The account screen text.
   static const welcomeBody = "Create an account or sign in to play.";
 
+  /// The account screen note after a sign-in to a deleted account (#559).
+  static const accountDeleted =
+      "Your TailTag account was deleted. It can take about a day before you "
+      "can create a new one.";
+
   /// The account-creation choice and the title of its email screen.
   static const createAccount = "Create account";
 

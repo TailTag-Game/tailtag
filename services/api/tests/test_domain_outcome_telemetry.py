@@ -32,6 +32,7 @@ from django.db.models import F
 from django.test import Client
 from django.utils import timezone
 from pytest import MonkeyPatch
+from pytest_django.fixtures import SettingsWrapper
 from rest_framework.test import APIClient
 from sentry_sdk.types import Metric
 
@@ -118,6 +119,7 @@ INVALID_PAYLOAD = "tailtag:catch:v0:" + "Z" * 43
 CLEANUP_SIGNAL = "tailtag.catches.request_cleanup"
 DECISION_SIGNAL = "tailtag.catches.request_decision"
 DELETION_SIGNAL = "tailtag.accounts.deletion"
+DELETION_SWEEP_SIGNAL = "tailtag.accounts.deletion_sweep"
 EXPECTED_SIGNALS = {
     CATCH_SIGNAL,
     RESOLUTION_SIGNAL,
@@ -126,6 +128,7 @@ EXPECTED_SIGNALS = {
     CLEANUP_SIGNAL,
     DECISION_SIGNAL,
     DELETION_SIGNAL,
+    DELETION_SWEEP_SIGNAL,
 }
 EXPECTED_OUTCOMES = {
     "created",
@@ -1258,12 +1261,17 @@ def test_invalidations_record_their_cause_and_count_only_when_rows_change(
     [
         ("plain", ("succeeded", None)),
         ("staff", ("rejected", "blocked")),
-        ("clerk-failure", ("failed", "clerk_unavailable")),
+        ("no-key", ("failed", "deletion_not_configured")),
+        ("clerk-failure", ("pending", "clerk_unavailable")),
     ],
 )
 def test_account_deletion_records_one_outcome_without_identifiers(
-    telemetry: Telemetry, prepare: str, expected: tuple[str, str | None]
+    telemetry: Telemetry,
+    settings: SettingsWrapper,
+    prepare: str,
+    expected: tuple[str, str | None],
 ) -> None:
+    settings.CLERK_SECRET_KEY = None
     subject = "user_deletion_sentinel"
     user = User.objects.create_user(clerk_user_id=subject, is_staff=False)
     if prepare == "staff":
@@ -1273,7 +1281,7 @@ def test_account_deletion_records_one_outcome_without_identifiers(
     )
 
     with contextlib.suppress(AccountDeletionBlocked, AccountDeletionUnavailable):
-        delete_account(subject, deleter=deleter)
+        delete_account(subject, deleter=None if prepare == "no-key" else deleter)
 
     assert telemetry.outcomes() == [(DELETION_SIGNAL, *expected)]
     assert subject not in telemetry.emitted_text()

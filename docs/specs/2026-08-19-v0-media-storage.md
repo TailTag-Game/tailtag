@@ -137,8 +137,9 @@ asset lifecycle platform remain outside this issue.
 
 Account deletion
 ([#555](https://github.com/TailTag-Game/tailtag/issues/555)) later added one
-more delete path. It deletes the avatar and suit photos inside the purge
-transaction, before the commit. See
+more delete path. It deletes the avatar and suit photos after the deletion
+commit, and a daily sweep retries a failed delete
+([#559](https://github.com/TailTag-Game/tailtag/issues/559)). See
 [account deletion](../operations/account-deletion.md).
 
 ## Configuration and operations

@@ -1,13 +1,14 @@
-"""Delete one player account: TailTag rows, stored images, and the Clerk user (#555).
+"""Delete one player account: TailTag rows, the Clerk user, and stored images (#555).
 
-Postgres, R2, and Clerk share no transaction. The purge keeps one database
-transaction open, writes the tombstone, deletes the images, calls Clerk last, and
-then commits. Any failure before the commit rolls the rows back, so the account
-stays usable, and a later run finishes the job: a missing image and a Clerk 404
-both count as already deleted.
+Postgres, R2, and Clerk share no transaction. The deletion commit comes first: one
+transaction deletes the rows, writes the tombstone, and saves an unfinished record
+(#559). A failure before that commit changes nothing. After it, the deletion is
+accepted and cannot be undone.
 
-If the commit fails after Clerk deleted the user, the rows come back but nobody
-can sign in. ``delete_player_account`` runs the purge again for that case.
+The outside steps then delete the Clerk user and the images, and remove the record.
+A step that fails, or a process that dies, leaves the record. The daily sweep in
+``accounts.deletion_sweep`` finishes it. Every outside step is safe to repeat: a
+missing image and a Clerk 404 both count as already deleted.
 """
 
 from __future__ import annotations
@@ -15,11 +16,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
 from django.core.files.storage import Storage, default_storage
-from django.db import DatabaseError, connection, transaction
+from django.db import Error, transaction
 from django.db.models import Q
 
 from accounts.clerk_users import (
@@ -30,7 +32,7 @@ from accounts.clerk_users import (
     get_clerk_user_deleter,
 )
 from accounts.deleted_identities import is_deleted_subject, record_deleted_subject
-from accounts.models import User
+from accounts.models import UnfinishedAccountDeletion, User
 from catches.models import Catch, CatchBlock, CatchRequest
 from conventions.models import (
     FursuitActivation,
@@ -45,15 +47,27 @@ from rehearsal.models import StagingResetIdentity
 
 _LOGGER = logging.getLogger(__name__)
 
-# Gunicorn sync workers stop after 30 s. A worker killed before the Clerk call
-# only rolls back. A worker killed after it leaves the AC5a state, so the Clerk
-# call (about 8 s, see CLERK_DELETE_MAX_SECONDS) never starts after this many seconds.
-DELETION_DEADLINE_SECONDS: Final = 30.0 - CLERK_DELETE_MAX_SECONDS - 2.0
+# Gunicorn sync workers stop after 30 s. A request starts no outside step that can
+# run past this many seconds, and leaves the rest to the sweep.
+OUTSIDE_STEPS_SECONDS: Final = 28.0
+# One R2 delete: two attempts of 2 s connect and 5 s read, plus the retry delay of
+# up to 1 s (see ``media.storage``).
+IMAGE_DELETE_MAX_SECONDS: Final = 15.0
 
 
 class AccountDeletionResult(StrEnum):
     DELETED = "deleted"
+    # The rows are gone for good. The sweep finishes the outside steps.
+    UNFINISHED = "unfinished"
     ALREADY_DELETED = "already_deleted"
+
+
+@dataclass(frozen=True)
+class AccountDeletion:
+    """An accepted deletion. ``unfinished_reason`` says which step is left."""
+
+    result: AccountDeletionResult
+    unfinished_reason: Reason | None = None
 
 
 class AccountNotFound(Exception):
@@ -65,20 +79,11 @@ class AccountDeletionBlocked(Exception):
 
 
 class AccountDeletionUnavailable(Exception):
-    """The purge rolled back its rows, and a retry is safe.
-
-    Images, and in a rare case the Clerk user, can already be gone.
-    """
+    """Nothing was committed and no outside step ran, so a retry is safe."""
 
     def __init__(self, reason: Reason) -> None:
         super().__init__(str(reason))
         self.reason = reason
-
-
-class _Step(StrEnum):
-    DATABASE = "database"
-    STORAGE = "storage"
-    CLERK = "clerk"
 
 
 def delete_account(
@@ -87,86 +92,144 @@ def delete_account(
     storage: Storage | None = None,
     deleter: ClerkUserDeleter | None = None,
     monotonic: Callable[[], float] = time.monotonic,
-) -> AccountDeletionResult:
-    """Delete the account of one Clerk user. A repeat call is safe."""
+) -> AccountDeletion:
+    """Delete the account of one Clerk user. A repeat call is safe.
+
+    A repeat call for a deleted account finishes the steps that are left.
+    """
+    started = monotonic()
     try:
-        result = _purge(
-            clerk_user_id,
-            storage=storage or default_storage,
-            deleter=deleter,
-            monotonic=monotonic,
-        )
+        # Check the key first: without it, the deletion could not finish.
+        deleter = deleter or get_clerk_user_deleter()
+        record = _commit_deletion(clerk_user_id)
     except AccountDeletionBlocked:
         record_outcome(Signal.ACCOUNT_DELETION, Outcome.REJECTED, Reason.BLOCKED)
         raise
     except AccountNotFound:
         raise
-    except AccountDeletionUnavailable as error:
-        record_outcome(Signal.ACCOUNT_DELETION, Outcome.FAILED, error.reason)
-        raise
-    if result is AccountDeletionResult.DELETED:
-        record_outcome(Signal.ACCOUNT_DELETION, Outcome.SUCCEEDED)
-    return result
+    except Exception as error:  # noqa: BLE001 - every rollback maps to one bounded 503.
+        reason = _rollback_reason(error)
+        record_outcome(Signal.ACCOUNT_DELETION, Outcome.FAILED, reason)
+        raise AccountDeletionUnavailable(reason) from None
+    if record is None:
+        return AccountDeletion(AccountDeletionResult.ALREADY_DELETED)
+
+    def has_time(seconds: float) -> bool:
+        return monotonic() - started + seconds <= OUTSIDE_STEPS_SECONDS
+
+    reason = finish_deletion(
+        record,
+        storage=storage or default_storage,
+        deleter=deleter,
+        has_time=has_time,
+    )
+    if reason is not None:
+        record_outcome(Signal.ACCOUNT_DELETION, Outcome.PENDING, reason)
+        return AccountDeletion(AccountDeletionResult.UNFINISHED, reason)
+    record_outcome(Signal.ACCOUNT_DELETION, Outcome.SUCCEEDED)
+    return AccountDeletion(AccountDeletionResult.DELETED)
 
 
-def _purge(
-    clerk_user_id: str,
+def finish_deletion(
+    record: UnfinishedAccountDeletion,
     *,
     storage: Storage,
     deleter: ClerkUserDeleter | None,
-    monotonic: Callable[[], float],
-) -> AccountDeletionResult:
-    step = _Step.DATABASE
+    has_time: Callable[[float], bool] = lambda _seconds: True,
+) -> Reason | None:
+    """Run the outside steps of one accepted deletion and remove its record.
+
+    Returns None when everything is gone, or the reason of the first step that is
+    left. It never raises: the deletion is already accepted. One failed step does
+    not stop the others. ``has_time`` says whether a step of that length can start.
+    """
+    reasons = [_delete_clerk_user(record.clerk_user_id, deleter, has_time)]
+    reasons += [_delete_image(key, storage, has_time) for key in record.image_keys]
+    for reason in reasons:
+        if reason is not None:
+            return reason
     try:
-        if deleter is None:
-            deleter = get_clerk_user_deleter()
-        with transaction.atomic():
-            started = monotonic()
-            user = (
-                User.objects.select_for_update()
-                .filter(clerk_user_id=clerk_user_id)
-                .first()
-            )
-            if user is None:
-                if is_deleted_subject(clerk_user_id):
-                    return AccountDeletionResult.ALREADY_DELETED
-                raise AccountNotFound()
-            if _is_blocked(user):
-                raise AccountDeletionBlocked()
+        # An overlapping run can remove the row first. That is not a failure.
+        UnfinishedAccountDeletion.objects.filter(pk=record.pk).delete()
+    except Error:
+        return Reason.DATABASE_UNAVAILABLE
+    return None
 
-            image_keys = _delete_rows(user)
-            record_deleted_subject(clerk_user_id)
-            # Foreign keys are deferred to the commit. Check them now, so a row
-            # that a concurrent request added fails before any external call.
-            connection.check_constraints()
 
-            step = _Step.STORAGE
-            for key in image_keys:
-                storage.delete(key)
-
-            step = _Step.CLERK
-            if monotonic() - started > DELETION_DEADLINE_SECONDS:
-                raise AccountDeletionUnavailable(Reason.DEADLINE_EXCEEDED)
-            deleter.delete(clerk_user_id)
-    except (AccountDeletionBlocked, AccountNotFound, AccountDeletionUnavailable):
-        raise
-    except AccountDeletionNotConfigured:
-        raise AccountDeletionUnavailable(Reason.DELETION_NOT_CONFIGURED) from None
+def _delete_clerk_user(
+    clerk_user_id: str,
+    deleter: ClerkUserDeleter | None,
+    has_time: Callable[[float], bool],
+) -> Reason | None:
+    if deleter is None:
+        return Reason.DELETION_NOT_CONFIGURED
+    if not has_time(CLERK_DELETE_MAX_SECONDS):
+        return Reason.DEADLINE_EXCEEDED
+    try:
+        deleter.delete(clerk_user_id)
     except ClerkUserDeletionFailed:
-        raise AccountDeletionUnavailable(Reason.CLERK_UNAVAILABLE) from None
-    except DatabaseError:
-        # Covers lost connections, deadlocks, and late constraint failures,
-        # including a failed commit after the Clerk call.
-        raise AccountDeletionUnavailable(Reason.DATABASE_UNAVAILABLE) from None
-    except Exception as error:  # noqa: BLE001 - every rollback maps to one bounded 503.
-        if step is _Step.STORAGE:
-            raise AccountDeletionUnavailable(Reason.STORAGE_UNAVAILABLE) from None
-        _LOGGER.error(
-            "Unexpected account deletion failure.",
-            extra={"stage": step, "error_type": type(error).__name__},
+        return Reason.CLERK_UNAVAILABLE
+    except Exception as error:  # noqa: BLE001 - an accepted deletion never fails here.
+        _log_unexpected(error)
+        return Reason.OTHER
+    return None
+
+
+def _delete_image(
+    key: str, storage: Storage, has_time: Callable[[float], bool]
+) -> Reason | None:
+    if not has_time(IMAGE_DELETE_MAX_SECONDS):
+        return Reason.DEADLINE_EXCEEDED
+    try:
+        storage.delete(key)
+    except Exception:  # noqa: BLE001 - the storage backend records its own failure.
+        return Reason.STORAGE_UNAVAILABLE
+    return None
+
+
+def _rollback_reason(error: Exception) -> Reason:
+    if isinstance(error, AccountDeletionNotConfigured):
+        return Reason.DELETION_NOT_CONFIGURED
+    if isinstance(error, Error):
+        # Covers lost connections, deadlocks, and late constraint failures.
+        return Reason.DATABASE_UNAVAILABLE
+    _log_unexpected(error)
+    return Reason.OTHER
+
+
+def _log_unexpected(error: Exception) -> None:
+    # No traceback: an exception message can carry row values.
+    _LOGGER.error(
+        "Unexpected account deletion failure.",
+        extra={"error_type": type(error).__name__},
+    )
+
+
+def _commit_deletion(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
+    """Delete the rows and save what is left to do, in one transaction.
+
+    Returns the unfinished record, or None when nothing is left to do. ``durable``
+    makes sure that the commit happened before any outside step starts. Foreign
+    keys are deferred, so a row that a concurrent request added fails the commit.
+    """
+    with transaction.atomic(durable=True):
+        user = (
+            User.objects.select_for_update().filter(clerk_user_id=clerk_user_id).first()
         )
-        raise AccountDeletionUnavailable(Reason.OTHER) from None
-    return AccountDeletionResult.DELETED
+        if user is None:
+            if not is_deleted_subject(clerk_user_id):
+                raise AccountNotFound()
+            return UnfinishedAccountDeletion.objects.filter(
+                clerk_user_id=clerk_user_id
+            ).first()
+        if _is_blocked(user):
+            raise AccountDeletionBlocked()
+
+        image_keys = _delete_rows(user)
+        record_deleted_subject(clerk_user_id)
+        return UnfinishedAccountDeletion.objects.create(
+            clerk_user_id=clerk_user_id, image_keys=image_keys
+        )
 
 
 def _is_blocked(user: User) -> bool:

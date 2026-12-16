@@ -46,7 +46,12 @@ def _resolve_application_user(clerk_user_id: str) -> User:
 
     try:
         with transaction.atomic():
-            return User.objects.create_user(clerk_user_id=clerk_user_id)
+            user = User.objects.create_user(clerk_user_id=clerk_user_id)
+            # Another request can create and delete this account after the check
+            # above. The insert then succeeds, so check again and roll it back.
+            if is_deleted_subject(clerk_user_id):
+                raise ApplicationUserDeleted()
+            return user
     except IntegrityError as error:
         if not _is_expected_clerk_identity_conflict(error):
             raise

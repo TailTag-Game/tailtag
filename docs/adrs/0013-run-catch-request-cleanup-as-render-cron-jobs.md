@@ -1,6 +1,6 @@
 # Run catch request cleanup as Render cron jobs
 
-**Status:** accepted (2026-11-11)
+**Status:** accepted (2026-11-11), amended 12-15-2026 ([amendment](#amendment-12-15-2026-a-second-daily-task-and-the-clerk-secret-key))
 
 This ADR makes the separate decision that [ADR 0011](0011-move-v0-hosting-from-railway-to-render.md) asks for before TailTag uses Render cron jobs. A Render cron job is a Render service that runs one command on a schedule. The rest of ADR 0011 and [ADR 0012](0012-run-staging-and-production-in-render-virginia.md) stay in force.
 
@@ -60,3 +60,36 @@ The decision does not provision anything. The owner runs these steps as separate
 2. Promote the intended Staging commit again, and deploy the Staging cron job at that commit.
 3. Create the Sentry alert for the `catch-request-cleanup` monitor.
 4. Send the two cron service IDs for the pin pull request.
+
+## Amendment 12-15-2026: a second daily task and the Clerk secret key
+
+[#559](https://github.com/TailTag-Game/tailtag/issues/559) adds a second task to each cron job. Where this section and the text above disagree, this section applies.
+
+### Decision
+
+- Each cron job runs `python manage.py run_daily_jobs`. That command runs the catch request cleanup, and then the account deletion sweep. The sweep finishes account deletions that stopped after the database commit.
+- Both tasks always run. If either task fails, the run exits with status 1.
+- The schedule, the plan, and the service names do not change. The `catch-request-cleanup` Sentry monitor still covers the cleanup only. A Sentry metric monitor, M9, covers the sweep on Staging.
+- Each cron job gets `CLERK_SECRET_KEY` for its own environment, because Clerk accepts a user delete only with that key. Clerk request authentication stays off there.
+- The sweep also uses the media storage credentials that the job already holds.
+
+### Why the key goes on the cron job
+
+`CLERK_SECRET_KEY` has full admin power over one Clerk instance, so each extra copy adds risk. The cron job already holds the database and media storage credentials of the same environment. It serves no HTTP traffic, and it runs the same image as the web service.
+
+| Option | Why not |
+| --- | --- |
+| A protected endpoint on the web service that the cron job calls | It adds a new secret and a new way in from the network. |
+| A sweep inside the web service | The web service has no worker, as the first decision says. |
+| A manual sweep only | An unfinished deletion then waits for a person. |
+
+### Consequences
+
+- A key rotation must change the web service and the cron job of the same environment.
+- A Blueprint sync does not add a new secret to an existing service. The owner adds the key by hand, after the cron job runs an image that includes #559.
+- The Staging cron deploy is now a required step of each promotion. An image from before #559 cannot run `run_daily_jobs`, and it refuses to start with the Clerk key. With the old command and no key, it skips the sweep with no error.
+- The sweep reads the unfinished record table. The Development cron job can deploy before the migration runs. That run fails once, and the next run retries.
+
+### Rollback
+
+Set the cron command back to `python manage.py cleanup_catch_requests`, and remove the key from the cron jobs. Unfinished deletions then stay until an operator runs `sweep_account_deletions` on the web service.

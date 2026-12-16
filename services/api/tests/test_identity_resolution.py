@@ -23,9 +23,12 @@ from psycopg.pq import ConnStatus, DiagnosticField
 from psycopg.pq.abc import PGconn
 from pytest import MonkeyPatch
 
+from accounts import resolution
+from accounts.deleted_identities import is_deleted_subject, record_deleted_subject
 from accounts.models import User
 from accounts.resolution import (
     EXPECTED_CLERK_USER_ID_UNIQUE_CONSTRAINT,
+    ApplicationUserDeleted,
     ApplicationUserResolutionUnavailable,
     resolve_application_user,
 )
@@ -223,6 +226,27 @@ def test_simultaneous_first_resolution_uses_the_database_unique_guard(
     winning_primary_key = User.objects.get(clerk_user_id=subject).pk
     assert set(returned_primary_keys) == {winning_primary_key}
     assert User.objects.filter(clerk_user_id=subject).count() == 1
+
+
+@pytest.mark.django_db
+def test_a_deletion_that_commits_before_the_insert_creates_no_new_user(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """#559 AC14: another request creates and deletes the account in between."""
+    subject = "user_deleted_before_insert"
+
+    def check_then_lose_the_race(clerk_user_id: str) -> bool:
+        deleted = is_deleted_subject(clerk_user_id)
+        if not deleted:
+            record_deleted_subject(clerk_user_id)
+        return deleted
+
+    monkeypatch.setattr(resolution, "is_deleted_subject", check_then_lose_the_race)
+
+    with pytest.raises(ApplicationUserDeleted):
+        resolve_application_user(subject)
+
+    assert not User.objects.filter(clerk_user_id=subject).exists()
 
 
 @pytest.mark.django_db

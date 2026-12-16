@@ -11,17 +11,21 @@ import pytest
 from django.core.files.base import ContentFile
 from django.utils import timezone
 
-from accounts.clerk_users import ClerkUserDeletionFailed
+from accounts import deletion
+from accounts.clerk_users import CLERK_DELETE_MAX_SECONDS, ClerkUserDeletionFailed
 from accounts.deleted_identities import record_deleted_subject, subject_digest
 from accounts.deletion import (
-    DELETION_DEADLINE_SECONDS,
+    IMAGE_DELETE_MAX_SECONDS,
+    OUTSIDE_STEPS_SECONDS,
+    AccountDeletion,
     AccountDeletionBlocked,
     AccountDeletionResult,
     AccountDeletionUnavailable,
     AccountNotFound,
     delete_account,
 )
-from accounts.models import DeletedClerkIdentity, User
+from accounts.deletion_sweep import sweep_unfinished_deletions
+from accounts.models import DeletedClerkIdentity, UnfinishedAccountDeletion, User
 from catches.models import Catch, CatchBlock, CatchRequest, CatchRequestState
 from conventions.models import (
     ConventionEnrollment,
@@ -193,7 +197,8 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
         world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
     )
 
-    assert result is AccountDeletionResult.DELETED
+    assert result == AccountDeletion(AccountDeletionResult.DELETED)
+    assert not UnfinishedAccountDeletion.objects.exists()
     assert set(_owned_row_counts(deleted_id).values()) == {0}
     assert not FursuitCatchCredential.objects.filter(
         activation_id=world.scenario.activation.pk
@@ -233,75 +238,160 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
     assert handle not in response.content.decode()
 
 
+def test_a_failed_commit_changes_nothing_outside(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#559 AC12: a late row fails the deferred foreign key check at the commit."""
+    world = _build_world()
+    deleted_id = world.deleted.pk
+    before = _owned_row_counts(deleted_id)
+    deleter = FakeDeleter()
+
+    def record_with_late_row(clerk_user_id: str) -> None:
+        record_deleted_subject(clerk_user_id)
+        ConventionEnrollment.objects.create(
+            user_id=deleted_id, convention=world.scenario.convention, is_active=False
+        )
+
+    monkeypatch.setattr(deletion, "record_deleted_subject", record_with_late_row)
+
+    with pytest.raises(AccountDeletionUnavailable) as raised:
+        delete_account(
+            world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+        )
+
+    assert raised.value.reason is Reason.DATABASE_UNAVAILABLE
+    assert _owned_row_counts(deleted_id) == before
+    assert not DeletedClerkIdentity.objects.exists()
+    assert not UnfinishedAccountDeletion.objects.exists()
+    assert deleter.calls == []
+    assert world.storage.exists(AVATAR_KEY)
+
+
 @pytest.mark.parametrize(
-    ("storage_factory", "deleter_error", "clock", "reason"),
+    ("storage_factory", "deleter_error", "clock", "reason", "clerk_calls", "images"),
     [
-        (FailingDeleteStorage, None, None, Reason.STORAGE_UNAVAILABLE),
+        (FailingDeleteStorage, None, None, Reason.STORAGE_UNAVAILABLE, 1, True),
         (
             RecordingStorage,
             ClerkUserDeletionFailed("x"),
             None,
             Reason.CLERK_UNAVAILABLE,
+            1,
+            False,
+        ),
+        (RecordingStorage, RuntimeError("x"), None, Reason.OTHER, 1, False),
+        # The clock reads are the start, the Clerk step, and each image step.
+        (
+            RecordingStorage,
+            None,
+            [0.0, OUTSIDE_STEPS_SECONDS - CLERK_DELETE_MAX_SECONDS + 1],
+            Reason.DEADLINE_EXCEEDED,
+            0,
+            True,
         ),
         (
             RecordingStorage,
             None,
-            itertools.count(0, DELETION_DEADLINE_SECONDS + 1).__next__,
+            [0.0, 0.0, OUTSIDE_STEPS_SECONDS - IMAGE_DELETE_MAX_SECONDS + 1],
             Reason.DEADLINE_EXCEEDED,
+            1,
+            True,
         ),
     ],
-    ids=["storage", "clerk", "deadline"],
+    ids=["storage", "clerk", "unexpected", "deadline-clerk", "deadline-images"],
 )
-def test_an_external_failure_rolls_back_every_row(
+def test_an_outside_failure_leaves_an_accepted_deletion_for_the_sweep(
     storage_factory: type[RecordingStorage],
     deleter_error: Exception | None,
-    clock: Callable[[], float] | None,
+    clock: list[float] | None,
     reason: Reason,
+    clerk_calls: int,
+    images: bool,
 ) -> None:
+    """#559 AC7, AC8, AC18: the rows stay gone, and one failure stops no other step."""
     world = _build_world(storage_factory())
     deleted_id = world.deleted.pk
-    before = _owned_row_counts(deleted_id)
+    subject = world.deleted.clerk_user_id
     deleter = FakeDeleter(error=deleter_error)
-    options = {} if clock is None else {"monotonic": clock}
+    options = {}
+    if clock is not None:
+        reads = itertools.chain(clock, itertools.repeat(clock[-1]))
+        options = {"monotonic": reads.__next__}
 
-    with pytest.raises(AccountDeletionUnavailable) as raised:
-        delete_account(
-            world.deleted.clerk_user_id,
-            storage=world.storage,
-            deleter=deleter,
-            **options,  # pyright: ignore[reportArgumentType]
-        )
+    result = delete_account(subject, storage=world.storage, deleter=deleter, **options)
 
-    assert raised.value.reason is reason
-    assert _owned_row_counts(deleted_id) == before
-    assert not DeletedClerkIdentity.objects.exists()
-    if reason is Reason.DEADLINE_EXCEEDED:
-        assert deleter.calls == []
+    assert result == AccountDeletion(AccountDeletionResult.UNFINISHED, reason)
+    assert set(_owned_row_counts(deleted_id).values()) == {0}
+    assert DeletedClerkIdentity.objects.count() == 1
+    record = UnfinishedAccountDeletion.objects.get()
+    assert record.clerk_user_id == subject
+    assert sorted(record.image_keys) == sorted([AVATAR_KEY, SUIT_KEY])
+    assert len(deleter.calls) == clerk_calls
+    assert world.storage.exists(AVATAR_KEY) is images
+    assert subject not in str(record)
+
+    # A later sweep repeats every step, also the ones that already worked.
+    sweep_storage = world.storage if not images else _storage_with_images()
+    again = sweep_unfinished_deletions(storage=sweep_storage, deleter=FakeDeleter())
+
+    assert (again.finished, again.unfinished) == (1, 0)
+    assert not UnfinishedAccountDeletion.objects.exists()
+    assert not sweep_storage.exists(AVATAR_KEY)
+    assert not sweep_storage.exists(SUIT_KEY)
 
 
-def test_a_retry_after_a_partial_attempt_finishes_the_deletion() -> None:
-    """AC5, AC5a: images already gone and a Clerk user already gone both count."""
+def _storage_with_images() -> RecordingStorage:
+    storage = RecordingStorage()
+    for key in (AVATAR_KEY, SUIT_KEY):
+        storage.save(key, ContentFile(b"image"))
+    return storage
+
+
+def test_a_worker_killed_after_the_commit_leaves_work_for_the_sweep() -> None:
+    """#559 AC1, AC18: SystemExit stands in for the Gunicorn timeout.
+
+    It fires in the first outside step, so the rows are gone only if the
+    commit came first.
+    """
     world = _build_world()
-    with pytest.raises(AccountDeletionUnavailable):
+    subject = world.deleted.clerk_user_id
+
+    with pytest.raises(SystemExit):
         delete_account(
-            world.deleted.clerk_user_id,
-            storage=world.storage,
-            deleter=FakeDeleter(error=ClerkUserDeletionFailed("x")),
+            subject, storage=world.storage, deleter=FakeDeleter(error=SystemExit(1))
         )
+    assert not User.objects.filter(clerk_user_id=subject).exists()
+    deleter = FakeDeleter()
+    result = sweep_unfinished_deletions(storage=world.storage, deleter=deleter)
+
+    assert (result.finished, result.unfinished) == (1, 0)
+    assert deleter.calls == [subject]
     assert not world.storage.exists(AVATAR_KEY)
 
-    deleter = FakeDeleter()
-    result = delete_account(
-        world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
-    )
 
-    assert result is AccountDeletionResult.DELETED
-    assert not User.objects.filter(pk=world.deleted.pk).exists()
-    again = delete_account(
-        world.deleted.clerk_user_id, storage=world.storage, deleter=deleter
+def test_a_repeat_call_finishes_an_unfinished_deletion_and_then_does_nothing() -> None:
+    """#559 AC30: the operator command uses this path."""
+    world = _build_world()
+    subject = world.deleted.clerk_user_id
+    delete_account(
+        subject,
+        storage=world.storage,
+        deleter=FakeDeleter(error=ClerkUserDeletionFailed("x")),
     )
-    assert again is AccountDeletionResult.ALREADY_DELETED
-    assert deleter.calls == [world.deleted.clerk_user_id]
+    deleter = FakeDeleter()
+
+    results = [
+        delete_account(subject, storage=world.storage, deleter=deleter).result
+        for _ in range(2)
+    ]
+
+    assert results == [
+        AccountDeletionResult.DELETED,
+        AccountDeletionResult.ALREADY_DELETED,
+    ]
+    assert deleter.calls == [subject]
+    assert not UnfinishedAccountDeletion.objects.exists()
 
 
 def _make_staff(user: User) -> None:
@@ -355,6 +445,7 @@ def test_a_blocked_account_changes_nothing(block: Callable[[User], None]) -> Non
     assert _owned_row_counts(world.deleted.pk) == before
     assert deleter.calls == []
     assert world.storage.exists(AVATAR_KEY)
+    assert not UnfinishedAccountDeletion.objects.exists()
 
 
 @pytest.mark.parametrize("profile", ["disabled", "none"])
@@ -369,7 +460,7 @@ def test_disabled_and_unonboarded_players_can_delete(profile: str) -> None:
         user.clerk_user_id, storage=RecordingStorage(), deleter=FakeDeleter()
     )
 
-    assert result is AccountDeletionResult.DELETED
+    assert result == AccountDeletion(AccountDeletionResult.DELETED)
     assert not User.objects.filter(pk=user.pk).exists()
 
 
@@ -383,4 +474,4 @@ def test_an_unknown_account_is_not_found_and_a_tombstone_is_already_deleted() ->
     result = delete_account(
         "user_gone", storage=RecordingStorage(), deleter=FakeDeleter()
     )
-    assert result is AccountDeletionResult.ALREADY_DELETED
+    assert result == AccountDeletion(AccountDeletionResult.ALREADY_DELETED)

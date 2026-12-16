@@ -9,7 +9,8 @@ const accountDeletedCode = "account_deleted";
 
 /// What a deletion request ended with, when it did not fail.
 enum AccountDeletionOutcome {
-  /// The account, its data, and its Clerk user are gone.
+  /// The server accepted the deletion, and the player's game data is gone.
+  /// The Clerk user and the images can take about a day longer (#559).
   deleted,
 
   /// Operator records protect the account. Nothing changed.

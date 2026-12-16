@@ -25,14 +25,22 @@ import "package:tailtag_mobile/features/account_access/google_button.dart";
 class AccountAccessScreen extends ConsumerWidget {
   /// Creates the screen. [onChoose] opens email entry after the choice.
   /// [onProviderCode] opens code entry when a provider attempt needs an
-  /// email code.
-  const new({required this.onChoose, required this.onProviderCode, super.key});
+  /// email code. [accountDeleted] explains why the last session ended.
+  const new({
+    required this.onChoose,
+    required this.onProviderCode,
+    this.accountDeleted = false,
+    super.key,
+  });
 
   /// Opens email entry.
   final VoidCallback onChoose;
 
   /// Opens code entry for a provider attempt.
   final VoidCallback onProviderCode;
+
+  /// Whether the last session ended because its account was deleted (#559).
+  final bool accountDeleted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -100,6 +108,12 @@ class AccountAccessScreen extends ConsumerWidget {
                   style: textTheme.bodyLarge,
                   textAlign: TextAlign.center,
                 ),
+                if (accountDeleted)
+                  const StatusBanner(
+                    key: Key("access-account-deleted"),
+                    tone: StatusTone.warning,
+                    message: AccountAccessStrings.accountDeleted,
+                  ),
                 if (providerFailure != null)
                   StatusBanner(
                     key: const Key("access-provider-failure"),

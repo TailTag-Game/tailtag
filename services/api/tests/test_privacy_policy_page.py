@@ -33,6 +33,11 @@ def test_the_policy_is_public_static_html_with_no_cookie() -> None:
         'href="mailto:finn@finnthepanther.com"',
         # The deletion page link (AC11).
         f'href="{DELETION_PATH}"',
+        # What goes at once, and what can take longer (#559 AC35).
+        (
+            "TailTag deletes your game data at once. Your sign-in account and "
+            "photos can take about a day longer."
+        ),
     ],
 )
 def test_the_policy_holds_each_required_statement(statement: str) -> None:

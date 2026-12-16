@@ -13,8 +13,9 @@
 # Staging moves from Oregon to Virginia (ADR 0012, #452). Both run until the
 # rollback window ends. Development stays in Oregon.
 #
-# Each environment also has one cron job that deletes catch request history
-# after the review deadline (ADR 0013, #507). The Development cron job deploys
+# Each environment also has one daily cron job. It deletes catch request history
+# after the review deadline (ADR 0013, #507), and then finishes account
+# deletions that stopped early (#559). The Development cron job deploys
 # on each `main` commit that changes `services/api`. The Staging cron job
 # deploys only by the promotion checklist step, at the promoted commit. A cron
 # job is its own Render service, so its identity needs its own pin (#507 G15).
@@ -72,7 +73,7 @@ projects:
                 sync: false
               - key: CLERK_AUTHORIZED_PARTIES
                 sync: false
-              # Account deletion only (#555). Only the web service gets it, never the cron job.
+              # Account deletion only (#555, #559). The cron job has it too.
               - key: CLERK_SECRET_KEY
                 sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
@@ -93,10 +94,11 @@ projects:
               # path. Cleanup ignores the gate, so the cron job does not set it.
               - key: CATCH_REQUESTS_ENABLED
                 value: "true"
-          # Catch request cleanup (ADR 0013, #507). It needs only the database,
-          # Sentry, and the variables that production settings require. Clerk
-          # stays off. The hosts values are placeholders, because the job serves
-          # no HTTP traffic.
+          # The daily jobs (ADR 0013): catch request cleanup (#507) and the
+          # account deletion sweep (#559). They need the database, Sentry, the
+          # media storage, and the Clerk secret key. Clerk request
+          # authentication stays off. The hosts values are placeholders, because
+          # the job serves no HTTP traffic.
           - type: cron
             name: tailtag-cleanup-dev
             runtime: docker
@@ -114,7 +116,7 @@ projects:
             buildFilter:
               paths:
                 - services/api/**
-            dockerCommand: python manage.py cleanup_catch_requests
+            dockerCommand: python manage.py run_daily_jobs
             envVars:
               - key: DJANGO_SETTINGS_MODULE
                 value: config.settings.production
@@ -130,7 +132,13 @@ projects:
                 value: localhost
               - key: DJANGO_CSRF_TRUSTED_ORIGINS
                 value: https://localhost
-              # Production settings require the media values at startup.
+              # The account deletion sweep deletes Clerk users (#559). A Blueprint
+              # sync ignores a new `sync: false` value on an existing service, so
+              # the owner adds this one by hand.
+              - key: CLERK_SECRET_KEY
+                sync: false
+              # Production settings require the media values at startup. The
+              # account deletion sweep uses them to delete images.
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false
               - key: MEDIA_STORAGE_BUCKET_NAME
@@ -196,7 +204,7 @@ projects:
                 sync: false
               - key: CLERK_AUTHORIZED_PARTIES
                 value: https://accounts.staging.tailtag.app,https://simulator.staging.tailtag.app
-              # Account deletion only (#555). Only the web service gets it, never the cron job.
+              # Account deletion only (#555, #559). The cron job has it too.
               - key: CLERK_SECRET_KEY
                 sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
@@ -217,10 +225,11 @@ projects:
               # path. Cleanup ignores the gate, so the cron job does not set it.
               - key: CATCH_REQUESTS_ENABLED
                 value: "true"
-          # Catch request cleanup (ADR 0013, #507). It needs only the database,
-          # Sentry, and the variables that production settings require. Clerk
-          # stays off. The hosts values are placeholders, because the job serves
-          # no HTTP traffic.
+          # The daily jobs (ADR 0013): catch request cleanup (#507) and the
+          # account deletion sweep (#559). They need the database, Sentry, the
+          # media storage, and the Clerk secret key. Clerk request
+          # authentication stays off. The hosts values are placeholders, because
+          # the job serves no HTTP traffic.
           - type: cron
             name: tailtag-cleanup-stg
             runtime: docker
@@ -232,7 +241,7 @@ projects:
             dockerfilePath: ./services/api/Dockerfile
             dockerContext: ./services/api
             autoDeployTrigger: "off"
-            dockerCommand: python manage.py cleanup_catch_requests
+            dockerCommand: python manage.py run_daily_jobs
             envVars:
               - key: DJANGO_SETTINGS_MODULE
                 value: config.settings.production
@@ -248,7 +257,13 @@ projects:
                 value: localhost
               - key: DJANGO_CSRF_TRUSTED_ORIGINS
                 value: https://localhost
-              # Production settings require the media values at startup.
+              # The account deletion sweep deletes Clerk users (#559). A Blueprint
+              # sync ignores a new `sync: false` value on an existing service, so
+              # the owner adds this one by hand.
+              - key: CLERK_SECRET_KEY
+                sync: false
+              # Production settings require the media values at startup. The
+              # account deletion sweep uses them to delete images.
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false
               - key: MEDIA_STORAGE_BUCKET_NAME

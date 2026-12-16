@@ -1,7 +1,8 @@
 """Delete one player account for a web deletion request (#555).
 
 The owner matches the request to the Clerk user first. The command runs the same
-purge as the app endpoint and prints one result line with no personal data.
+deletion as the app endpoint and prints one result line with no personal data. For
+an account with an unfinished deletion, it runs the steps that are left (#559).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from accounts.deletion import (
 EXIT_NOT_FOUND: Final = 1
 EXIT_BLOCKED: Final = 2
 EXIT_UNAVAILABLE: Final = 3
+EXIT_UNFINISHED: Final = 4
 
 __all__ = ["Command"]
 
@@ -35,7 +37,7 @@ class Command(BaseCommand):
     def handle(self, *args: object, **options: object) -> None:
         clerk_user_id = str(options["clerk_user_id"]).strip()
         try:
-            result = delete_account(clerk_user_id)
+            deletion = delete_account(clerk_user_id)
         except AccountNotFound:
             self.stdout.write("not found")
             raise SystemExit(EXIT_NOT_FOUND) from None
@@ -45,7 +47,10 @@ class Command(BaseCommand):
         except AccountDeletionUnavailable as error:
             self.stdout.write(f"unavailable: {error.reason}")
             raise SystemExit(EXIT_UNAVAILABLE) from None
-        if result is AccountDeletionResult.ALREADY_DELETED:
+        if deletion.result is AccountDeletionResult.UNFINISHED:
+            self.stdout.write(f"unfinished: {deletion.unfinished_reason}")
+            raise SystemExit(EXIT_UNFINISHED)
+        if deletion.result is AccountDeletionResult.ALREADY_DELETED:
             self.stdout.write("already deleted")
         else:
             self.stdout.write("deleted")

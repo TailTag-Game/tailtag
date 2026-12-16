@@ -9,8 +9,8 @@ abstract final class AccountDeletionStrings {
 
   /// The screen text.
   static const intro =
-      "Deleting your account removes it from TailTag at once. You cannot "
-      "undo it.";
+      "TailTag deletes your game data at once. Your sign-in account and "
+      "photos can take about a day longer. You cannot undo this.";
 
   /// The list heading.
   static const deletesHeading = "TailTag deletes:";
