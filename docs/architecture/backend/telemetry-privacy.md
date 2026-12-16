@@ -16,7 +16,7 @@ Never put these in any telemetry, in any environment:
 - Clerk bearer or session tokens, and Clerk user or subject IDs;
 - raw QR or catch credentials, including the `tailtag:catch:v1:<token>` payload;
 - secrets, passwords, API keys, and the Sentry DSN;
-- presigned media URLs, and any URL query string;
+- presigned media URLs, image keys, and any URL query string;
 - request bodies;
 - cookies;
 - exception messages on stdout (they belong only in Sentry, after redaction);
@@ -70,13 +70,14 @@ Each layer covers what the others cannot. No single layer is the whole control.
    | JWT-shaped string, `eyJ….….…` | `[redacted]` |
    | `tailtag:catch:v1:<token>` | `[redacted]` |
    | A Clerk user ID, `user_` and 20 or more letters or digits | `[redacted]` |
+   | An image key, `images/`, 32 hex digits, and `.jpg`, `.png`, or `.webp` | `[redacted]` |
    | A query string, `?name=value…`, in an absolute or path-relative URL | `?[redacted]` |
 
    It runs on the JSON `message`, breadcrumb messages, and Sentry event text: the message, log-entry message, formatted message and params, and exception values. It does not run on `extra` values or on other event fields such as tags.
 4. **Third-party logger caps.** `botocore`, `boto3`, `s3transfer`, `urllib3`, `httpx`, `django.db.backends`, and `gunicorn.access` are pinned at WARNING, so their INFO and DEBUG output, which carries URLs, SQL detail, and client addresses, never reaches stdout or Sentry breadcrumbs even though the root logger stays at INFO. Gunicorn's access log is on because `gunicorn.conf.py` sets `logconfig_dict`. Render HTTP request logs serve as the access log.
 5. **Sentry hooks**, registered in `init_sentry`:
    - **Errors (`before_send`):** removes request `query_string`, `data`, `cookies`, and `headers`; strips the query string and fragment from `request.url`; allow-lists `extra`; applies the text backstop.
-   - **Breadcrumbs (`before_breadcrumb`):** allow-lists logging breadcrumb data; applies the text backstop to messages; for any breadcrumb data, strips the query string and fragment from `url`, `http.url`, and `url.full`, applies the text backstop to what remains, and removes `http.query`, `http.fragment`, and SQL parameter data.
+   - **Breadcrumbs (`before_breadcrumb`):** allow-lists logging breadcrumb data; applies the text backstop to messages; for any breadcrumb data, strips the query string and fragment from `url`, `http.url`, `url.full`, and `aws.request.url`, applies the text backstop to what remains, and removes `http.query`, `http.fragment`, and SQL parameter data.
    - **Transactions and spans (`before_send_transaction`):** applies the error scrubbing, then for the root trace context and every span strips query strings and fragments from HTTP span descriptions and URL data, applies the text backstop to both, and removes `http.query`, `http.fragment`, and SQL parameter data (`db.params`, `db.query.parameter.*`).
    - **Metrics (`before_send_metric`):** see section 5.
 
@@ -87,6 +88,7 @@ Each layer covers what the others cannot. No single layer is the whole control.
 - They are **not hashed**. The ID spaces are small and enumerable, so a hash gives false assurance while stopping operators from looking up a specific entity.
 - The convention-ID policy from [#198](https://github.com/TailTag-Game/tailtag/issues/198) applies: keep convention IDs available in protected structured logs and traces where useful, but never use them as a general metric dimension.
 - Clerk user and subject IDs are prohibited in all telemetry. Account deletion sends a Clerk user ID in the path of a Clerk Backend API URL. The `httpx` cap and the text backstop keep that ID out of stdout and Sentry.
+- Image keys are prohibited in all telemetry. A storage call sends an image key in the path of an R2 URL. The `botocore` and `urllib3` caps and the text backstop keep that key out of stdout and Sentry.
 - Note that entity IDs also pass through the log key allow-list. A new key that carries one needs the extension steps in section 8.
 
 ## 5. Metric dimension rules

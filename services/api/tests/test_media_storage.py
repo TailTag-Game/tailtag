@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import threading
 from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from typing import Protocol, cast
 
 import pytest
+import sentry_sdk
 from botocore.exceptions import ClientError, EndpointConnectionError
 from django.core.files import File
 from django.core.files.base import ContentFile
 
+from media.keys import create_image_key
 from media.storage import S3MediaStorage
+from tests.observability_test_support import (
+    capture_json_stdout,
+    identity,
+    sentry_capturing,
+)
 
 
 class FakeS3Client:
@@ -293,3 +302,53 @@ def test_s3_storage_exists_reraises_connectivity_errors(
         storage.exists("images/0123456789abcdef0123456789abcdef.jpg")
 
     assert captured.value is raised
+
+
+class _DeleteAccepted(BaseHTTPRequestHandler):
+    def do_DELETE(self) -> None:
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, format: str, *args: object) -> None:
+        del format, args
+
+
+def test_the_image_key_in_the_url_reaches_neither_stdout_nor_sentry() -> None:
+    """The key is in the request path, which the SDK puts in spans and breadcrumbs.
+
+    A real boto3 client and a local server, so every SDK integration runs.
+    """
+    keys = [create_image_key(extension) for extension in ("jpg", "png", "webp")]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _DeleteAccepted)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        with (
+            sentry_capturing(identity(), traces_sample_rate=1.0) as transport,
+            capture_json_stdout() as stdout,
+        ):
+            storage = S3MediaStorage(
+                endpoint_url=f"http://127.0.0.1:{server.server_port}",
+                bucket_name="synthetic-bucket",
+                access_key_id="synthetic-access-key",
+                secret_access_key="synthetic-secret-key",
+                region_name="auto",
+            )
+            with sentry_sdk.start_transaction(name="synthetic-deletion"):
+                for key in keys:
+                    storage.delete(key)
+            sentry_sdk.capture_message("synthetic-event-after-the-call")
+            sentry_sdk.flush()
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+    [transaction] = transport.transactions()
+    [event] = transport.events()
+    # Sentry still records each call, so these checks see the URLs it was given.
+    assert "synthetic-bucket" in str(transaction["spans"])
+    assert "synthetic-bucket" in str(event["breadcrumbs"])
+    for key in keys:
+        assert key not in transport.serialized()
+        assert key not in stdout.text
