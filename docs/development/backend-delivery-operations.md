@@ -527,7 +527,7 @@ or forward-recovery decision.
 | --- | --- |
 | `DATABASE_URL` | The Blueprint supplies it from `tailtag-postgres-dev` (`fromDatabase`). Do not replace it with copied credentials or expose PostgreSQL publicly. The database allows no outside connections. |
 | `DJANGO_SECRET_KEY` | Render generates it for the development API. Never copy it into source, documentation, or tickets. |
-| `TAILTAG_DEVELOPMENT_TARGET_PHASE` | Development host-guard phase. Default when unset is `candidate`. Set `canonical` on `tailtag-api-dev` after `dev.tailtag.app` is live. |
+| `TAILTAG_DEVELOPMENT_TARGET_PHASE` | Development host-guard phase. The Blueprint sets `canonical`, because `dev.tailtag.app` is live. Default when unset is `candidate`. |
 | `DJANGO_ALLOWED_HOSTS` | In `canonical` phase, Development `api` requires `dev.tailtag.app` and `tailtag-api-development.onrender.com`. In `candidate` phase, it requires only `tailtag-api-development.onrender.com`. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | In `canonical` phase, Development `api` requires `https://dev.tailtag.app`. In `candidate` phase, it requires `https://tailtag-api-development.onrender.com`. |
 | `CLERK_AUTHENTICATION_ENABLED` | TailTag-owned Development authentication switch. The Blueprint sets exactly `true`. Do not enable it without the two complete verification inputs below. |
@@ -570,12 +570,16 @@ builds working during the `#580` cutover and matches Staging host-guard rules.
 Because `canonical` phase in `services/api/health/configuration.py` requires
 both hosts in `DJANGO_ALLOWED_HOSTS`, removing
 `tailtag-api-development.onrender.com` from Render before updating the guard
-causes `/health/ready` to return 503. Follow this sequence when removing the
+causes `/health/ready` to return 503.
+
+[#601](https://github.com/TailTag-Game/tailtag/issues/601) tracks the removal.
+Work starts when TestFlight builds 1 to 3 are expired and no Android phone runs
+a build older than 4. Build 4 is the first build on both stores that targets
+`https://dev.tailtag.app`. If the start condition is not met by 03-15-2027, the
+owner reviews #601 on that date. Follow this sequence when removing the
 `onrender.com` host:
 
-1. Make sure that every active TestFlight and Play internal testing build
-   targets `https://dev.tailtag.app` and prior `onrender.com` builds expire or
-   stop sending traffic.
+1. Make sure that the start condition is met.
 2. Inspect live Render deploy logs on `tailtag-api-dev` to see which `Host`
    header Render sends to `/health/ready` while `dev.tailtag.app` is verified.
    Render sends the `onrender.com` host until a custom domain is verified, so
@@ -587,9 +591,9 @@ causes `/health/ready` to return 503. Follow this sequence when removing the
    `apps/mobile/lib/core/diagnostics/diagnostics_setup.dart`.
 4. After that expand pull request deploys, remove
    `tailtag-api-development.onrender.com` from `DJANGO_ALLOWED_HOSTS` on Render
-   `tailtag-api-dev` (and select the new guard phase), make sure that
-   `/health/ready` returns HTTP 200 on the live deploy, and then clean up the
-   retired transition phase.
+   `tailtag-api-dev`. Select the new guard phase on Render and in `render.yaml`.
+   Make sure that `/health/ready` returns HTTP 200 on the live deploy, and then
+   clean up the retired transition phase.
 
 For all operational work:
 
