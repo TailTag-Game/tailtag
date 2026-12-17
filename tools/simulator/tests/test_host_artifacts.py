@@ -568,3 +568,85 @@ def test_only_matching_owner_prepared_socket_skeleton_can_be_admitted(
             assert run.report_dir.stat().st_mode & 0o777 == 0o700
             assert run.stage_log_path == base / "reports" / "stages.log"
             assert run.companion_path == base / "host.json"
+
+
+def shared_run(root: Path) -> Any:
+    """Admit a run and share its paths as the supervisor does before it starts Docker."""
+    admission = admit_run(root, manifest())
+    run = admission.__enter__()
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(run.base / "rpc" / "rpc.sock"))
+    run.open_workload(os.getgid())
+    return admission, run
+
+
+@pytest.mark.parametrize(
+    "fault", ["symlink", "directory", "fifo", "hardlink", "oversized"]
+)
+def test_a_hostile_report_drop_never_reaches_private_evidence(
+    socket_owner_root: Path, fault: str
+) -> None:
+    """#336 AC8: the container's user controls each name, type and size in the drop."""
+    admission, run = shared_run(socket_owner_root)
+    target = run.base / "drop" / f"{RUN}.json"
+    private = run.base / "control" / "manifest.json"
+    if fault == "symlink":
+        target.symlink_to(private)
+    elif fault == "directory":
+        target.mkdir()
+    elif fault == "fifo":
+        os.mkfifo(target)
+    elif fault == "hardlink":
+        target.write_text("linked")
+        os.link(target, run.base / "drop" / "other")
+    else:
+        target.write_bytes(b"x" * (1_048_576 + 1))
+    with pytest.raises(REJECTED):
+        run.collect_drop()
+    assert list((run.base / "reports").iterdir()) == []
+    with pytest.raises(REJECTED):
+        run.close_workload()
+    admission.__exit__(None, None, None)
+    # A bad receipt still changes nothing. A trusted one clears the hold and keeps the
+    # refused drop for a person, so the container cannot block later runs.
+    with pytest.raises(REJECTED):
+        resolve_recovery(socket_owner_root, RUN, receipt(NEXT))
+    assert os.path.lexists(target) and (run.base / "recovery-hold.json").exists()
+    assert resolve_recovery(socket_owner_root, RUN, receipt()) is False
+    assert os.path.lexists(socket_owner_root / "refused-drops" / RUN / target.name)
+    assert list((run.base / "reports").iterdir()) == []
+    with admit_run(socket_owner_root, manifest(NEXT)):
+        pass
+
+
+def test_recovery_after_a_crash_moves_dropped_evidence_to_the_private_directory(
+    socket_owner_root: Path,
+) -> None:
+    admission, run = shared_run(socket_owner_root)
+    (run.base / "drop" / "stages.log").write_text("stage evidence survives crash")
+    (run.base / "drop" / ".snapshot-partial.tmp").write_text("partial")
+    run.check_budget()
+    admission.__exit__(None, None, None)
+
+    assert resolve_recovery(socket_owner_root, RUN, receipt(disposition="no_mutation"))
+
+    log = run.base / "reports" / "stages.log"
+    assert log.read_text() == "stage evidence survives crash"
+    assert log.stat().st_mode & 0o777 == 0o600
+    # Nothing stays shared or foreign, so an older runner also accepts this run.
+    assert not (run.base / "drop").exists()
+    assert all(p.lstat().st_mode & 0o077 == 0 for p in (run.base, *run.base.rglob("*")))
+    with admit_run(socket_owner_root, manifest(NEXT)):
+        pass
+
+
+@pytest.mark.parametrize("name", ["control/manifest.json", "recovery-hold.json"])
+def test_only_the_shared_run_paths_can_have_group_access(
+    socket_owner_root: Path, name: str
+) -> None:
+    admission, run = shared_run(socket_owner_root)
+    path = run.base / name
+    path.chmod(0o640)
+    with pytest.raises(REJECTED):
+        run.check_budget()
+    admission.__exit__(None, None, None)

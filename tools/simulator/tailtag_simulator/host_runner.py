@@ -19,8 +19,14 @@ from contextlib import suppress
 from pathlib import Path
 from typing import cast
 
-from .host_artifacts import admit_run, inventory_runs, resolve_recovery
+from .host_artifacts import (
+    admit_run,
+    exclusive_host,
+    inventory_runs,
+    resolve_recovery,
+)
 from .host_operator import (
+    RUNNER_DRAIN_GRACE_SECONDS,
     _private_directory,  # pyright: ignore[reportPrivateUsage]
     _write_new,  # pyright: ignore[reportPrivateUsage]
     read_json,
@@ -33,6 +39,7 @@ from .host_protocol import (
 )
 from .host_release import read_release, verify_image_async
 from .reports import ReportFailed
+from .unattended import parse_container_user
 
 
 async def _docker(*arguments: str, timeout: float = 2) -> bytes:
@@ -231,10 +238,15 @@ async def supervise_run(
     release: dict[str, object],
     root: Path,
     *,
+    container_user: tuple[int, int] | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> int:
-    """Real admission/socket/filesystem with Docker as the external boundary."""
+    """Real admission/socket/filesystem with Docker as the external boundary.
+
+    `container_user` selects an unattended run (#336): the container is another user
+    that reads its secret from this process's standard input.
+    """
     manifest = validate_manifest(manifest)
     pinned = cast(dict[str, object], manifest["release"])
     if any(release.get(key) != value for key, value in pinned.items()):
@@ -323,6 +335,12 @@ async def supervise_run(
                         str(manifest["seed"]),
                     ]
                 )
+                uid, gid = container_user or (os.getuid(), os.getgid())
+                launch, reports = base / "control/manifest.json", artifacts.report_dir
+                if container_user is not None:
+                    scenario_arguments.append("--unattended")
+                    reports = artifacts.open_workload(gid)
+                    launch = base / "rpc/manifest.json"
                 # Only rpc is exposed; the host-only control directory stays unmounted.
                 process = await asyncio.create_subprocess_exec(
                     "docker",
@@ -344,16 +362,16 @@ async def supervise_run(
                     "--ulimit",
                     "core=0:0",
                     "--user",
-                    f"{os.getuid()}:{os.getgid()}",
+                    f"{uid}:{gid}",
                     "--cpus=2",
                     "--memory=3g",
                     "--memory-swap=3g",
                     "--mount",
                     f"type=bind,src={base / 'rpc'},dst=/bridge,readonly",
                     "--mount",
-                    f"type=bind,src={base / 'control/manifest.json'},dst=/manifest.json,readonly",
+                    f"type=bind,src={launch},dst=/manifest.json,readonly",
                     "--mount",
-                    f"type=bind,src={artifacts.report_dir},dst=/reports",
+                    f"type=bind,src={reports},dst=/reports",
                     "--entrypoint",
                     "python",
                     str(pinned["image_id"]),
@@ -480,7 +498,9 @@ async def supervise_run(
                         if stop_reason:
                             health_log.ended = clock()
                             final_at = (
-                                clock() + cast(float, safety["final_seconds"]) + 10
+                                clock()
+                                + cast(float, safety["final_seconds"])
+                                + RUNNER_DRAIN_GRACE_SECONDS
                             )
                             await _docker("kill", "--signal", "SIGINT", cid)
                     if stop_reason is not None:
@@ -536,6 +556,12 @@ async def supervise_run(
                     except TimeoutError:
                         process.kill()
                         await process.wait()
+                if container_user is not None:
+                    try:
+                        artifacts.collect_drop()
+                    except (OSError, ValueError):
+                        # Evidence the container made unreadable never counts as a pass.
+                        stop_reason = stop_reason or "report_uncertain"
                 evidence: dict[str, object] = {
                     "schema_version": 1,
                     "run_id": manifest["run_id"],
@@ -593,7 +619,8 @@ async def supervise_run(
                             await _docker(
                                 "wait",
                                 cid,
-                                timeout=cast(float, safety["final_seconds"]) + 10,
+                                timeout=cast(float, safety["final_seconds"])
+                                + RUNNER_DRAIN_GRACE_SECONDS,
                             )
                         with suppress(OSError, ValueError, TimeoutError):
                             await _docker("kill", "--signal", "SIGKILL", cid)
@@ -610,12 +637,58 @@ async def supervise_run(
                     except asyncio.CancelledError:
                         interrupted = True
                 cleanup.result()
+                if container_user is not None:
+                    # The container is gone. A refused drop stays until recovery.
+                    with suppress(OSError, ValueError):
+                        artifacts.close_workload()
                 if interrupted:
                     raise asyncio.CancelledError
     finally:
         for sig, handler in previous.items():
             loop.remove_signal_handler(sig)
             signal.signal(sig, handler)  # type: ignore[arg-type]
+
+
+async def _run_containers(run_id: str | None = None) -> list[tuple[str, str]]:
+    """The (container ID, run ID) of each labelled container, running or not."""
+    listed = await _docker(
+        "ps",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "label=tailtag.run_id" + ("" if run_id is None else "=" + run_id),
+        "--format",
+        '{{.ID}} {{.Label "tailtag.run_id"}}',
+        timeout=30,
+    )
+    return [
+        (cid, run)
+        for cid, run in (
+            line.split(" ") for line in listed.decode("ascii").splitlines()
+        )
+    ]
+
+
+async def remove_run_containers(root: Path) -> bool:
+    """Remove each listed container of a run under this root (#336).
+
+    The host lock proves that no runner of this root still owns one, so a refused
+    start cannot remove the container of a live run. Containers of another root are
+    left alone, and recovery holds are never touched.
+
+    True means that every listed container is gone. A Docker client that outlives its
+    runner can still create one, so stop the client first, as a systemd unit does.
+    """
+    with exclusive_host(root):
+        removed = True
+        for cid, run_id in await _run_containers():
+            if not (root / "runs" / str(uuid.UUID(run_id))).is_dir():
+                continue
+            try:
+                await _docker("rm", "--force", cid, timeout=30)
+            except (OSError, ValueError, TimeoutError):
+                removed = False
+        return removed
 
 
 def _linux_policy() -> None:
@@ -643,10 +716,17 @@ def _input(path: str) -> dict[str, object]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("prepare", "run", "stop", "recovery-resolve", "inventory"):
+    for command in (
+        "prepare",
+        "run",
+        "stop",
+        "recovery-resolve",
+        "inventory",
+        "remove-containers",
+    ):
         sub = commands.add_parser(command)
         sub.add_argument("--root", type=Path, required=True)
-        if command == "inventory":
+        if command in {"inventory", "remove-containers"}:
             continue
         if command in {"prepare", "run"}:
             sub.add_argument("--manifest", required=True)
@@ -654,12 +734,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             sub.add_argument("--run-id", required=True)
         if command == "run":
             sub.add_argument("--release", type=Path, required=True)
+            sub.add_argument("--container-user", type=parse_container_user)
         if command == "recovery-resolve":
             sub.add_argument("--receipt", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command in {"prepare", "run"}:
             _linux_policy()
+        if args.command == "remove-containers":
+            if not asyncio.run(remove_run_containers(args.root)):
+                raise ValueError
+            return 0
         if args.command == "inventory":
             line = (
                 json.dumps(
@@ -687,7 +772,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "run":
             return asyncio.run(
                 supervise_run(
-                    _input(args.manifest), read_release(args.release), args.root
+                    _input(args.manifest),
+                    read_release(args.release),
+                    args.root,
+                    container_user=args.container_user,
                 )
             )
         if str(uuid.UUID(args.run_id)) != args.run_id:
@@ -711,7 +799,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             asyncio.run(stop_owned())
             return 0
-        resolve_recovery(args.root, args.run_id, _input(args.receipt))
+        receipt = _input(args.receipt)
+        # Recovery takes the evidence from the drop, so its writer must be gone. Only
+        # an unattended run that did not finish still has a drop.
+        if (args.root / "runs" / args.run_id / "drop").exists() and asyncio.run(
+            _run_containers(args.run_id)
+        ):
+            print("REFUSED container_present: use remove-containers", flush=True)
+            return 1
+        if not resolve_recovery(args.root, args.run_id, receipt):
+            print(f"WARN report refused: see refused-drops/{args.run_id}", flush=True)
         return 0
     except Exception:  # noqa: BLE001 - never expose terminal/provider diagnostics
         print("FAIL host_runner", flush=True)

@@ -33,6 +33,7 @@ from tailtag_simulator.host_operator import main as operator_main
 from tailtag_simulator.reconciliation import Role
 from tailtag_simulator.safety import resolve_safety_policy
 from tailtag_simulator.traffic_config import resolve_request_traffic_config
+from tailtag_simulator.unattended import secret_pipe
 
 RUN = "55555555-5555-4555-8555-555555555555"
 IDENTITY: dict[str, object] = {
@@ -236,10 +237,30 @@ def bridge(
             loop.close()
 
 
-@pytest.mark.parametrize("stage_fault", [None, "limit", "symlink"])
+@pytest.fixture
+def secret_on_stdin() -> Generator[Callable[[], None]]:
+    """Replace file descriptor 0 with the pipe that the host runner hands over.
+
+    The strict umask proves that the supervisor can read the evidence under any umask.
+    """
+    saved, umask = os.dup(0), os.umask(0o077)
+
+    def install() -> None:
+        reader = secret_pipe(SECRET.encode())
+        os.dup2(reader, 0)
+        os.close(reader)
+
+    yield install
+    os.dup2(saved, 0)
+    os.close(saved)
+    os.umask(umask)
+
+
+@pytest.mark.parametrize("stage_fault", [None, "limit", "symlink", "unattended"])
 def test_host_cli_binds_manifest_uuid_socket_channels_and_stage_only_capture(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    secret_on_stdin: Callable[[], None],
     stage_fault: str | None,
 ) -> None:
     value = host_manifest()
@@ -279,9 +300,17 @@ def test_host_cli_binds_manifest_uuid_socket_channels_and_stage_only_capture(
         return SECRET
 
     monkeypatch.setattr(getpass, "getpass", prompt)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    stdin_tty = True
+    monkeypatch.setattr("sys.stdin.isatty", lambda: stdin_tty)
     monkeypatch.setattr("sys.stderr.isatty", lambda: True)
     args = cli_files(tmp_path / "cli", value)
+    unattended = stage_fault == "unattended"
+    if unattended:
+        # #336 AC12: the same run takes its secret from a pipe and never prompts.
+        stage_fault = None
+        args.append("--unattended")
+        stdin_tty = False
+        secret_on_stdin()
     if stage_fault == "symlink":
         foreign = tmp_path / "foreign.log"
         foreign.write_text("foreign-owner-evidence")
@@ -313,9 +342,11 @@ def test_host_cli_binds_manifest_uuid_socket_channels_and_stage_only_capture(
     )
     assert SENTINEL not in stage_log.read_text()
     assert SECRET not in stage_log.read_text()
-    assert stage_log.stat().st_mode & 0o777 == 0o600
     reports = list((tmp_path / "cli/reports").rglob("*.json"))
     assert len(reports) == 1
+    # Unattended, the supervisor is another user in the group of the container (AC8).
+    for path in (stage_log, reports[0]):
+        assert path.stat().st_mode & 0o777 == (0o640 if unattended else 0o600)
     report = read_report(reports[0])
     assert report["run_id"] == RUN
     assert report["schema_version"] == 6

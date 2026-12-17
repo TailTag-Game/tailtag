@@ -11,6 +11,7 @@ is gone, ssh fails. If it was replaced, the remote check answers
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -49,6 +50,9 @@ _SSH_OPTIONS: Final = (
     "ProxyCommand=none",
     "ConnectTimeout=30",
 )
+# Set only for an unattended run (#336 AC11, ADR 0015).
+SSH_KEY_VARIABLE: Final = "TAILTAG_SIM_SSH_KEY_FILE"
+_KEY_PATH: Final = re.compile(r"(/[A-Za-z0-9._@-]+)+")
 
 
 def _run(
@@ -109,6 +113,28 @@ def _user(service_id: str, expected_instance: object) -> str:
     return f"{service_id}-{match.group(2)}"
 
 
+def _key_arguments() -> list[str]:
+    """With an explicit key, ssh reads no config file, agent or default key.
+
+    A set but unusable path raises, so an unattended run never falls back to the
+    keys of a person. `-i` is not used: ssh drops a missing `-i` file and then
+    tries its default keys.
+    """
+    path = os.environ.get(SSH_KEY_VARIABLE)
+    if path is None:
+        return []
+    if _KEY_PATH.fullmatch(path) is None or not Path(path).is_file():
+        raise ValueError
+    return [
+        "-F",
+        "/dev/null",
+        "-o",
+        f"IdentityFile={path}",
+        "-o",
+        "IdentityAgent=none",
+    ]
+
+
 def execute(
     request: Mapping[str, object],
     bootstrap: str,
@@ -140,6 +166,7 @@ def execute(
             [
                 "ssh",
                 "-T",
+                *_key_arguments(),
                 *[part for option in options for part in ("-o", option)],
                 f"{user}@{GATEWAY}",
                 shlex.join(["/app/.venv/bin/python", "-I", "-c", bootstrap]),

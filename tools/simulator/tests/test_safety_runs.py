@@ -505,34 +505,28 @@ def test_cli_rejects_invalid_safety_json_before_secret_or_external_work(
     assert "SENTINEL" not in capsys.readouterr().out
 
 
-def test_unattended_convention_is_denied_before_external_work(
+@pytest.mark.parametrize("command", ["convention", "journeys", "request-limit"])
+def test_unattended_run_outside_the_host_is_denied_before_external_work(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
 ) -> None:
+    """#336 AC12: only a run that the host runner bound to a manifest is unattended."""
     config = tmp_path / "scenario.json"
     config.write_text(json.dumps(CONFIG))
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
-        pytest.fail("unattended convention reached an external boundary")
+        pytest.fail("unattended run reached an external boundary")
 
     monkeypatch.setattr(getpass, "getpass", forbidden)
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(subprocess, "Popen", forbidden)
-    assert (
-        main(
-            [
-                "convention",
-                "--family",
-                "baseline",
-                "--pool",
-                POOL,
-                "--config",
-                str(config),
-                "--unattended",
-            ]
-        )
-        == 1
-    )
+    arguments = [command, "--pool", POOL, "--unattended"]
+    if command == "convention":
+        arguments += ["--family", "baseline", "--config", str(config)]
+    assert main(arguments) == 1
+    assert capsys.readouterr().out == "FAIL configuration\n"
 
 
 @skip_on_windows(

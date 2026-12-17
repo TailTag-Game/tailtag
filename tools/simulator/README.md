@@ -1032,7 +1032,11 @@ non-overlapping windows; expected rejections and injected failures do not count
 as catastrophic errors. These settings are initial safety policy, not SLOs.
 
 Convention execution requires supervision. `--unattended` (or `UNATTENDED=1` with
-`task sim-convention`) refuses execution. Automated resource monitoring is
+`task sim-convention`) refuses execution outside the simulation host. Only
+`host_operator run-local --unattended` can start such a run. The simulator then
+reads the Clerk secret once from a pipe, and the workload container runs as a
+separate user. [ADR 0015](../../docs/adrs/0015-run-staging-simulations-unattended-with-standing-credentials.md)
+gives the rules. No schedule uses this path yet. Automated resource monitoring is
 reported as unavailable. The operator observes Render/Sentry evidence and can
 request `resource_saturation` by sending **SIGUSR1 to the Python run process**:
 
