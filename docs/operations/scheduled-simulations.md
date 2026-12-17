@@ -139,8 +139,8 @@ The owner does these steps. Never paste a private key, the Clerk key, or the pin
 
 ### 1. Create the Render account of the simulator
 
-1. Create a Render account that only the simulator uses. Turn on 2FA. Do not link GitHub, and do not create an API key or a CLI login.
-2. Keep its password, its 2FA secret, and its mailbox off the host.
+1. Create a Render account that only the simulator uses. Give it a long password that no other account has. Do not link GitHub, and do not create an API key or a CLI login.
+2. Keep its password and its mailbox off the host.
 3. Run the Blueprint sync that turns protection off for Staging and on for Development. If the sync [deploys Staging](../development/staging.md#deploys-outside-the-promotion), do a controlled promotion.
 4. In the Render Dashboard, make sure that Development shows as protected.
 5. Invite the account to the TailTag workspace with the Developer role. Never make it an Admin.
@@ -150,7 +150,7 @@ Production must be in a workspace that does not contain this account. Do not cre
 ### 2. Create the Clerk key and the Healthchecks.io check
 
 1. In the Clerk Staging instance, create a secret key with the name `staging-simulator`. Do not use the key of the API.
-2. Create a Healthchecks.io account on the free plan, and turn on 2FA. Healthchecks.io is a service that expects a signal from each scheduled job. The host sends it only the start, the result, and the run ID of each night.
+2. Create a Healthchecks.io account on the free plan. Healthchecks.io is a service that expects a signal from each scheduled job. The host sends it only the start, the result, and the run ID of each night.
 3. Create a check:
 
    | Setting | Value |

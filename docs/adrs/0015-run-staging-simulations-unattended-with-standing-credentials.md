@@ -28,7 +28,7 @@ The host holds two standing credentials. A standing credential stays on the host
 
 ### Render account
 
-- The SSH key belongs to a separate Render account that only the simulator uses. The account has the Developer role and 2FA, and it is never an Admin.
+- The SSH key belongs to a separate Render account that only the simulator uses. The account has the Developer role, and it is never an Admin. 2FA is not required.
 - Protection is off for Staging and on for Development. The simulator account then has a shell on Staging only.
 - Production must be in a workspace that does not contain the simulator account.
 - The personal account of the owner has no key on the host.
@@ -78,6 +78,7 @@ The owner accepts these risks:
 
 - A person who takes over the host while the credentials are there gets a shell on Staging and control of its Clerk users.
 - Render cannot limit the SSH key to one service, command, or address.
+- The Render account of the simulator can have no 2FA. A person with its password can then read the Staging variables and open a shell on Staging. The owner accepted this on 12-17-2026.
 - Neither credential expires by itself.
 - The owner can learn about a copied key days later, at the next review of the Render audit log.
 - A restart of Staging in the last 3.5 minutes of a run is not detected.
