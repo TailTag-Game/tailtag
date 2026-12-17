@@ -115,13 +115,18 @@ def _write(path: Path, value: Mapping[str, object]) -> None:
     _write_bytes(path, payload)
 
 
-def _write_bytes(path: Path, payload: bytes) -> None:
+def _write_bytes(path: Path, payload: bytes, *, gid: int | None = None) -> None:
+    """Replace one file in one step; `gid` lets that group read it."""
     temporary = path.with_name(path.name + ".tmp")
+    temporary.unlink(missing_ok=True)  # A crash can leave one behind.
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(payload)
             stream.flush()
+            if gid is not None:
+                os.fchown(fd, -1, gid)
+                os.fchmod(fd, 0o640)
             os.fsync(stream.fileno())
         os.replace(temporary, path)
         _sync_directory(path.parent)
@@ -499,8 +504,10 @@ def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> 
 def _contents(
     directory: int, parts: tuple[str, ...], *, optional: bool = False
 ) -> bytes | None:
-    """Read one owner-held regular file below `directory`, never following links.
+    """Read one regular file below `directory`, never following links.
 
+    The file must belong to the owner of its folder. That is the caller, except for
+    published evidence, which another login reads (#336).
     `optional` maps an absent, linked, special or empty file to None; everything
     else unusable raises. Non-blocking opens keep a FIFO from stalling the scan.
     """
@@ -530,7 +537,7 @@ def _contents(
             if optional:
                 return None
             _reject()
-        if info.st_uid != os.getuid():
+        if info.st_uid != os.fstat(current).st_uid:
             _reject()
         data = bytearray()
         while chunk := os.read(fd, MAX_EVIDENCE_BYTES + 1 - len(data)):
@@ -623,6 +630,63 @@ def _run_files(
             return "incomplete", None, 0.0  # Includes anything vanished mid-read.
     finally:
         os.close(base)
+
+
+STATUS_FILES = ("armed.json", "last-nightly.json", "last-smoke.json")
+
+
+def publish(root: Path, shared: Path, *, status_only: bool = False) -> None:
+    """Copy evidence and schedule status to where the SSH login can read it (#336 AC9).
+
+    The login is in the group of `shared/runs` and can only read. Run state stays
+    private, because `_private` refuses group access and the bridge sockets are there.
+    The copy has the layout that `inventory_runs` and the collection expect.
+    """
+    gid = (shared / "runs").stat().st_gid
+    top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+    def mirror(parts: tuple[str, ...], target: Path) -> None:
+        try:
+            payload = _contents(top, parts, optional=True)
+        except FileNotFoundError:
+            payload = None
+        if payload is None:
+            target.unlink(missing_ok=True)
+            return
+        if target.exists() and target.read_bytes() == payload:
+            return
+        missing = [p for p in target.parents if not p.exists()]
+        for directory in reversed(missing):
+            directory.mkdir(mode=0o700)
+            os.chown(directory, -1, gid)
+            directory.chmod(0o750)
+        _write_bytes(target, payload, gid=gid)
+
+    try:
+        for name in STATUS_FILES:
+            mirror((name,), shared / "operator-state" / name)
+        if status_only or not (root / "runs").exists():
+            return
+        for run_id in sorted(p.name for p in (root / "runs").iterdir()):
+            _uuid(run_id)
+            for kind in ("used", "bridge"):
+                name = f"{run_id}.{kind}.json"
+                mirror(("operator-state", name), shared / "operator-state" / name)
+            # The hold goes last: a run never looks settled before its evidence is there.
+            for parts in (
+                ("control", "manifest.json"),
+                ("control", "health.json"),
+                ("reports", "stages.log"),
+                ("reports", f"{run_id}.json"),
+                ("host.json",),
+                ("control", "recovery.json"),
+                ("recovery-hold.json",),
+            ):
+                mirror(
+                    ("runs", run_id, *parts), shared.joinpath("runs", run_id, *parts)
+                )
+    finally:
+        os.close(top)
 
 
 def inventory_runs(root: Path) -> dict[str, object]:

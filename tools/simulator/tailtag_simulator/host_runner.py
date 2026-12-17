@@ -649,7 +649,7 @@ async def supervise_run(
             signal.signal(sig, handler)  # type: ignore[arg-type]
 
 
-async def _run_containers(run_id: str | None = None) -> list[tuple[str, str]]:
+async def run_containers(run_id: str | None = None) -> list[tuple[str, str]]:
     """The (container ID, run ID) of each labelled container, running or not."""
     listed = await _docker(
         "ps",
@@ -681,7 +681,7 @@ async def remove_run_containers(root: Path) -> bool:
     """
     with exclusive_host(root):
         removed = True
-        for cid, run_id in await _run_containers():
+        for cid, run_id in await run_containers():
             if not (root / "runs" / str(uuid.UUID(run_id))).is_dir():
                 continue
             try:
@@ -803,7 +803,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Recovery takes the evidence from the drop, so its writer must be gone. Only
         # an unattended run that did not finish still has a drop.
         if (args.root / "runs" / args.run_id / "drop").exists() and asyncio.run(
-            _run_containers(args.run_id)
+            run_containers(args.run_id)
         ):
             print("REFUSED container_present: use remove-containers", flush=True)
             return 1

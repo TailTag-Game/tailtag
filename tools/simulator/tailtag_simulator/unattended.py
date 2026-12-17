@@ -18,6 +18,9 @@ _SECRET: Final = re.compile(rb"[!-~]+\n?")
 _KEY_PATH: Final = re.compile(
     r"(/[A-Za-z0-9._@-]+)+"
 )  # As the Render relay accepts it.
+_CHECKIN_URL: Final = re.compile(
+    r"https://[a-z0-9.-]+\.sentry\.io/api/[0-9]+/cron/[a-z0-9_-]+/[0-9a-f]{32}/"
+)
 
 
 def _secret(raw: bytes) -> bytes:
@@ -86,6 +89,18 @@ def read_secret_file(path: Path) -> bytes:
     if not secret.startswith(SECRET_PREFIX.encode()):
         raise ValueError("unattended_secret_rejected")
     return secret
+
+
+def read_checkin_url(path: Path) -> str:
+    """The Sentry Cron address of the nightly monitor; it holds a project key."""
+    descriptor = _open_credential(path, MAX_SECRET_BYTES)
+    try:
+        url = _secret(os.read(descriptor, MAX_SECRET_BYTES + 1)).decode("ascii")
+    finally:
+        os.close(descriptor)
+    if _CHECKIN_URL.fullmatch(url) is None:
+        raise ValueError("unattended_secret_rejected")
+    return url
 
 
 def check_key_file(path: Path) -> None:
