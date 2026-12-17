@@ -161,15 +161,19 @@ def test_an_unattended_call_uses_only_the_explicit_key(
     ]
 
 
-@pytest.mark.parametrize("path", ["", "relative", "/missing/key", "/dev/null", "%d/id"])
+@pytest.mark.parametrize("name", ["missing", "%d", "two words", ""])
 def test_an_unusable_unattended_key_fails_before_ssh(
     relay: ModuleType,
     launcher: ModuleType,
     monkeypatch: pytest.MonkeyPatch,
-    path: str,
+    tmp_path: Path,
+    name: str,
 ) -> None:
+    """ssh would expand or split a name that holds `%` or a space."""
     calls = install(relay, monkeypatch, {**PASS, "instance": INSTANCE})
-    monkeypatch.setenv("TAILTAG_SIM_SSH_KEY_FILE", path)
+    if name not in ("", "missing"):
+        (tmp_path / name).write_text("SENTINEL")
+    monkeypatch.setenv("TAILTAG_SIM_SSH_KEY_FILE", str(tmp_path / name) if name else "")
 
     assert invoke(launcher, CALLER_REQUEST) == (1, FAILURE)
     assert calls == []

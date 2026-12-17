@@ -8,11 +8,16 @@ import time
 from pathlib import Path
 from typing import Final
 
+from .clerk import SECRET_PREFIX
+
 SSH_KEY_VARIABLE: Final = "TAILTAG_SIM_SSH_KEY_FILE"  # Read by the Render relay.
 MAX_SECRET_BYTES: Final = 512
 MAX_KEY_BYTES: Final = 16_384
 _PIPE_SECONDS: Final = 10.0
 _SECRET: Final = re.compile(rb"[!-~]+\n?")
+_KEY_PATH: Final = re.compile(
+    r"(/[A-Za-z0-9._@-]+)+"
+)  # As the Render relay accepts it.
 
 
 def _secret(raw: bytes) -> bytes:
@@ -75,13 +80,18 @@ def _open_credential(path: Path, limit: int) -> int:
 def read_secret_file(path: Path) -> bytes:
     descriptor = _open_credential(path, MAX_SECRET_BYTES)
     try:
-        return _secret(os.read(descriptor, MAX_SECRET_BYTES + 1))
+        secret = _secret(os.read(descriptor, MAX_SECRET_BYTES + 1))
     finally:
         os.close(descriptor)
+    if not secret.startswith(SECRET_PREFIX.encode()):
+        raise ValueError("unattended_secret_rejected")
+    return secret
 
 
 def check_key_file(path: Path) -> None:
     """Refuse an unusable SSH key early; only ssh reads its content."""
+    if _KEY_PATH.fullmatch(str(path)) is None:
+        raise ValueError("unattended_credential_rejected")
     os.close(_open_credential(path, MAX_KEY_BYTES))
 
 

@@ -38,7 +38,7 @@ REFRESH_MARGIN_SECONDS = 15
 MAX_RESPONSE_BYTES = 65536
 REQUEST_TIMEOUT_SECONDS = 10.0
 
-_SECRET_PREFIX = "sk_live_"
+SECRET_PREFIX = "sk_live_"
 _ID = re.compile(r"[A-Za-z0-9_]+")
 
 
@@ -409,7 +409,7 @@ class ClerkAdmin:
 async def open_admin(
     secret: str, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> AsyncGenerator[ClerkAdmin]:
-    if not secret.startswith(_SECRET_PREFIX) or secret != secret.strip():
+    if not secret.startswith(SECRET_PREFIX) or secret != secret.strip():
         raise ClerkFailed from None
     async with _client(
         BACKEND_API, {"Authorization": f"Bearer {secret}"}, transport

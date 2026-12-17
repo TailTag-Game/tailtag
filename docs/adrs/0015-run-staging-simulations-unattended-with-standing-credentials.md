@@ -49,9 +49,9 @@ Root owns the units, the tools, the releases, and the workspaces.
 
 ### Credential handling
 
-- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them.
+- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them. The Sentry check-in URL, which reports each night, uses the same method.
 - In unattended mode, the relay ignores every ssh config file and the ssh agent. It uses one explicit key path.
-- An explicit flag makes the simulator read the Clerk key once from a pipe. The flag works only for a run that the host runner starts.
+- An explicit flag makes the simulator read the Clerk key once from a pipe. The flag works only for a run that has a host manifest.
 - No credential is in a process argument, an environment variable, a log, or a report.
 
 ### Limits on the schedule

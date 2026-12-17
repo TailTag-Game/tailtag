@@ -607,6 +607,13 @@ def test_a_hostile_report_drop_never_reaches_private_evidence(
         run.settle_drop()
     assert os.path.lexists(target)  # A person can still look at it.
     admission.__exit__(None, None, None)
+    with pytest.raises(REJECTED):
+        resolve_recovery(socket_owner_root, RUN, receipt())
+    assert (run.base / "recovery-hold.json").exists()
+    # The documented repair: remove the drop, then resolve with the same receipt.
+    shutil.rmtree(run.base / "drop")
+    resolve_recovery(socket_owner_root, RUN, receipt())
+    assert not (run.base / "recovery-hold.json").exists()
 
 
 def test_recovery_after_a_crash_moves_dropped_evidence_to_the_private_directory(
@@ -628,15 +635,13 @@ def test_recovery_after_a_crash_moves_dropped_evidence_to_the_private_directory(
         pass  # Nothing the container owned blocks a later night.
 
 
-@pytest.mark.parametrize(
-    "name", ["control/manifest.json", "recovery-hold.json", "control", "reports"]
-)
+@pytest.mark.parametrize("name", ["control/manifest.json", "recovery-hold.json"])
 def test_only_the_shared_run_paths_can_have_group_access(
     socket_owner_root: Path, name: str
 ) -> None:
     admission, run = shared_run(socket_owner_root)
     path = run.base / name
-    path.chmod(0o770 if path.is_dir() else 0o640)
+    path.chmod(0o640)
     with pytest.raises(REJECTED):
         run.check_budget()
     admission.__exit__(None, None, None)

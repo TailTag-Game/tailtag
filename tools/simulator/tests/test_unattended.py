@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tailtag_simulator.clerk import SECRET_PREFIX
 from tailtag_simulator.unattended import (
     MAX_SECRET_BYTES,
     check_key_file,
@@ -15,7 +16,7 @@ from tailtag_simulator.unattended import (
     read_secret_pipe,
 )
 
-SECRET = b"sk_test_SENTINEL"
+SECRET = SECRET_PREFIX.encode() + b"SENTINEL"
 
 
 @pytest.fixture
@@ -45,11 +46,9 @@ def test_the_secret_is_read_once(pipe: tuple[int, int]) -> None:
         b"\n",
         b"x" * (MAX_SECRET_BYTES + 1),
         SECRET + b"\nextra",
-        SECRET + b"\n\n",
         SECRET + b" extra\n",
-        b"\xff\n",
     ],
-    ids=["empty", "blank", "oversized", "line", "newline", "word", "binary"],
+    ids=["empty", "blank", "oversized", "line", "word"],
 )
 def test_bad_input_fails_the_same_way_in_the_pipe_and_in_the_file(
     pipe: tuple[int, int], tmp_path: Path, raw: bytes

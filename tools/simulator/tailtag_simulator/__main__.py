@@ -11,7 +11,7 @@ import stat
 import sys
 import uuid
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
@@ -108,11 +108,6 @@ def _prompt_token() -> str:
 
 def _prompt_secret() -> str:
     return _prompt_hidden("Clerk Staging secret:")
-
-
-def _secret_source(args: argparse.Namespace) -> Callable[[], str]:
-    """The hidden prompt, unless the host runner asked for its dedicated pipe (#336)."""
-    return read_secret_pipe if args.unattended else _prompt_secret
 
 
 _stage_fd: int | None = None
@@ -507,13 +502,12 @@ async def _execute(args: argparse.Namespace) -> int:
                     _stage_fd = os.open(
                         args.stage_log,
                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                        0o600,
+                        # See RunReport.group_readable.
+                        0o640 if args.unattended else 0o600,
                     )
                     info = os.fstat(_stage_fd)
                     if info.st_uid != os.getuid() or not stat.S_ISREG(info.st_mode):
                         raise ValueError
-                    if args.unattended:
-                        os.fchmod(_stage_fd, 0o640)  # See RunReport.group_readable.
                     _stage_bytes = 0
             except (OSError, ValueError, SourceRejected):
                 print("FAIL host", flush=True)
@@ -600,13 +594,16 @@ async def _dispatch(
             else ordinary
         )
 
+    # The host runner asks for its dedicated pipe; everything else prompts (#336).
+    unattended = args.command in HOSTED and args.unattended
+    secret = read_secret_pipe if unattended else _prompt_secret
     if args.command == "convention":
         return await run_convention(
             str(args.pool),
             config=config,
             seed=args.seed,
             scenario_version=args.scenario_version,
-            prompt_secret=_secret_source(args),
+            prompt_secret=secret,
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             )
@@ -630,7 +627,7 @@ async def _dispatch(
         return await run_pool_smoke(
             str(args.pool),
             int(args.count),
-            prompt_secret=_prompt_secret,
+            prompt_secret=secret,
             channel=_launcher(),
             emit=_emit,
             report=report,
@@ -642,7 +639,7 @@ async def _dispatch(
             int(args.owners),
             int(args.fursuits),
             int(args.catchers),
-            prompt_secret=_prompt_secret,
+            prompt_secret=secret,
             lease_channel=_launcher(),
             fixture_channel=_fixture_launcher(),
             emit=_emit,
@@ -652,7 +649,7 @@ async def _dispatch(
     if args.command == "request-limit":
         return await run_request_limit(
             str(args.pool),
-            prompt_secret=_secret_source(args),
+            prompt_secret=secret,
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             ),
@@ -691,7 +688,7 @@ async def _dispatch(
         return await run_journeys(
             str(args.pool),
             images=JourneyImages(valid_a=valid_a, valid_b=valid_b),
-            prompt_secret=_secret_source(args),
+            prompt_secret=secret,
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             ),

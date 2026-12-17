@@ -478,9 +478,10 @@ async def _collect(
 
 # The runner waits this much longer than the final reserve before it kills a container.
 RUNNER_DRAIN_GRACE_SECONDS: Final = 10
-# Once authority ends, the runner takes up to 30 s to notice, one 5 s poll, and about
-# ten Docker or process calls of 2 s each. The rest is margin for a slow host.
-RUNNER_OVERHEAD_SECONDS: Final = 90
+# A signal can arrive before the runner exists to hear it. The runner then starts and
+# verifies its image (about 40 s), takes 30 s to notice lost authority, one 5 s poll,
+# and about ten Docker or process calls of 2 s each. The rest is margin.
+RUNNER_OVERHEAD_SECONDS: Final = 150
 
 
 def runner_stop_seconds(final_seconds: float) -> float:

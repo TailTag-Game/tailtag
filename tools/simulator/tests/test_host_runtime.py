@@ -34,6 +34,7 @@ from test_host_cli import (
 )
 from traffic_support import ManualClock
 
+from tailtag_simulator.clerk import SECRET_PREFIX
 from tailtag_simulator.host_artifacts import admit_run
 from tailtag_simulator.host_operator import Unattended, run_local_session
 from tailtag_simulator.host_runner import main as runner_main
@@ -41,6 +42,7 @@ from tailtag_simulator.host_runner import supervise_run
 
 CID = "1" * 64
 FOREIGN_CID = "2" * 64
+CLERK_SECRET = SECRET_PREFIX + SENTINEL
 
 
 def executable(path: Path, body: str) -> None:
@@ -1784,7 +1786,7 @@ def test_run_local_prepares_then_binds_then_runs_and_resolves_the_receipt_locall
 
 def unattended_files(rig: LocalRig) -> list[str]:
     """The three `--unattended` values: container user, SSH key and Clerk secret."""
-    for name, content in (("ssh-key", "KEY-SENTINEL"), ("clerk", SENTINEL + "\n")):
+    for name, content in (("ssh-key", "KEY-SENTINEL"), ("clerk", CLERK_SECRET + "\n")):
         (rig.root / name).write_text(content)
         (rig.root / name).chmod(0o400)
     user = f"{os.getuid() + 1}:{os.getgid()}"
@@ -1815,7 +1817,7 @@ def test_run_local_unattended_passes_credentials_only_by_pipe_and_key_path() -> 
         assert completed.returncode == 0
         assert rig.ops() == ["prepare", "run", "recovery-resolve"]
         run = records(root / "runner.jsonl")[1]
-        assert run["stdin"] == [True, SENTINEL + "\n"]
+        assert run["stdin"] == [True, CLERK_SECRET + "\n"]
         assert run["argv"][run["argv"].index("--container-user") + 1] == values[0]
         assert run["tty"] == [False, False]
         relays = records(root / "task.jsonl")
@@ -1831,7 +1833,16 @@ def test_run_local_unattended_passes_credentials_only_by_pipe_and_key_path() -> 
 
 
 @pytest.mark.parametrize(
-    "fault", ["no-key", "no-secret", "readable-secret", "long-secret", "same-user"]
+    "fault",
+    [
+        "no-key",
+        "key-path",
+        "no-secret",
+        "readable-secret",
+        "long-secret",
+        "wrong-secret",
+        "same-user",
+    ],
 )
 def test_run_local_unattended_refuses_before_prepare(fault: str) -> None:
     """A refusal leaves no run directory and no hold for a person to clear."""
@@ -1840,14 +1851,19 @@ def test_run_local_unattended_refuses_before_prepare(fault: str) -> None:
         values = unattended_files(rig)
         if fault == "no-key":
             (root / "ssh-key").unlink()
+        elif fault == "key-path":  # The relay would refuse it after the hold exists.
+            values[1] = str((root / "ssh-key").rename(root / "ssh key"))
         elif fault == "no-secret":
             (root / "clerk").unlink()
         elif fault == "same-user":
             values[0] = f"{os.getuid()}:{os.getgid()}"
         else:
             (root / "clerk").chmod(0o644)
+            if fault == "wrong-secret":
+                (root / "clerk").write_text(SENTINEL)
+                (root / "clerk").chmod(0o600)
             if fault == "long-secret":
-                (root / "clerk").write_text(SENTINEL + "\nsecond line\n")
+                (root / "clerk").write_text(CLERK_SECRET + "\nsecond line\n")
                 (root / "clerk").chmod(0o600)
         completed = run_unattended(rig, values)
         assert completed.returncode == 1
