@@ -63,6 +63,18 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     onWarningContainer: TokenStatusColors.onWarningContainer,
   );
 
+  /// The V0 dark values from `tokens.dark.json`.
+  static const dark = TailTagColors(
+    success: TokenDarkStatusColors.success,
+    onSuccess: TokenDarkStatusColors.onSuccess,
+    successContainer: TokenDarkStatusColors.successContainer,
+    onSuccessContainer: TokenDarkStatusColors.onSuccessContainer,
+    warning: TokenDarkStatusColors.warning,
+    onWarning: TokenDarkStatusColors.onWarning,
+    warningContainer: TokenDarkStatusColors.warningContainer,
+    onWarningContainer: TokenDarkStatusColors.onWarningContainer,
+  );
+
   /// Token `color.status.success`.
   final Color success;
 
@@ -232,6 +244,60 @@ const ColorScheme tailTagColorScheme = ColorScheme(
   surfaceTint: TokenColors.surfaceTint,
 );
 
+/// The V0 dark color scheme, built from `tokens.dark.json` values.
+///
+/// It does not call `ColorScheme.fromSeed`, so a Flutter upgrade cannot
+/// change the palette.
+const ColorScheme tailTagDarkColorScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: TokenDarkColors.primary,
+  onPrimary: TokenDarkColors.onPrimary,
+  primaryContainer: TokenDarkColors.primaryContainer,
+  onPrimaryContainer: TokenDarkColors.onPrimaryContainer,
+  primaryFixed: TokenDarkColors.primaryFixed,
+  primaryFixedDim: TokenDarkColors.primaryFixedDim,
+  onPrimaryFixed: TokenDarkColors.onPrimaryFixed,
+  onPrimaryFixedVariant: TokenDarkColors.onPrimaryFixedVariant,
+  secondary: TokenDarkColors.secondary,
+  onSecondary: TokenDarkColors.onSecondary,
+  secondaryContainer: TokenDarkColors.secondaryContainer,
+  onSecondaryContainer: TokenDarkColors.onSecondaryContainer,
+  secondaryFixed: TokenDarkColors.secondaryFixed,
+  secondaryFixedDim: TokenDarkColors.secondaryFixedDim,
+  onSecondaryFixed: TokenDarkColors.onSecondaryFixed,
+  onSecondaryFixedVariant: TokenDarkColors.onSecondaryFixedVariant,
+  tertiary: TokenDarkColors.tertiary,
+  onTertiary: TokenDarkColors.onTertiary,
+  tertiaryContainer: TokenDarkColors.tertiaryContainer,
+  onTertiaryContainer: TokenDarkColors.onTertiaryContainer,
+  tertiaryFixed: TokenDarkColors.tertiaryFixed,
+  tertiaryFixedDim: TokenDarkColors.tertiaryFixedDim,
+  onTertiaryFixed: TokenDarkColors.onTertiaryFixed,
+  onTertiaryFixedVariant: TokenDarkColors.onTertiaryFixedVariant,
+  error: TokenDarkColors.error,
+  onError: TokenDarkColors.onError,
+  errorContainer: TokenDarkColors.errorContainer,
+  onErrorContainer: TokenDarkColors.onErrorContainer,
+  surface: TokenDarkColors.surface,
+  onSurface: TokenDarkColors.onSurface,
+  surfaceDim: TokenDarkColors.surfaceDim,
+  surfaceBright: TokenDarkColors.surfaceBright,
+  surfaceContainerLowest: TokenDarkColors.surfaceContainerLowest,
+  surfaceContainerLow: TokenDarkColors.surfaceContainerLow,
+  surfaceContainer: TokenDarkColors.surfaceContainer,
+  surfaceContainerHigh: TokenDarkColors.surfaceContainerHigh,
+  surfaceContainerHighest: TokenDarkColors.surfaceContainerHighest,
+  onSurfaceVariant: TokenDarkColors.onSurfaceVariant,
+  outline: TokenDarkColors.outline,
+  outlineVariant: TokenDarkColors.outlineVariant,
+  shadow: TokenDarkColors.shadow,
+  scrim: TokenDarkColors.scrim,
+  inverseSurface: TokenDarkColors.inverseSurface,
+  onInverseSurface: TokenDarkColors.onInverseSurface,
+  inversePrimary: TokenDarkColors.inversePrimary,
+  surfaceTint: TokenDarkColors.surfaceTint,
+);
+
 /// The V0 text theme. Each style has no font family, so the platform system
 /// font from the Flutter default typography stays.
 const TextTheme tailTagTextTheme = TextTheme(
@@ -269,9 +335,14 @@ extension TailTagThemeContext on BuildContext {
   /// The TailTag status colors of the current theme.
   ///
   /// A theme without the extension, for example a plain `ThemeData` in a
-  /// test or a `Theme` override, gets the V0 light values.
-  TailTagColors get tailTag =>
-      Theme.of(this).extension<TailTagColors>() ?? TailTagColors.light;
+  /// test or a `Theme` override, gets the V0 values matching its brightness.
+  TailTagColors get tailTag {
+    final theme = Theme.of(this);
+    return theme.extension<TailTagColors>() ??
+        (theme.brightness == Brightness.dark
+            ? TailTagColors.dark
+            : TailTagColors.light);
+  }
 
   /// The colors and icon of [tone] in the current theme.
   StatusStyle statusStyle(StatusTone tone) {
@@ -279,14 +350,26 @@ extension TailTagThemeContext on BuildContext {
   }
 }
 
-/// Builds the V0 light theme from docs/design/components.md.
+/// Builds the V0 theme for [brightness] from docs/design/components.md.
 ///
 /// The "Con badge" direction: every pressable control is a pill whose
 /// visible shape fills `size.minTarget`, so a player can hit it with fursuit
-/// paws. Raised surfaces are white card stock on the tinted screen, and a
-/// selected control is solid violet.
-ThemeData buildTailTagTheme() {
-  const scheme = tailTagColorScheme;
+/// paws. In the light theme, raised surfaces are white card stock on the
+/// tinted screen. In the dark theme, raised surfaces step up in luminance
+/// using `surfaceContainerLow` (cards, fields, chips, segmented buttons) and
+/// `surfaceContainerHigh` (dialogs, bottom sheets), and cards use
+/// `scheme.shadow`.
+ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
+  final isDark = brightness == Brightness.dark;
+  final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
+  final colors = isDark ? TailTagColors.dark : TailTagColors.light;
+  final cardSurface = isDark
+      ? scheme.surfaceContainerLow
+      : scheme.surfaceContainerLowest;
+  final overlaySurface = isDark
+      ? scheme.surfaceContainerHigh
+      : scheme.surfaceContainerLowest;
+  final cardShadow = isDark ? scheme.shadow : scheme.primary;
   const stadium = StadiumBorder();
   final outline = BorderSide(color: scheme.outline);
 
@@ -310,7 +393,7 @@ ThemeData buildTailTagTheme() {
   return ThemeData(
     colorScheme: scheme,
     textTheme: tailTagTextTheme,
-    extensions: const [TailTagColors.light],
+    extensions: [colors],
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         shape: const WidgetStatePropertyAll(stadium),
@@ -366,9 +449,9 @@ ThemeData buildTailTagTheme() {
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
-      // A white write-in box on the tinted screen.
+      // A filled write-in box on the screen surface.
       filled: true,
-      fillColor: scheme.surfaceContainerLowest,
+      fillColor: cardSurface,
       border: inputBorder(scheme.outline),
       enabledBorder: inputBorder(scheme.outline),
       focusedBorder: inputBorder(scheme.primary, width: focusRingWidth),
@@ -378,12 +461,11 @@ ThemeData buildTailTagTheme() {
       helperMaxLines: 3,
       errorMaxLines: 3,
     ),
-    // Card stock: a white card with a violet-tinted shadow on the tinted
-    // screen.
+    // Card stock in light mode, tonal lift in dark mode.
     cardTheme: CardThemeData(
-      color: scheme.surfaceContainerLowest,
+      color: cardSurface,
       elevation: TokenElevation.level1,
-      shadowColor: scheme.primary,
+      shadowColor: cardShadow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -429,7 +511,7 @@ ThemeData buildTailTagTheme() {
               ? scheme.onSurface.withValues(alpha: 0.12)
               : scheme.primary;
         }
-        return scheme.surfaceContainerLowest;
+        return cardSurface;
       }),
       checkmarkColor: scheme.onPrimary,
       iconTheme: const IconThemeData(size: TokenSize.iconSmall),
@@ -456,7 +538,7 @@ ThemeData buildTailTagTheme() {
       }),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: scheme.surfaceContainerLowest,
+      backgroundColor: overlaySurface,
       elevation: TokenElevation.level3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TokenRadius.extraLarge),
@@ -469,7 +551,7 @@ ThemeData buildTailTagTheme() {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: scheme.surfaceContainerLowest,
+      backgroundColor: overlaySurface,
       elevation: TokenElevation.level1,
       showDragHandle: true,
       dragHandleColor: scheme.onSurfaceVariant,
@@ -563,7 +645,7 @@ ThemeData buildTailTagTheme() {
           if (states.contains(WidgetState.selected)) {
             return scheme.primary;
           }
-          return scheme.surfaceContainerLowest;
+          return cardSurface;
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
@@ -593,3 +675,7 @@ ThemeData buildTailTagTheme() {
     ),
   );
 }
+
+/// Builds the V0 dark theme from docs/design/components.md.
+ThemeData buildTailTagDarkTheme() =>
+    buildTailTagTheme(brightness: Brightness.dark);

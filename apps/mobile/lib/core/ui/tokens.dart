@@ -1,9 +1,10 @@
-// The V0 design token values from docs/design/tokens.json.
+// The V0 design token values from docs/design/tokens.json (base and light)
+// and docs/design/tokens.dark.json (dark colors).
 //
 // Each value is written by hand. Its doc comment names its token. The test
 // test/core/ui/token_parity_test.dart fails when a value differs from
-// tokens.json, or when a token is missing on either side. Change a value in
-// tokens.json first, then here.
+// tokens.json or tokens.dark.json, or when a token is missing on either side.
+// Change a value in tokens.json or tokens.dark.json first, then here.
 //
 // `font.family.system` has no Dart value: the text styles set no font
 // family, so Flutter uses the platform system font.
@@ -176,6 +177,174 @@ abstract final class TokenStatusColors {
 
   /// Token `color.status.onWarningContainer`.
   static const onWarningContainer = Color(0xFF281900);
+}
+
+/// Dark Material 3 color roles from `docs/design/tokens.dark.json`.
+abstract final class TokenDarkColors {
+  /// Dark token `color.scheme.primary`.
+  static const primary = Color(0xFFCDBDFF);
+
+  /// Dark token `color.scheme.onPrimary`.
+  static const onPrimary = Color(0xFF370096);
+
+  /// Dark token `color.scheme.primaryContainer`.
+  static const primaryContainer = Color(0xFF4F00D0);
+
+  /// Dark token `color.scheme.onPrimaryContainer`.
+  static const onPrimaryContainer = Color(0xFFE8DEFF);
+
+  /// Dark token `color.scheme.primaryFixed`.
+  static const primaryFixed = Color(0xFFE8DEFF);
+
+  /// Dark token `color.scheme.primaryFixedDim`.
+  static const primaryFixedDim = Color(0xFFCDBDFF);
+
+  /// Dark token `color.scheme.onPrimaryFixed`.
+  static const onPrimaryFixed = Color(0xFF20005F);
+
+  /// Dark token `color.scheme.onPrimaryFixedVariant`.
+  static const onPrimaryFixedVariant = Color(0xFF4F00D0);
+
+  /// Dark token `color.scheme.secondary`.
+  static const secondary = Color(0xFFD5BEE5);
+
+  /// Dark token `color.scheme.onSecondary`.
+  static const onSecondary = Color(0xFF3A2948);
+
+  /// Dark token `color.scheme.secondaryContainer`.
+  static const secondaryContainer = Color(0xFF514060);
+
+  /// Dark token `color.scheme.onSecondaryContainer`.
+  static const onSecondaryContainer = Color(0xFFF1DAFF);
+
+  /// Dark token `color.scheme.secondaryFixed`.
+  static const secondaryFixed = Color(0xFFF1DAFF);
+
+  /// Dark token `color.scheme.secondaryFixedDim`.
+  static const secondaryFixedDim = Color(0xFFD5BEE5);
+
+  /// Dark token `color.scheme.onSecondaryFixed`.
+  static const onSecondaryFixed = Color(0xFF241532);
+
+  /// Dark token `color.scheme.onSecondaryFixedVariant`.
+  static const onSecondaryFixedVariant = Color(0xFF514060);
+
+  /// Dark token `color.scheme.tertiary`.
+  static const tertiary = Color(0xFFE7B7E8);
+
+  /// Dark token `color.scheme.onTertiary`.
+  static const onTertiary = Color(0xFF46234A);
+
+  /// Dark token `color.scheme.tertiaryContainer`.
+  static const tertiaryContainer = Color(0xFF5E3962);
+
+  /// Dark token `color.scheme.onTertiaryContainer`.
+  static const onTertiaryContainer = Color(0xFFFFD5FF);
+
+  /// Dark token `color.scheme.tertiaryFixed`.
+  static const tertiaryFixed = Color(0xFFFFD5FF);
+
+  /// Dark token `color.scheme.tertiaryFixedDim`.
+  static const tertiaryFixedDim = Color(0xFFE7B7E8);
+
+  /// Dark token `color.scheme.onTertiaryFixed`.
+  static const onTertiaryFixed = Color(0xFF2E0D34);
+
+  /// Dark token `color.scheme.onTertiaryFixedVariant`.
+  static const onTertiaryFixedVariant = Color(0xFF5E3962);
+
+  /// Dark token `color.scheme.error`.
+  static const error = Color(0xFFFFB4AB);
+
+  /// Dark token `color.scheme.onError`.
+  static const onError = Color(0xFF690005);
+
+  /// Dark token `color.scheme.errorContainer`.
+  static const errorContainer = Color(0xFF93000A);
+
+  /// Dark token `color.scheme.onErrorContainer`.
+  static const onErrorContainer = Color(0xFFFFDAD6);
+
+  /// Dark token `color.scheme.surface`.
+  static const surface = Color(0xFF14121C);
+
+  /// Dark token `color.scheme.onSurface`.
+  static const onSurface = Color(0xFFE6E0EF);
+
+  /// Dark token `color.scheme.surfaceDim`.
+  static const surfaceDim = Color(0xFF14121C);
+
+  /// Dark token `color.scheme.surfaceBright`.
+  static const surfaceBright = Color(0xFF3B3743);
+
+  /// Dark token `color.scheme.surfaceContainerLowest`.
+  static const surfaceContainerLowest = Color(0xFF0F0D17);
+
+  /// Dark token `color.scheme.surfaceContainerLow`.
+  static const surfaceContainerLow = Color(0xFF1D1A24);
+
+  /// Dark token `color.scheme.surfaceContainer`.
+  static const surfaceContainer = Color(0xFF211E29);
+
+  /// Dark token `color.scheme.surfaceContainerHigh`.
+  static const surfaceContainerHigh = Color(0xFF2B2833);
+
+  /// Dark token `color.scheme.surfaceContainerHighest`.
+  static const surfaceContainerHighest = Color(0xFF36333E);
+
+  /// Dark token `color.scheme.onSurfaceVariant`.
+  static const onSurfaceVariant = Color(0xFFCAC4D5);
+
+  /// Dark token `color.scheme.outline`.
+  static const outline = Color(0xFF948E9F);
+
+  /// Dark token `color.scheme.outlineVariant`.
+  static const outlineVariant = Color(0xFF494553);
+
+  /// Dark token `color.scheme.shadow`.
+  static const shadow = Color(0xFF000000);
+
+  /// Dark token `color.scheme.scrim`.
+  static const scrim = Color(0xFF000000);
+
+  /// Dark token `color.scheme.inverseSurface`.
+  static const inverseSurface = Color(0xFFE6E0EF);
+
+  /// Dark token `color.scheme.onInverseSurface`.
+  static const onInverseSurface = Color(0xFF322F3A);
+
+  /// Dark token `color.scheme.inversePrimary`.
+  static const inversePrimary = Color(0xFF6920FF);
+
+  /// Dark token `color.scheme.surfaceTint`.
+  static const surfaceTint = Color(0xFFCDBDFF);
+}
+
+/// Dark TailTag status colors from `docs/design/tokens.dark.json`.
+abstract final class TokenDarkStatusColors {
+  /// Dark token `color.status.success`.
+  static const success = Color(0xFF88D982);
+
+  /// Dark token `color.status.onSuccess`.
+  static const onSuccess = Color(0xFF003909);
+
+  /// Dark token `color.status.successContainer`.
+  static const successContainer = Color(0xFF284F27);
+
+  /// Dark token `color.status.onSuccessContainer`.
+  static const onSuccessContainer = Color(0xFFA3F69C);
+
+  /// Dark token `color.status.warning`.
+  static const warning = Color(0xFFFFBA38);
+
+  /// Dark token `color.status.onWarning`.
+  static const onWarning = Color(0xFF432C00);
+
+  /// Dark token `color.status.warningContainer`.
+  static const warningContainer = Color(0xFF604100);
+
+  /// Dark token `color.status.onWarningContainer`.
+  static const onWarningContainer = Color(0xFFFFDEAC);
 }
 
 /// Spacing steps from `spacing`, in logical pixels.

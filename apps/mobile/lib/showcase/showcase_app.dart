@@ -12,7 +12,7 @@ import "package:tailtag_mobile/showcase/tokens_page.dart";
 /// It uses the app theme and the shared widgets, and nothing else from the
 /// app: no configuration, API, Clerk session, or providers. See
 /// `lib/core/ui/README.md`.
-class ShowcaseApp extends StatelessWidget {
+class ShowcaseApp extends StatefulWidget {
   /// Creates the showcase with the avatar image URLs.
   const new({required this.sampleImage, required this.missingImage, super.key});
 
@@ -23,16 +23,31 @@ class ShowcaseApp extends StatelessWidget {
   final String missingImage;
 
   @override
+  State<ShowcaseApp> createState() => _ShowcaseAppState();
+}
+
+class _ShowcaseAppState extends State<ShowcaseApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  void _toggleTheme(Brightness activeBrightness) {
+    setState(() {
+      _themeMode = activeBrightness == Brightness.dark
+          ? ThemeMode.light
+          : ThemeMode.dark;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // V0 is light only, like TailTagApp.
     return ShowcaseImages(
-      sample: sampleImage,
-      missing: missingImage,
+      sample: widget.sampleImage,
+      missing: widget.missingImage,
       child: MaterialApp(
         title: "TailTag showcase",
         theme: buildTailTagTheme(),
-        themeMode: ThemeMode.light,
-        home: const ShowcaseScreen(),
+        darkTheme: buildTailTagDarkTheme(),
+        themeMode: _themeMode,
+        home: ShowcaseScreen(onToggleTheme: _toggleTheme),
       ),
     );
   }
@@ -80,10 +95,14 @@ const List<ShowcaseTab> showcaseTabs = [
   ),
 ];
 
-/// The showcase screen: a page per tab, and a 200% text scale switch.
+/// The showcase screen: a page per tab, a light/dark theme switch, and a
+/// 200% text scale switch.
 class ShowcaseScreen extends StatefulWidget {
   /// Creates the screen.
-  const new({super.key});
+  const new({this.onToggleTheme, super.key});
+
+  /// Toggles between light and dark themes from the current active brightness.
+  final ValueChanged<Brightness>? onToggleTheme;
 
   @override
   State<ShowcaseScreen> createState() => _ShowcaseScreenState();
@@ -96,6 +115,8 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
     return MediaQuery(
       data: media.copyWith(
         textScaler: _largeText ? const TextScaler.linear(2) : media.textScaler,
@@ -104,6 +125,14 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
         appBar: AppBar(
           title: const Text("Showcase"),
           actions: [
+            if (widget.onToggleTheme != null)
+              IconButton(
+                tooltip: isDark ? "Light theme" : "Dark theme",
+                isSelected: isDark,
+                icon: const Icon(Icons.dark_mode_outlined),
+                selectedIcon: const Icon(Icons.dark_mode),
+                onPressed: () => widget.onToggleTheme!(brightness),
+              ),
             IconButton(
               tooltip: _largeText ? "Normal text size" : "200% text size",
               isSelected: _largeText,

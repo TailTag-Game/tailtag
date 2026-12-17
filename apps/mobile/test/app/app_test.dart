@@ -1,3 +1,4 @@
+import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -40,10 +41,9 @@ void main() {
     expect(find.byKey(const Key("convention-home")), findsNothing);
   });
 
-  testWidgets("the app uses the TailTag theme and stays light in dark mode", (
-    tester,
-  ) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+  testWidgets("the app follows system light and dark themes and updates "
+      "system overlay icons on AppBar-less screens", (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpWidget(
       ProviderScope(
@@ -54,10 +54,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    var theme = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(theme.brightness, Brightness.light);
     expect(theme.colorScheme, tailTagColorScheme);
     expect(theme.extension<TailTagColors>(), same(TailTagColors.light));
+    var overlay = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+    );
+    expect(overlay.value.statusBarIconBrightness, Brightness.dark);
+    expect(overlay.value.systemNavigationBarIconBrightness, Brightness.dark);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+
+    theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme, tailTagDarkColorScheme);
+    expect(theme.extension<TailTagColors>(), same(TailTagColors.dark));
+    overlay = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+    );
+    expect(overlay.value.statusBarIconBrightness, Brightness.light);
+    expect(overlay.value.systemNavigationBarIconBrightness, Brightness.light);
   });
 
   test("production main fails fast naming both keys without dart-defines", () {

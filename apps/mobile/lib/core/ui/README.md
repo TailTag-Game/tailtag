@@ -2,15 +2,16 @@
 
 This folder holds the TailTag theme and the shared widgets. A shared widget is a user interface part that more than one feature uses. The design source of truth is in `docs/design/`:
 
-- [`tokens.json`](../../../../../docs/design/tokens.json) holds every design token value. A design token is a named design value, such as a color.
+- [`tokens.json`](../../../../../docs/design/tokens.json) holds every base design token and light color value. A design token is a named design value, such as a color.
+- [`tokens.dark.json`](../../../../../docs/design/tokens.dark.json) holds every dark color value with the same color token names.
 - [`components.md`](../../../../../docs/design/components.md) defines each shared component, its states, and its accessibility rules.
 
 ## What is here
 
 | File | Contents |
 |------|----------|
-| `tokens.dart` | The token values as Dart constants, for example `TokenSpacing.lg` |
-| `tailtag_theme.dart` | `buildTailTagTheme()`, the status colors, and `context.tailTag` |
+| `tokens.dart` | The light, dark, and shared token values as Dart constants, for example `TokenColors`, `TokenDarkColors`, and `TokenSpacing.lg` |
+| `tailtag_theme.dart` | `buildTailTagTheme()`, `buildTailTagDarkTheme()`, `TailTagColors.light`, `TailTagColors.dark`, and `context.tailTag` |
 | `delayed_visibility.dart` | The 500 ms loading delay and `DelayedVisibility` |
 | `generic_error.dart` | The generic error banner text and `genericErrorFor` |
 | `ui_strings.dart` | The English text that shared UI owns |
@@ -33,7 +34,7 @@ The showcase is a development-only app that shows each shared component in its s
 
 - To run it, use `task mobile-showcase DEVICE=<id>` from the repository root. It needs no configuration file, API, or Clerk session.
 - The code is in `lib/showcase/`. Its entry point is `lib/showcase/main.dart`, so store builds never include it. No app code imports it.
-- A switch in the showcase app bar sets 200% text scale.
+- Switches in the showcase app bar set the light or dark theme and 200% text scale.
 - Buttons, icon buttons, chips, and text fields show their focused look as fixed examples. Rows, cards, switch rows, and navigation destinations show their pressed and focused layers only live. Press and hold one, or use Tab on a keyboard.
 
 ## How to pick a variant
@@ -50,7 +51,7 @@ The showcase is a development-only app that shows each shared component in its s
 
 ## How to change a token
 
-1. Change `docs/design/tokens.json` and the design README in one pull request, as the design README says.
+1. Change `docs/design/tokens.json` or `docs/design/tokens.dark.json` and the design README in one pull request, as the design README says.
 2. In the same pull request, change the value in `tokens.dart`.
 3. Run `task mobile-check`. The token parity test fails until both files match.
 

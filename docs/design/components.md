@@ -2,7 +2,7 @@
 
 This file defines the shared components for the TailTag V0 app. A shared component is a user interface part that more than one screen uses, such as a button or a list row. #139 builds these components in Flutter. The [showcase](../../apps/mobile/lib/core/ui/README.md#showcase) shows each component in its states. The [parity review](parity-review.md) records how the code matches this file.
 
-This file uses the design tokens in [`tokens.json`](tokens.json). A design token is a named design value, such as a color or a spacing step. The [design README](README.md) explains each token group. This file names tokens, for example `color.scheme.primary`, but it does not repeat their values.
+This file uses the design tokens in [`tokens.json`](tokens.json) and [`tokens.dark.json`](tokens.dark.json). A design token is a named design value, such as a color or a spacing step. The [design README](README.md) explains each token group. This file names tokens, for example `color.scheme.primary`, but it does not repeat their values.
 
 ## How to use this file
 
@@ -78,10 +78,10 @@ So controls are large, states show from a distance, and color is never the only 
 |-------|------|
 | Size | A control that the player presses fills `size.minTarget` with its visible shape, not only with an invisible touch area. A button is at least `size.minTarget` high. |
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
-| Surfaces | The screen is `color.scheme.surface`. A surface that holds content on top of the screen is white card stock, `color.scheme.surfaceContainerLowest`. Cards, dialogs, bottom sheets, and text fields use it. Bars use `color.scheme.surfaceContainer`. |
+| Surfaces | The screen is `color.scheme.surface`. In the light theme, cards, dialogs, bottom sheets, text fields, unselected chips, and unselected segmented buttons use white card stock, `color.scheme.surfaceContainerLowest`. In the dark theme, cards, text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLow`, and dialogs and bottom sheets use `color.scheme.surfaceContainerHigh`. Bars use `color.scheme.surfaceContainer` in both themes. |
 | Color | Violet owns every action. The primary button is `color.scheme.primary`. The secondary button is tonal, in `color.scheme.primaryContainer`. A selected chip or navigation destination is solid `color.scheme.primary`, so it shows from a distance. Tertiary pink marks fursuits in image placeholders. Status colors appear only in badges and banners. |
 | Type | Names and labels that the player acts on use the medium-weight styles: `typography.titleMedium` for button labels and list row titles. Card titles and empty state titles use `typography.titleLarge`. The heading styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 600 in `tokens.json`. Text uses the token styles only. No component changes a font weight. |
-| Depth | Cards use `elevation.level1` with a shadow in `color.scheme.primary`, so the shadow matches the violet surfaces. Other parts are flat until content scrolls under them. |
+| Depth | Cards use `elevation.level1`. In the light theme, the shadow uses `color.scheme.primary`, so the shadow matches the violet surfaces. In the dark theme, the shadow uses `color.scheme.shadow`, so dark cards rely on tonal surface lift instead of a bright shadow. Other parts are flat until content scrolls under them. |
 | Motion | Components use the Material default motion. V0 adds no custom animation. |
 
 The design README [Shape](README.md#shape) table and [image placeholders](README.md#image-placeholders) follow these rules. No token value changes.
@@ -232,7 +232,9 @@ A convention name can have up to 255 characters. The app shows it but does not e
 
 ### Component color pairs
 
-The [contrast table](README.md#contrast-table) in the design README covers the token pairs. Some components put a color on a container surface that the table does not list. This table adds those pairs. The ratios use the same WCAG 2.2 formula on the values in `tokens.json`.
+The [contrast table](README.md#contrast-table) in the design README covers the token pairs. Some components put a color on a container surface that the table does not list. These tables add those pairs. The ratios use the same WCAG 2.2 formula on the values in `tokens.json` (light) and `tokens.dark.json` (dark).
+
+#### Light theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
@@ -242,15 +244,29 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | `outline` | `surfaceContainerLowest` | Component edge | 4.46:1 | 3:1 | Pass | Text field and chip edge on white |
 | `primary` | `surfaceContainerLowest` | Focus indicator | 6.46:1 | 3:1 | Pass | Focus ring on a button or chip in a card, sheet, or dialog, and the focused text field border |
 
-These pairs come from the design README contrast table and also cover new uses in this file:
+#### Dark theme
 
-- `onPrimaryContainer` on `primaryContainer` (7.28:1): the secondary button, the selected choice row, and the player image placeholder.
-- `onTertiaryContainer` on `tertiaryContainer` (7.25:1): the fursuit image placeholder.
-- `onPrimary` on `primary` (6.46:1): the selected chip and the selected navigation icon.
+| Foreground | Background | Kind | Ratio | Minimum | Result | Where |
+|---|---|---|---|---|---|---|
+| `primary` | `surfaceContainerLow` | Text | 10.05:1 | 4.5:1 | Pass | Text button label and selected title in a card |
+| `primary` | `surfaceContainerHigh` | Text | 8.47:1 | 4.5:1 | Pass | Text button label in a dialog or bottom sheet |
+| `error` | `surfaceContainerLow` | Text | 10.09:1 | 4.5:1 | Pass | Text field error text and label inside a dark field |
+| `error` | `surfaceContainerHigh` | Text | 8.51:1 | 4.5:1 | Pass | Text field error text inside a dialog or bottom sheet |
+| `primary` | `surfaceContainer` | Text | 9.61:1 | 4.5:1 | Pass | Selected navigation bar label |
+| `outline` | `surfaceContainerLow` | Component edge | 5.41:1 | 3:1 | Pass | Text field, chip, and segmented button edge on a dark card or field |
+| `outline` | `surfaceContainerHigh` | Component edge | 4.56:1 | 3:1 | Pass | Component edge inside a dialog or bottom sheet |
+| `primary` | `surfaceContainerLow` | Focus indicator | 10.05:1 | 3:1 | Pass | Focus ring on a button or chip in a card, and the focused text field border |
+| `primary` | `surfaceContainerHigh` | Focus indicator | 8.47:1 | 3:1 | Pass | Focus ring on a button or chip in a dialog or bottom sheet |
 
-The secondary button fill, `primaryContainer`, has a 1.22:1 ratio on `surface`. The fill is not the only cue, because the label in `onPrimaryContainer` names the control, as with any Material tonal button.
+These pairs come from the design README contrast tables and also cover new uses in this file:
 
-If a token value changes, update this table with the README contrast table.
+- `onPrimaryContainer` on `primaryContainer` (7.28:1 in light and dark): the secondary button, the selected choice row, and the player image placeholder.
+- `onTertiaryContainer` on `tertiaryContainer` (7.25:1 in light and dark): the fursuit image placeholder.
+- `onPrimary` on `primary` (6.46:1 in light, 7.69:1 in dark): the selected chip and the selected navigation icon.
+
+The secondary button fill, `primaryContainer`, has a 1.22:1 ratio on `surface` in light and 1.98:1 in dark. The fill is not the only cue, because the label in `onPrimaryContainer` names the control, as with any Material tonal button.
+
+If a token value changes, update these tables with the README contrast tables.
 
 ### Pull to refresh
 
@@ -402,7 +418,7 @@ Flows: F1 email and sign-in code, F2 display name and handle, F4 fursuit name.
 
 #### Flutter widget
 
-`TextFormField` inside a `Form`, with an `InputDecoration` and an `OutlineInputBorder`. The field is filled white, like a write-in box on a form. The theme class is `InputDecorationThemeData`.
+`TextFormField` inside a `Form`, with an `InputDecoration` and an `OutlineInputBorder`. The field is filled (`color.scheme.surfaceContainerLowest` in light, `color.scheme.surfaceContainerLow` in dark), like a write-in box on a form. The theme class is `InputDecorationThemeData`.
 
 #### Content limits
 
@@ -415,7 +431,7 @@ Flows: F1 email and sign-in code, F2 display name and handle, F4 fursuit name.
 
 #### Variants
 
-Outlined only, with a white fill. V0 has no Material filled text fields, which have only a bottom line.
+Outlined only, with a filled box (`color.scheme.surfaceContainerLowest` in light, `color.scheme.surfaceContainerLow` in dark). V0 has no Material filled text fields, which have only a bottom line.
 
 Keyboard settings depend on the field:
 
@@ -450,7 +466,7 @@ Each field except the last uses the "next" keyboard action. The last field uses 
 #### Tokens
 
 - `color.scheme.outline`, `color.scheme.primary`, `color.scheme.error`, `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
-- `color.scheme.surfaceContainerLowest` for the fill
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) for the fill
 - `typography.bodyLarge` for input, `typography.bodySmall` for helper, error, and counter text
 - `radius.medium`
 - `spacing.lg` between fields
@@ -490,7 +506,7 @@ Elevated only.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill, `elevation.level1` with a `color.scheme.primary` shadow | A tappable card opens its target. |
+| Normal | `color.scheme.surfaceContainerLowest` fill with a `color.scheme.primary` shadow in light, or `color.scheme.surfaceContainerLow` fill with a `color.scheme.shadow` shadow in dark, at `elevation.level1` | A tappable card opens its target. |
 | Pressed | Pressed state layer over the card (tappable cards only) | Not applicable |
 | Focused | Focus state layer (tappable cards only) | Enter or space opens the target. |
 | Disabled | Not applicable | Not applicable |
@@ -507,8 +523,8 @@ Elevated only.
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest`, `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
-- `color.scheme.primary` for the shadow
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
+- `color.scheme.primary` (light) or `color.scheme.shadow` (dark) for the shadow
 - `elevation.level1`
 - `radius.large`
 - `spacing.lg` for padding, `spacing.md` between parts, `spacing.sm` around a top photo
@@ -734,7 +750,7 @@ Filter only. V0 has no assist, input, or suggestion chips.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill, `color.scheme.outline` border, label in `color.scheme.onSurfaceVariant` | Selects on tap |
+| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) fill, `color.scheme.outline` border, label in `color.scheme.onSurfaceVariant` | Selects on tap |
 | Pressed | Pressed state layer | Not applicable |
 | Focused | Focus ring | Enter or space selects. |
 | Disabled | Disabled colors | No action. Use it only while the list reloads. |
@@ -752,7 +768,7 @@ Filter only. V0 has no assist, input, or suggestion chips.
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest`, `color.scheme.outline`, `color.scheme.onSurfaceVariant`
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.outline`, `color.scheme.onSurfaceVariant`
 - `color.scheme.primary`, `color.scheme.onPrimary` for the selected chip
 - `typography.labelLarge`
 - Shape: stadium shape, because a chip is pressable
@@ -791,7 +807,7 @@ Confirmation only.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill over a scrim | Cancel, back, and a tap on the scrim close the dialog with no action. |
+| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark) fill over a scrim | Cancel, back, and a tap on the scrim close the dialog with no action. |
 | Pressed | Not applicable. The buttons have their own states. | Not applicable |
 | Focused | Not applicable. The buttons have their own states. | Focus stays inside the dialog. |
 | Disabled | Not applicable | Not applicable |
@@ -809,7 +825,7 @@ After success, the dialog closes and a snackbar confirms the action.
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest`, `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`, `color.scheme.scrim`
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`, `color.scheme.scrim`
 - `elevation.level3`
 - `radius.extraLarge`
 - `typography.headlineSmall` for the title, `typography.bodyMedium` for the body
@@ -851,7 +867,7 @@ Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill over a scrim | A drag down, back, a tap on the scrim, or the drag handle closes the sheet. |
+| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark) fill over a scrim | A drag down, back, a tap on the scrim, or the drag handle closes the sheet. |
 | Pressed | Not applicable. The rows and buttons have their own states. | Not applicable |
 | Focused | Not applicable. The rows and buttons have their own states. | Focus stays inside the sheet. |
 | Disabled | Not applicable | Not applicable |
@@ -867,7 +883,7 @@ Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest`, `color.scheme.onSurfaceVariant` for the drag handle, `color.scheme.scrim`
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark), `color.scheme.onSurfaceVariant` for the drag handle, `color.scheme.scrim`
 - `elevation.level1`
 - `radius.extraLarge` for the top corners
 - `typography.titleLarge` for the title
@@ -1305,7 +1321,7 @@ Single-selection pill segmented button.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill, `color.scheme.onSurfaceVariant` label, `color.scheme.outline` border | A tap selects that segment. |
+| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) fill, `color.scheme.onSurfaceVariant` label, `color.scheme.outline` border | A tap selects that segment. |
 | Pressed | Pressed state layer on the segment | Not applicable |
 | Focused | Focus ring in `color.scheme.primary` | Enter or space selects the segment. |
 | Disabled | Material disabled colors | No tap |
@@ -1322,7 +1338,7 @@ Single-selection pill segmented button.
 
 #### Tokens
 
-- `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.surfaceContainerLowest`, `color.scheme.onSurfaceVariant`, `color.scheme.outline`
+- `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.onSurfaceVariant`, `color.scheme.outline`
 - `typography.labelLarge`
 - `size.minTarget`
 

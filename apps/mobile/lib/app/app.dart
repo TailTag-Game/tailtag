@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
@@ -46,13 +47,27 @@ class _TailTagAppState extends ConsumerState<TailTagApp> {
 
   @override
   Widget build(BuildContext context) {
-    // V0 is light only, so the app stays light when the device uses dark
-    // mode. See docs/design/README.md.
+    // MaterialApp.router defaults to ThemeMode.system, following the phone's
+    // light or dark setting.
     return MaterialApp.router(
       title: "TailTag",
       theme: buildTailTagTheme(),
-      themeMode: ThemeMode.light,
+      darkTheme: buildTailTagDarkTheme(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final overlay =
+            (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(
+                  systemNavigationBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }
