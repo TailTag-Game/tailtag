@@ -13,7 +13,7 @@ ExecStart=/srv/tailtag-simulator/current/.venv/bin/python -m tailtag_simulator.h
 ExecStopPost=/srv/tailtag-simulator/current/.venv/bin/python -m tailtag_simulator.host_schedule finish %i
 LoadCredentialEncrypted=render-ssh-key:/etc/credstore.encrypted/tailtag-sim.render-ssh-key
 LoadCredentialEncrypted=clerk-secret-key:/etc/credstore.encrypted/tailtag-sim.clerk-secret-key
-LoadCredentialEncrypted=sentry-checkin-url:/etc/credstore.encrypted/tailtag-sim.sentry-checkin-url
+LoadCredentialEncrypted=checkin-url:/etc/credstore.encrypted/tailtag-sim.checkin-url
 
 # Two full runs and one that uses every limit take about 75 minutes.
 TimeoutStartSec=2h

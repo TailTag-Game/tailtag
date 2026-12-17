@@ -28,7 +28,7 @@ The host holds two standing credentials. A standing credential stays on the host
 
 ### Render account
 
-- The SSH key belongs to a separate Render account that only the simulator uses. The account has the Developer role and 2FA, and it is never an Admin.
+- The SSH key belongs to a separate Render account that only the simulator uses. The account has the Developer role, and it is never an Admin. 2FA is not required.
 - Protection is off for Staging and on for Development. The simulator account then has a shell on Staging only.
 - Production must be in a workspace that does not contain the simulator account.
 - The personal account of the owner has no key on the host.
@@ -49,7 +49,7 @@ Root owns the units, the tools, the releases, and the workspaces.
 
 ### Credential handling
 
-- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them. The Sentry check-in URL, which reports each night, uses the same method.
+- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them. The ping URL of Healthchecks.io, which reports each night, uses the same method.
 - In unattended mode, the relay ignores every ssh config file and the ssh agent. It uses one explicit key path.
 - An explicit flag makes the simulator read the Clerk key once from a pipe. The flag works only for a run that has a host manifest.
 - No credential is in a process argument, an environment variable, a log, or a report.
@@ -70,6 +70,7 @@ Root owns the units, the tools, the releases, and the workspaces.
 | A privileged API that exists only on Staging | It is the best long-term option. It needs new API behavior and its own security design. |
 | A paused schedule during the tester round | The two credentials stay valid while real tester data is on Staging. |
 | The SSH login also runs the tests | The `docker` group then lets a stolen login read both credentials. |
+| A Sentry Cron monitor for the schedule | The free Sentry plan includes one, and the daily cleanup job uses it. A second one needs a paid plan. |
 
 ## Consequences and risks
 
@@ -77,6 +78,7 @@ The owner accepts these risks:
 
 - A person who takes over the host while the credentials are there gets a shell on Staging and control of its Clerk users.
 - Render cannot limit the SSH key to one service, command, or address.
+- The Render account of the simulator can have no 2FA. A person with its password can then read the Staging variables and open a shell on Staging. The owner accepted this on 12-17-2026.
 - Neither credential expires by itself.
 - The owner can learn about a copied key days later, at the next review of the Render audit log.
 - A restart of Staging in the last 3.5 minutes of a run is not detected.

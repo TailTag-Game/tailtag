@@ -199,9 +199,12 @@ rolls back, restores data, or ends services on its own.
 ### Deploys outside the promotion
 
 A Blueprint sync or a variable change that deploys Render Staging is an
-uncontrolled deploy. A Blueprint sync deploys the latest `main` commit, even
-with auto-deploy off. After such a deploy, promote the intended SHA with this
-command before any Staging proof counts. Disarm the
+uncontrolled deploy. A Blueprint sync deploys the latest `main` commit to each
+service whose settings it changes, even with auto-deploy off. On 12-17-2026, a
+sync that changed only the protection of the environments deployed nothing.
+After each sync, look at the events of the Staging services. After an
+uncontrolled deploy, promote the intended SHA with this command before any
+Staging proof counts. Disarm the
 [simulation schedule](../operations/scheduled-simulations.md#change-staging)
 before a Blueprint sync.
 

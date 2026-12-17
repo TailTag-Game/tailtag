@@ -24,6 +24,8 @@ The maintainer confirmed the Sentry plan on 2026-09-30. [ADR 0011](../../adrs/00
 
 Both members are the same person. Re-verify every figure in section 3 whenever either plan changes.
 
+Healthchecks.io (free plan) gets the start, the result, and the run ID of each [scheduled simulation](../../operations/scheduled-simulations.md). It also sees the address of the simulation host. It gets no telemetry and no tester data, so sections 3 to 8 do not cover it.
+
 ## 3. Retention by class
 
 Sentry figures were read from Sentry documentation on 2026-09-30. Render figures were read from Render documentation on 2026-11-04. They are provider limits, not durations TailTag chose, and they can change without notice.
