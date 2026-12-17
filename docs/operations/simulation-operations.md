@@ -250,9 +250,9 @@ health path stalled: the Mac `<state>/<UUID>.bridge.json` fields `health` and
 They never decide an outcome and are not collected.
 
 The operator of an attended run sees each result directly, and there is no
-push notification. A scheduled night sends Sentry Cron check-ins, and Sentry
-emails the owner for a failed, missed, or too long night. For such a night,
-follow [After a failed night](scheduled-simulations.md#after-a-failed-night).
+push notification. A scheduled night reports to Healthchecks.io, which emails
+the owner for a failed, missed, or too long night. For such a night, follow
+[After a failed night](scheduled-simulations.md#after-a-failed-night).
 
 ## Collection and evaluation
 

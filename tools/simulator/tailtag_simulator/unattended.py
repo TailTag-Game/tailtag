@@ -19,7 +19,7 @@ _KEY_PATH: Final = re.compile(
     r"(/[A-Za-z0-9._@-]+)+"
 )  # As the Render relay accepts it.
 _CHECKIN_URL: Final = re.compile(
-    r"https://[a-z0-9.-]+\.sentry\.io/api/[0-9]+/cron/[a-z0-9_-]+/[0-9a-f]{32}/"
+    r"https://hc-ping\.com/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 )
 
 
@@ -92,7 +92,7 @@ def read_secret_file(path: Path) -> bytes:
 
 
 def read_checkin_url(path: Path) -> str:
-    """The Sentry Cron address of the nightly monitor; it holds a project key."""
+    """The Healthchecks.io address of the nightly check; its UUID is the only key."""
     descriptor = _open_credential(path, MAX_SECRET_BYTES)
     try:
         url = _secret(os.read(descriptor, MAX_SECRET_BYTES + 1)).decode("ascii")

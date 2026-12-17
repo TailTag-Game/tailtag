@@ -98,8 +98,9 @@ If a start fails and the result file did not change, another night or smoke run 
 ## Pause the schedule
 
 1. Disarm the schedule.
-2. In Sentry, mute the monitor `staging-simulation`. A disarmed night reports `error`, because a forgotten pause must be visible.
-3. After the pause, arm the schedule and remove the mute.
+2. In Healthchecks.io, pause the check `staging-simulation`. If you do not, a disarmed night reports a failure, because a forgotten pause must be visible.
+3. After the pause, arm the schedule and resume the check.
+4. After the next night, make sure that the check shows a success. A resumed check does not report a missed night before its first signal.
 
 ## Change Staging
 
@@ -107,7 +108,7 @@ Use this order for a promotion, a reset, a reseed, a Blueprint sync, a restart, 
 
 1. Disarm the schedule.
 2. Make sure that `nightly` and `smoke` are both inactive. If one is active, wait, or stop it.
-3. Make the change. After a Blueprint sync, do a controlled promotion too.
+3. Make the change. If a Blueprint sync [deploys Staging](../development/staging.md#deploys-outside-the-promotion), do a controlled promotion too.
 4. Run a smoke test. It must pass.
 5. Arm the schedule.
 
@@ -115,7 +116,7 @@ Do not change Staging from 08:00 to 10:30 UTC, unless you disarmed the schedule 
 
 ## After a failed night
 
-Sentry emails the owner for a failed, missed, or too long night.
+Healthchecks.io emails the owner for a failed, missed, or too long night. The email for a missed or too long night comes 135 minutes after the start time. The check then stays down until a night passes. A second bad night sends no new alert, only the daily reminder.
 
 1. Read `last-nightly.json`. If no recovery hold exists, correct the reason and stop here.
 2. Collect or copy the evidence of the run.
@@ -134,34 +135,33 @@ Sentry emails the owner for a failed, missed, or too long night.
 
 ## Set up the schedule
 
-The owner does these steps. Never paste a private key, the Clerk key, or the check-in URL into a chat, an issue, or a shell argument.
+The owner does these steps. Never paste a private key, the Clerk key, or the ping URL into a chat, an issue, or a shell argument.
 
 ### 1. Create the Render account of the simulator
 
 1. Create a Render account that only the simulator uses. Turn on 2FA. Do not link GitHub, and do not create an API key or a CLI login.
 2. Keep its password, its 2FA secret, and its mailbox off the host.
-3. Run the Blueprint sync that turns protection off for Staging and on for Development. Then do a controlled Staging promotion.
+3. Run the Blueprint sync that turns protection off for Staging and on for Development. If the sync [deploys Staging](../development/staging.md#deploys-outside-the-promotion), do a controlled promotion.
 4. In the Render Dashboard, make sure that Development shows as protected.
 5. Invite the account to the TailTag workspace with the Developer role. Never make it an Admin.
 
 Production must be in a workspace that does not contain this account. Do not create Production in the current workspace while this account is a member.
 
-### 2. Create the Clerk key and the Sentry monitor
+### 2. Create the Clerk key and the Healthchecks.io check
 
 1. In the Clerk Staging instance, create a secret key with the name `staging-simulator`. Do not use the key of the API.
-2. In Sentry, create a Cron monitor:
+2. Create a Healthchecks.io account on the free plan, and turn on 2FA. Healthchecks.io is a service that expects a signal from each scheduled job. The host sends it only the start, the result, and the run ID of each night.
+3. Create a check:
 
    | Setting | Value |
    | --- | --- |
-   | Name and slug | `staging-simulation` |
-   | Schedule | `15 8 * * *`, UTC |
-   | Check-in margin | 15 minutes |
-   | Maximum runtime | 135 minutes |
-   | Failure tolerance | 1 |
-   | Recovery tolerance | 1 |
+   | Name | `staging-simulation` |
+   | Schedule | Cron, `15 8 * * *`, UTC |
+   | Grace time | 135 minutes |
+   | When a paused check gets a ping | Ignore the ping, stay in the paused state |
 
-3. Create a separate alert that emails the owner for this monitor only. Do not edit the shared alert of the field beta. An edit can [disconnect its monitors](field-beta-operations.md).
-4. Copy the HTTP check-in URL of the monitor. It ends with the slug, the public key, and a slash.
+4. Make sure that the check sends email to the owner. In the email settings of the account, turn on the daily reminder for checks that are down.
+5. Copy the ping URL of the check. It is `https://hc-ping.com/` and a UUID. A person with this URL can report a false result.
 
 ### 3. Install the release
 
@@ -215,11 +215,11 @@ Do these steps as root in the provider console. No command shows a secret.
    ```
 
 2. Sign in to Render as the simulator account. Add the public key with the name `tailtag-sim-standing`. Never add it to the account of the owner.
-3. Store the Clerk key and the check-in URL. Each command asks for the value and hides it:
+3. Store the Clerk key and the ping URL. Each command asks for the value and hides it:
 
    ```sh
    systemd-ask-password -n "Clerk Staging key of the simulator:" | systemd-creds encrypt --name=clerk-secret-key - /etc/credstore.encrypted/tailtag-sim.clerk-secret-key
-   systemd-ask-password -n "Sentry check-in URL:" | systemd-creds encrypt --name=sentry-checkin-url - /etc/credstore.encrypted/tailtag-sim.sentry-checkin-url
+   systemd-ask-password -n "Healthchecks.io ping URL:" | systemd-creds encrypt --name=checkin-url - /etc/credstore.encrypted/tailtag-sim.checkin-url
    ```
 
 4. Write the date in the private operator records. The credentials need [rotation](#rotate-the-credentials) within 90 days.
@@ -255,11 +255,11 @@ Do this proof once, and again after a rebuild of the host. Record each result in
    systemctl enable --now tailtag-sim-nightly.timer
    ```
 
-9. Watch one full night. It must pass, and Sentry must show `ok`.
+9. Watch one full night. It must pass, and Healthchecks.io must show a start and a success.
 10. After that night, search the journal and the files of the host for the three credentials. For each credential, the first number proves that the search works, and it must not be `0`. The other two numbers must be `0`. The credential is in no argument and no output:
 
     ```sh
-    for name in render-ssh-key clerk-secret-key sentry-checkin-url; do
+    for name in render-ssh-key clerk-secret-key checkin-url; do
       find_it() { grep -F -c -f <(systemd-creds decrypt --name=$name /etc/credstore.encrypted/tailtag-sim.$name - | grep -v -e '-----'); }
       systemd-creds decrypt --name=$name /etc/credstore.encrypted/tailtag-sim.$name - | find_it
       journalctl --no-pager | find_it
@@ -268,7 +268,7 @@ Do this proof once, and again after a rebuild of the host. Record each result in
     ```
 
     During a run, do the same with the output of `ps -ww -eo args e` and `docker inspect` for the run container.
-11. Disarm the schedule for one night. Sentry must email the owner. Then arm it again.
+11. Disarm the schedule for one night, and do not pause the check. Healthchecks.io must email the owner. Then arm it again.
 
 ## Rotate the credentials
 
@@ -293,9 +293,9 @@ Do this before the first tester of [#547](https://github.com/TailTag-Game/tailta
    rm /etc/credstore.encrypted/tailtag-sim.render-ssh-key /etc/credstore.encrypted/tailtag-sim.clerk-secret-key
    ```
 
-6. Mute the Sentry monitor.
+6. Pause the Healthchecks.io check.
 
-Create new credentials only after the tester data is gone (#547 AC38 and AC42). Then invite the account and create a new Clerk key. Do [step 4 of the setup](#4-store-the-credentials) and run a smoke test. Last, arm the schedule and enable the timer.
+Create new credentials only after the tester data is gone (#547 AC38 and AC42). Then invite the account and create a new Clerk key. Do [step 4 of the setup](#4-store-the-credentials) and run a smoke test. Last, arm the schedule, enable the timer, and resume the check.
 
 ## Review access twice a week
 
@@ -315,7 +315,7 @@ Do these steps in order. Do not wait for proof.
 3. Redeploy Staging with a controlled promotion. An open shell ends with the old instance.
 4. Rotate the [listed Staging values](simulation-host.md#trust-and-compromise) and the Clerk key of the API. A shell on Staging can read all of them.
 5. In Clerk and in Staging, look for users and data that you did not create.
-6. In Sentry, replace the project key that the check-in URL contains.
+6. In Healthchecks.io, delete the check. [Create a new one](#2-create-the-clerk-key-and-the-healthchecksio-check) for the new host.
 7. Delete the host and build a new one. Do not repair it.
 8. If tester data was on Staging, decide if the testers must be told.
 

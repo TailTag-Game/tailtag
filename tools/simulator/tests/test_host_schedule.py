@@ -1,6 +1,6 @@
 """#336: scheduled runs with no person present.
 
-Docker, the runner, the relay, Staging and Sentry are the substituted outside
+Docker, the runner, the relay, Staging and Healthchecks.io are the substituted outside
 processes. State files, locks, credentials and the published evidence are real.
 """
 
@@ -39,9 +39,7 @@ from tailtag_simulator.host_artifacts import admit_run, exclusive_host, publish
 from tailtag_simulator.host_schedule import Host, finish, main, refusal, start
 
 MONDAY = datetime(2026, 12, 14, 8, 15, tzinfo=UTC)
-CHECKIN = (
-    "https://o1.ingest.us.sentry.io/api/2/cron/staging-simulation/" + "a" * 32 + "/"
-)
+CHECKIN = "https://hc-ping.com/" + "a" * 8 + "-aaaa" * 3 + "-" + "a" * 12
 HELD = "aaaaaaaa-0000-4000-8000-000000000001"
 DONE = {"SERVICE_RESULT": "success", "EXIT_STATUS": "0"}
 
@@ -62,8 +60,8 @@ class Rig:
         self.members = root / "groups" / unit / "cgroup.procs"
         self.members.parent.mkdir(parents=True)
         self.members.write_text(f"{os.getpid()}\n")
-        self.checkins: list[dict[str, str]] = []
-        self.sentry_status = 200
+        self.checkins: list[tuple[str, dict[str, str]]] = []
+        self.checkin_answer: tuple[int, str] = (200, "OK")
         self.clock = lambda: MONDAY
         sha = str(section(host_manifest(), "release")["simulator_sha"])
         code = self.host.code
@@ -104,7 +102,7 @@ class Rig:
         for name, content in (
             ("render-ssh-key", "KEY-SENTINEL"),
             ("clerk-secret-key", CLERK_SECRET),
-            ("sentry-checkin-url", CHECKIN),
+            ("checkin-url", CHECKIN),
         ):
             (root / "credentials" / name).write_text(content)
             (root / "credentials" / name).chmod(0o400)
@@ -127,16 +125,20 @@ class Rig:
 
         install_http(monkeypatch, staging)
 
-        def sentry(request: httpx.Request) -> httpx.Response:
-            assert str(request.url.copy_with(query=None)) == CHECKIN
-            self.checkins.append(dict(request.url.params))
-            return httpx.Response(self.sentry_status)
+        def healthchecks(request: httpx.Request) -> httpx.Response:
+            address = str(request.url.copy_with(query=None))
+            assert address.startswith(CHECKIN)
+            self.checkins.append(
+                (address.removeprefix(CHECKIN), dict(request.url.params))
+            )
+            status, text = self.checkin_answer
+            return httpx.Response(status, text=text)
 
         real = httpx.Client.__init__
 
         def initialize(self: httpx.Client, **options: Any) -> None:
             assert options["trust_env"] is False  # No proxy sees the address.
-            real(self, transport=httpx.MockTransport(sentry), **options)
+            real(self, transport=httpx.MockTransport(healthchecks), **options)
 
         monkeypatch.setattr(httpx.Client, "__init__", initialize)
 
@@ -186,7 +188,7 @@ def test_a_scheduled_smoke_runs_to_settled_published_evidence(
         "last-smoke.json",
     }
     assert json.loads((shared / "last-smoke.json").read_text())["result"] == "passed"
-    assert rig.checkins == []  # Only the nightly has a monitor.
+    assert rig.checkins == []  # Only the nightly has a check.
     output = capsys.readouterr()
     assert output.out.splitlines()[-2:] == ["PASS smoke", "PASS smoke passed"]
     assert SENTINEL not in output.out + output.err
@@ -326,19 +328,19 @@ def test_a_bad_credential_starts_no_profile(rig: Rig, credential: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "status"),
+    ("change", "event"),
     [
-        ({}, "ok"),
-        ({"EXIT_STATUS": "1", "SERVICE_RESULT": "exit-code"}, "error"),
+        ({}, ""),
+        ({"EXIT_STATUS": "1", "SERVICE_RESULT": "exit-code"}, "/fail"),
         # systemd reports success for `systemctl stop` and for its SIGTERM.
-        ({"EXIT_STATUS": "TERM"}, "error"),
-        ({"SERVICE_RESULT": "timeout"}, "error"),
-        ({"container": "stays"}, "error"),
-        ({"publish": "fails"}, "error"),
+        ({"EXIT_STATUS": "TERM"}, "/fail"),
+        ({"SERVICE_RESULT": "timeout"}, "/fail"),
+        ({"container": "stays"}, "/fail"),
+        ({"publish": "fails"}, "/fail"),
     ],
 )
-def test_the_monitor_hears_ok_only_for_a_clean_night(
-    rig: Rig, change: dict[str, str], status: str
+def test_the_check_hears_success_only_for_a_clean_night(
+    rig: Rig, change: dict[str, str], event: str
 ) -> None:
     """AC20, AC22."""
     host_run(rig.host.state, RUN, "settled")
@@ -348,13 +350,7 @@ def test_the_monitor_hears_ok_only_for_a_clean_night(
         (rig.host.code / "runs" / RUN).write_text("in the way")
     unsettled = bool({"container", "publish"} & set(change))
     assert finish(rig.host, "nightly", {**DONE, **change}) == unsettled
-    assert rig.checkins == [
-        {
-            "status": status,
-            "environment": "staging",
-            "check_in_id": str(uuid.UUID("c" * 32)),
-        }
-    ]
+    assert rig.checkins == [(event, {"rid": str(uuid.UUID("c" * 32))})]
     # A container that stays does not hide the evidence.
     published = (rig.host.code / "runs" / RUN / "host.json").exists()
     assert published == ("publish" not in change)
@@ -368,9 +364,9 @@ def test_the_rest_of_the_unit_dies_before_the_sweep(rig: Rig, unit: str) -> None
     (rig.root / "own-group").write_text(f"0::/system.slice/{unit}\n")
     with subprocess.Popen(["sleep", "60"]) as client:
         (group / "cgroup.procs").write_text(f"{os.getpid()}\n{client.pid}\n")
-        # The file still names the client, so the night cannot be ok.
+        # The file still names the client, so the night cannot be a success.
         assert finish(rig.host, "nightly", DONE) == 1
-        assert rig.checkins[0]["status"] == "error"
+        assert rig.checkins[0][0] == "/fail"
         # A command in any other unit kills nothing.
         assert (client.poll() is None) == (unit == "user@1000.service")
         client.kill()
@@ -395,19 +391,20 @@ def test_recover_resolves_one_hold_and_publishes_it(
         assert shown.exists() == bool(code)
 
 
+@pytest.mark.parametrize("answer", [(500, "OK"), (200, "OK (not found)")])
 def test_a_lost_check_in_never_blocks_a_run_and_never_prints_its_address(
-    rig: Rig, capsys: pytest.CaptureFixture[str]
+    rig: Rig, capsys: pytest.CaptureFixture[str], answer: tuple[int, str]
 ) -> None:
-    """AC22: Sentry sees the missing check-in by itself."""
-    rig.sentry_status = 500
+    """AC22: Healthchecks.io sees the missing success by itself."""
+    rig.checkin_answer = answer
     rig.arm()
     (rig.root / "scenario").write_text("runner_failure")
     assert start(rig.host, "nightly", clock=rig.clock) == 1
     assert "run" in [entry["op"] for entry in records(rig.root / "runner.jsonl")]
-    assert [checkin["status"] for checkin in rig.checkins] == ["in_progress"] * 3
+    assert [event for event, _ in rig.checkins] == ["/start"] * 3
     output = capsys.readouterr()
-    assert "WARN check-in in_progress not sent" in output.out
-    assert "sentry.io" not in output.out + output.err
+    assert "WARN check-in start not recorded" in output.out
+    assert "hc-ping" not in output.out + output.err
 
 
 def test_a_second_start_never_enters_a_night(

@@ -49,7 +49,7 @@ Root owns the units, the tools, the releases, and the workspaces.
 
 ### Credential handling
 
-- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them. The Sentry check-in URL, which reports each night, uses the same method.
+- systemd gives the credentials to the service from encrypted files. The SSH login cannot read them. The ping URL of Healthchecks.io, which reports each night, uses the same method.
 - In unattended mode, the relay ignores every ssh config file and the ssh agent. It uses one explicit key path.
 - An explicit flag makes the simulator read the Clerk key once from a pipe. The flag works only for a run that has a host manifest.
 - No credential is in a process argument, an environment variable, a log, or a report.
@@ -70,6 +70,7 @@ Root owns the units, the tools, the releases, and the workspaces.
 | A privileged API that exists only on Staging | It is the best long-term option. It needs new API behavior and its own security design. |
 | A paused schedule during the tester round | The two credentials stay valid while real tester data is on Staging. |
 | The SSH login also runs the tests | The `docker` group then lets a stolen login read both credentials. |
+| A Sentry Cron monitor for the schedule | The free Sentry plan includes one, and the daily cleanup job uses it. A second one needs a paid plan. |
 
 ## Consequences and risks
 

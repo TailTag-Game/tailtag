@@ -18,7 +18,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 import httpx
 
@@ -186,31 +186,35 @@ def _run_profiles(host: Host, kind: str, clock: Callable[[], datetime]) -> str:
     return "passed"
 
 
-def check_in(status: str) -> bool:
-    """Tell the Sentry Cron monitor; a lost message makes the monitor alert."""
+def check_in(event: Literal["start", "success", "fail"]) -> bool:
+    """Tell the Healthchecks.io check; without a success in time, it alerts."""
     try:
-        url = read_checkin_url(_credential("sentry-checkin-url"))
-        parameters = {"status": status, "environment": "staging"}
+        url = read_checkin_url(_credential("checkin-url"))
+        if event != "success":
+            url += f"/{event}"
+        parameters: dict[str, str] = {}
         if "INVOCATION_ID" in os.environ:  # The same for each command of one start.
-            parameters["check_in_id"] = str(uuid.UUID(os.environ["INVOCATION_ID"]))
+            parameters["rid"] = str(uuid.UUID(os.environ["INVOCATION_ID"]))
         with httpx.Client(trust_env=False, timeout=10) as client:
             for attempt in range(3):
                 time.sleep(attempt)
                 try:
-                    if client.get(url, params=parameters).is_success:
+                    # An unknown check and a rate limit also answer 200.
+                    response = client.get(url, params=parameters)
+                    if response.status_code == 200 and response.text == "OK":
                         return True
                 except httpx.HTTPError:
                     continue
     except (OSError, ValueError, KeyError):
         pass
-    print(f"WARN check-in {status} not sent", flush=True)
+    print(f"WARN check-in {event} not recorded", flush=True)
     return False
 
 
 def start(host: Host, kind: str, *, clock: Callable[[], datetime] = _now) -> int:
     """Run one night or one smoke run. `finish` reports the end, also after a crash."""
     if kind == "nightly":
-        check_in("in_progress")
+        check_in("start")
     with _one_at_a_time(host):
         record = {
             "schema_version": 1,
@@ -284,7 +288,7 @@ def finish(host: Host, kind: str, environment: Mapping[str, str]) -> int:
             and environment.get("SERVICE_RESULT") == "success"
             and environment.get("EXIT_STATUS") == "0"  # A signal gives its name.
         )
-        check_in("ok" if passed else "error")
+        check_in("success" if passed else "fail")
     return 0 if settled else 1
 
 
