@@ -686,15 +686,24 @@ async def run_local_session(
     state_dir: Path,
     *,
     unattended: Unattended | None = None,
+    releases: Path | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> int:
-    """Own the bridge and a local host_runner child on the host itself (#316)."""
+    """Own the bridge and a local host_runner child on the host itself (#316).
+
+    `releases` is set when the code is not below the run state (#336 AC7).
+    """
     try:
         manifest = validate_manifest(manifest)
         uv = (
             _refuse_local(workspace, tools, attended=unattended is None)
-            if all(map(_plain_absolute, (host_root, workspace, tools, state_dir)))
+            if all(
+                map(
+                    _plain_absolute,
+                    (host_root, workspace, tools, state_dir, releases or host_root),
+                )
+            )
             else None
         )
         if uv is None:
@@ -702,7 +711,7 @@ async def run_local_session(
             return 1
         run_id = str(manifest["run_id"])
         release = cast(dict[str, object], manifest["release"])
-        runtime = host_root / "releases" / str(release["simulator_sha"])
+        runtime = (releases or host_root / "releases") / str(release["simulator_sha"])
         command = [
             str(runtime / ".venv/bin/python"),
             "-m",

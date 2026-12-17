@@ -596,13 +596,15 @@ tasks:
     vars:
       REPOSITORY_ROOT: *repository-root
     cmds:
-      # bootstrap.sh provisions an Ubuntu host; checking its syntax needs bash.
-      - cmd: printf '%s\n' 'SKIP  bash is not available on Windows; CI checks bootstrap.sh syntax on Linux.'
+      # The scripts provision an Ubuntu host; checking their syntax needs bash.
+      - cmd: printf '%s\n' 'SKIP  bash is not available on Windows; CI checks the host scripts on Linux.'
         silent: true
         platforms: [windows]
       - platforms: [linux, darwin]
+        # One file for each call: `bash -n` reads only its first argument.
         cmd: >-
-          bash -n '{{.REPOSITORY_ROOT | replace "'" "'\"'\"'"}}/tools/simulator/host/bootstrap.sh'
+          bash -n '{{.REPOSITORY_ROOT | replace "'" "'\"'\"'"}}/tools/simulator/host/{{.ITEM}}'
+        for: [bootstrap.sh, schedule-setup.sh]
 
   sim-catalog-check:
     desc: "Validate scenario descriptors and their Git history."

@@ -66,7 +66,7 @@ High-volume telemetry is therefore never retained indefinitely: both providers d
 | Incident responder | Query and preserve | Member, on the projects they need | None on Pro (see growth triggers) |
 | Contributor | Read sanitized evidence in the repository | None | None |
 
-Today the observability owner is the only member of either tool, and there are no incident responders. Least privilege is met by having one named account per tool.
+Today the observability owner is the only person with access to either tool, and there are no incident responders. After the setup of [scheduled simulations](../../operations/scheduled-simulations.md), Render has one more member: the account of the simulator, with the Developer role. The owner controls it, and its SSH key opens a shell on Staging (ADR 0015). That account can also read Render logs. Least privilege is met by having one named account per tool.
 
 ### Rules
 

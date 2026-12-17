@@ -99,4 +99,4 @@ This ADR does not enable a schedule. Before the owner arms the schedule, all the
 - One supervised night passes through the real units, and a forced failure reaches the owner by email.
 - An independent security review of the finished change has no open BLOCKER or HIGH finding.
 
-Rollback: disarm the schedule, remove the Render member, revoke the Clerk key, and delete both credentials from the host. Then set the Render protection back. Attended sessions continue to work as before.
+Rollback: disarm the schedule, remove the Render member, revoke the Clerk key, and delete both credentials from the host. Then set the Render protection back. The [runbook](../operations/scheduled-simulations.md#go-back-to-attended-runs) tells how to restore the attended layout, which an attended session needs.

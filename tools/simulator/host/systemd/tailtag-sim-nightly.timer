@@ -1,0 +1,12 @@
+# The setup script never enables this timer. The owner does, after the host proof.
+[Unit]
+Description=TailTag nightly simulation
+
+[Timer]
+OnCalendar=*-*-* 08:15:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=tailtag-sim@nightly.service
+
+[Install]
+WantedBy=timers.target

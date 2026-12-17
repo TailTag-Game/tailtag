@@ -82,6 +82,14 @@ retired. See [Controlled Staging promotion (#202)](#controlled-staging-promotion
 
 ### Before a Render promotion
 
+The simulation host can have a schedule
+([#336](https://github.com/TailTag-Game/tailtag/issues/336)). Before a
+promotion, disarm it and make sure that no run is active. After the promotion,
+run a smoke test, and then arm the schedule again.
+[Change Staging](../operations/scheduled-simulations.md#change-staging) has the
+commands. Use the same order for a reset, a reseed, a Blueprint sync, a restart,
+and a variable change.
+
 You need these items:
 
 - A Render API key. Create it in the Render dashboard under
@@ -193,7 +201,9 @@ rolls back, restores data, or ends services on its own.
 A Blueprint sync or a variable change that deploys Render Staging is an
 uncontrolled deploy. A Blueprint sync deploys the latest `main` commit, even
 with auto-deploy off. After such a deploy, promote the intended SHA with this
-command before any Staging proof counts.
+command before any Staging proof counts. Disarm the
+[simulation schedule](../operations/scheduled-simulations.md#change-staging)
+before a Blueprint sync.
 
 The Staging cleanup cron job, `tailtag-cleanup-stg`, has auto-deploy off.
 After each promotion, you must deploy it at the promoted commit. An older image
@@ -854,6 +864,10 @@ An owner starts a fresh catch session through normal API behavior for catching
 rehearsals. Fixtures are resolved through preserved explicit registry bindings,
 never by name/prefix or because all Staging state is synthetic. Conflicting
 unowned dependencies deny reset instead of enlarging its deletion scope.
+
+Before a reset or a reseed, disarm the
+[simulation schedule](../operations/scheduled-simulations.md#change-staging)
+and make sure that no run is active.
 
 On Render, run the reset as a one-off job with `api_staging_render_job.py reset`.
 See [Which method each command uses](#which-method-each-command-uses) and
