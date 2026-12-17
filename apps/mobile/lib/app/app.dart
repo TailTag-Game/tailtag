@@ -55,10 +55,12 @@ class _TailTagAppState extends ConsumerState<TailTagApp> {
       darkTheme: buildTailTagDarkTheme(),
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
         final overlay =
             (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
                 .copyWith(
+                  systemNavigationBarColor: theme.colorScheme.surface,
                   systemNavigationBarIconBrightness: isDark
                       ? Brightness.light
                       : Brightness.dark,

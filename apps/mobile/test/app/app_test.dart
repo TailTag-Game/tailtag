@@ -62,6 +62,8 @@ void main() {
       find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
     );
     expect(overlay.value.statusBarIconBrightness, Brightness.dark);
+    expect(overlay.value.statusBarBrightness, Brightness.light);
+    expect(overlay.value.systemNavigationBarColor, tailTagColorScheme.surface);
     expect(overlay.value.systemNavigationBarIconBrightness, Brightness.dark);
 
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -75,6 +77,11 @@ void main() {
       find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
     );
     expect(overlay.value.statusBarIconBrightness, Brightness.light);
+    expect(overlay.value.statusBarBrightness, Brightness.dark);
+    expect(
+      overlay.value.systemNavigationBarColor,
+      tailTagDarkColorScheme.surface,
+    );
     expect(overlay.value.systemNavigationBarIconBrightness, Brightness.light);
   });
 
