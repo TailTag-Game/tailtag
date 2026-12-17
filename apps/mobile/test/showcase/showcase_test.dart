@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/showcase/showcase_app.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 import "package:tailtag_mobile/showcase/token_catalog.dart";
+import "package:tailtag_mobile/showcase/tokens_page.dart";
 
 import "../core/ui/support/ui_test_app.dart";
 import "../support/image_cache_test_support.dart";
@@ -65,6 +66,31 @@ Future<void> _pumpShowcase(
   }, createHttpClient: (_) => _RecordingHttpClient());
 }
 
+Future<void> _setShowcaseBrightness(
+  WidgetTester tester,
+  Brightness target,
+) async {
+  final current = Theme.of(tester.element(find.byType(Scaffold).first))
+      .brightness;
+  if (current == target) {
+    return;
+  }
+  await tester.tap(
+    find.byTooltip(target == Brightness.dark ? "Dark theme" : "Light theme"),
+  );
+  // MaterialApp animates theme switches with AnimatedTheme (200 ms), and child
+  // widgets such as ButtonStyleButton start their own AnimatedDefaultTextStyle
+  // transition when AnimatedTheme finishes. Pump twice without pumpAndSettle
+  // because showcase spinners never stop.
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+  expect(
+    Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
+    target,
+  );
+}
+
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
@@ -93,13 +119,15 @@ ScrollPosition _pagePosition(WidgetTester tester) {
 }
 
 void main() {
-  for (final textScale in const [1, 2]) {
-    for (final tab in showcaseTabs) {
-      testWidgets(
-        "the ${tab.label} tab builds at ${textScale * 100}% text with no "
-        "app setup and no network",
-        (tester) async {
+  for (final brightness in Brightness.values) {
+    for (final textScale in const [1, 2]) {
+      for (final tab in showcaseTabs) {
+        testWidgets("the ${tab.label} tab builds in ${brightness.name} mode at "
+            "${textScale * 100}% text with no app setup and no network", (
+          tester,
+        ) async {
           await _pumpShowcase(tester, () async {
+            await _setShowcaseBrightness(tester, brightness);
             if (textScale == 2) {
               await tester.tap(find.byTooltip("200% text size"));
               await tester.pump();
@@ -116,8 +144,8 @@ void main() {
             reason: "The showcase must not reach a network host.",
           );
           expect(_requests, isNotEmpty, reason: "The image guard is live.");
-        },
-      );
+        });
+      }
     }
   }
 
@@ -137,14 +165,26 @@ void main() {
     expect(sections..sort(), inventory..sort());
   });
 
-  testWidgets("the Tokens tab shows every token in the catalog", (
-    tester,
-  ) async {
-    await _pumpShowcase(tester, () async {});
+  testWidgets("the Tokens tab shows light tokens and switches to dark tokens "
+      "when toggled", (tester) async {
+    await _pumpShowcase(tester, () async {
+      await _openTab(tester, "Tokens");
+      for (final name in tokenCatalog.keys) {
+        expect(find.text(name, skipOffstage: false), findsOneWidget);
+      }
+      final lightPrimaryHex = hexOf(
+        tokenCatalog["color.scheme.primary"]! as Color,
+      );
+      expect(find.text(lightPrimaryHex, skipOffstage: false), findsWidgets);
 
-    for (final name in tokenCatalog.keys) {
-      expect(find.text(name, skipOffstage: false), findsOneWidget);
-    }
+      await _setShowcaseBrightness(tester, Brightness.dark);
+      final darkSurfaceHex = hexOf(
+        darkColorTokenCatalog["color.scheme.surface"]!,
+      );
+      expect(find.text(darkSurfaceHex, skipOffstage: false), findsWidgets);
+
+      await _setShowcaseBrightness(tester, Brightness.light);
+    });
   });
 
   final guidelines = <AccessibilityGuideline>[
@@ -153,24 +193,33 @@ void main() {
     textContrastGuideline,
     labeledTapTargetGuideline,
   ];
-  for (final tab in showcaseTabs) {
-    testWidgets("the ${tab.label} tab meets the four accessibility "
-        "guidelines", (tester) async {
-      final semantics = tester.ensureSemantics();
-      await _pumpShowcase(tester, () async {
-        await _openTab(tester, tab.label);
-        // Make the screen tall enough to show every section of the tab, so
-        // the guidelines see all of it.
-        final extent = _pagePosition(tester).maxScrollExtent;
-        useScreen(tester, Size(smallPhone.width, smallPhone.height + extent));
-        await tester.pump();
-        expect(_pagePosition(tester).maxScrollExtent, 0);
-        for (final guideline in guidelines) {
-          await expectLater(tester, meetsGuideline(guideline));
-        }
-      });
-      semantics.dispose();
-    });
+  for (final brightness in Brightness.values) {
+    for (final tab in showcaseTabs) {
+      testWidgets(
+        "the ${tab.label} tab meets the four accessibility guidelines in "
+        "${brightness.name} mode",
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await _pumpShowcase(tester, () async {
+            await _setShowcaseBrightness(tester, brightness);
+            await _openTab(tester, tab.label);
+            // Make the screen tall enough to show every section of the tab, so
+            // the guidelines see all of it.
+            final extent = _pagePosition(tester).maxScrollExtent;
+            useScreen(
+              tester,
+              Size(smallPhone.width, smallPhone.height + extent),
+            );
+            await tester.pump();
+            expect(_pagePosition(tester).maxScrollExtent, 0);
+            for (final guideline in guidelines) {
+              await expectLater(tester, meetsGuideline(guideline));
+            }
+          });
+          semantics.dispose();
+        },
+      );
+    }
   }
 }
 

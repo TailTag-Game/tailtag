@@ -270,11 +270,14 @@ class _TagScreenState extends ConsumerState<TagScreen> {
                   image: true,
                   // In landscape the whole code must still fit on screen.
                   child: Center(
-                    child: TagQr(
-                      payload: tag.payload!,
-                      size: math.min(
-                        box.maxWidth,
-                        MediaQuery.sizeOf(context).height * 0.5,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(TokenRadius.small),
+                      child: TagQr(
+                        payload: tag.payload!,
+                        size: math.min(
+                          box.maxWidth,
+                          MediaQuery.sizeOf(context).height * 0.5,
+                        ),
                       ),
                     ),
                   ),

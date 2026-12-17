@@ -24,13 +24,14 @@ class TokensPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final catalog = tokenCatalogFor(Theme.of(context).brightness);
     return ShowcasePage(
       children: [
         for (final (prefix, title) in groups)
           ShowcaseHeading(
             title: title,
             children: [
-              for (final MapEntry(:key, :value) in tokenCatalog.entries)
+              for (final MapEntry(:key, :value) in catalog.entries)
                 if (key.startsWith(prefix))
                   _TokenRow(name: key, value: value, group: prefix),
             ],
@@ -146,7 +147,8 @@ class _DimensionSample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return switch (group) {
       "spacing." => Container(
         width: value,
@@ -163,8 +165,8 @@ class _DimensionSample extends StatelessWidget {
       ),
       "elevation." => Material(
         elevation: value,
-        color: scheme.surfaceContainerLowest,
-        shadowColor: scheme.primary,
+        color: theme.cardTheme.color,
+        shadowColor: theme.cardTheme.shadowColor,
         borderRadius: BorderRadius.circular(TokenRadius.small),
         child: const SizedBox.square(dimension: TokenSize.minTarget),
       ),

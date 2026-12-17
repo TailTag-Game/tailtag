@@ -1,3 +1,5 @@
+import "dart:ui" show Brightness;
+
 import "package:flutter/painting.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
@@ -6,6 +8,78 @@ const Set<String> tokensWithoutDartValue = {
   // The text styles set no font family, so Flutter uses the system font.
   "font.family.system",
 };
+
+/// Each dark color Dart token value by its `tokens.dark.json` name.
+///
+/// `test/core/ui/token_parity_test.dart` checks this map against
+/// `docs/design/tokens.dark.json` in both directions.
+const Map<String, Color> darkColorTokenCatalog = {
+  "color.scheme.primary": TokenDarkColors.primary,
+  "color.scheme.onPrimary": TokenDarkColors.onPrimary,
+  "color.scheme.primaryContainer": TokenDarkColors.primaryContainer,
+  "color.scheme.onPrimaryContainer": TokenDarkColors.onPrimaryContainer,
+  "color.scheme.primaryFixed": TokenDarkColors.primaryFixed,
+  "color.scheme.primaryFixedDim": TokenDarkColors.primaryFixedDim,
+  "color.scheme.onPrimaryFixed": TokenDarkColors.onPrimaryFixed,
+  "color.scheme.onPrimaryFixedVariant": TokenDarkColors.onPrimaryFixedVariant,
+  "color.scheme.secondary": TokenDarkColors.secondary,
+  "color.scheme.onSecondary": TokenDarkColors.onSecondary,
+  "color.scheme.secondaryContainer": TokenDarkColors.secondaryContainer,
+  "color.scheme.onSecondaryContainer": TokenDarkColors.onSecondaryContainer,
+  "color.scheme.secondaryFixed": TokenDarkColors.secondaryFixed,
+  "color.scheme.secondaryFixedDim": TokenDarkColors.secondaryFixedDim,
+  "color.scheme.onSecondaryFixed": TokenDarkColors.onSecondaryFixed,
+  "color.scheme.onSecondaryFixedVariant":
+      TokenDarkColors.onSecondaryFixedVariant,
+  "color.scheme.tertiary": TokenDarkColors.tertiary,
+  "color.scheme.onTertiary": TokenDarkColors.onTertiary,
+  "color.scheme.tertiaryContainer": TokenDarkColors.tertiaryContainer,
+  "color.scheme.onTertiaryContainer": TokenDarkColors.onTertiaryContainer,
+  "color.scheme.tertiaryFixed": TokenDarkColors.tertiaryFixed,
+  "color.scheme.tertiaryFixedDim": TokenDarkColors.tertiaryFixedDim,
+  "color.scheme.onTertiaryFixed": TokenDarkColors.onTertiaryFixed,
+  "color.scheme.onTertiaryFixedVariant": TokenDarkColors.onTertiaryFixedVariant,
+  "color.scheme.error": TokenDarkColors.error,
+  "color.scheme.onError": TokenDarkColors.onError,
+  "color.scheme.errorContainer": TokenDarkColors.errorContainer,
+  "color.scheme.onErrorContainer": TokenDarkColors.onErrorContainer,
+  "color.scheme.surface": TokenDarkColors.surface,
+  "color.scheme.onSurface": TokenDarkColors.onSurface,
+  "color.scheme.surfaceDim": TokenDarkColors.surfaceDim,
+  "color.scheme.surfaceBright": TokenDarkColors.surfaceBright,
+  "color.scheme.surfaceContainerLowest": TokenDarkColors.surfaceContainerLowest,
+  "color.scheme.surfaceContainerLow": TokenDarkColors.surfaceContainerLow,
+  "color.scheme.surfaceContainer": TokenDarkColors.surfaceContainer,
+  "color.scheme.surfaceContainerHigh": TokenDarkColors.surfaceContainerHigh,
+  "color.scheme.surfaceContainerHighest":
+      TokenDarkColors.surfaceContainerHighest,
+  "color.scheme.onSurfaceVariant": TokenDarkColors.onSurfaceVariant,
+  "color.scheme.outline": TokenDarkColors.outline,
+  "color.scheme.outlineVariant": TokenDarkColors.outlineVariant,
+  "color.scheme.shadow": TokenDarkColors.shadow,
+  "color.scheme.scrim": TokenDarkColors.scrim,
+  "color.scheme.inverseSurface": TokenDarkColors.inverseSurface,
+  "color.scheme.onInverseSurface": TokenDarkColors.onInverseSurface,
+  "color.scheme.inversePrimary": TokenDarkColors.inversePrimary,
+  "color.scheme.surfaceTint": TokenDarkColors.surfaceTint,
+  "color.status.success": TokenDarkStatusColors.success,
+  "color.status.onSuccess": TokenDarkStatusColors.onSuccess,
+  "color.status.successContainer": TokenDarkStatusColors.successContainer,
+  "color.status.onSuccessContainer": TokenDarkStatusColors.onSuccessContainer,
+  "color.status.warning": TokenDarkStatusColors.warning,
+  "color.status.onWarning": TokenDarkStatusColors.onWarning,
+  "color.status.warningContainer": TokenDarkStatusColors.warningContainer,
+  "color.status.onWarningContainer": TokenDarkStatusColors.onWarningContainer,
+};
+
+/// Returns the token catalog for [brightness], replacing light colors with
+/// [darkColorTokenCatalog] when [brightness] is [Brightness.dark].
+Map<String, Object> tokenCatalogFor(Brightness brightness) {
+  if (brightness == Brightness.dark) {
+    return {...tokenCatalog, ...darkColorTokenCatalog};
+  }
+  return tokenCatalog;
+}
 
 /// Each Dart token value by its `tokens.json` name.
 ///

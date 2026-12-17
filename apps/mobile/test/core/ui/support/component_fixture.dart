@@ -35,7 +35,12 @@ const fixtureControls = {
 /// sheet, and the snackbar open on top of it in the tests.
 class ComponentFixture extends StatelessWidget {
   /// Creates the fixture. [onTap] gets the id of each tapped control.
-  const new({required this.onTap, this.textScale = 1, super.key});
+  const new({
+    required this.onTap,
+    this.textScale = 1,
+    this.brightness = Brightness.light,
+    super.key,
+  });
 
   /// Called with a [fixtureControls] id when a control is tapped.
   final ValueChanged<String> onTap;
@@ -43,10 +48,13 @@ class ComponentFixture extends StatelessWidget {
   /// The text scale for the whole fixture.
   final double textScale;
 
+  /// The theme brightness to render the fixture in.
+  final Brightness brightness;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      theme: buildTailTagTheme(),
+      theme: buildTailTagTheme(brightness: brightness),
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(context)
