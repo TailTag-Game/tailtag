@@ -34,6 +34,9 @@ from test_host_cli import (
 )
 from traffic_support import ManualClock
 
+from tailtag_simulator.host_artifacts import admit_run
+from tailtag_simulator.host_operator import Unattended, run_local_session
+from tailtag_simulator.host_runner import main as runner_main
 from tailtag_simulator.host_runner import supervise_run
 
 CID = "1" * 64
@@ -132,7 +135,7 @@ from tailtag_simulator.provenance import load_source
 from tailtag_simulator.safety import SafetyRuntime
 root = Path({str(root)!r})
 manifest = json.loads((root / "run-manifest.json").read_text())
-report = RunReport(root / "runs" / {RUN!r} / "reports", "convention-baseline",
+report = RunReport(Path(os.environ["REPORTS"]), "convention-baseline",
                    scenario_version=3, seed=-7, config=manifest["configuration"],
                    safety_policy=manifest["safety"], run_id={RUN!r})
 report.record_source(load_source(root / "source"))
@@ -217,8 +220,11 @@ elif op == "run":
             out.write({CID!r} + "\\n")
     labels = dict(item.split("=", 1) for i,item in enumerate(args)
                   if i and args[i-1] == "--label")
+    reports = next(item.split(",")[1].removeprefix("src=") for item in args
+                   if item.endswith(",dst=/reports"))
     proc = subprocess.Popen([{sys.executable!r}, str(root / "python-child.py")],
-                            env={{**os.environ, "PYTHONPATH":str(root / "source")}},
+                            env={{**os.environ, "PYTHONPATH":str(root / "source"),
+                                  "REPORTS":reports}},
                             start_new_session=True)
     publish("container.json", json.dumps({{"name":name,"pid":proc.pid,"labels":labels}}))
     # The container child is outside the host's terminal process group. Docker
@@ -1276,10 +1282,140 @@ def test_container_command_is_built_from_the_admitted_scenario(
         asyncio.run(execute(root))
 
 
+@pytest.mark.parametrize("oversized_log", [False, True])
+def test_unattended_container_is_a_third_user_that_reaches_only_shared_paths(
+    monkeypatch: pytest.MonkeyPatch, oversized_log: bool
+) -> None:
+    """#336 AC8: modes while it runs, and private copies of its evidence afterwards.
+
+    A passed report does not count when the rest of the evidence cannot be copied.
+    """
+
+    async def execute(root: Path) -> None:
+        record = docker_boundary(
+            root, monkeypatch, stuck=False, report_outcome="passed"
+        )
+        value = host_manifest()
+        section(value, "release")["dependency_lock_sha256"] = json.loads(
+            (root / "image-source.json").read_text()
+        )["dependency_lock_sha256"]
+        (root / "run-manifest.json").write_text(json.dumps(value))
+        release = {
+            "schema_version": 1,
+            **section(value, "release"),
+            "archive_sha256": "e" * 64,
+        }
+        run_root, control = prepared_skeleton(root, value)
+        (root / "passed" / RUN).mkdir(parents=True)
+        report_file(root / "passed" / RUN, value, root / "scratch").rename(
+            root / "passed" / RUN / "snapshot.json"
+        )
+        modes: dict[str, int] = {}
+
+        async def serve(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            await reader.readline()
+            if oversized_log:
+                (run_root / "drop/stages.log").write_bytes(b"x" * (1024 * 1024 + 1))
+            modes.update(
+                (str(p.relative_to(run_root)), p.lstat().st_mode & 0o777)
+                for p in (run_root, *run_root.rglob("*"))
+                if p.parent.name != "drop"
+            )
+            writer.write(json.dumps({"run_id": RUN, "live": True}).encode() + b"\n")
+            await writer.drain()
+            writer.close()
+
+        server = await asyncio.start_unix_server(serve, path=control / "health.sock")
+        (control / "health.sock").chmod(0o600)
+        uid, gid = os.getuid() + 1, os.getgid()
+        try:
+            code = await asyncio.wait_for(
+                supervise_run(value, release, root, container_user=(uid, gid)), 15
+            )
+        finally:
+            stop_owned_container_child(root, None)
+            server.close()
+            await server.wait_closed()
+        assert (run_root / "recovery-hold.json").exists()
+        assert code == (1 if oversized_log else 0)
+        if oversized_log:
+            evidence = json.loads((run_root / "host.json").read_text())["evidence"]
+            assert evidence["stop_reason"] == "report_uncertain"
+            assert (run_root / "drop/stages.log").exists()  # For a person to read.
+            return
+        [launch] = [
+            item["argv"]
+            for item in records(record)
+            if item["argv"][0] == "run"
+            and "tailtag_simulator.provenance" not in item["argv"]
+        ]
+        assert launch[launch.index("--user") + 1] == f"{uid}:{gid}"
+        assert "--unattended" in launch[launch.index("tailtag_simulator") :]
+        assert "--tty" not in launch
+        assert [launch[i + 1] for i, a in enumerate(launch) if a == "--mount"] == [
+            f"type=bind,src={run_root}/rpc,dst=/bridge,readonly",
+            f"type=bind,src={run_root}/rpc/manifest.json,dst=/manifest.json,readonly",
+            f"type=bind,src={run_root}/drop,dst=/reports",
+        ]
+        shared = {"rpc": 0o710, "rpc/rpc.sock": 0o660, "rpc/manifest.json": 0o640}
+        shared["drop"] = 0o770
+        assert {name: modes.pop(name) for name in shared} == shared
+        assert modes["recovery-hold.json"] == modes["control/manifest.json"] == 0o600
+        assert all(mode & 0o077 == 0 for mode in modes.values())
+        # The private copy is the evidence, and nothing the container owns remains.
+        report = run_root / "reports" / f"{RUN}.json"
+        assert read_report(report)["outcome"] == "passed"
+        assert report.stat().st_mode & 0o777 == 0o600
+        assert not (run_root / "drop").exists()
+
+    with owned_root() as root:
+        asyncio.run(execute(root))
+
+
+@pytest.mark.parametrize("fault", [None, "one-fails", "live-run"])
+def test_remove_containers_clears_labelled_leftovers_but_never_a_hold(
+    monkeypatch: pytest.MonkeyPatch, fault: str | None
+) -> None:
+    """#336 AC20: what a unit runs when it stops, also after a refused start."""
+    with owned_root() as root:
+        (root / "bin").mkdir()
+        executable(
+            root / "bin/docker",
+            f"""
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path({str(root / "docker.jsonl")!r}).open("a") as out:
+    out.write(json.dumps(args) + "\\n")
+if args[0] == "ps":
+    assert args[1:] == ["--all", "--no-trunc", "--quiet", "--filter", "label=tailtag.run_id"]
+    print({CID!r} + "\\n" + {FOREIGN_CID!r})
+raise SystemExit(args[-1] == {CID!r} and {fault!r} == "one-fails")
+""",
+        )
+        monkeypatch.setenv("PATH", f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        with admit_run(root, host_manifest()) as live:
+            hold = live.base / "recovery-hold.json"
+            if fault == "live-run":
+                assert runner_main(["remove-containers", "--root", str(root)]) == 1
+        if fault == "live-run":
+            assert not (root / "docker.jsonl").exists()
+            return
+        code = runner_main(["remove-containers", "--root", str(root)])
+        assert code == (1 if fault else 0)
+        commands = [
+            json.loads(x) for x in (root / "docker.jsonl").read_text().splitlines()
+        ]
+        assert commands[1:] == [["rm", "--force", cid] for cid in (CID, FOREIGN_CID)]
+        assert hold.exists()
+
+
 # --- #316 U2: `host_operator run-local` (bridge and host_runner on one machine) ---
 
 RUNNER = """
-import json, os, signal, socket, sys, time
+import json, os, signal, socket, stat, sys, time
 from pathlib import Path
 root = Path({root!r})
 argv = sys.argv[1:]
@@ -1325,6 +1461,8 @@ if op == "run":
         if (base / name).exists()
     }}
     record["health"] = health()
+    if "--container-user" in argv:
+        record["stdin"] = [stat.S_ISFIFO(os.fstat(0).st_mode), sys.stdin.read()]
 log(record)
 if op == "run" and scenario == "wait":
     def stopped(number, _frame):
@@ -1644,6 +1782,81 @@ def test_run_local_prepares_then_binds_then_runs_and_resolves_the_receipt_locall
             assert rig.ops() == ["prepare", "run", "recovery-resolve"]
 
 
+def unattended_files(rig: LocalRig) -> list[str]:
+    """The three `--unattended` values: container user, SSH key and Clerk secret."""
+    for name, content in (("ssh-key", "KEY-SENTINEL"), ("clerk", SENTINEL + "\n")):
+        (rig.root / name).write_text(content)
+        (rig.root / name).chmod(0o400)
+    user = f"{os.getuid() + 1}:{os.getgid()}"
+    return [user, str(rig.root / "ssh-key"), str(rig.root / "clerk")]
+
+
+def run_unattended(
+    rig: LocalRig, values: list[str]
+) -> subprocess.CompletedProcess[str]:
+    """No terminal anywhere, as in a systemd unit."""
+    return subprocess.run(
+        [*rig.command(), "--unattended", *values],
+        env=rig.environment(),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+def test_run_local_unattended_passes_credentials_only_by_pipe_and_key_path() -> None:
+    """#336 AC11/AC12: the secret crosses one pipe; the relays get only the key path."""
+    with owned_root() as root:
+        rig = LocalRig(root, "released")
+        values = unattended_files(rig)
+        completed = run_unattended(rig, values)
+        assert completed.returncode == 0
+        assert rig.ops() == ["prepare", "run", "recovery-resolve"]
+        run = records(root / "runner.jsonl")[1]
+        assert run["stdin"] == [True, SENTINEL + "\n"]
+        assert run["argv"][run["argv"].index("--container-user") + 1] == values[0]
+        assert run["tty"] == [False, False]
+        relays = records(root / "task.jsonl")
+        assert relays
+        for relay in relays:
+            assert relay["env"]["TAILTAG_SIM_SSH_KEY_FILE"] == values[1]
+        # Only the pipe carried the secret: no argument, environment or output did.
+        run.pop("stdin")
+        seen = json.dumps([records(root / "runner.jsonl")[0], run, relays])
+        assert SENTINEL not in seen + completed.stdout + completed.stderr
+        kept = [p for p in rig.state.rglob("*") if p.is_file()]
+        assert kept and all(SENTINEL not in p.read_text() for p in kept)
+
+
+@pytest.mark.parametrize(
+    "fault", ["no-key", "no-secret", "readable-secret", "long-secret", "same-user"]
+)
+def test_run_local_unattended_refuses_before_prepare(fault: str) -> None:
+    """A refusal leaves no run directory and no hold for a person to clear."""
+    with owned_root() as root:
+        rig = LocalRig(root, "released")
+        values = unattended_files(rig)
+        if fault == "no-key":
+            (root / "ssh-key").unlink()
+        elif fault == "no-secret":
+            (root / "clerk").unlink()
+        elif fault == "same-user":
+            values[0] = f"{os.getuid()}:{os.getgid()}"
+        else:
+            (root / "clerk").chmod(0o644)
+            if fault == "long-secret":
+                (root / "clerk").write_text(SENTINEL + "\nsecond line\n")
+                (root / "clerk").chmod(0o600)
+        completed = run_unattended(rig, values)
+        assert completed.returncode == 1
+        assert SENTINEL not in completed.stdout + completed.stderr
+        assert rig.ops() == []
+        assert not (rig.host_root / "runs").exists()
+        assert list(root.rglob("*.used.json")) == []
+
+
 @pytest.mark.parametrize("sent", ["SIGINT", "SIGTERM", "SIGHUP"])
 def test_run_local_revokes_on_a_signal_and_stops_the_runner_child(sent: str) -> None:
     """#316 C3: a signal to the operator alone revokes health and reaches the child."""
@@ -1668,25 +1881,59 @@ def test_run_local_revokes_on_a_signal_and_stops_the_runner_child(sent: str) -> 
         assert first_revocation(rig.state, "signal_" + sent) >= 0
 
 
-def test_run_local_revokes_at_the_execution_deadline_and_stops_the_runner() -> None:
-    """Shared core: the deadline never renews and ends a runner that would not stop."""
-    with owned_root() as root:
-        rig = LocalRig(root, "wait", final_seconds=1)
-        section(rig.value, "safety")["seconds"] = 1
-        (root / "manifest.json").write_text(json.dumps(rig.value))
-        with rig.start() as process:
-            deadline = time.monotonic() + 15
-            while not (root / "ready").exists():
-                assert time.monotonic() < deadline, "runner never started"
-                assert process.poll() is None
-                time.sleep(0.02)
-            # The runner sleeps 60 s: only the operator's deadline can end it.
-            assert process.wait(timeout=15) != 0
-        received = next(
-            e for e in records(root / "runner.jsonl") if e["op"] == "signal"
+def test_run_local_outlasts_the_whole_stop_of_the_runner_then_ends_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The deadline never renews, and #336 AC20: it must not orphan the container.
+
+    The operator used to kill the runner seconds before the runner killed a stuck
+    container, so the container outlived its run by 43 minutes.
+    """
+
+    async def execute(root: Path) -> None:
+        rig = LocalRig(root, "wait", final_seconds=600)
+        monkeypatch.setenv("HOME", str(rig.home))
+        section(rig.value, "safety")["seconds"] = 900
+        values = unattended_files(rig)
+        timer = ManualClock()
+        task = asyncio.create_task(
+            run_local_session(
+                rig.value,
+                rig.host_root,
+                rig.workspace,
+                rig.tools,
+                rig.state,
+                unattended=Unattended.load(values[0], Path(values[1]), Path(values[2])),
+                clock=lambda: timer.now,
+                sleep=timer.sleep,
+            )
         )
-        assert received["health"] == {"run_id": RUN, "live": False}
-        assert first_revocation(rig.state, "execution_deadline") >= 1.0
+
+        def signals() -> list[dict[str, Any]]:
+            return [e for e in records(root / "runner.jsonl") if e["op"] == "signal"]
+
+        try:
+            await eventually(
+                lambda: (root / "ready").exists(), "runner never started", seconds=15
+            )
+            # Up to 35 s to notice lost authority, then the 600 s drain and its 10 s
+            # grace, twice when the first Docker kill fails.
+            for at in (900.0, 900 + 35 + 2 * (600 + 10)):
+                await timer.advance(at - timer.now)
+                await asyncio.sleep(0.3)
+                assert not signals() and not task.done()
+            await timer.advance(3600)
+            assert await asyncio.wait_for(task, 15) == 1
+            [received] = signals()
+            assert received["name"] == "SIGTERM"
+            assert received["health"] == {"run_id": RUN, "live": False}
+            assert first_revocation(rig.state, "execution_deadline") == 900.0
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    with owned_root() as root:
+        asyncio.run(execute(root))
 
 
 def test_run_local_withholds_recovery_resolve_when_the_receipt_is_held() -> None:

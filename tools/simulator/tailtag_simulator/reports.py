@@ -747,8 +747,10 @@ class RunReport:
         wall_clock: Callable[[], datetime] = utc_now,
         monotonic: Callable[[], float] = time.monotonic,
         safety_policy: Mapping[str, object] | None = None,
+        group_readable: bool = False,
     ) -> None:
         self._clock, self._monotonic = wall_clock, monotonic
+        self._group_readable = group_readable
         self._run_id = run_id if run_id is not None else str(uuid.uuid4())
         self._path = output_dir / f"{self._run_id}.json"
         _require(_uuid(self._run_id) and type(seed) is int)
@@ -978,6 +980,9 @@ class RunReport:
             temporary = self._path.with_name(f".snapshot-{uuid.uuid4().hex}.tmp")
             fd = create_private_file(temporary)
             with os.fdopen(fd, "wb") as stream:
+                if self._group_readable:
+                    # The host supervisor is another user in this group (#336).
+                    os.fchmod(stream.fileno(), 0o640)
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())

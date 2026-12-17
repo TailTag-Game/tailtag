@@ -33,8 +33,13 @@ the Clerk secret at the hidden prompt. The bridge runs on the host, inside
   [Render session](simulation-host.md#render-session) describes;
 - the host holds only a per-session Render SSH key during a host operator
   session, and never a Clerk credential or a Render CLI login;
-- `--unattended` stays refused;
+- no run on the host uses `--unattended` yet;
 - no timer or scheduler starts runs.
+
+[ADR 0015](../adrs/0015-run-staging-simulations-unattended-with-standing-credentials.md)
+accepts unattended runs with standing credentials. The code supports them, but
+the host setup of [#336](https://github.com/TailTag-Game/tailtag/issues/336) is
+not done. Until the owner arms a schedule, the rules on this page apply.
 
 The [unattended scheduling design](../specs/2026-10-10-unattended-simulation-scheduling-design.md)
 explains why, compares the options, and proposes a follow-up. Until the

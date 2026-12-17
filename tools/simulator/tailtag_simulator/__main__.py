@@ -11,7 +11,7 @@ import stat
 import sys
 import uuid
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -48,6 +48,7 @@ from tailtag_simulator.safety import SafetyRuntime, resolve_safety_policy
 from tailtag_simulator.scenarios import ScenarioRejected
 from tailtag_simulator.smoke import run_smoke
 from tailtag_simulator.traffic_config import resolve_request_traffic_config
+from tailtag_simulator.unattended import read_secret_pipe
 
 # `task -s` keeps launcher stdout to the child's JSON result alone.
 LAUNCHER_COMMAND = ["task", "-s", "api-sim-pool-ssh"]
@@ -109,6 +110,11 @@ def _prompt_secret() -> str:
     return _prompt_hidden("Clerk Staging secret:")
 
 
+def _secret_source(args: argparse.Namespace) -> Callable[[], str]:
+    """The hidden prompt, unless the host runner asked for its dedicated pipe (#336)."""
+    return read_secret_pipe if args.unattended else _prompt_secret
+
+
 _stage_fd: int | None = None
 _stage_bytes = 0
 
@@ -167,10 +173,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=("baseline", "post-event", "hotspot", "retry", "soak"),
     )
     convention.add_argument("--config", type=Path)
-    convention.add_argument("--unattended", action="store_true")
     convention.add_argument("--host-manifest", type=Path)
     convention.add_argument("--host-socket-dir", type=Path)
     convention.add_argument("--stage-log", type=Path)
+    for hosted in (journeys, request_limit, convention):
+        hosted.add_argument(
+            "--unattended",
+            action="store_true",
+            help="host runner only: read the Clerk secret once from a pipe on stdin",
+        )
     cleanup = commands.add_parser(
         "cleanup", help="clean one run's Staging state and readmit its identities"
     )
@@ -390,7 +401,8 @@ async def _execute(args: argparse.Namespace) -> int:
         if args.command in HOSTED and args.host_manifest is not None:
             with args.host_manifest.open("rb") as stream:
                 supplied_host = validate_manifest(decode_document(stream.read(65537)))
-        if args.command == "convention" and args.unattended:
+        # Only a run that the host runner bound to a manifest has no person present.
+        if args.command in HOSTED and args.unattended and supplied_host is None:
             raise ValueError
         policy = resolve_safety_policy(
             _behavior_file(args.safety_config)
@@ -500,6 +512,8 @@ async def _execute(args: argparse.Namespace) -> int:
                     info = os.fstat(_stage_fd)
                     if info.st_uid != os.getuid() or not stat.S_ISREG(info.st_mode):
                         raise ValueError
+                    if args.unattended:
+                        os.fchmod(_stage_fd, 0o640)  # See RunReport.group_readable.
                     _stage_bytes = 0
             except (OSError, ValueError, SourceRejected):
                 print("FAIL host", flush=True)
@@ -516,6 +530,7 @@ async def _execute(args: argparse.Namespace) -> int:
                 config=config,
                 safety_policy=policy,
                 run_id=cast(str, host["run_id"]) if host else None,
+                group_readable=args.command in HOSTED and args.unattended,
             )
         except (ReportFailed, ScenarioRejected):
             _emit("FAIL report")
@@ -591,7 +606,7 @@ async def _dispatch(
             config=config,
             seed=args.seed,
             scenario_version=args.scenario_version,
-            prompt_secret=_prompt_secret,
+            prompt_secret=_secret_source(args),
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             )
@@ -637,7 +652,7 @@ async def _dispatch(
     if args.command == "request-limit":
         return await run_request_limit(
             str(args.pool),
-            prompt_secret=_prompt_secret,
+            prompt_secret=_secret_source(args),
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             ),
@@ -676,7 +691,7 @@ async def _dispatch(
         return await run_journeys(
             str(args.pool),
             images=JourneyImages(valid_a=valid_a, valid_b=valid_b),
-            prompt_secret=_prompt_secret,
+            prompt_secret=_secret_source(args),
             lease_channel=LauncherChannel(
                 channel_command("pool", LAUNCHER_COMMAND), cwd=REPOSITORY_ROOT
             ),
