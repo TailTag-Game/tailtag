@@ -69,118 +69,234 @@ void main() {
   final taps = <String>[];
   setUp(taps.clear);
 
-  testWidgets("every component meets the four accessibility guidelines", (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    useScreen(tester, const Size(360, 2600));
-    await tester.pumpWidget(ComponentFixture(onTap: taps.add));
-    await _meetsAllGuidelines(tester);
-    semantics.dispose();
-  });
+  for (final brightness in Brightness.values) {
+    group("${brightness.name} theme", () {
+      testWidgets("every component meets the four accessibility guidelines", (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        useScreen(tester, const Size(360, 2600));
+        await tester.pumpWidget(
+          ComponentFixture(onTap: taps.add, brightness: brightness),
+        );
+        await _meetsAllGuidelines(tester);
+        semantics.dispose();
+      });
 
-  final overlays = <String, void Function(BuildContext)>{
-    "dialog": (context) => showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Rotate this QR code?"),
-        content: const Text("Players can no longer catch with the old code."),
-        actions: [
-          TailTagButton(
-            label: "Cancel",
-            variant: TailTagButtonVariant.secondaryText,
-            onPressed: () {},
-          ),
-          TailTagButton(
-            label: "Rotate code",
-            variant: TailTagButtonVariant.destructive,
-            onPressed: () {},
-          ),
-        ],
-      ),
-    ),
-    "bottom sheet": (context) => showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (_) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final name in ["FurCon 2026", "Howl Fest"])
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: TokenSpacing.sm),
-              child: ListTile(
-                title: Text(name),
-                selected: name == "FurCon 2026",
-                onTap: () {},
-              ),
+      final overlays = <String, void Function(BuildContext)>{
+        "dialog": (context) => showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text("Rotate this QR code?"),
+            content: const Text(
+              "Players can no longer catch with the old code.",
             ),
-        ],
-      ),
-    ),
-    "snackbar": (context) =>
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("Catch confirmed"))),
-  };
-  for (final MapEntry(key: name, value: open) in overlays.entries) {
-    testWidgets("the $name meets the four accessibility guidelines", (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(ComponentFixture(onTap: taps.add));
-      open(tester.element(find.byType(SingleChildScrollView).first));
-      await tester.pump(const Duration(seconds: 1));
-      await _meetsAllGuidelines(tester);
-      semantics.dispose();
+            actions: [
+              TailTagButton(
+                label: "Cancel",
+                variant: TailTagButtonVariant.secondaryText,
+                onPressed: () {},
+              ),
+              TailTagButton(
+                label: "Rotate code",
+                variant: TailTagButtonVariant.destructive,
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+        "bottom sheet": (context) => showModalBottomSheet<void>(
+          context: context,
+          useSafeArea: true,
+          builder: (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final name in ["FurCon 2026", "Howl Fest"])
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TokenSpacing.sm,
+                  ),
+                  child: ListTile(
+                    title: Text(name),
+                    selected: name == "FurCon 2026",
+                    onTap: () {},
+                  ),
+                ),
+            ],
+          ),
+        ),
+        "snackbar": (context) =>
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text("Catch confirmed"))),
+      };
+      for (final MapEntry(key: name, value: open) in overlays.entries) {
+        testWidgets("the $name meets the four accessibility guidelines", (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          await tester.pumpWidget(
+            ComponentFixture(onTap: taps.add, brightness: brightness),
+          );
+          open(tester.element(find.byType(SingleChildScrollView).first));
+          await tester.pump(const Duration(seconds: 1));
+          await _meetsAllGuidelines(tester);
+          semantics.dispose();
+        });
+      }
+
+      testWidgets("at 200% text scale on a small phone nothing clips and every "
+          "control can still be tapped", (tester) async {
+        useScreen(tester, smallPhone);
+        // A control whose label is squeezed to nothing still takes a tap, so a
+        // tap that misses its label fails the test.
+        WidgetController.hitTestWarningShouldBeFatal = true;
+        addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
+        await tester.pumpWidget(
+          ComponentFixture(
+            onTap: taps.add,
+            textScale: 2,
+            brightness: brightness,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        // The app bar title stays on one line and ends with an ellipsis.
+        final title = tester.renderObject<RenderParagraph>(
+          find.text(fixtureTitle),
+        );
+        final lineHeight =
+            TokenTypography.titleLarge.fontSize! *
+            2 *
+            TokenTypography.titleLarge.height!;
+        expect(title.size.height, lessThanOrEqualTo(lineHeight + 1));
+        expect(title.overflow, TextOverflow.ellipsis);
+        expect(
+          title.getMaxIntrinsicWidth(double.infinity),
+          greaterThan(title.size.width),
+          reason: "the long title must be cut, so the ellipsis shows",
+        );
+
+        // The navigation labels fit on screen without clipping.
+        for (final label in fixtureNavLabels) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+          final rect = tester.getRect(find.text(label));
+          expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+          expect(
+            rect.right,
+            lessThanOrEqualTo(smallPhone.width),
+            reason: label,
+          );
+          expect(
+            paragraph.size.width,
+            greaterThanOrEqualTo(
+              paragraph.getMaxIntrinsicWidth(double.infinity),
+            ),
+            reason: "$label is cut off",
+          );
+        }
+
+        for (final MapEntry(key: id, value: label) in fixtureControls.entries) {
+          final control = find.text(label).first;
+          await tester.ensureVisible(control);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(control);
+          await tester.pump(const Duration(seconds: 1));
+          expect(taps, contains(id), reason: "$label could not be tapped");
+        }
+      });
+
+      group("focus", () {
+        setUp(() {
+          FocusManager.instance.highlightStrategy =
+              FocusHighlightStrategy.alwaysTraditional;
+        });
+        tearDown(() {
+          FocusManager.instance.highlightStrategy =
+              FocusHighlightStrategy.automatic;
+        });
+
+        final scheme = brightness == Brightness.dark
+            ? tailTagDarkColorScheme
+            : tailTagColorScheme;
+        final ring = focusRingSide(scheme.primary);
+        final ringControls = <String, Finder>{
+          "a button": find.widgetWithText(TailTagButton, "Save"),
+          "an icon button": find.byWidgetPredicate(
+            (widget) =>
+                widget is IconButton && widget.tooltip == "Share QR code",
+          ),
+          "a filter chip": find.widgetWithText(FilterChip, "FurCon"),
+        };
+        for (final MapEntry(key: name, value: control)
+            in ringControls.entries) {
+          testWidgets("$name shows the offset focus ring only when focused", (
+            tester,
+          ) async {
+            useScreen(tester, const Size(360, 2600));
+            await tester.pumpWidget(
+              ComponentFixture(onTap: taps.add, brightness: brightness),
+            );
+            OutlinedBorder shape() =>
+                materialOf(tester, control).shape! as OutlinedBorder;
+
+            expect(shape().side, isNot(ring));
+            await _focus(tester, control);
+            expect(shape().side, ring);
+          });
+        }
+
+        testWidgets(
+          "a text field shows a thicker primary border when focused",
+          (tester) async {
+            useScreen(tester, const Size(360, 2600));
+            await tester.pumpWidget(
+              ComponentFixture(onTap: taps.add, brightness: brightness),
+            );
+            final field = find.byType(TextFormField);
+            await _focus(tester, field);
+
+            final decorator = tester.widget<InputDecorator>(
+              find.descendant(of: field, matching: find.byType(InputDecorator)),
+            );
+            expect(decorator.isFocused, isTrue);
+            expect(
+              decorator.decoration.focusedBorder?.borderSide,
+              BorderSide(
+                color: scheme.primary,
+                width: TokenSize.focusRingWidth,
+              ),
+            );
+          },
+        );
+
+        final layerControls = <String, Finder>{
+          "a list row": find.widgetWithText(ListTile, "Sable"),
+          "a tappable card": find.byType(Card),
+          "a switch row": find.byType(SwitchListTile),
+          "a navigation destination": find.byType(NavigationDestination).at(1),
+        };
+        for (final MapEntry(key: name, value: control)
+            in layerControls.entries) {
+          testWidgets(
+            "$name shows the Material focus state layer when focused",
+            (tester) async {
+              useScreen(tester, const Size(360, 2600));
+              await tester.pumpWidget(
+                ComponentFixture(onTap: taps.add, brightness: brightness),
+              );
+              final before = _stateLayers(tester, control);
+
+              await _focus(tester, control);
+              expect(_stateLayers(tester, control), greaterThan(before));
+            },
+          );
+        }
+      });
     });
   }
-
-  testWidgets("at 200% text scale on a small phone nothing clips and every "
-      "control can still be tapped", (tester) async {
-    useScreen(tester, smallPhone);
-    // A control whose label is squeezed to nothing still takes a tap, so a
-    // tap that misses its label fails the test.
-    WidgetController.hitTestWarningShouldBeFatal = true;
-    addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
-    await tester.pumpWidget(ComponentFixture(onTap: taps.add, textScale: 2));
-    expect(tester.takeException(), isNull);
-
-    // The app bar title stays on one line and ends with an ellipsis.
-    final title = tester.renderObject<RenderParagraph>(find.text(fixtureTitle));
-    final lineHeight =
-        TokenTypography.titleLarge.fontSize! *
-        2 *
-        TokenTypography.titleLarge.height!;
-    expect(title.size.height, lessThanOrEqualTo(lineHeight + 1));
-    expect(title.overflow, TextOverflow.ellipsis);
-    expect(
-      title.getMaxIntrinsicWidth(double.infinity),
-      greaterThan(title.size.width),
-      reason: "the long title must be cut, so the ellipsis shows",
-    );
-
-    // The navigation labels fit on screen without clipping.
-    for (final label in fixtureNavLabels) {
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
-      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
-      final rect = tester.getRect(find.text(label));
-      expect(rect.left, greaterThanOrEqualTo(0), reason: label);
-      expect(rect.right, lessThanOrEqualTo(smallPhone.width), reason: label);
-      expect(
-        paragraph.size.width,
-        greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
-        reason: "$label is cut off",
-      );
-    }
-
-    for (final MapEntry(key: id, value: label) in fixtureControls.entries) {
-      final control = find.text(label).first;
-      await tester.ensureVisible(control);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(control);
-      await tester.pump(const Duration(seconds: 1));
-      expect(taps, contains(id), reason: "$label could not be tapped");
-    }
-  });
 
   testWidgets("selected and toggled controls report their state", (
     tester,
@@ -205,79 +321,5 @@ void main() {
       );
     }
     semantics.dispose();
-  });
-
-  group("focus", () {
-    setUp(() {
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-    });
-    tearDown(() {
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.automatic;
-    });
-
-    final ring = focusRingSide(tailTagColorScheme.primary);
-    final ringControls = <String, Finder>{
-      "a button": find.widgetWithText(TailTagButton, "Save"),
-      "an icon button": find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.tooltip == "Share QR code",
-      ),
-      "a filter chip": find.widgetWithText(FilterChip, "FurCon"),
-    };
-    for (final MapEntry(key: name, value: control) in ringControls.entries) {
-      testWidgets("$name shows the offset focus ring only when focused", (
-        tester,
-      ) async {
-        useScreen(tester, const Size(360, 2600));
-        await tester.pumpWidget(ComponentFixture(onTap: taps.add));
-        OutlinedBorder shape() =>
-            materialOf(tester, control).shape! as OutlinedBorder;
-
-        expect(shape().side, isNot(ring));
-        await _focus(tester, control);
-        expect(shape().side, ring);
-      });
-    }
-
-    testWidgets("a text field shows a thicker primary border when focused", (
-      tester,
-    ) async {
-      useScreen(tester, const Size(360, 2600));
-      await tester.pumpWidget(ComponentFixture(onTap: taps.add));
-      final field = find.byType(TextFormField);
-      await _focus(tester, field);
-
-      final decorator = tester.widget<InputDecorator>(
-        find.descendant(of: field, matching: find.byType(InputDecorator)),
-      );
-      expect(decorator.isFocused, isTrue);
-      expect(
-        decorator.decoration.focusedBorder?.borderSide,
-        BorderSide(
-          color: tailTagColorScheme.primary,
-          width: TokenSize.focusRingWidth,
-        ),
-      );
-    });
-
-    final layerControls = <String, Finder>{
-      "a list row": find.widgetWithText(ListTile, "Sable"),
-      "a tappable card": find.byType(Card),
-      "a switch row": find.byType(SwitchListTile),
-      "a navigation destination": find.byType(NavigationDestination).at(1),
-    };
-    for (final MapEntry(key: name, value: control) in layerControls.entries) {
-      testWidgets("$name shows the Material focus state layer when focused", (
-        tester,
-      ) async {
-        useScreen(tester, const Size(360, 2600));
-        await tester.pumpWidget(ComponentFixture(onTap: taps.add));
-        final before = _stateLayers(tester, control);
-
-        await _focus(tester, control);
-        expect(_stateLayers(tester, control), greaterThan(before));
-      });
-    }
   });
 }

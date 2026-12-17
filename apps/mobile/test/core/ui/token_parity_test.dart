@@ -1,5 +1,6 @@
 import "dart:convert";
 import "dart:io";
+import "dart:math" as math;
 
 import "package:flutter/foundation.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -12,13 +13,24 @@ final File _tokensFile = File(
   ["..", "..", "docs", "design", "tokens.json"].join(Platform.pathSeparator),
 );
 
+/// `docs/design/tokens.dark.json`, read from the `apps/mobile` package root.
+final File _darkTokensFile = File(
+  [
+    "..",
+    "..",
+    "docs",
+    "design",
+    "tokens.dark.json",
+  ].join(Platform.pathSeparator),
+);
+
 /// `lib/core/ui/tokens.dart`, whose doc comments name each token.
 final File _dartTokensFile = File(
   ["lib", "core", "ui", "tokens.dart"].join(Platform.pathSeparator),
 );
 
-/// Every token in `tokens.json` by its dotted name.
-Map<String, Map<String, Object?>> _jsonTokens() {
+/// Every token in [file] by its dotted name.
+Map<String, Map<String, Object?>> _jsonTokens(File file) {
   final tokens = <String, Map<String, Object?>>{};
   void walk(Object? node, List<String> path) {
     if (node is! Map<String, Object?>) {
@@ -35,8 +47,27 @@ Map<String, Map<String, Object?>> _jsonTokens() {
     }
   }
 
-  walk(jsonDecode(_tokensFile.readAsStringSync()), []);
+  walk(jsonDecode(file.readAsStringSync()), []);
   return tokens;
+}
+
+/// WCAG 2.2 relative luminance of [color].
+double _luminance(Color color) {
+  double linear(double channel) => channel <= 0.03928
+      ? channel / 12.92
+      : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * linear(color.r) +
+      0.7152 * linear(color.g) +
+      0.0722 * linear(color.b);
+}
+
+/// WCAG 2.2 contrast ratio between [foreground] and [background].
+double _contrastRatio(Color foreground, Color background) {
+  final a = _luminance(foreground);
+  final b = _luminance(background);
+  final lighter = math.max(a, b);
+  final darker = math.min(a, b);
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 /// The value of a `{"value": n, "unit": "px"}` dimension.
@@ -111,7 +142,8 @@ Map<String, Object?> _properties(Diagnosticable object) {
 }
 
 void main() {
-  final json = _jsonTokens();
+  final json = _jsonTokens(_tokensFile);
+  final darkJson = _jsonTokens(_darkTokensFile);
 
   test("every tokens.json token has a Dart value, and the reverse", () {
     final dartNames = RegExp("/// Token `([^`]+)`")
@@ -133,24 +165,268 @@ void main() {
     expect(tokenCatalog.keys.toSet(), expected);
   });
 
-  test("every Dart token value matches tokens.json", () {
+  test("every tokens.dark.json token matches the color roles and Dart "
+      "constants", () {
+    final dartDarkNames = RegExp("/// Dark token `([^`]+)`")
+        .allMatches(_dartTokensFile.readAsStringSync())
+        .map((match) => match.group(1)!)
+        .toSet();
+    final lightColorKeys = json.keys
+        .where((key) => key.startsWith("color."))
+        .toSet();
+
+    expect(
+      darkJson.keys.toSet(),
+      lightColorKeys,
+      reason: "tokens.dark.json must override the exact color token set.",
+    );
+    expect(
+      dartDarkNames,
+      darkJson.keys.toSet(),
+      reason:
+          "tokens.dart dark doc comments must name each dark token exactly "
+          "once.",
+    );
+    expect(darkColorTokenCatalog.keys.toSet(), darkJson.keys.toSet());
+  });
+
+  test("every Dart token value matches tokens.json and tokens.dark.json", () {
     final problems = [
       for (final MapEntry(:key, :value) in tokenCatalog.entries)
         ..._mismatches(key, json[key]!, value),
+      for (final MapEntry(:key, :value) in darkColorTokenCatalog.entries)
+        ..._mismatches("dark:$key", darkJson[key]!, value),
     ];
     expect(problems, isEmpty);
   });
 
-  test("the theme takes each color role from tokens.json by name", () {
-    final scheme = _properties(buildTailTagTheme().colorScheme);
-    final problems = [
-      for (final MapEntry(:key, :value) in json.entries)
-        if (key.startsWith("color.scheme."))
-          ..._mismatches(key, value, scheme[key.substring(13)]! as Color),
-    ];
-    expect(problems, isEmpty);
-    expect(buildTailTagTheme().colorScheme.brightness, Brightness.light);
-  });
+  for (final brightness in Brightness.values) {
+    final isDark = brightness == Brightness.dark;
+    final source = isDark ? darkJson : json;
+    final theme = buildTailTagTheme(brightness: brightness);
+
+    test("the ${brightness.name} theme takes each color role from its token "
+        "file by name", () {
+      final scheme = _properties(theme.colorScheme);
+      final problems = [
+        for (final MapEntry(:key, :value) in source.entries)
+          if (key.startsWith("color.scheme."))
+            ..._mismatches(key, value, scheme[key.substring(13)]! as Color),
+      ];
+      expect(problems, isEmpty);
+      expect(theme.colorScheme.brightness, brightness);
+    });
+
+    test("the ${brightness.name} status colors come from its token file by "
+        "name", () {
+      final colors = theme.extension<TailTagColors>()!;
+      expect(colors, same(isDark ? TailTagColors.dark : TailTagColors.light));
+      final status = {
+        "success": colors.success,
+        "onSuccess": colors.onSuccess,
+        "successContainer": colors.successContainer,
+        "onSuccessContainer": colors.onSuccessContainer,
+        "warning": colors.warning,
+        "onWarning": colors.onWarning,
+        "warningContainer": colors.warningContainer,
+        "onWarningContainer": colors.onWarningContainer,
+      };
+      final problems = [
+        for (final MapEntry(:key, :value) in source.entries)
+          if (key.startsWith("color.status."))
+            ..._mismatches(key, value, status[key.substring(13)]!),
+      ];
+      expect(problems, isEmpty);
+    });
+
+    test("every non-decorative ${brightness.name} token and component pair "
+        "meets WCAG 2.2 AA contrast", () {
+      final scheme = theme.colorScheme;
+      final status = theme.extension<TailTagColors>()!;
+      final cardSurface = theme.cardTheme.color!;
+      final overlaySurface = theme.dialogTheme.backgroundColor!;
+      final pairs = <(String, Color, Color, double)>[
+        ("onPrimary on primary", scheme.onPrimary, scheme.primary, 4.5),
+        (
+          "onPrimaryContainer on primaryContainer",
+          scheme.onPrimaryContainer,
+          scheme.primaryContainer,
+          4.5,
+        ),
+        ("onSecondary on secondary", scheme.onSecondary, scheme.secondary, 4.5),
+        (
+          "onSecondaryContainer on secondaryContainer",
+          scheme.onSecondaryContainer,
+          scheme.secondaryContainer,
+          4.5,
+        ),
+        ("onTertiary on tertiary", scheme.onTertiary, scheme.tertiary, 4.5),
+        (
+          "onTertiaryContainer on tertiaryContainer",
+          scheme.onTertiaryContainer,
+          scheme.tertiaryContainer,
+          4.5,
+        ),
+        ("onError on error", scheme.onError, scheme.error, 4.5),
+        (
+          "onErrorContainer on errorContainer",
+          scheme.onErrorContainer,
+          scheme.errorContainer,
+          4.5,
+        ),
+        ("onSuccess on success", status.onSuccess, status.success, 4.5),
+        (
+          "onSuccessContainer on successContainer",
+          status.onSuccessContainer,
+          status.successContainer,
+          4.5,
+        ),
+        ("onWarning on warning", status.onWarning, status.warning, 4.5),
+        (
+          "onWarningContainer on warningContainer",
+          status.onWarningContainer,
+          status.warningContainer,
+          4.5,
+        ),
+        (
+          "onPrimaryFixed on primaryFixed",
+          scheme.onPrimaryFixed,
+          scheme.primaryFixed,
+          4.5,
+        ),
+        (
+          "onPrimaryFixed on primaryFixedDim",
+          scheme.onPrimaryFixed,
+          scheme.primaryFixedDim,
+          4.5,
+        ),
+        (
+          "onPrimaryFixedVariant on primaryFixed",
+          scheme.onPrimaryFixedVariant,
+          scheme.primaryFixed,
+          4.5,
+        ),
+        (
+          "onPrimaryFixedVariant on primaryFixedDim",
+          scheme.onPrimaryFixedVariant,
+          scheme.primaryFixedDim,
+          4.5,
+        ),
+        (
+          "onSecondaryFixed on secondaryFixed",
+          scheme.onSecondaryFixed,
+          scheme.secondaryFixed,
+          4.5,
+        ),
+        (
+          "onSecondaryFixed on secondaryFixedDim",
+          scheme.onSecondaryFixed,
+          scheme.secondaryFixedDim,
+          4.5,
+        ),
+        (
+          "onSecondaryFixedVariant on secondaryFixed",
+          scheme.onSecondaryFixedVariant,
+          scheme.secondaryFixed,
+          4.5,
+        ),
+        (
+          "onSecondaryFixedVariant on secondaryFixedDim",
+          scheme.onSecondaryFixedVariant,
+          scheme.secondaryFixedDim,
+          4.5,
+        ),
+        (
+          "onTertiaryFixed on tertiaryFixed",
+          scheme.onTertiaryFixed,
+          scheme.tertiaryFixed,
+          4.5,
+        ),
+        (
+          "onTertiaryFixed on tertiaryFixedDim",
+          scheme.onTertiaryFixed,
+          scheme.tertiaryFixedDim,
+          4.5,
+        ),
+        (
+          "onTertiaryFixedVariant on tertiaryFixed",
+          scheme.onTertiaryFixedVariant,
+          scheme.tertiaryFixed,
+          4.5,
+        ),
+        (
+          "onTertiaryFixedVariant on tertiaryFixedDim",
+          scheme.onTertiaryFixedVariant,
+          scheme.tertiaryFixedDim,
+          4.5,
+        ),
+        for (final (name, bg) in [
+          ("surface", scheme.surface),
+          ("surfaceDim", scheme.surfaceDim),
+          ("surfaceBright", scheme.surfaceBright),
+          ("surfaceContainerLowest", scheme.surfaceContainerLowest),
+          ("surfaceContainerLow", scheme.surfaceContainerLow),
+          ("surfaceContainer", scheme.surfaceContainer),
+          ("surfaceContainerHigh", scheme.surfaceContainerHigh),
+          ("surfaceContainerHighest", scheme.surfaceContainerHighest),
+        ]) ...[
+          ("onSurface on $name", scheme.onSurface, bg, 4.5),
+          ("onSurfaceVariant on $name", scheme.onSurfaceVariant, bg, 4.5),
+        ],
+        ("primary on surface", scheme.primary, scheme.surface, 4.5),
+        ("error on surface", scheme.error, scheme.surface, 4.5),
+        ("success on surface", status.success, scheme.surface, 4.5),
+        ("warning on surface", status.warning, scheme.surface, 4.5),
+        (
+          "onInverseSurface on inverseSurface",
+          scheme.onInverseSurface,
+          scheme.inverseSurface,
+          4.5,
+        ),
+        (
+          "inversePrimary on inverseSurface",
+          scheme.inversePrimary,
+          scheme.inverseSurface,
+          4.5,
+        ),
+        ("outline on surface", scheme.outline, scheme.surface, 3.0),
+        (
+          "outline on surfaceContainerHighest",
+          scheme.outline,
+          scheme.surfaceContainerHighest,
+          3.0,
+        ),
+        (
+          "primary focus on worst surface",
+          scheme.primary,
+          isDark ? scheme.surfaceBright : scheme.surfaceDim,
+          3.0,
+        ),
+        // Component pairs from docs/design/components.md.
+        ("primary on card surface", scheme.primary, cardSurface, 4.5),
+        ("primary on overlay surface", scheme.primary, overlaySurface, 4.5),
+        ("error on card surface", scheme.error, cardSurface, 4.5),
+        ("error on overlay surface", scheme.error, overlaySurface, 4.5),
+        (
+          "primary on surfaceContainer (nav bar)",
+          scheme.primary,
+          scheme.surfaceContainer,
+          4.5,
+        ),
+        ("outline on card surface", scheme.outline, cardSurface, 3.0),
+        ("outline on overlay surface", scheme.outline, overlaySurface, 3.0),
+      ];
+
+      final failures = <String>[];
+      for (final (label, fg, bg, minimum) in pairs) {
+        final ratio = _contrastRatio(fg, bg);
+        if (ratio < minimum) {
+          failures.add("$label: ${ratio.toStringAsFixed(2)}:1 < $minimum:1");
+        }
+      }
+      expect(failures, isEmpty);
+    });
+  }
 
   test("the theme takes each text style from tokens.json by name", () {
     final styles = _properties(buildTailTagTheme().textTheme);
@@ -171,26 +447,6 @@ void main() {
         ).where((problem) => !problem.contains("ontFamily")),
       );
     }
-    expect(problems, isEmpty);
-  });
-
-  test("the status colors come from tokens.json by name", () {
-    const colors = TailTagColors.light;
-    final status = {
-      "success": colors.success,
-      "onSuccess": colors.onSuccess,
-      "successContainer": colors.successContainer,
-      "onSuccessContainer": colors.onSuccessContainer,
-      "warning": colors.warning,
-      "onWarning": colors.onWarning,
-      "warningContainer": colors.warningContainer,
-      "onWarningContainer": colors.onWarningContainer,
-    };
-    final problems = [
-      for (final MapEntry(:key, :value) in json.entries)
-        if (key.startsWith("color.status."))
-          ..._mismatches(key, value, status[key.substring(13)]!),
-    ];
     expect(problems, isEmpty);
   });
 }

@@ -2,15 +2,16 @@
 
 This folder is the source of truth for the TailTag V0 design tokens. A design token is a named design value, such as a color or a spacing step. The tokens set color roles, text styles, spacing, shape, elevation, icon rules, and the accessibility baseline. Shared Flutter widgets (#139) and the component set (#138) use them.
 
-This folder has three files:
+This folder has four files:
 
 | File | Contents |
 |------|----------|
-| [`tokens.json`](tokens.json) | Every token value. It is the only source of values. |
+| [`tokens.json`](tokens.json) | Every base token and every light color value. |
+| [`tokens.dark.json`](tokens.dark.json) | Every dark color value, using the same color token names as `tokens.json`. |
 | `README.md` | The meaning and usage of each token group, and the rules that go with them. |
 | [`components.md`](components.md) | The V0 shared components, their states, and their accessibility rules. |
 
-This README does not repeat token values. To find a value, look it up in `tokens.json` by its token name, for example `color.scheme.primary`.
+This README does not repeat token values. To find a value, look it up in `tokens.json` (light and base tokens) or `tokens.dark.json` (dark color tokens) by its token name, for example `color.scheme.primary`.
 
 ## Format
 
@@ -27,8 +28,8 @@ The current approved definition is the version of this folder on `main`.
 
 To propose a change:
 
-1. Open one pull request that changes `tokens.json` and this README together.
-2. If a value changes, update the contrast table in this README.
+1. Open one pull request that changes `tokens.json` or `tokens.dark.json` and this README together.
+2. If a color value changes, update the matching contrast table in this README and in `components.md`.
 3. The project owner approves and merges the pull request.
 
 gtrotsuka and RadiantCyrus can review a change before or after the merge. If a designer raises a concern after the merge, a new pull request revises or reverts the change.
@@ -47,16 +48,17 @@ The color roles come from one seed color. A seed color is the single brand color
 
 The project owner chose the Vibrant variant over the default Tonal Spot variant. Tonal Spot mutes this seed to a dusty violet.
 
-To make the palette again, run this in Flutter 3.50.1 and read each role:
+To make either palette again, run this in Flutter 3.50.1 with `Brightness.light` or `Brightness.dark` and read each role:
 
 ```dart
 ColorScheme.fromSeed(
   seedColor: const Color(0xFF7C4DFF),
+  brightness: Brightness.light, // or Brightness.dark
   dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
 );
 ```
 
-Shared widgets read the values from `tokens.json`. They do not call `ColorScheme.fromSeed` at run time. A later Flutter version can then change its generator without changing the TailTag palette.
+Shared widgets read the values from `tokens.json` and `tokens.dark.json`. They do not call `ColorScheme.fromSeed` at run time. A later Flutter version can then change its generator without changing the TailTag palettes.
 
 ### Material color roles
 
@@ -74,9 +76,9 @@ The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role
 | `onSurface` | Main text and icons on any surface role |
 | `onSurfaceVariant` | Secondary text, hints, and icons on any surface role |
 | `outline` | Edges that a user must see, for example a text field border or an outlined button |
-| `outlineVariant` | Decorative dividers only. It has a contrast of 1.61:1, so it must not mark a meaningful edge. |
+| `outlineVariant` | Decorative dividers only. It has a contrast of 1.61:1 in light and 1.99:1 in dark, so it must not mark a meaningful edge. |
 | `inverseSurface`, `onInverseSurface`, `inversePrimary` | Elements that sit in reverse colors, for example a snackbar and its action |
-| The `Fixed` roles | Colors that stay the same in light and dark themes. V0 is light only, so they are rarely needed. |
+| The `Fixed` roles | Colors that stay the same in light and dark themes. |
 | `shadow`, `scrim`, `surfaceTint` | Shadows, the dim layer behind a dialog, and the tint that Material adds to raised surfaces |
 
 ### Status colors
@@ -88,7 +90,7 @@ Material 3 has an error role but no success or warning role. The `color.status` 
 | `success`, `onSuccess`, `successContainer`, `onSuccessContainer` | A completed action, for example a confirmed catch | `#2E7D32` |
 | `warning`, `onWarning`, `warningContainer`, `onWarningContainer` | A state that needs attention but is not an error, for example a slow connection | `#FFB300` |
 
-Each status palette uses the Material custom color tones. Tone 40 is the color and tone 100 is its "on" color. Tone 90 is the container and tone 10 is its "on" color. The success container also caps its chroma at the warning container chroma, so a success badge does not outshout the content next to it. Chroma is the colorfulness of a color in the Material HCT color space. The status colors are not harmonized with the seed. Harmonizing moves a color toward the seed hue, and here it moves warning toward error.
+Each status palette uses the Material custom color tones. In the light theme, tone 40 is the color, tone 100 is its "on" color, tone 90 is the container, and tone 10 is its "on" color. In the dark theme, tone 80 is the color, tone 20 is its "on" color, tone 30 is the container, and tone 90 is its "on" color. In both themes, the success container caps its chroma at the warning container chroma (21.9 in light, 32.9 in dark), so a success badge does not outshout the content next to it. Chroma is the colorfulness of a color in the Material HCT color space. The status colors are not harmonized with the seed. Harmonizing moves a color toward the seed hue, and here it moves warning toward error.
 
 ### Status needs more than color
 
@@ -103,9 +105,12 @@ Color alone must never carry a status. Each status also has an icon and a text l
 
 ## Light and dark themes
 
-V0 supports the light theme only. The app stays light when the device uses dark mode. This is a known V0 limitation.
+The app supports both the light theme and the dark theme. It follows the phone's appearance setting (`ThemeMode.system`).
 
-The token names are Material role names, so a later dark set can use the same names with new values. A dark theme needs its own contrast table.
+- `tokens.json` holds the light color values and all theme-independent tokens (typography, spacing, radius, elevation, and size).
+- `tokens.dark.json` overrides `color.scheme.*` and `color.status.*` with dark values using the exact same token names.
+- Both themes meet the same WCAG 2.2 contrast rules. See [Contrast table](#contrast-table).
+- In the dark theme, raised surfaces step up in luminance using `surfaceContainerLow` and `surfaceContainerHigh`, and cards use `color.scheme.shadow` instead of `color.scheme.primary`. See [Visual direction](components.md#visual-direction).
 
 ## Typography
 
@@ -218,7 +223,9 @@ These four checks do not test text scale or selected state. #139 will add two wi
 
 ### Contrast table
 
-The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json`. The table includes every text and background pair in the tokens. It also includes the status pairs and the two placeholder pairs (`onPrimaryContainer` on `primaryContainer`, and `onTertiaryContainer` on `tertiaryContainer`).
+The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json` (light) and `tokens.dark.json` (dark). Each table includes every text and background pair in the tokens. It also includes the status pairs and the two placeholder pairs (`onPrimaryContainer` on `primaryContainer`, and `onTertiaryContainer` on `tertiaryContainer`).
+
+#### Light theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result |
 |---|---|---|---|---|---|
@@ -274,6 +281,63 @@ The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json`. The
 | `primary` | `surfaceDim` | Focus indicator | 4.60:1 | 3:1 | Pass |
 | `inversePrimary` | `inverseSurface` | Focus indicator | 7.68:1 | 3:1 | Pass |
 | `outlineVariant` | `surface` | Decorative divider | 1.61:1 | None | Decorative only |
+
+#### Dark theme
+
+| Foreground | Background | Kind | Ratio | Minimum | Result |
+|---|---|---|---|---|---|
+| `onPrimary` | `primary` | Text | 7.69:1 | 4.5:1 | Pass |
+| `onPrimaryContainer` | `primaryContainer` | Text | 7.28:1 | 4.5:1 | Pass |
+| `onSecondary` | `secondary` | Text | 7.75:1 | 4.5:1 | Pass |
+| `onSecondaryContainer` | `secondaryContainer` | Text | 7.20:1 | 4.5:1 | Pass |
+| `onTertiary` | `tertiary` | Text | 7.71:1 | 4.5:1 | Pass |
+| `onTertiaryContainer` | `tertiaryContainer` | Text | 7.25:1 | 4.5:1 | Pass |
+| `onError` | `error` | Text | 7.72:1 | 4.5:1 | Pass |
+| `onErrorContainer` | `errorContainer` | Text | 7.24:1 | 4.5:1 | Pass |
+| `onSuccess` | `success` | Text | 7.74:1 | 4.5:1 | Pass |
+| `onSuccessContainer` | `successContainer` | Text | 7.25:1 | 4.5:1 | Pass |
+| `onWarning` | `warning` | Text | 7.71:1 | 4.5:1 | Pass |
+| `onWarningContainer` | `warningContainer` | Text | 7.23:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixed` | Text | 13.31:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixedDim` | Text | 10.04:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.28:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixedDim` | Text | 5.49:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixed` | Text | 13.20:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixedDim` | Text | 10.03:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixed` | Text | 7.20:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixedDim` | Text | 5.47:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixed` | Text | 13.25:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixedDim` | Text | 10.08:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixed` | Text | 7.25:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixedDim` | Text | 5.51:1 | 4.5:1 | Pass |
+| `onSurface` | `surface` | Text | 14.36:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceDim` | Text | 14.36:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceBright` | Text | 8.97:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLowest` | Text | 14.93:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLow` | Text | 13.28:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainer` | Text | 12.69:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHigh` | Text | 11.19:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHighest` | Text | 9.57:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surface` | Text | 10.92:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceDim` | Text | 10.92:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceBright` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLowest` | Text | 11.34:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLow` | Text | 10.09:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainer` | Text | 9.64:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHigh` | Text | 8.51:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHighest` | Text | 7.28:1 | 4.5:1 | Pass |
+| `primary` | `surface` | Text | 10.87:1 | 4.5:1 | Pass |
+| `error` | `surface` | Text | 10.92:1 | 4.5:1 | Pass |
+| `success` | `surface` | Text | 10.85:1 | 4.5:1 | Pass |
+| `warning` | `surface` | Text | 10.88:1 | 4.5:1 | Pass |
+| `onInverseSurface` | `inverseSurface` | Text | 10.15:1 | 4.5:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Text | 5.01:1 | 4.5:1 | Pass |
+| `outline` | `surface` | Component edge | 5.85:1 | 3:1 | Pass |
+| `outline` | `surfaceContainerHighest` | Component edge | 3.90:1 | 3:1 | Pass |
+| `primary` | `surface` | Focus indicator | 10.87:1 | 3:1 | Pass |
+| `primary` | `surfaceBright` | Focus indicator | 6.79:1 | 3:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Focus indicator | 5.01:1 | 3:1 | Pass |
+| `outlineVariant` | `surface` | Decorative divider | 1.99:1 | None | Decorative only |
 
 ## Brand
 

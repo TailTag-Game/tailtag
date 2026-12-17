@@ -7,6 +7,7 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
+import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
@@ -147,6 +148,10 @@ void main() {
 
       expect(_count(app, _readTag), 1);
       expect(_qrPayload(tester), fakePayload);
+      final qrClip = tester.widget<ClipRRect>(
+        find.descendant(of: _key("tag-qr"), matching: find.byType(ClipRRect)),
+      );
+      expect(qrClip.borderRadius, BorderRadius.circular(TokenRadius.small));
       expect(find.text(FursuitStrings.tagVersion(1)), findsWidgets);
       expect(_key("tag-status"), findsOneWidget);
       expect(find.text(FursuitStrings.notOutForCatchingBadge), findsOneWidget);
