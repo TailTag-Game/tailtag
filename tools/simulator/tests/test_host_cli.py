@@ -239,8 +239,11 @@ def bridge(
 
 @pytest.fixture
 def secret_on_stdin() -> Generator[Callable[[], None]]:
-    """Replace file descriptor 0 with the pipe that the host runner hands over."""
-    saved = os.dup(0)
+    """Replace file descriptor 0 with the pipe that the host runner hands over.
+
+    The strict umask proves that the supervisor can read the evidence under any umask.
+    """
+    saved, umask = os.dup(0), os.umask(0o077)
 
     def install() -> None:
         reader = secret_pipe(SECRET.encode())
@@ -250,6 +253,7 @@ def secret_on_stdin() -> Generator[Callable[[], None]]:
     yield install
     os.dup2(saved, 0)
     os.close(saved)
+    os.umask(umask)
 
 
 @pytest.mark.parametrize("stage_fault", [None, "limit", "symlink", "unattended"])

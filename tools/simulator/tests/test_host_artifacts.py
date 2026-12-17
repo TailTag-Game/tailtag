@@ -597,23 +597,26 @@ def test_a_hostile_report_drop_never_reaches_private_evidence(
     elif fault == "fifo":
         os.mkfifo(target)
     elif fault == "hardlink":
-        os.link(private, target)
+        target.write_text("linked")
+        os.link(target, run.base / "drop" / "other")
     else:
         target.write_bytes(b"x" * (1_048_576 + 1))
     with pytest.raises(REJECTED):
         run.collect_drop()
     assert list((run.base / "reports").iterdir()) == []
     with pytest.raises(REJECTED):
-        run.settle_drop()
-    assert os.path.lexists(target)  # A person can still look at it.
+        run.close_workload()
     admission.__exit__(None, None, None)
+    # A bad receipt still changes nothing. A trusted one clears the hold and keeps the
+    # refused drop for a person, so the container cannot block later runs.
     with pytest.raises(REJECTED):
-        resolve_recovery(socket_owner_root, RUN, receipt())
-    assert (run.base / "recovery-hold.json").exists()
-    # The documented repair: remove the drop, then resolve with the same receipt.
-    shutil.rmtree(run.base / "drop")
-    resolve_recovery(socket_owner_root, RUN, receipt())
-    assert not (run.base / "recovery-hold.json").exists()
+        resolve_recovery(socket_owner_root, RUN, receipt(NEXT))
+    assert os.path.lexists(target) and (run.base / "recovery-hold.json").exists()
+    assert resolve_recovery(socket_owner_root, RUN, receipt()) is False
+    assert os.path.lexists(socket_owner_root / "refused-drops" / RUN / target.name)
+    assert list((run.base / "reports").iterdir()) == []
+    with admit_run(socket_owner_root, manifest(NEXT)):
+        pass
 
 
 def test_recovery_after_a_crash_moves_dropped_evidence_to_the_private_directory(
@@ -625,14 +628,16 @@ def test_recovery_after_a_crash_moves_dropped_evidence_to_the_private_directory(
     run.check_budget()
     admission.__exit__(None, None, None)
 
-    resolve_recovery(socket_owner_root, RUN, receipt(disposition="no_mutation"))
+    assert resolve_recovery(socket_owner_root, RUN, receipt(disposition="no_mutation"))
 
     log = run.base / "reports" / "stages.log"
     assert log.read_text() == "stage evidence survives crash"
     assert log.stat().st_mode & 0o777 == 0o600
+    # Nothing stays shared or foreign, so an older runner also accepts this run.
     assert not (run.base / "drop").exists()
+    assert all(p.lstat().st_mode & 0o077 == 0 for p in (run.base, *run.base.rglob("*")))
     with admit_run(socket_owner_root, manifest(NEXT)):
-        pass  # Nothing the container owned blocks a later night.
+        pass
 
 
 @pytest.mark.parametrize("name", ["control/manifest.json", "recovery-hold.json"])

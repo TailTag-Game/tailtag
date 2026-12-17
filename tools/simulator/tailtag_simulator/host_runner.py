@@ -638,9 +638,9 @@ async def supervise_run(
                         interrupted = True
                 cleanup.result()
                 if container_user is not None:
-                    # The container is gone. A refused drop stays for a person to read.
+                    # The container is gone. A refused drop stays until recovery.
                     with suppress(OSError, ValueError):
-                        artifacts.settle_drop()
+                        artifacts.close_workload()
                 if interrupted:
                     raise asyncio.CancelledError
     finally:
@@ -649,24 +649,41 @@ async def supervise_run(
             signal.signal(sig, handler)  # type: ignore[arg-type]
 
 
-async def remove_run_containers(root: Path) -> bool:
-    """Remove every container that a run left behind; True when none remains (#336).
+async def _run_containers(run_id: str | None = None) -> list[tuple[str, str]]:
+    """The (container ID, run ID) of each labelled container, running or not."""
+    listed = await _docker(
+        "ps",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "label=tailtag.run_id" + ("" if run_id is None else "=" + run_id),
+        "--format",
+        '{{.ID}} {{.Label "tailtag.run_id"}}',
+        timeout=30,
+    )
+    return [
+        (cid, run)
+        for cid, run in (
+            line.split(" ") for line in listed.decode("ascii").splitlines()
+        )
+    ]
 
-    The host lock proves that no runner still owns one, so a refused start cannot
-    remove the container of a live run. Recovery holds are never touched.
+
+async def remove_run_containers(root: Path) -> bool:
+    """Remove each listed container of a run under this root (#336).
+
+    The host lock proves that no runner of this root still owns one, so a refused
+    start cannot remove the container of a live run. Containers of another root are
+    left alone, and recovery holds are never touched.
+
+    True means that every listed container is gone. A Docker client that outlives its
+    runner can still create one, so stop the client first, as a systemd unit does.
     """
     with exclusive_host(root):
-        listed = await _docker(
-            "ps",
-            "--all",
-            "--no-trunc",
-            "--quiet",
-            "--filter",
-            "label=tailtag.run_id",
-            timeout=30,
-        )
         removed = True
-        for cid in listed.decode("ascii").split():
+        for cid, run_id in await _run_containers():
+            if not (root / "runs" / str(uuid.UUID(run_id))).is_dir():
+                continue
             try:
                 await _docker("rm", "--force", cid, timeout=30)
             except (OSError, ValueError, TimeoutError):
@@ -782,7 +799,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             asyncio.run(stop_owned())
             return 0
-        resolve_recovery(args.root, args.run_id, _input(args.receipt))
+        receipt = _input(args.receipt)
+        # Recovery takes the evidence from the drop, so its writer must be gone. Only
+        # an unattended run that did not finish still has a drop.
+        if (args.root / "runs" / args.run_id / "drop").exists() and asyncio.run(
+            _run_containers(args.run_id)
+        ):
+            print("REFUSED container_present: use remove-containers", flush=True)
+            return 1
+        if not resolve_recovery(args.root, args.run_id, receipt):
+            print(f"WARN report refused: see refused-drops/{args.run_id}", flush=True)
         return 0
     except Exception:  # noqa: BLE001 - never expose terminal/provider diagnostics
         print("FAIL host_runner", flush=True)

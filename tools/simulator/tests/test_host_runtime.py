@@ -22,7 +22,7 @@ from typing import Any, cast
 import pytest
 from pool_support import POOL
 from report_support import read_report
-from test_host_artifacts import report_file
+from test_host_artifacts import receipt, report_file
 from test_host_cli import (
     IMAGE,
     RUN,
@@ -42,6 +42,7 @@ from tailtag_simulator.host_runner import supervise_run
 
 CID = "1" * 64
 FOREIGN_CID = "2" * 64
+SECOND_CID = "3" * 64
 CLERK_SECRET = SECRET_PREFIX + SENTINEL
 
 
@@ -1371,47 +1372,85 @@ def test_unattended_container_is_a_third_user_that_reaches_only_shared_paths(
         assert read_report(report)["outcome"] == "passed"
         assert report.stat().st_mode & 0o777 == 0o600
         assert not (run_root / "drop").exists()
+        # Rollback: a runner from before #336 rejects any group access that remains.
+        assert all(p.lstat().st_mode & 0o077 == 0 for p in run_root.rglob("*"))
 
     with owned_root() as root:
         asyncio.run(execute(root))
 
 
 @pytest.mark.parametrize("fault", [None, "one-fails", "live-run"])
-def test_remove_containers_clears_labelled_leftovers_but_never_a_hold(
-    monkeypatch: pytest.MonkeyPatch, fault: str | None
+def test_leftover_containers_block_recovery_until_the_sweep_removes_them(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fault: str | None,
 ) -> None:
-    """#336 AC20: what a unit runs when it stops, also after a refused start."""
+    """#336 AC20: the sweep that a unit runs when it stops, also after a refused start.
+
+    Recovery takes the evidence of the run, so its writer must be gone first.
+    """
+    other_run = "99999999-9999-4999-8999-999999999999"
     with owned_root() as root:
         (root / "bin").mkdir()
+        (root / "containers.json").write_text(
+            json.dumps({CID: RUN, SECOND_CID: RUN, FOREIGN_CID: other_run})
+        )
         executable(
             root / "bin/docker",
             f"""
 import json, sys
 from pathlib import Path
-args = sys.argv[1:]
-with Path({str(root / "docker.jsonl")!r}).open("a") as out:
-    out.write(json.dumps(args) + "\\n")
+args, state = sys.argv[1:], Path({str(root / "containers.json")!r})
+containers = json.loads(state.read_text())
 if args[0] == "ps":
-    assert args[1:] == ["--all", "--no-trunc", "--quiet", "--filter", "label=tailtag.run_id"]
-    print({CID!r} + "\\n" + {FOREIGN_CID!r})
-raise SystemExit(args[-1] == {CID!r} and {fault!r} == "one-fails")
+    assert args[1:4] == ["--all", "--no-trunc", "--filter"], args
+    assert args[5:] == ["--format", '{{{{.ID}}}} {{{{.Label "tailtag.run_id"}}}}'], args
+    key, _, wanted = args[4].removeprefix("label=").partition("=")
+    assert key == "tailtag.run_id", args
+    for cid, run in containers.items():
+        if wanted in ("", run):
+            print(cid, run)
+else:
+    assert args[:2] == ["rm", "--force"], args
+    if args[2] == {CID!r} and {fault!r} == "one-fails":
+        raise SystemExit(1)
+    del containers[args[2]]
+    state.write_text(json.dumps(containers))
 """,
         )
         monkeypatch.setenv("PATH", f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
-        with admit_run(root, host_manifest()) as live:
+        value = host_manifest()
+        (root / "receipt.json").write_text(
+            json.dumps({**receipt(), "backend_identity": value["backend_identity"]})
+        )
+
+        def runner(command: str, *arguments: str) -> int:
+            return runner_main([command, "--root", str(root), *arguments])
+
+        def recover() -> int:
+            path = str(root / "receipt.json")
+            return runner("recovery-resolve", "--run-id", RUN, "--receipt", path)
+
+        def left() -> set[str]:
+            return set(json.loads((root / "containers.json").read_text()))
+
+        prepared_skeleton(root, value)
+        with admit_run(root, value) as live:
             hold = live.base / "recovery-hold.json"
+            live.open_workload(os.getgid())
             if fault == "live-run":
-                assert runner_main(["remove-containers", "--root", str(root)]) == 1
-        if fault == "live-run":
-            assert not (root / "docker.jsonl").exists()
-            return
-        code = runner_main(["remove-containers", "--root", str(root)])
-        assert code == (1 if fault else 0)
-        commands = [
-            json.loads(x) for x in (root / "docker.jsonl").read_text().splitlines()
-        ]
-        assert commands[1:] == [["rm", "--force", cid] for cid in (CID, FOREIGN_CID)]
+                assert runner("remove-containers") == 1
+                assert left() == {CID, SECOND_CID, FOREIGN_CID}
+                return
+        assert recover() == 1
+        assert "container_present" in capsys.readouterr().out
+        assert hold.exists() and (live.base / "drop").exists()
+        # The container of a run under another root is never touched.
+        assert runner("remove-containers") == (1 if fault else 0)
+        assert left() == ({CID, FOREIGN_CID} if fault else {FOREIGN_CID})
         assert hold.exists()
+        assert recover() == (1 if fault else 0)
+        assert hold.exists() == bool(fault)
 
 
 # --- #316 U2: `host_operator run-local` (bridge and host_runner on one machine) ---
@@ -1817,7 +1856,7 @@ def test_run_local_unattended_passes_credentials_only_by_pipe_and_key_path() -> 
         assert completed.returncode == 0
         assert rig.ops() == ["prepare", "run", "recovery-resolve"]
         run = records(root / "runner.jsonl")[1]
-        assert run["stdin"] == [True, CLERK_SECRET + "\n"]
+        assert run["stdin"] == [True, CLERK_SECRET]
         assert run["argv"][run["argv"].index("--container-user") + 1] == values[0]
         assert run["tty"] == [False, False]
         relays = records(root / "task.jsonl")

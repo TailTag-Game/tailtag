@@ -508,6 +508,8 @@ async def _execute(args: argparse.Namespace) -> int:
                     info = os.fstat(_stage_fd)
                     if info.st_uid != os.getuid() or not stat.S_ISREG(info.st_mode):
                         raise ValueError
+                    if args.unattended:
+                        os.fchmod(_stage_fd, 0o640)  # A strict umask narrows the mode.
                     _stage_bytes = 0
             except (OSError, ValueError, SourceRejected):
                 print("FAIL host", flush=True)

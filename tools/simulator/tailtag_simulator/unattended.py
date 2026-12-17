@@ -45,11 +45,11 @@ def read_secret_pipe(descriptor: int = 0) -> str:
 
 
 def secret_pipe(secret: bytes) -> int:
-    """Return the read end of a pipe that holds exactly one secret line."""
+    """Return the read end of a closed pipe that holds exactly the secret."""
     reader, writer = os.pipe()
     try:
         # MAX_SECRET_BYTES is far below the pipe buffer, so this cannot block.
-        os.write(writer, secret + b"\n")
+        os.write(writer, secret)
     except BaseException:
         os.close(reader)
         raise

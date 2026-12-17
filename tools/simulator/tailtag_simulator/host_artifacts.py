@@ -70,10 +70,13 @@ def _dropped_size(item: Path) -> int:
     return info.st_size
 
 
-def _tree(path: Path) -> int:
+def _tree(path: Path, *, skip: Path | None = None) -> int:
+    """Check every path and add up the sizes; `skip` leaves out one subtree's content."""
     _private(path)
     size = 0
     for item in path.rglob("*"):
+        if skip is not None and skip in item.parents:
+            continue
         if item.parent.name == "drop":
             size += _dropped_size(item)
             continue
@@ -155,15 +158,44 @@ def _collect_drop(base: Path) -> None:
         os.close(drop)
 
 
-def _settle_drop(base: Path) -> None:
-    """Collect, then remove the drop. Call it only when no container can write there."""
+def _close_workload(base: Path) -> None:
+    """Collect and remove the drop, then make every shared path private again.
+
+    Call it only when no container can write there. Afterwards the run directory is
+    the same as one of an attended run, so an older runner accepts it too.
+    """
     if not (base / "drop").exists():
         return
     _collect_drop(base)
     for item in (base / "drop").iterdir():
         item.unlink()
     (base / "drop").rmdir()
+    _unshare(base)
+
+
+def _unshare(base: Path) -> None:
+    rpc = base / "rpc"
+    (rpc / "manifest.json").unlink(missing_ok=True)
+    if (rpc / "rpc.sock").exists():
+        (rpc / "rpc.sock").chmod(0o600)
+    rpc.chmod(0o700)
+    _sync_directory(rpc)
     _sync_directory(base)
+
+
+def _set_drop_aside(root: Path, base: Path) -> None:
+    """Keep a refused drop for a person, outside the evidence of any run.
+
+    A rename works for every content, also for a directory that only the container's
+    user can empty, so a bad drop never stands between a person and the next run.
+    """
+    kept = root / "refused-drops"
+    kept.mkdir(mode=0o700, exist_ok=True)
+    _private(kept)
+    (base / "drop").rename(kept / base.name)
+    (kept / base.name).chmod(0o700)
+    _sync_directory(kept)
+    _unshare(base)
 
 
 def _clear_hold(base: Path) -> None:
@@ -228,8 +260,8 @@ class RunArtifacts:
     def collect_drop(self) -> None:
         _collect_drop(self.base)
 
-    def settle_drop(self) -> None:
-        _settle_drop(self.base)
+    def close_workload(self) -> None:
+        _close_workload(self.base)
 
     def check_budget(self) -> None:
         used = _tree(self.root / "runs")
@@ -413,12 +445,17 @@ def admit_run(
         yield RunArtifacts(root, supplied, clock)
 
 
-def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> None:
+def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> bool:
+    """Clear one hold with a trusted receipt; False when the drop had to be set aside.
+
+    The caller proves first that no container of this run remains.
+    """
+    accepted = True
     with exclusive_host(root):
         runs = root / "runs"
         _private(runs)
         base = runs / _uuid(run_id)
-        _tree(base)
+        _tree(base, skip=base / "drop")
         manifest = validate_manifest(_read(base / "control" / "manifest.json"))
         if manifest["run_id"] != run_id:
             _reject()
@@ -431,7 +468,12 @@ def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> 
             or hold["run_id"] != run_id
         ):
             _reject()
-        _settle_drop(base)  # A crash can leave the report where the container wrote it.
+        try:
+            # A crash can leave the report where the container wrote it.
+            _close_workload(base)
+        except (OSError, ValueError):
+            _set_drop_aside(root, base)
+            accepted = False
         companion = base / "host.json"
         if companion.exists():
             _read(companion)  # Preserve original runtime evidence verbatim.
@@ -451,6 +493,7 @@ def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> 
             )
         _write(base / "control" / "recovery.json", trusted)
         _clear_hold(base)
+    return accepted
 
 
 def _contents(

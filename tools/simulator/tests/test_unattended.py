@@ -14,6 +14,7 @@ from tailtag_simulator.unattended import (
     parse_container_user,
     read_secret_file,
     read_secret_pipe,
+    secret_pipe,
 )
 
 SECRET = SECRET_PREFIX.encode() + b"SENTINEL"
@@ -63,6 +64,19 @@ def test_bad_input_fails_the_same_way_in_the_pipe_and_in_the_file(
     path.chmod(0o600)
     with pytest.raises(ValueError, match="rejected"):
         read_secret_file(path)
+
+
+def test_the_longest_accepted_secret_also_passes_the_pipe(tmp_path: Path) -> None:
+    """A secret that only the pipe refuses would leave a hold behind."""
+    path = tmp_path / "secret"
+    path.write_bytes(SECRET.ljust(MAX_SECRET_BYTES, b"x"))
+    path.chmod(0o600)
+    secret = read_secret_file(path)
+    reader = secret_pipe(secret)
+    try:
+        assert read_secret_pipe(reader).encode() == secret
+    finally:
+        os.close(reader)
 
 
 @pytest.mark.parametrize("raw", [SECRET + b"\nextra", b"x" * 600])
