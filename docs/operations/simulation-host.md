@@ -4,6 +4,8 @@ This runbook implements the [approved #228 contract](../specs/2026-10-08-externa
 
 The Mac side of the host workflow (`sim-host-collect`, `sim-host-release-export`, `sim-host-release-load`) needs macOS or Linux on the maintainer machine; WSL works. It uses `fcntl` locks and walks evidence trees with directory descriptors. On native Windows these tasks print `FAIL  The simulation host workflow needs macOS or Linux (WSL works)` and fail. `sim-image` and the offline simulator tasks run natively on Windows. Runs start on the host itself, in a [host operator session](#host-operator-session).
 
+[Scheduled simulations on the host](scheduled-simulations.md) describes the layout for runs with no person present (#336, ADR 0015). After its setup script runs on the host, that page replaces these parts of this one: the host operator session, the users, the file owners, the credential rules, and the `recovery-resolve` command. The other rules here stay in force.
+
 ## Host selection and private inventory
 
 The provisioned host uses the maintainer-approved override: **DigitalOcean RIC1, v5, 2 vCPUs, 4 GiB RAM, 30 GiB disk**, at **US$0.052/hour**, with a **US$40/month before-tax operating budget**. This supersedes the original NYC3/80-GiB, US$24/month proposal and US$30/month operating budget. The original proposal and research remain historical evidence in the implementation plan. Plan class, transfer allowance and billing ownership are not established by this override; retain verified provider details in private inventory. Review metered usage and potential overage after each milestone. No paid add-ons, automatic resizing, additional paid service, registry, scheduled workload or automatic restart is approved. Further provisioning or a host/budget change requires separate authorization.
@@ -260,7 +262,7 @@ To stop a session's authority from anywhere, remove the session key in the Rende
 
 ### Trust and compromise
 
-The session key opens a shell on every Render service that the maintainer's account can reach by SSH, in every workspace. That includes Render Development, and Production once it exists. Production must not be created in this Render account until host sessions are reviewed again (#316 C8).
+The session key opens a shell on every Render service that the maintainer's account can reach by SSH, in every workspace. That includes Render Development, and Production once it exists. Production must not be created in this Render account until host sessions are reviewed again (#316 C8). It must also be in a workspace that does not contain the Render account of the simulator (ADR 0015).
 
 A shell on the Staging instance can read every Staging service variable. The host also holds the Clerk Staging secret key in memory during a run. If the host is compromised during a session, remove every `tailtag-sim-` key in the Dashboard. Then rotate the Clerk Staging secret key and these Staging values:
 

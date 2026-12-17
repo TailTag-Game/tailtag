@@ -15,6 +15,8 @@ from typing import Any
 
 import pytest
 
+from tests.process_support import skip_on_windows
+
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
@@ -126,6 +128,55 @@ def test_first_call_uses_the_service_user_and_relays_the_instance(
     assert shlex.split(arguments[-1])[:3] == ["/app/.venv/bin/python", "-I", "-c"]
     assert call["input"] == {**CALLER_REQUEST, "identity": IDENTITY}
     assert "privatepool" not in " ".join(arguments)
+
+
+@skip_on_windows("Unattended runs exist only on the Linux simulation host.")
+def test_an_unattended_call_uses_only_the_explicit_key(
+    relay: ModuleType,
+    launcher: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """#336 AC11: no config file, agent or default key, and no pinned option is lost."""
+    calls = install(relay, monkeypatch, {**PASS, "instance": INSTANCE})
+    key = tmp_path / "ssh-key"
+    key.write_text("SENTINEL")
+    invoke(launcher, CALLER_REQUEST)
+    monkeypatch.setenv("TAILTAG_SIM_SSH_KEY_FILE", str(key))
+
+    code, _ = invoke(launcher, CALLER_REQUEST)
+
+    assert code == 0
+    attended, unattended = ([*call["arguments"]] for call in calls)
+    assert "-F" not in attended
+    assert not any(
+        "Identity" in part and part != "IdentitiesOnly=yes" for part in attended
+    )
+    added = ["-F", "/dev/null", "-o", f"IdentityFile={key}", "-o", "IdentityAgent=none"]
+    assert unattended[2 : 2 + len(added)] == added
+    rest = unattended[:2] + unattended[2 + len(added) :]
+    # Only the per-call known_hosts path differs from an attended call.
+    assert [p for p in rest if not p.startswith("UserKnownHostsFile=")] == [
+        p for p in attended if not p.startswith("UserKnownHostsFile=")
+    ]
+
+
+@pytest.mark.parametrize("name", ["missing", "%d", "two words", ""])
+def test_an_unusable_unattended_key_fails_before_ssh(
+    relay: ModuleType,
+    launcher: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    """ssh would expand or split a name that holds `%` or a space."""
+    calls = install(relay, monkeypatch, {**PASS, "instance": INSTANCE})
+    if name not in ("", "missing"):
+        (tmp_path / name).write_text("SENTINEL")
+    monkeypatch.setenv("TAILTAG_SIM_SSH_KEY_FILE", str(tmp_path / name) if name else "")
+
+    assert invoke(launcher, CALLER_REQUEST) == (1, FAILURE)
+    assert calls == []
 
 
 def test_a_pinned_call_uses_the_exact_instance_user(

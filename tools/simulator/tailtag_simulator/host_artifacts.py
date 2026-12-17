@@ -23,6 +23,7 @@ TOTAL = 1_073_741_824
 RESERVE = 33_554_432
 MAX_EVIDENCE_BYTES = 33_554_432
 MAX_INVENTORY_RUNS = 64
+MAX_DROP_FILE_BYTES = 1_048_576
 
 
 def _reject() -> NoReturn:
@@ -35,7 +36,9 @@ def _uuid(value: object) -> str:
     return str(value)
 
 
-def _private(path: Path, *, socket_allowed: bool = False) -> None:
+def _private(
+    path: Path, *, socket_allowed: bool = False, group_mode: int | None = None
+) -> None:
     info = path.lstat()
     allowed = stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)
     allowed |= socket_allowed and stat.S_ISSOCK(info.st_mode)
@@ -44,16 +47,44 @@ def _private(path: Path, *, socket_allowed: bool = False) -> None:
         not allowed
         or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1)
         or info.st_uid != os.getuid()
-        or mode != (0o700 if path.is_dir() else 0o600)
+        or mode not in {0o700 if path.is_dir() else 0o600, group_mode}
     ):
         _reject()
 
 
-def _tree(path: Path) -> int:
+def _group_mode(item: Path) -> int | None:
+    """The only run paths that `open_workload` shares with the container's group."""
+    if item.parent.name == "rpc":
+        return {"rpc.sock": 0o660, "manifest.json": 0o640}.get(item.name)
+    return {"rpc": 0o710, "drop": 0o770}.get(item.name)
+
+
+def _dropped_size(item: Path) -> int:
+    """Size of one file that the container's user owns, so its owner proves nothing."""
+    try:
+        info = item.lstat()
+    except FileNotFoundError:
+        return 0  # The report writer replaces its temporary files while we look.
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        _reject()
+    return info.st_size
+
+
+def _tree(path: Path, *, skip: Path | None = None) -> int:
+    """Check every path and add up the sizes; `skip` leaves out one subtree's content."""
     _private(path)
     size = 0
     for item in path.rglob("*"):
-        _private(item, socket_allowed=item.name in {"rpc.sock", "health.sock"})
+        if skip is not None and skip in item.parents:
+            continue
+        if item.parent.name == "drop":
+            size += _dropped_size(item)
+            continue
+        _private(
+            item,
+            socket_allowed=item.name in {"rpc.sock", "health.sock"},
+            group_mode=_group_mode(item),
+        )
         if item.is_file():
             size += item.stat().st_size
     return size
@@ -81,17 +112,95 @@ def _write(path: Path, value: Mapping[str, object]) -> None:
     payload = json.dumps(value, sort_keys=True, allow_nan=False).encode()
     if len(payload) > 65536:
         _reject()
+    _write_bytes(path, payload)
+
+
+def _write_bytes(path: Path, payload: bytes, *, gid: int | None = None) -> None:
+    """Replace one file in one step; `gid` lets that group read it."""
     temporary = path.with_name(path.name + ".tmp")
+    temporary.unlink(missing_ok=True)  # A crash can leave one behind.
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(payload)
             stream.flush()
+            if gid is not None:
+                os.fchown(fd, -1, gid)
+                os.fchmod(fd, 0o640)
             os.fsync(stream.fileno())
         os.replace(temporary, path)
         _sync_directory(path.parent)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _collect_drop(base: Path) -> None:
+    """Copy the container's report and stage log into the private evidence directory.
+
+    The container's user controls every name, type and size in the drop, so nothing is
+    followed, only regular files count and each read is bounded.
+    """
+    drop = os.open(base / "drop", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for name in (f"{base.name}.json", "stages.log"):
+            if (base / "reports" / name).exists():
+                continue
+            try:
+                fd = os.open(
+                    name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=drop
+                )
+            except FileNotFoundError:
+                continue
+            with os.fdopen(fd, "rb") as stream:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    _reject()
+                payload = stream.read(MAX_DROP_FILE_BYTES + 1)
+            if len(payload) > MAX_DROP_FILE_BYTES:
+                _reject()
+            _write_bytes(base / "reports" / name, payload)
+    finally:
+        os.close(drop)
+
+
+def _close_workload(base: Path) -> None:
+    """Collect and remove the drop, then make every shared path private again.
+
+    Call it only when no container can write there. Afterwards the run directory is
+    the same as one of an attended run, so an older runner accepts it too.
+    """
+    if not (base / "drop").exists():
+        return
+    _collect_drop(base)
+    for item in (base / "drop").iterdir():
+        item.unlink()
+    (base / "drop").rmdir()
+    _unshare(base)
+
+
+def _unshare(base: Path) -> None:
+    rpc = base / "rpc"
+    (rpc / "manifest.json").unlink(missing_ok=True)
+    if (rpc / "rpc.sock").exists():
+        (rpc / "rpc.sock").chmod(0o600)
+    rpc.chmod(0o700)
+    _sync_directory(rpc)
+    _sync_directory(base)
+
+
+def _set_drop_aside(root: Path, base: Path) -> None:
+    """Keep a refused drop for a person, outside the evidence of any run.
+
+    A rename works for every content, also for a directory that only the container's
+    user can empty, so a bad drop never stands between a person and the next run.
+    """
+    kept = root / "refused-drops"
+    kept.mkdir(mode=0o700, exist_ok=True)
+    _private(kept)
+    (base / "drop").rename(kept / base.name)
+    (kept / base.name).chmod(0o700)
+    _sync_directory(kept)
+    _unshare(base)
 
 
 def _clear_hold(base: Path) -> None:
@@ -133,6 +242,31 @@ class RunArtifacts:
         self.report_dir = self.base / "reports"
         self.stage_log_path = self.report_dir / "stages.log"
         self.companion_path = self.base / "host.json"
+
+    def open_workload(self, gid: int) -> Path:
+        """Share the RPC socket, a manifest copy and an empty drop with one group.
+
+        The run directory stays private, so only a bind mount reaches these paths.
+        Control files, holds and receipts are never shared. Returns the drop.
+        """
+        rpc, drop = self.base / "rpc", self.base / "drop"
+        _write(rpc / "manifest.json", self.manifest)
+        drop.mkdir(mode=0o700)
+        for path, mode in (
+            (rpc / "rpc.sock", 0o660),
+            (rpc / "manifest.json", 0o640),
+            (rpc, 0o710),
+            (drop, 0o770),
+        ):
+            os.chown(path, -1, gid, follow_symlinks=False)
+            path.chmod(mode)
+        return drop
+
+    def collect_drop(self) -> None:
+        _collect_drop(self.base)
+
+    def close_workload(self) -> None:
+        _close_workload(self.base)
 
     def check_budget(self) -> None:
         used = _tree(self.root / "runs")
@@ -216,7 +350,7 @@ class RunArtifacts:
 
 
 @contextmanager
-def _lock(root: Path) -> Generator[None]:
+def exclusive_host(root: Path) -> Generator[None]:
     if not root.is_absolute() or any(
         parent.is_symlink() for parent in (root, *root.parents)
     ):
@@ -264,7 +398,7 @@ def admit_run(
 ) -> Generator[RunArtifacts]:
     supplied = validate_manifest(dict(manifest))
     run_id = _uuid(supplied["run_id"])
-    with _lock(root):
+    with exclusive_host(root):
         runs = root / "runs"
         runs.mkdir(mode=0o700, exist_ok=True)
         _prune(runs, clock())
@@ -316,12 +450,17 @@ def admit_run(
         yield RunArtifacts(root, supplied, clock)
 
 
-def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> None:
-    with _lock(root):
+def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> bool:
+    """Clear one hold with a trusted receipt; False when the drop had to be set aside.
+
+    The caller proves first that no container of this run remains.
+    """
+    accepted = True
+    with exclusive_host(root):
         runs = root / "runs"
         _private(runs)
         base = runs / _uuid(run_id)
-        _tree(base)
+        _tree(base, skip=base / "drop")
         manifest = validate_manifest(_read(base / "control" / "manifest.json"))
         if manifest["run_id"] != run_id:
             _reject()
@@ -334,6 +473,12 @@ def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> 
             or hold["run_id"] != run_id
         ):
             _reject()
+        try:
+            # A crash can leave the report where the container wrote it.
+            _close_workload(base)
+        except (OSError, ValueError):
+            _set_drop_aside(root, base)
+            accepted = False
         companion = base / "host.json"
         if companion.exists():
             _read(companion)  # Preserve original runtime evidence verbatim.
@@ -353,13 +498,16 @@ def resolve_recovery(root: Path, run_id: str, receipt: Mapping[str, object]) -> 
             )
         _write(base / "control" / "recovery.json", trusted)
         _clear_hold(base)
+    return accepted
 
 
 def _contents(
     directory: int, parts: tuple[str, ...], *, optional: bool = False
 ) -> bytes | None:
-    """Read one owner-held regular file below `directory`, never following links.
+    """Read one regular file below `directory`, never following links.
 
+    The file must belong to the owner of its folder. That is the caller, except for
+    published evidence, which another login reads (#336).
     `optional` maps an absent, linked, special or empty file to None; everything
     else unusable raises. Non-blocking opens keep a FIFO from stalling the scan.
     """
@@ -389,7 +537,7 @@ def _contents(
             if optional:
                 return None
             _reject()
-        if info.st_uid != os.getuid():
+        if info.st_uid != os.fstat(current).st_uid:
             _reject()
         data = bytearray()
         while chunk := os.read(fd, MAX_EVIDENCE_BYTES + 1 - len(data)):
@@ -482,6 +630,63 @@ def _run_files(
             return "incomplete", None, 0.0  # Includes anything vanished mid-read.
     finally:
         os.close(base)
+
+
+STATUS_FILES = ("armed.json", "last-nightly.json", "last-smoke.json")
+
+
+def publish(root: Path, shared: Path, *, status_only: bool = False) -> None:
+    """Copy evidence and schedule status to where the SSH login can read it (#336 AC9).
+
+    The login is in the group of `shared/runs` and can only read. Run state stays
+    private, because `_private` refuses group access and the bridge sockets are there.
+    The copy has the layout that `inventory_runs` and the collection expect.
+    """
+    gid = (shared / "runs").stat().st_gid
+    top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+    def mirror(parts: tuple[str, ...], target: Path) -> None:
+        try:
+            payload = _contents(top, parts, optional=True)
+        except FileNotFoundError:
+            payload = None
+        if payload is None:
+            target.unlink(missing_ok=True)
+            return
+        if target.exists() and target.read_bytes() == payload:
+            return
+        missing = [p for p in target.parents if not p.exists()]
+        for directory in reversed(missing):
+            directory.mkdir(mode=0o700)
+            os.chown(directory, -1, gid)
+            directory.chmod(0o750)
+        _write_bytes(target, payload, gid=gid)
+
+    try:
+        for name in STATUS_FILES:
+            mirror((name,), shared / "operator-state" / name)
+        if status_only or not (root / "runs").exists():
+            return
+        for run_id in sorted(p.name for p in (root / "runs").iterdir()):
+            _uuid(run_id)
+            for kind in ("used", "bridge"):
+                name = f"{run_id}.{kind}.json"
+                mirror(("operator-state", name), shared / "operator-state" / name)
+            # The hold goes last: a run never looks settled before its evidence is there.
+            for parts in (
+                ("control", "manifest.json"),
+                ("control", "health.json"),
+                ("reports", "stages.log"),
+                ("reports", f"{run_id}.json"),
+                ("host.json",),
+                ("control", "recovery.json"),
+                ("recovery-hold.json",),
+            ):
+                mirror(
+                    ("runs", run_id, *parts), shared.joinpath("runs", run_id, *parts)
+                )
+    finally:
+        os.close(top)
 
 
 def inventory_runs(root: Path) -> dict[str, object]:

@@ -39,7 +39,9 @@ WINDOWS_SKIPPED_MODULES = frozenset(
         "test_host_collect.py",
         "test_host_release.py",
         "test_host_runtime.py",
+        "test_host_schedule.py",
         "test_host_ssh.py",
+        "test_unattended.py",
     }
 )
 

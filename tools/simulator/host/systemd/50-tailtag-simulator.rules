@@ -1,0 +1,20 @@
+// The only system rights of the SSH login on the simulation host (#336 AC18).
+polkit.addRule(function (action, subject) {
+  if (
+    subject.user !== "tailtag_sim" ||
+    action.id !== "org.freedesktop.systemd1.manage-units"
+  ) {
+    return polkit.Result.NOT_HANDLED;
+  }
+  var allowed = {
+    "tailtag-sim@nightly.service": ["start", "stop"],
+    "tailtag-sim@smoke.service": ["start", "stop"],
+    "tailtag-sim-control@arm.service": ["start"],
+    "tailtag-sim-control@disarm.service": ["start"],
+  };
+  // systemd gives no unit for some requests, such as a transient unit.
+  var verbs = allowed[action.lookup("unit")] || [];
+  return verbs.indexOf(action.lookup("verb")) >= 0
+    ? polkit.Result.YES
+    : polkit.Result.NO;
+});

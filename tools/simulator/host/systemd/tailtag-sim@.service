@@ -1,0 +1,36 @@
+# One simulation run: the instance is `nightly` or `smoke` (#336, ADR 0015).
+[Unit]
+Description=TailTag simulation (%i)
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target tailtag-sim-control@boot.service
+
+[Service]
+Type=oneshot
+User=tailtag_run
+WorkingDirectory=/srv/tailtag-simulator/current
+ExecStart=/srv/tailtag-simulator/current/.venv/bin/python -m tailtag_simulator.host_schedule %i
+ExecStopPost=/srv/tailtag-simulator/current/.venv/bin/python -m tailtag_simulator.host_schedule finish %i
+LoadCredentialEncrypted=render-ssh-key:/etc/credstore.encrypted/tailtag-sim.render-ssh-key
+LoadCredentialEncrypted=clerk-secret-key:/etc/credstore.encrypted/tailtag-sim.clerk-secret-key
+LoadCredentialEncrypted=sentry-checkin-url:/etc/credstore.encrypted/tailtag-sim.sentry-checkin-url
+
+# Two full runs and one that uses every limit take about 75 minutes.
+TimeoutStartSec=2h
+# The runner can need 1,370 s to stop its container (`runner_stop_seconds`), and a
+# relay call 180 s more. A shorter limit orphans the container.
+TimeoutStopSec=30min
+# Only the main process gets SIGTERM, so it can finish the run. If it dies, systemd
+# kills the rest before ExecStopPost. If it exits after a stop, systemd does not, so
+# `finish` does.
+KillMode=mixed
+
+StateDirectory=tailtag-simulator
+StateDirectoryMode=0700
+ReadWritePaths=/srv/tailtag-simulator/runs /srv/tailtag-simulator/operator-state
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0

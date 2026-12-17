@@ -14,6 +14,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
@@ -33,6 +34,13 @@ from .reports import load_report
 from .safety import resolve_safety_policy
 from .targets import resolve_target, verify_target
 from .traffic_config import resolve_request_traffic_config
+from .unattended import (
+    SSH_KEY_VARIABLE,
+    check_key_file,
+    parse_container_user,
+    read_secret_file,
+    secret_pipe,
+)
 
 SSH_OPTIONS = [
     "-a",
@@ -468,6 +476,23 @@ async def _collect(
     return 1 if failed else 0
 
 
+# The runner waits this much longer than the final reserve before it kills a container.
+RUNNER_DRAIN_GRACE_SECONDS: Final = 10
+# A signal can arrive before the runner exists to hear it. The runner then starts and
+# verifies its image (about 40 s), takes 30 s to notice lost authority, one 5 s poll,
+# and about ten Docker or process calls of 2 s each. The rest is margin.
+RUNNER_OVERHEAD_SECONDS: Final = 150
+
+
+def runner_stop_seconds(final_seconds: float) -> float:
+    """Longest time the runner needs to stop and remove its container (#336).
+
+    The runner can use its drain twice: in the stop itself, then again in its cleanup
+    when a Docker kill call fails. Killing it earlier orphans the container.
+    """
+    return 2 * (final_seconds + RUNNER_DRAIN_GRACE_SECONDS) + RUNNER_OVERHEAD_SECONDS
+
+
 async def _operate(
     manifest: dict[str, object],
     state: Path,
@@ -498,7 +523,8 @@ async def _operate(
         await server.start()
         safety = cast(dict[str, object], manifest["safety"])
         execution_end = clock() + cast(float, safety["seconds"])
-        terminal_end = execution_end + cast(float, safety["final_seconds"])
+        stop_seconds = runner_stop_seconds(cast(float, safety["final_seconds"]))
+        terminal_end = execution_end + stop_seconds
         stopped = False
         interrupted = False
 
@@ -506,9 +532,7 @@ async def _operate(
             nonlocal stopped, terminal_end
             if not stopped:
                 stopped = True
-                terminal_end = min(
-                    terminal_end, clock() + cast(float, safety["final_seconds"])
-                )
+                terminal_end = min(terminal_end, clock() + stop_seconds)
                 assert session is not None
                 session.revoke_workload(cause)
 
@@ -617,12 +641,35 @@ def _render_credential_free(tools: Path) -> bool:
     )
 
 
-def _refuse_local(workspace: Path, tools: Path) -> Path | None:
+@dataclass(frozen=True)
+class Unattended:
+    """What replaces the person at the terminal (#336 AC8, AC11, AC12)."""
+
+    container_user: tuple[int, int]
+    ssh_key_file: Path
+    secret: bytes = field(repr=False)
+
+    @classmethod
+    def load(
+        cls, container_user: str, ssh_key_file: Path, clerk_secret_file: Path
+    ) -> "Unattended":
+        if not all(map(_plain_absolute, (ssh_key_file, clerk_secret_file))):
+            raise ValueError
+        check_key_file(ssh_key_file)
+        return cls(
+            parse_container_user(container_user),
+            ssh_key_file,
+            read_secret_file(clerk_secret_file),
+        )
+
+
+def _refuse_local(workspace: Path, tools: Path, *, attended: bool) -> Path | None:
     """Return the host `uv` when every start condition holds; otherwise None (C1)."""
     uv = next((p for p in (tools / "uv", tools / "bin/uv") if _executable(p)), None)
     if (
         not _render_credential_free(tools)
-        or not (os.isatty(0) and os.isatty(1))  # The Clerk prompt needs a terminal.
+        # The Clerk prompt needs a terminal.
+        or (attended and not (os.isatty(0) and os.isatty(1)))
         or not (workspace / "Taskfile.yml").is_file()
         or not (workspace / "services/api").is_dir()
         or not _executable(tools / "bin/task")
@@ -638,15 +685,25 @@ async def run_local_session(
     tools: Path,
     state_dir: Path,
     *,
+    unattended: Unattended | None = None,
+    releases: Path | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> int:
-    """Own the bridge and a local host_runner child on the host itself (#316)."""
+    """Own the bridge and a local host_runner child on the host itself (#316).
+
+    `releases` is set when the code is not below the run state (#336 AC7).
+    """
     try:
         manifest = validate_manifest(manifest)
         uv = (
-            _refuse_local(workspace, tools)
-            if all(map(_plain_absolute, (host_root, workspace, tools, state_dir)))
+            _refuse_local(workspace, tools, attended=unattended is None)
+            if all(
+                map(
+                    _plain_absolute,
+                    (host_root, workspace, tools, state_dir, releases or host_root),
+                )
+            )
             else None
         )
         if uv is None:
@@ -654,7 +711,7 @@ async def run_local_session(
             return 1
         run_id = str(manifest["run_id"])
         release = cast(dict[str, object], manifest["release"])
-        runtime = host_root / "releases" / str(release["simulator_sha"])
+        runtime = (releases or host_root / "releases") / str(release["simulator_sha"])
         command = [
             str(runtime / ".venv/bin/python"),
             "-m",
@@ -668,20 +725,32 @@ async def run_local_session(
             "UV": str(uv),
             "HOME": os.environ["HOME"],
         }
+        run = [
+            *command,
+            "run",
+            "--root",
+            root_text,
+            "--manifest",
+            str(base / "control/manifest.json"),
+            "--release",
+            str(runtime / "release.json"),
+        ]
+        if unattended is not None:
+            env[SSH_KEY_VARIABLE] = str(unattended.ssh_key_file)
+            run += ["--container-user", "{}:{}".format(*unattended.container_user)]
 
         async def spawn() -> asyncio.subprocess.Process:
             # Same process group: a terminal Ctrl-C reaches the runner as it does over ssh -tt.
-            return await asyncio.create_subprocess_exec(
-                *command,
-                "run",
-                "--root",
-                root_text,
-                "--manifest",
-                str(base / "control/manifest.json"),
-                "--release",
-                str(runtime / "release.json"),
-                cwd=runtime,
-            )
+            if unattended is None:
+                return await asyncio.create_subprocess_exec(*run, cwd=runtime)
+            # The runner only hands this pipe on to its container.
+            stdin = secret_pipe(unattended.secret)
+            try:
+                return await asyncio.create_subprocess_exec(
+                    *run, cwd=runtime, stdin=stdin
+                )
+            finally:
+                os.close(stdin)
 
         return await _operate(
             manifest,
@@ -726,6 +795,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     local = commands.add_parser("run-local")
     for name in ("manifest", "host-root", "workspace", "tools", "state-dir"):
         local.add_argument("--" + name, type=Path, required=True)
+    local.add_argument(
+        "--unattended",
+        nargs=3,
+        metavar=("CONTAINER_UID:GID", "SSH_KEY_FILE", "CLERK_SECRET_FILE"),
+        help="run with no terminal, from credential files",
+    )
     collect = commands.add_parser("collect")
     collect.add_argument("--host", required=True)
     collect.add_argument("--host-root", type=Path, required=True)
@@ -748,6 +823,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(
                 _prepare(args.profile, args.safety_config, args.release, args.output)
             )
+        unattended = None
+        if args.unattended is not None:
+            container_user, key_file, secret_file = args.unattended
+            unattended = Unattended.load(
+                container_user, Path(key_file), Path(secret_file)
+            )
         return asyncio.run(
             run_local_session(
                 read_json(args.manifest),
@@ -755,6 +836,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.workspace,
                 args.tools,
                 args.state_dir,
+                unattended=unattended,
             )
         )
     except Exception:  # noqa: BLE001 - public error is deliberately detail-free

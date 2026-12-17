@@ -33,13 +33,18 @@ the Clerk secret at the hidden prompt. The bridge runs on the host, inside
   [Render session](simulation-host.md#render-session) describes;
 - the host holds only a per-session Render SSH key during a host operator
   session, and never a Clerk credential or a Render CLI login;
-- `--unattended` stays refused;
+- no run on the host uses `--unattended` yet;
 - no timer or scheduler starts runs.
 
-The [unattended scheduling design](../specs/2026-10-10-unattended-simulation-scheduling-design.md)
-explains why, compares the options, and proposes a follow-up. Until the
-maintainer approves one, "the schedule" below is a target cadence the
-maintainer follows. A missed night is recorded as skipped and never backfilled.
+[ADR 0015](../adrs/0015-run-staging-simulations-unattended-with-standing-credentials.md)
+accepts unattended runs with standing credentials, and
+[Scheduled simulations on the host](scheduled-simulations.md) is their runbook.
+Until the owner finishes its setup and its host proof, the rules in this section
+apply, and "the schedule" below is a target cadence that the maintainer follows.
+After that, the host runs the nightly cadence itself, and that runbook replaces
+this section.
+
+A missed night is recorded as skipped and never backfilled.
 
 Live runs against Staging still need the maintainer's authorization for each
 milestone, as they do today.
@@ -66,6 +71,8 @@ window:
 - manual Staging testing.
 
 If any of them has to happen, do not start a simulation until it has finished.
+If the host has a schedule, disarm it first, as
+[Change Staging](scheduled-simulations.md#change-staging) describes.
 
 ### Catch request gate
 
@@ -242,16 +249,10 @@ health path stalled: the Mac `<state>/<UUID>.bridge.json` fields `health` and
 `revocation`, and the host's `runs/<UUID>/control/health.json`, read over ssh.
 They never decide an outcome and are not collected.
 
-Because every run is attended, the operator sees each result directly, and
-there is no push notification today. If unattended scheduling is approved, the
-notification mechanism will be Sentry Cron check-ins, which need only the DSN:
-
-- `in_progress` at start, and `ok` or `error` at the end;
-- a missed or failed check-in creates an issue routed to the existing
-  `Staging field beta: email observability owner` alert.
-
-The [design](../specs/2026-10-10-unattended-simulation-scheduling-design.md#mechanics-common-to-any-option)
-specifies this. It is activated only by that follow-up.
+The operator of an attended run sees each result directly, and there is no
+push notification. A scheduled night sends Sentry Cron check-ins, and Sentry
+emails the owner for a failed, missed, or too long night. For such a night,
+follow [After a failed night](scheduled-simulations.md#after-a-failed-night).
 
 ## Collection and evaluation
 
@@ -382,6 +383,5 @@ non-authoritative.
   [host runbook](simulation-host.md#artifacts-retrieval-and-maintenance).
 - Revisit profile assumptions and thresholds after field-beta evidence exists.
   Change them only through reviewed pull requests.
-- Stopping or pausing the cadence needs no tooling: stop starting runs. Before
-  any unattended scheduling is enabled, its follow-up must define disable and
-  recovery controls, as the design does.
+- To stop an attended cadence, stop starting runs. To pause a schedule, follow
+  [Pause the schedule](scheduled-simulations.md#pause-the-schedule).
