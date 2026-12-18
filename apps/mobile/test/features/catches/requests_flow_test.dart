@@ -1,9 +1,12 @@
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
+import "package:tailtag_mobile/features/catches/requests_controller.dart";
 
 import "../../support/app_test_support.dart";
 import "../../support/auth_test_support.dart";
@@ -342,5 +345,180 @@ void main() {
     await app.tap("nav-home");
     await app.tap("nav-requests");
     expect(app.network.catchCount(_list), 3);
+  });
+
+  testWidgets("reopening Requests Sent shows the kept list while refreshing, "
+      "suppresses off-screen foreground and deadline reads, and updates rows "
+      "in place (#572)", (tester) async {
+    final soon = DateTime.now().toUtc().add(const Duration(seconds: 20));
+    final app = await _openRequests(tester, [
+      _requests([_request(id: 2, deadline: soon.toIso8601String())]),
+    ]);
+    expect(find.text("Alpha"), findsOneWidget);
+    expect(app.network.catchCount(_list), 1);
+
+    await app.tap("nav-home");
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await tester.pump(const Duration(seconds: 22));
+    await app.settle();
+    expect(app.network.catchCount(_list), 1);
+
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+
+    expect(find.text("Alpha"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(app.network.catchCount(_list), 2);
+
+    app.network.releaseCatch(0, _requests([_request(id: 3, name: "Beta")]));
+    await app.settle();
+
+    expect(find.text("Beta"), findsOneWidget);
+    expect(find.text("Alpha"), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets("failed background refreshes on Requests Sent keep the last list "
+      "under generic and serviceOff banners (#572)", (tester) async {
+    final app = await _openRequests(tester, [
+      _requests([_request(id: 2)]),
+    ]);
+    expect(find.text("Alpha"), findsOneWidget);
+
+    await app.tap("nav-home");
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+    app.network.releaseCatch(0, const ConventionReply(status: 500));
+    await app.settle();
+
+    expect(find.text("Alpha"), findsOneWidget);
+    expect(_key("requests-banner"), findsOneWidget);
+
+    await app.tap("nav-home");
+    app.network.enqueueCatch(_list, _error(404, null));
+    await app.tap("nav-requests");
+
+    expect(find.text("Alpha"), findsOneWidget);
+    expect(find.text(CatchStrings.requestsOff), findsOneWidget);
+  });
+
+  testWidgets("picker cancel keeps Requests Sent with one read while "
+      "convention change, sign-out, and account deletion clear it (#572)", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 7200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final con10 = conventionJson(reviewOpen: true);
+    final con11 = conventionJson(id: 11, name: "Other Con", reviewOpen: true);
+    final enroll10 = enrollmentJson(convention: con10);
+    final enroll11 = enrollmentJson(id: 8, convention: con11, selected: false);
+    final enroll11Selected = enrollmentJson(id: 8, convention: con11);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [ConventionReply.selection(enroll10)],
+      conventions: [
+        ConventionReply.list([con10, con11]),
+        ConventionReply.list([con10, con11]),
+      ],
+      enrollments: [
+        for (var i = 0; i < 6; i++) ConventionReply.list([enroll10, enroll11]),
+      ],
+      writes: [ConventionReply.selection(enroll11Selected)],
+    )..enqueueCatch(_list, _requests([_request(id: 2)]));
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+    await app.tap("nav-requests");
+    expect(find.text("Alpha"), findsOneWidget);
+
+    // Picker cancel keeps the list and sends only one read on remount.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    await app.tap("conventions-close");
+
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+
+    expect(find.text("Alpha"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(app.network.catchCount(_list), 2);
+    app.network.releaseCatch(0, _requests([_request(id: 2)]));
+    await app.settle();
+
+    // Convention change clears the kept list.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    await app.tap("convention-action-11");
+    expect(app.path, AppPaths.home);
+    expect(app.container.read(requestsControllerProvider.exists), isFalse);
+
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+    expect(find.text("Alpha"), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    app.network.releaseCatch(1, _requests([_request(id: 5, name: "Gamma")]));
+    await app.settle();
+    expect(find.text("Gamma"), findsOneWidget);
+
+    // Sign-out clears the kept list.
+    await app.tap("nav-home");
+    await app.tap("account-menu");
+    await app.tap("entry-sign-out");
+    expect(app.container.read(requestsControllerProvider.exists), isFalse);
+
+    // Sign back in, load Requests Sent, then verify account deletion clears it.
+    app.network
+      ..enqueue(200)
+      ..enqueueSelection(ConventionReply.selection(enroll10))
+      ..enqueueEnrollments(ConventionReply.list([enroll10]))
+      ..enqueueCatch(_list, _requests([_request(id: 6, name: "Delta")]));
+    app.session.emit(const AuthSignedIn());
+    await app.settle();
+    await app.tap("nav-requests");
+    expect(find.text("Delta"), findsOneWidget);
+    expect(app.container.read(requestsControllerProvider.exists), isTrue);
+
+    app.network.enqueueAccount(const ConventionReply(status: 204, body: ""));
+    await app.tap("nav-home");
+    await app.tap("account-menu");
+    await app.tap("entry-delete-account");
+    await app.tap("account-deletion-delete");
+    await app.tap("account-deletion-confirm");
+    expect(app.path, AppPaths.access);
+    expect(app.container.read(requestsControllerProvider.exists), isFalse);
+  });
+
+  testWidgets("#543 action banner survives a reopen after a failed follow-up "
+      "read and clears on the read after that (#572)", (tester) async {
+    final app = await _openRequests(
+      tester,
+      [
+        _requests([_request(id: 2)]),
+        ConventionReply.brokenConnection,
+        _requests([_request(id: 2, state: "withdrawn")]),
+        _requests([_request(id: 2, state: "withdrawn")]),
+      ],
+      setUp: (network) => network.enqueueCatch(
+        _withdrawPath(2),
+        ConventionReply.brokenConnection,
+      ),
+    );
+
+    await app.tap("request-withdraw-2");
+    await app.tap("withdraw-confirm");
+    expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
+
+    await app.tap("nav-home");
+    await app.tap("nav-requests");
+    expect(find.text(CatchStrings.withdrawUnknown), findsOneWidget);
+    expect(find.text("Withdrawn"), findsOneWidget);
+
+    await app.tap("nav-home");
+    await app.tap("nav-requests");
+    expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
+    expect(_key("requests-banner"), findsNothing);
   });
 }

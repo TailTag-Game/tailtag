@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
@@ -36,7 +37,11 @@ class _TailTagAppState extends ConsumerState<TailTagApp> {
     // earlier player goes at start, on sign-out, and on an account change.
     final share = ref.read(tagShareProvider);
     unawaited(share.clear());
-    ref.listenManual(playerScopeProvider, (_, _) => unawaited(share.clear()));
+    ref
+      ..listenManual(playerScopeProvider, (_, _) => unawaited(share.clear()))
+      // Keep the derived convention ID active so A -> B -> A switches flush on
+      // B and clear kept lists from A even if B never opens those tabs (#572).
+      ..listenManual(selectedConventionIdProvider, (_, _) {});
   }
 
   @override

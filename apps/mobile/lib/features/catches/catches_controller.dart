@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_riverpod/misc.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
@@ -64,7 +65,15 @@ final class CatchesController extends Notifier<CatchesState> {
   CatchesState build() {
     ref
       ..watch(playerScopeProvider)
-      ..listen(foregroundSignalProvider, (_, _) => unawaited(read()));
+      ..listen(foregroundSignalProvider, (_, _) {
+        if (!ref.isPaused) {
+          unawaited(read());
+        }
+      });
+    final selectedConvention = ref.watch(selectedConventionIdProvider);
+    if (selectedConvention == conventionId) {
+      ref.keepAlive();
+    }
     _lastRead++;
     _page = 1;
     return CatchesState(filter: conventionId, reading: true);
@@ -183,8 +192,9 @@ final class CatchesController extends Notifier<CatchesState> {
   }
 }
 
-/// The collection of the selected convention's home. It ends when the
-/// Catches section closes or the player scope changes.
+/// The collection of the selected convention's home. It stays in memory for
+/// the signed-in session and selected convention, and ends when the player
+/// scope or selected convention changes (#572).
 final NotifierProviderFamily<CatchesController, CatchesState, int>
 catchesControllerProvider = NotifierProvider.autoDispose
     .family<CatchesController, CatchesState, int>(CatchesController.new);

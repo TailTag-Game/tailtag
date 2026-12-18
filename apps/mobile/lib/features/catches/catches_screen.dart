@@ -4,6 +4,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -66,6 +67,10 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      sectionOpenSignalProvider(OpenSection.catches),
+      (_, _) => _readSoon(),
+    );
     final provider = catchesControllerProvider(widget.convention.id);
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);

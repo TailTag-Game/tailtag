@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
@@ -120,8 +121,16 @@ final class RequestsController extends Notifier<RequestsState> {
   RequestsState build() {
     ref
       ..watch(playerScopeProvider)
-      ..listen(foregroundSignalProvider, (_, _) => unawaited(read()))
+      ..listen(foregroundSignalProvider, (_, _) {
+        if (!ref.isPaused) {
+          unawaited(read());
+        }
+      })
+      ..onCancel(() => _deadline?.cancel())
       ..onDispose(() => _deadline?.cancel());
+    if (ref.watch(selectedConventionIdProvider) != null) {
+      ref.keepAlive();
+    }
     _lastRead++;
     _keepBanner = false;
     _deadline?.cancel();
@@ -316,8 +325,9 @@ final class RequestsController extends Notifier<RequestsState> {
   }
 }
 
-/// The player's request list. It ends when the Requests section closes or
-/// the player scope changes.
+/// The player's request list. It stays in memory for the signed-in session and
+/// selected convention, and ends when the player scope or selected convention
+/// changes (#572).
 final NotifierProvider<RequestsController, RequestsState>
 requestsControllerProvider =
     NotifierProvider.autoDispose<RequestsController, RequestsState>(

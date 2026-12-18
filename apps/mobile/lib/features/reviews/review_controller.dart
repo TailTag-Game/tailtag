@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_riverpod/misc.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/core/api/api_cancellation.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
@@ -164,8 +165,19 @@ final class ReviewController extends Notifier<ReviewState> {
   ReviewState build() {
     ref
       ..watch(playerScopeProvider)
-      ..listen(foregroundSignalProvider, (_, _) => unawaited(read()))
+      ..listen(foregroundSignalProvider, (_, _) {
+        if (!ref.isPaused) {
+          unawaited(read());
+        }
+      })
+      ..onCancel(() => _deadline?.cancel())
       ..onDispose(() => _deadline?.cancel());
+    // Keep only the Requests hub Received list (fursuitId == null) alive for
+    // the session and selected convention; per-suit review stays auto-dispose
+    // (#572).
+    if (fursuitId == null && ref.watch(selectedConventionIdProvider) != null) {
+      ref.keepAlive();
+    }
     _lastRead++;
     _keepBanner = false;
     _deadline?.cancel();
@@ -441,9 +453,11 @@ final class ReviewController extends Notifier<ReviewState> {
   }
 }
 
-/// The owner's requests for one suit filter. It ends when the review
-/// screen closes or the player scope changes. After an ordinary decline it
-/// stays for [undoLimit], so the undo snackbar still works.
+/// The owner's requests for one suit filter. The unfiltered Requests Received
+/// list (`null`) stays in memory for the signed-in session and selected
+/// convention (#572). A per-suit filter ends when the review screen closes or
+/// the player scope changes. After an ordinary decline it stays for
+/// [undoLimit], so the undo snackbar still works.
 final NotifierProviderFamily<ReviewController, ReviewState, int?>
 reviewControllerProvider = NotifierProvider.autoDispose
     .family<ReviewController, ReviewState, int?>(ReviewController.new);

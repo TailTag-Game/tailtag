@@ -4,6 +4,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -73,7 +74,6 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     // A provider cannot change while a widget builds, so the read waits.
     scheduleMicrotask(() {
       if (mounted) {
-        unawaited(ref.read(requestsControllerProvider.notifier).read());
         unawaited(ref.read(pendingSummaryProvider.notifier).read());
       }
     });
@@ -98,28 +98,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     return pendingCount > 0 ? RequestsTab.received : RequestsTab.sent;
   }
 
-  Future<void> _withdraw(PlayerCatchRequest request) async {
-    final controller = ref.read(requestsControllerProvider.notifier);
-    final done = await showDialog<bool>(
-      context: context,
-      builder: (context) =>
-          _WithdrawDialog(onConfirm: () => controller.withdraw(request)),
-    );
-    if ((done ?? false) && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(CatchStrings.withdrawn)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen(requestsControllerProvider, (previous, next) {
-      if (next.banner == RequestsBanner.ineligible &&
-          previous?.banner != RequestsBanner.ineligible) {
-        widget.onReloadHome();
-      }
-    });
     final pendingState = ref.watch(pendingSummaryProvider);
     final canReview = pendingState.available;
     final pendingCount = pendingState.summary?.pendingCount ?? 0;
@@ -172,13 +152,92 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                 onReloadHome: widget.onReloadHome,
                 header: switcher,
               )
-            : _sentList(switcher),
+            : _SentRequestsList(
+                convention: widget.convention,
+                onReloadHome: widget.onReloadHome,
+                onScan: widget.onScan,
+                header: switcher,
+              ),
       ),
     );
   }
+}
 
-  Widget _sentList(Widget? header) {
+/// The scrollable Sent requests list inside the Requests hub.
+///
+/// Keeping it as its own widget lets `requestsControllerProvider` pause when
+/// the Received tab is shown (#572).
+class _SentRequestsList extends ConsumerStatefulWidget {
+  const new({
+    required this.convention,
+    required this.onReloadHome,
+    required this.onScan,
+    this.header,
+  });
+
+  final Convention convention;
+  final VoidCallback onReloadHome;
+  final VoidCallback onScan;
+  final Widget? header;
+
+  @override
+  ConsumerState<_SentRequestsList> createState() => _SentRequestsListState();
+}
+
+class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
+  bool _wasIneligible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _readSoon();
+  }
+
+  @override
+  void didUpdateWidget(_SentRequestsList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.convention.id != widget.convention.id) {
+      _readSoon();
+    }
+  }
+
+  /// A provider cannot change while a widget builds, so the read waits.
+  void _readSoon() {
+    scheduleMicrotask(() {
+      if (mounted) {
+        unawaited(ref.read(requestsControllerProvider.notifier).read());
+      }
+    });
+  }
+
+  Future<void> _withdraw(PlayerCatchRequest request) async {
+    final controller = ref.read(requestsControllerProvider.notifier);
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (context) =>
+          _WithdrawDialog(onConfirm: () => controller.withdraw(request)),
+    );
+    if ((done ?? false) && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text(CatchStrings.withdrawn)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only `ref.watch` subscribes to `requestsControllerProvider` so
+    // `TickerMode(enabled: false)` on an inactive shell tab pauses it (#572).
+    ref.listen(
+      sectionOpenSignalProvider(OpenSection.requests),
+      (_, _) => _readSoon(),
+    );
     final state = ref.watch(requestsControllerProvider);
+    final ineligible = state.banner == RequestsBanner.ineligible;
+    if (ineligible && !_wasIneligible) {
+      scheduleMicrotask(widget.onReloadHome);
+    }
+    _wasIneligible = ineligible;
     final controller = ref.read(requestsControllerProvider.notifier);
     final requests = state.requests;
     final banner = _banner(state, controller.read);
@@ -194,7 +253,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
           children: [
-            ?header,
+            ?widget.header,
             if (banner != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(

@@ -2,7 +2,9 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
+import "package:tailtag_mobile/features/catches/catches_controller.dart";
 
 import "../../support/app_test_support.dart";
 import "../../support/auth_test_support.dart";
@@ -231,5 +233,200 @@ void main() {
       allOf(contains("convention_id=10"), contains("page=1")),
       allOf(contains("convention_id=10"), contains("page=2")),
     ]);
+  });
+
+  testWidgets("reopening Catches shows the kept list and active filter while "
+      "refreshing in the background, ignores off-screen foreground signals, "
+      "and updates rows in place (#572)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1)]),
+      _page([_catch(1), _catch(4, conventionId: 11, convention: "Older Con")]),
+    ]);
+
+    await app.tap("catches-chip-all");
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(find.text("Suit 4"), findsOneWidget);
+    final readsBeforeLeave = _queries(app).length;
+
+    await app.tap("nav-home");
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(_queries(app).length, readsBeforeLeave);
+
+    app.network.enqueueCatch(_history, ConventionReply.stalled);
+    await app.tap("nav-catches");
+
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(find.text("Suit 4"), findsOneWidget);
+    expect(
+      tester
+          .widget<FilterChip>(find.byKey(const Key("catches-chip-all")))
+          .selected,
+      isTrue,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(_queries(app).length, readsBeforeLeave + 1);
+
+    app.network.releaseCatch(0, _page([_catch(1), _catch(5)]));
+    await app.settle();
+
+    expect(find.text("Suit 5"), findsOneWidget);
+    expect(find.text("Suit 4"), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets("a failed background refresh on Catches keeps the last list and "
+      "shows a status banner (#572)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1)]),
+    ]);
+    expect(find.text("Suit 1"), findsOneWidget);
+
+    await app.tap("nav-home");
+    app.network.enqueueCatch(_history, ConventionReply.stalled);
+    await app.tap("nav-catches");
+
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    app.network.releaseCatch(0, const ConventionReply(status: 500));
+    await app.settle();
+
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(find.byKey(const Key("catches-banner")), findsOneWidget);
+  });
+
+  testWidgets("cancelling the convention picker keeps Catches with one read, "
+      "and switching conventions clears earlier convention lists (#572)", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 7200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final con10 = conventionJson(reviewOpen: true);
+    final con11 = conventionJson(id: 11, name: "Older Con", reviewOpen: true);
+    final enroll10Selected = enrollmentJson(convention: con10);
+    final enroll11Unselected = enrollmentJson(
+      id: 8,
+      convention: con11,
+      selected: false,
+    );
+    final enroll10Unselected = enrollmentJson(
+      convention: con10,
+      selected: false,
+    );
+    final enroll11Selected = enrollmentJson(id: 8, convention: con11);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [ConventionReply.selection(enroll10Selected)],
+      conventions: [
+        ConventionReply.list([con10, con11]),
+        ConventionReply.list([con10, con11]),
+        ConventionReply.list([con10, con11]),
+      ],
+      enrollments: [
+        // 1: initial Catches read
+        ConventionReply.list([enroll10Selected, enroll11Unselected]),
+        // 2: first picker open (cancel)
+        ConventionReply.list([enroll10Selected, enroll11Unselected]),
+        // 3: Catches reopen after picker cancel
+        ConventionReply.list([enroll10Selected, enroll11Unselected]),
+        // 4: second picker open (switch 10 -> 11)
+        ConventionReply.list([enroll10Selected, enroll11Unselected]),
+        // 5: third picker open (switch 11 -> 10)
+        ConventionReply.list([enroll10Unselected, enroll11Selected]),
+        // 6: Catches open back at 10
+        ConventionReply.list([enroll10Selected, enroll11Unselected]),
+      ],
+      writes: [
+        ConventionReply.selection(enroll11Selected),
+        ConventionReply.selection(enroll10Selected),
+      ],
+    )..enqueueCatch(_history, _page([_catch(1)]));
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+    await app.tap("nav-catches");
+    expect(find.text("Suit 1"), findsOneWidget);
+
+    // Open and cancel the convention picker without changing convention.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    expect(app.path, AppPaths.conventionPicker);
+    await app.tap("conventions-close");
+    expect(app.path, AppPaths.home);
+
+    final readsBeforeReopen = _queries(app).length;
+    app.network.enqueueCatch(_history, ConventionReply.stalled);
+    await app.tap("nav-catches");
+
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(_queries(app).length, readsBeforeReopen + 1);
+    app.network.releaseCatch(0, _page([_catch(1)]));
+    await app.settle();
+
+    // Switch 10 -> 11 -> 10 without opening Catches at 11.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    await app.tap("convention-action-11");
+    expect(app.path, AppPaths.home);
+    expect(app.container.read(catchesControllerProvider(10).exists), isFalse);
+
+    await app.tap("convention-change");
+    await app.tap("convention-action-10");
+    expect(app.path, AppPaths.home);
+
+    app.network.enqueueCatch(_history, ConventionReply.stalled);
+    await app.tap("nav-catches");
+
+    expect(find.text("Suit 1"), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    app.network.releaseCatch(1, _page(const []));
+    await app.settle();
+  });
+
+  testWidgets("sign-out and account deletion clear kept Catches lists (#572)", (
+    tester,
+  ) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1)]),
+    ]);
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(app.container.read(catchesControllerProvider(10).exists), isTrue);
+
+    await app.tap("nav-home");
+    await app.tap("account-menu");
+    await app.tap("entry-sign-out");
+    expect(app.path, AppPaths.access);
+    expect(app.container.read(catchesControllerProvider(10).exists), isFalse);
+
+    // Sign back in and verify Catches starts fresh, then test account deletion.
+    final selected = conventionJson(reviewOpen: true);
+    app.network
+      ..enqueue(200)
+      ..enqueueSelection(
+        ConventionReply.selection(enrollmentJson(convention: selected)),
+      )
+      ..enqueueEnrollments(
+        ConventionReply.list([enrollmentJson(convention: selected)]),
+      )
+      ..enqueueCatch(_history, _page([_catch(2)]));
+    app.session.emit(const AuthSignedIn());
+    await app.settle();
+    await app.tap("nav-catches");
+    expect(find.text("Suit 2"), findsOneWidget);
+    expect(app.container.read(catchesControllerProvider(10).exists), isTrue);
+
+    app.network.enqueueAccount(const ConventionReply(status: 204, body: ""));
+    await app.tap("nav-home");
+    await app.tap("account-menu");
+    await app.tap("entry-delete-account");
+    await app.tap("account-deletion-delete");
+    await app.tap("account-deletion-confirm");
+    expect(app.path, AppPaths.access);
+    expect(app.container.read(catchesControllerProvider(10).exists), isFalse);
   });
 }
