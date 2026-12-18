@@ -203,6 +203,8 @@ Do all six steps again for each new release, while the schedule is disarmed. The
 
 Do these steps as root in the provider console. No command shows a secret.
 
+The host has no TPM, which is a chip that holds encryption keys. systemd then keeps its encryption key in a root-only file on the same disk. The encryption stops the users other than root. Root, a snapshot, or a backup of the disk can read all three credentials. Keep the backups and snapshots of the Droplet off.
+
 1. Create the SSH key and encrypt it. The private key is never on a disk without encryption:
 
    ```sh
@@ -275,7 +277,7 @@ Do this proof once, and again after a rebuild of the host. Record each result in
 Rotate both credentials at least every 90 days, after a suspected exposure, and around each tester round.
 
 1. Disarm the schedule, and make sure that no run is active.
-2. Remove the old SSH key from the simulator account. In Clerk, revoke the old `staging-simulator` key and create a new one.
+2. Remove every SSH key from the simulator account, and give the account a new password. A key that another person added then stops working. In Clerk, revoke the old `staging-simulator` key and create a new one.
 3. Do [step 4 of the setup](#4-store-the-credentials) again. Each command replaces the old file.
 4. Run a smoke test. It must pass. Then arm the schedule.
 
@@ -285,7 +287,7 @@ Do this before the first tester of [#547](https://github.com/TailTag-Game/tailta
 
 1. Disarm the schedule. As root, run `systemctl disable --now tailtag-sim-nightly.timer`.
 2. Make sure that no run is active, held, or unfinished. Make sure that no simulation Convention is Active.
-3. Remove the SSH key from the simulator account, and remove the account from the workspace.
+3. Remove every SSH key from the simulator account, and give it a new password. Then remove the account from the workspace.
 4. Revoke the `staging-simulator` key in Clerk.
 5. As root, delete both copies on the host:
 
@@ -310,7 +312,7 @@ Do this review on the days of the evidence collection.
 
 Do these steps in order. Do not wait for proof.
 
-1. In Render, remove the simulator account from the workspace. Then remove its SSH key.
+1. In Render, remove the simulator account from the workspace. Then remove every SSH key of the account, and give it a new password.
 2. In Clerk, revoke the `staging-simulator` key.
 3. Redeploy Staging with a controlled promotion. An open shell ends with the old instance.
 4. Rotate the [listed Staging values](simulation-host.md#trust-and-compromise) and the Clerk key of the API. A shell on Staging can read all of them.
