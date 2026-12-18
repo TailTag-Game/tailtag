@@ -81,6 +81,20 @@ void main() {
       expect(geometry.canZoomIn(zoomedMax), isFalse);
     });
 
+    test("floors fractional cropped sides so output never upscales", () {
+      const odd = CropGeometry(
+        imageWidth: 1001,
+        imageHeight: 1001,
+        frameSize: 300,
+      );
+      final zoomed = odd.zoomBy(odd.initialMatrix(), cropZoomStep);
+      final target = odd.cropTarget(zoomed);
+      // 1001 / 1.25 = 800.8; output must stay <= 800.8 (never 801).
+      expect(target.sourceRect.width, closeTo(800.8, 1e-3));
+      expect(target.outputSide, 800);
+      expect(target.outputSide, lessThanOrEqualTo(target.sourceRect.width));
+    });
+
     test("caps maxZoom so cropped side stays at least 160 px when source is "
         "160 px or larger", () {
       const medium = CropGeometry(

@@ -32,9 +32,10 @@ class PhotoCropScreen extends StatefulWidget {
 }
 
 class _PhotoCropScreenState extends State<PhotoCropScreen> {
-  final TransformationController _controller = TransformationController();
+  TransformationController _controller = TransformationController();
   ui.Image? _image;
   CropGeometry? _geometry;
+  int _viewerEpoch = 0;
   bool _cropping = false;
   bool _closed = false;
 
@@ -70,7 +71,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
       }
       codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
-      if (!mounted) {
+      if (!mounted || _closed) {
         frame.image.dispose();
         return;
       }
@@ -114,6 +115,10 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
         ? next.initialMatrix()
         : next.remapFrom(previous, _controller.value);
     _geometry = next;
+    if (previous != null) {
+      // Recreate InteractiveViewer state so any active fling inertia stops.
+      _viewerEpoch++;
+    }
     // Update the matrix in place so the first frame paints centered without
     // notifying ValueListenableBuilder during layout, then refresh the toolbar.
     _controller.value.setFrom(nextMatrix);
@@ -124,12 +129,27 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     });
   }
 
+  void _applyTransform(Matrix4 next) {
+    // Swap to a fresh TransformationController and recreate InteractiveViewer
+    // state so any outgoing pan/scale inertia tick writes only to the retired
+    // controller before dispose() stops it.
+    final previousController = _controller;
+    final nextController = TransformationController(next);
+    setState(() {
+      _viewerEpoch++;
+      _controller = nextController;
+    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => previousController.dispose(),
+    );
+  }
+
   void _zoomBy(double factor) {
     final geometry = _geometry;
     if (geometry == null || _cropping) {
       return;
     }
-    _controller.value = geometry.zoomBy(_controller.value, factor);
+    _applyTransform(geometry.zoomBy(_controller.value, factor));
   }
 
   void _reset() {
@@ -137,7 +157,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     if (geometry == null || _cropping) {
       return;
     }
-    _controller.value = geometry.initialMatrix();
+    _applyTransform(geometry.initialMatrix());
   }
 
   void _nudge(int stepX, int stepY) {
@@ -146,10 +166,8 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
       return;
     }
     final step = geometry.frameSize * cropPanStepFraction;
-    _controller.value = geometry.panBy(
-      _controller.value,
-      dx: stepX * step,
-      dy: stepY * step,
+    _applyTransform(
+      geometry.panBy(_controller.value, dx: stepX * step, dy: stepY * step),
     );
   }
 
@@ -179,6 +197,11 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     final scheme = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !_cropping,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _closed = true;
+        }
+      },
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -269,9 +292,10 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                   );
                 },
                 child: SizedBox.square(
+                  key: const Key("crop-viewer"),
                   dimension: frameSize,
                   child: InteractiveViewer(
-                    key: const Key("crop-viewer"),
+                    key: ValueKey<int>(_viewerEpoch),
                     transformationController: _controller,
                     constrained: false,
                     clipBehavior: Clip.none,

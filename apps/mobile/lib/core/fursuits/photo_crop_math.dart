@@ -175,7 +175,9 @@ final class CropGeometry {
     final maxTop = math.max(0, imageHeight - rawSide);
     final left = ((-tx / scale) / coverScale).clamp(0, maxLeft).toDouble();
     final top = ((-ty / scale) / coverScale).clamp(0, maxTop).toDouble();
-    final outputSide = math.min(cap, rawSide.round()).clamp(1, cap);
+    // Floor with a tiny epsilon for IEEE-754 division noise so exact integers
+    // like 200 / 1.25 stay 160 while fractional sides like 800.8 never upscale.
+    final outputSide = math.min(cap, (rawSide + 1e-9).floor()).clamp(1, cap);
     return PhotoCropTarget(
       sourceRect: Rect.fromLTWH(left, top, rawSide, rawSide),
       outputSide: outputSide,

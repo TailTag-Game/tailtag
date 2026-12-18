@@ -404,6 +404,130 @@ void main() {
       });
     }
 
+    testWidgets("system back during decode records closed so late completion "
+        "does not pop the underlying route", (tester) async {
+      PhotoCropOutcome? outcome;
+      final validPng = _threeStripePng();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTailTagTheme(),
+          home: Builder(
+            builder: (rootContext) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(rootContext).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (innerContext) => Scaffold(
+                        body: Column(
+                          children: [
+                            const Text("Inner screen"),
+                            ElevatedButton(
+                              onPressed: () async {
+                                outcome = await const InAppPhotoCropper().crop(
+                                  innerContext,
+                                  PickedPhoto(bytes: validPng, name: "a.png"),
+                                  shape: PhotoCropShape.circle,
+                                );
+                              },
+                              child: const Text("Open crop"),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text("Push inner"),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text("Push inner"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Open crop"));
+      // Pump one frame so PhotoCropScreen mounts and starts decoding, then
+      // trigger system Back while decode is still in flight.
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(outcome, isA<PhotoCropCancelled>());
+      expect(find.byType(PhotoCropScreen), findsNothing);
+      expect(find.text("Inner screen"), findsOneWidget);
+    });
+
+    testWidgets("tapping Reset mid-fling stops inertia and keeps the photo "
+        "centered", (tester) async {
+      PhotoCropOutcome? outcome;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTailTagTheme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  outcome = await const InAppPhotoCropper().crop(
+                    context,
+                    PickedPhoto(bytes: _threeStripePng(), name: "suit.png"),
+                    shape: PhotoCropShape.roundedSquare,
+                  );
+                },
+                child: const Text("Crop"),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text("Crop"));
+      await _pumpDecoded(tester);
+
+      // Fling the photo hard to start InteractiveViewer inertia, then tap Reset
+      // while the fling animation is still running.
+      await tester.fling(
+        find.byType(InteractiveViewer),
+        const Offset(180, 0),
+        1200,
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key("crop-reset")))
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(const Key("crop-reset")));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key("crop-reset")))
+            .onPressed,
+        isNull,
+      );
+
+      await _tapAndAwaitAsync(tester, find.byKey(const Key("crop-confirm")));
+
+      expect(outcome, isA<PhotoCropped>());
+      final decoded = img.decodeJpg(
+        Uint8List.fromList((outcome! as PhotoCropped).photo.bytes),
+      )!;
+      // Still centered on the green middle stripe, not dragged into red.
+      final center = decoded.getPixel(decoded.width ~/ 2, decoded.height ~/ 2);
+      expect(center.g, greaterThan(150));
+      expect(center.r, lessThan(80));
+      expect(center.b, lessThan(80));
+    });
+
     for (final themeCase in [
       (
         name: "light",
