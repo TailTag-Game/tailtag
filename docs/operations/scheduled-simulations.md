@@ -116,7 +116,7 @@ Do not change Staging from 08:00 to 10:30 UTC, unless you disarmed the schedule 
 
 ## After a failed night
 
-Healthchecks.io emails the owner for a failed, missed, or too long night. The email for a missed or too long night comes 135 minutes after the start time. The check then stays down until a night passes. A second bad night sends no new alert, only the daily reminder.
+Healthchecks.io emails the owner for a failed, missed, or too long night. The email for a missed or too long night comes 135 minutes after the start time. A crash of the run or of the host sends no failure, so its email also comes then. The check then stays down until a night passes. A second bad night sends no new alert, only the daily reminder.
 
 1. Read `last-nightly.json`. If no recovery hold exists, correct the reason and stop here.
 2. Collect or copy the evidence of the run.
