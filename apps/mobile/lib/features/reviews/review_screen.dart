@@ -86,7 +86,7 @@ class ReviewListView extends ConsumerStatefulWidget {
 }
 
 class _ReviewListViewState extends ConsumerState<ReviewListView> {
-  bool _wasIneligible = false;
+  int _seenIneligibleEvents = 0;
 
   ReviewController get _controller =>
       ref.read(reviewControllerProvider(widget.fursuitId).notifier);
@@ -94,6 +94,10 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
   @override
   void initState() {
     super.initState();
+    final provider = reviewControllerProvider(widget.fursuitId);
+    _seenIneligibleEvents = ref.read(provider.exists)
+        ? ref.read(provider).ineligibleEvents
+        : 0;
     _readSoon();
   }
 
@@ -204,11 +208,10 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
         );
     }
     final state = ref.watch(provider);
-    final ineligible = state.banner == ReviewBanner.ineligible;
-    if (ineligible && !_wasIneligible) {
+    if (state.ineligibleEvents > _seenIneligibleEvents) {
       scheduleMicrotask(widget.onReloadHome);
     }
-    _wasIneligible = ineligible;
+    _seenIneligibleEvents = state.ineligibleEvents;
     final controller = _controller;
     final requests = state.requests;
     final newest = requests == null ? const <int>{} : _newestOfTrio(requests);

@@ -185,11 +185,14 @@ class _SentRequestsList extends ConsumerStatefulWidget {
 }
 
 class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
-  bool _wasIneligible = false;
+  int _seenIneligibleEvents = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenIneligibleEvents = ref.read(requestsControllerProvider.exists)
+        ? ref.read(requestsControllerProvider).ineligibleEvents
+        : 0;
     _readSoon();
   }
 
@@ -233,11 +236,10 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
       (_, _) => _readSoon(),
     );
     final state = ref.watch(requestsControllerProvider);
-    final ineligible = state.banner == RequestsBanner.ineligible;
-    if (ineligible && !_wasIneligible) {
+    if (state.ineligibleEvents > _seenIneligibleEvents) {
       scheduleMicrotask(widget.onReloadHome);
     }
-    _wasIneligible = ineligible;
+    _seenIneligibleEvents = state.ineligibleEvents;
     final controller = ref.read(requestsControllerProvider.notifier);
     final requests = state.requests;
     final banner = _banner(state, controller.read);

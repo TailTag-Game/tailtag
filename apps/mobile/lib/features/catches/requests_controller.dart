@@ -49,6 +49,7 @@ final class RequestsState {
     this.banner,
     this.failure,
     this.withdrawing,
+    this.ineligibleEvents = 0,
   });
 
   /// The requests in server order, or null before the first read.
@@ -72,6 +73,11 @@ final class RequestsState {
   /// The request whose withdrawal runs, or null.
   final int? withdrawing;
 
+  /// Increments on each transition into [RequestsBanner.ineligible], so a
+  /// fast follow-up read that clears [banner] before the next build frame does
+  /// not swallow the home reload.
+  final int ineligibleEvents;
+
   RequestsState _copy({
     List<PlayerCatchRequest>? requests,
     Map<int, Convention>? conventions,
@@ -91,6 +97,12 @@ final class RequestsState {
     banner: clearBanner ? null : banner ?? this.banner,
     failure: clearBanner ? null : failure ?? this.failure,
     withdrawing: clearWithdrawing ? null : withdrawing ?? this.withdrawing,
+    ineligibleEvents:
+        !clearBanner &&
+            banner == RequestsBanner.ineligible &&
+            this.banner != RequestsBanner.ineligible
+        ? ineligibleEvents + 1
+        : ineligibleEvents,
   );
 }
 
@@ -110,6 +122,7 @@ const Set<RequestsBanner> _readBanners = {
 /// itself: the list is read again instead.
 final class RequestsController extends Notifier<RequestsState> {
   int _lastRead = 0;
+  int _buildToken = 0;
   Timer? _deadline;
 
   /// Whether the action banner stays through the next successful read. An
@@ -131,6 +144,7 @@ final class RequestsController extends Notifier<RequestsState> {
     if (ref.watch(selectedConventionIdProvider) != null) {
       ref.keepAlive();
     }
+    _buildToken++;
     _lastRead++;
     _keepBanner = false;
     _deadline?.cancel();
@@ -169,6 +183,7 @@ final class RequestsController extends Notifier<RequestsState> {
         conventions: conventions,
         banner: keep ? state.banner : null,
         failure: keep ? state.failure : null,
+        ineligibleEvents: state.ineligibleEvents,
       );
       _armDeadline(requests);
     } on ApiFailure catch (failure) {
@@ -184,7 +199,8 @@ final class RequestsController extends Notifier<RequestsState> {
       return false;
     }
     final scope = ref.read(playerScopeProvider);
-    bool live() => ref.mounted && scope.isActive;
+    final buildToken = _buildToken;
+    bool live() => ref.mounted && scope.isActive && buildToken == _buildToken;
     // A read that runs now can carry the state from before the withdrawal.
     _lastRead++;
     _keepBanner = false;
@@ -300,6 +316,9 @@ final class RequestsController extends Notifier<RequestsState> {
   /// requests leave the list.
   void _armDeadline(List<PlayerCatchRequest> requests) {
     _deadline?.cancel();
+    if (ref.isPaused) {
+      return;
+    }
     final now = DateTime.now();
     DateTime? earliest;
     for (final request in requests) {
@@ -314,7 +333,11 @@ final class RequestsController extends Notifier<RequestsState> {
     // One extra second, so the server time is past the deadline too.
     _deadline = Timer(
       earliest.difference(now) + const Duration(seconds: 1),
-      () => unawaited(read()),
+      () {
+        if (ref.mounted && !ref.isPaused) {
+          unawaited(read());
+        }
+      },
     );
   }
 

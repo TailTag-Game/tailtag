@@ -1021,4 +1021,74 @@ void main() {
       );
     },
   );
+
+  testWidgets("an in-flight review action from before a convention change is "
+      "dropped and does not clear a newer action (#572)", (tester) async {
+    tester.view.physicalSize = const Size(1200, 7200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final con10 = conventionJson(reviewOpen: true);
+    final con11 = conventionJson(id: 11, name: "Other Con", reviewOpen: true);
+    final enroll10 = enrollmentJson(convention: con10);
+    final enroll11 = enrollmentJson(id: 8, convention: con11, selected: false);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [ConventionReply.selection(enroll10)],
+      conventions: [
+        ConventionReply.list([con10, con11]),
+      ],
+      enrollments: [
+        for (var i = 0; i < 8; i++) ConventionReply.list([enroll10, enroll11]),
+      ],
+      writes: [
+        ConventionReply.selection(enrollmentJson(id: 8, convention: con11)),
+      ],
+    );
+    for (var i = 0; i < 8; i++) {
+      network.enqueueCatch(_summary, _count(2));
+    }
+    network
+      ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+      ..enqueueCatch(_action(2, "approve"), ConventionReply.stalled)
+      ..enqueueCatch(_list, _rows([_owner(id: 3, name: "Jordan")]))
+      ..enqueueCatch(_action(3, "approve"), ConventionReply.stalled)
+      ..enqueueCatch(
+        _list,
+        _rows([_owner(id: 3, name: "Jordan", state: "approved")]),
+      );
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+
+    await app.tap("home-review");
+    await app.tap("review-approve-2");
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 2);
+
+    // Switch conventions while action A (id 2) is still pending.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    await app.tap("convention-action-11");
+    expect(app.path, AppPaths.home);
+
+    // Reopen Received at Con 11 and start action B (id 3).
+    await app.tap("home-review");
+    await app.tap("review-approve-3");
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 3);
+
+    // Late failure of action A must not write a banner or clear action B.
+    app.network.releaseCatch(0, _error(409, "request_superseded"));
+    await app.settle();
+    expect(find.text(ReviewStrings.alreadyCaught), findsNothing);
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 3);
+
+    // Finish action B cleanly.
+    app.network.releaseCatch(
+      1,
+      _approval(_owner(id: 3, name: "Jordan", state: "approved")),
+    );
+    await app.settle();
+    expect(app.container.read(reviewControllerProvider(null)).acting, isNull);
+  });
 }

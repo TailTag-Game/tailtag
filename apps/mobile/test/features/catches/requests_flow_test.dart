@@ -521,4 +521,59 @@ void main() {
     expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
     expect(_key("requests-banner"), findsNothing);
   });
+
+  testWidgets("a pending read finishing while Sent is hidden caches rows "
+      "without arming an inactive deadline timer (#572)", (tester) async {
+    final soon = DateTime.now().toUtc().add(const Duration(seconds: 20));
+    final app = await _openRequests(tester, [
+      _requests([_request(id: 2)]),
+    ]);
+    expect(app.network.catchCount(_list), 1);
+
+    await app.tap("nav-home");
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+    expect(app.network.catchCount(_list), 2);
+
+    // Leave Sent before the pending read returns, then release a future
+    // deadline response while Sent is hidden.
+    await app.tap("nav-home");
+    app.network.releaseCatch(
+      0,
+      _requests([
+        _request(id: 3, name: "Beta", deadline: soon.toIso8601String()),
+      ]),
+    );
+    await app.settle();
+    await tester.pump(const Duration(seconds: 22));
+    await app.settle();
+    expect(app.network.catchCount(_list), 2);
+
+    // Reopening Sent shows the cached response immediately.
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+    expect(find.text("Beta"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    app.network.releaseCatch(1, _requests([_request(id: 3, name: "Beta")]));
+    await app.settle();
+  });
+
+  testWidgets("an ineligible 403 cleared before the next frame still triggers "
+      "the home reload (#572)", (tester) async {
+    final app = await _openRequests(tester, [
+      _requests([_request(id: 2)]),
+      const ConventionReply(status: 403, body: '{"detail": "Ineligible."}'),
+      _requests([_request(id: 2)]),
+    ]);
+    final profileReadsBefore = app.network.profileGets;
+
+    // Trigger a 403 read and immediately clear the banner with a 200 read
+    // before the widget tree rebuilds.
+    final controller = app.container.read(requestsControllerProvider.notifier);
+    await controller.read();
+    await controller.read();
+    await app.settle();
+
+    expect(app.network.profileGets, greaterThan(profileReadsBefore));
+  });
 }
