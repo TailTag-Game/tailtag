@@ -797,12 +797,15 @@ player sees their own avatar. The code is in `lib/features/avatar/`.
   item. It opens `/account/photo`, the avatar screen. The screen shows the
   avatar at the large size, Choose photo, and Remove photo. Remove photo shows
   only when an avatar exists, and it asks for confirmation first.
-- Both use `pickPhoto` in `lib/core/fursuits/photo_picker.dart`, the photo
-  sheet that suit photos use. It offers the library and the camera. It scales
-  the longest side to 2048 and re-encodes at quality 85. On iPhone, a HEIC
-  photo uploads as a JPEG. If a device returns a HEIC file anyway, the server
-  refuses it with a 400, and the app asks for another photo. The app does not
-  crop the photo.
+- Both use `pickPhoto` in `lib/core/fursuits/photo_picker.dart`, the shared
+  flow that suit photos also use ([#569](https://github.com/TailTag-Game/tailtag/issues/569)).
+  It offers the library and the camera, picking at up to 4096 px and quality 95
+  so iPhone HEIC photos arrive as JPEG with bounded memory. It then opens the
+  in-app Flutter crop screen with a 1:1 circular mask for profile photos or a
+  1:1 rounded-square mask for suit photos. When the player confirms, the app
+  crops the selected area, caps the cropped side at 2048 px without upscaling,
+  and encodes one JPEG at quality 85 in a background isolate with no metadata.
+  Canceling closes the crop screen and uploads nothing.
 - `PlayerProfileRepository` sends `PUT /api/profile/avatar/` (multipart) and
   `DELETE /api/profile/avatar/`. During an upload, the picked photo shows from
   memory with a spinner, and the controls are off. The transport reports no

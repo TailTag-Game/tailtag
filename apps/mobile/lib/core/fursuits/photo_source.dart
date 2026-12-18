@@ -33,13 +33,22 @@ abstract interface class PhotoSource {
   Future<PickedPhoto?> pick(PhotoOrigin origin);
 }
 
-/// The longest side, in pixels, of a picked photo. The server accepts up to
-/// 25 megapixels and 10 MB, so the picker scales and re-encodes large
-/// photos below both limits.
+/// The longest side, in pixels, of a cropped photo ready for upload. The
+/// server accepts up to 25 megapixels and 10 MB, so cropped photos are capped
+/// at this side and re-encoded as JPEG below both limits.
 const double maxPhotoSide = 2048;
 
-/// The re-encode quality of a picked photo.
+/// The JPEG re-encode quality of a cropped photo ready for upload.
 const int photoQuality = 85;
+
+/// The longest side, in pixels, requested from the device picker before
+/// cropping (#569 G3). It bounds 48-200 MP camera RAM while preserving full
+/// 2048 px cropped output up to 2x zoom.
+const double maxPickedPhotoSide = 4096;
+
+/// The intermediate quality requested from the device picker before cropping
+/// (#569 G3). Passing a quality keeps iOS HEIC-to-JPEG conversion active.
+const int pickedPhotoQuality = 95;
 
 /// [PhotoSource] over the `image_picker` plugin.
 final class ImagePickerPhotoSource implements PhotoSource {
@@ -55,9 +64,9 @@ final class ImagePickerPhotoSource implements PhotoSource {
           PhotoOrigin.library => ImageSource.gallery,
           PhotoOrigin.camera => ImageSource.camera,
         },
-        maxWidth: maxPhotoSide,
-        maxHeight: maxPhotoSide,
-        imageQuality: photoQuality,
+        maxWidth: maxPickedPhotoSide,
+        maxHeight: maxPickedPhotoSide,
+        imageQuality: pickedPhotoQuality,
         requestFullMetadata: false,
       );
     } on PlatformException catch (error) {
