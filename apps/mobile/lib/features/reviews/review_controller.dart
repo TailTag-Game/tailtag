@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_riverpod/misc.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/core/api/api_cancellation.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
@@ -82,6 +83,7 @@ final class ReviewState {
     this.banner,
     this.failure,
     this.acting,
+    this.ineligibleEvents = 0,
   });
 
   /// The requests in server order, or null before the first read.
@@ -105,6 +107,11 @@ final class ReviewState {
   /// The request and the action that runs, or null.
   final ({int id, ReviewAction action})? acting;
 
+  /// Increments on each transition into [ReviewBanner.ineligible], so a fast
+  /// follow-up read that clears [banner] before the next build frame does not
+  /// swallow the home reload.
+  final int ineligibleEvents;
+
   ReviewState _copy({
     List<OwnerCatchRequest>? requests,
     bool? reading,
@@ -123,6 +130,12 @@ final class ReviewState {
     banner: clearBanner ? null : banner ?? this.banner,
     failure: clearBanner ? null : failure ?? this.failure,
     acting: clearActing ? null : acting ?? this.acting,
+    ineligibleEvents:
+        !clearBanner &&
+            banner == ReviewBanner.ineligible &&
+            this.banner != ReviewBanner.ineligible
+        ? ineligibleEvents + 1
+        : ineligibleEvents,
   );
 }
 
@@ -153,6 +166,7 @@ final class ReviewController extends Notifier<ReviewState> {
   final int? fursuitId;
 
   int _lastRead = 0;
+  int _buildToken = 0;
   Timer? _deadline;
 
   /// Whether the action banner stays through the next successful read. An
@@ -164,8 +178,20 @@ final class ReviewController extends Notifier<ReviewState> {
   ReviewState build() {
     ref
       ..watch(playerScopeProvider)
-      ..listen(foregroundSignalProvider, (_, _) => unawaited(read()))
+      ..listen(foregroundSignalProvider, (_, _) {
+        if (!ref.isPaused) {
+          unawaited(read());
+        }
+      })
+      ..onCancel(() => _deadline?.cancel())
       ..onDispose(() => _deadline?.cancel());
+    // Keep only the Requests hub Received list (fursuitId == null) alive for
+    // the session and selected convention; per-suit review stays auto-dispose
+    // (#572).
+    if (fursuitId == null && ref.watch(selectedConventionIdProvider) != null) {
+      ref.keepAlive();
+    }
+    _buildToken++;
     _lastRead++;
     _keepBanner = false;
     _deadline?.cancel();
@@ -206,6 +232,7 @@ final class ReviewController extends Notifier<ReviewState> {
         banner: keep ? state.banner : null,
         failure: keep ? state.failure : null,
         acting: state.acting,
+        ineligibleEvents: state.ineligibleEvents,
       );
       _armDeadline(requests);
     } on ApiFailure catch (failure) {
@@ -278,7 +305,8 @@ final class ReviewController extends Notifier<ReviewState> {
       return false;
     }
     final scope = ref.read(playerScopeProvider);
-    bool live() => ref.mounted && scope.isActive;
+    final buildToken = _buildToken;
+    bool live() => ref.mounted && scope.isActive && buildToken == _buildToken;
     // A read that runs now can carry the state from before the action.
     _lastRead++;
     _keepBanner = false;
@@ -318,7 +346,7 @@ final class ReviewController extends Notifier<ReviewState> {
         return false;
       }
       state = state._copy(clearActing: true);
-      await _afterFailedAction(scope, action, failure);
+      await _afterFailedAction(scope, action, failure, live);
       return false;
     } finally {
       if (closeNow) {
@@ -331,6 +359,7 @@ final class ReviewController extends Notifier<ReviewState> {
     PlayerScope scope,
     ReviewAction action,
     ApiFailure failure,
+    bool Function() live,
   ) async {
     void showAndRead(ReviewBanner banner) {
       state = state._copy(banner: banner);
@@ -367,7 +396,7 @@ final class ReviewController extends Notifier<ReviewState> {
       case ApiPermissionFailure():
         state = state._copy(banner: ReviewBanner.ineligible);
       case ApiUnauthenticatedFailure():
-        if (await _sessionStaysActive(scope) && ref.mounted) {
+        if (await _sessionStaysActive(scope) && live()) {
           state = state._copy(banner: ReviewBanner.apiAccess);
         }
       case ApiFailure():
@@ -416,6 +445,9 @@ final class ReviewController extends Notifier<ReviewState> {
   /// requests leave the list (#512 AC29).
   void _armDeadline(List<OwnerCatchRequest> requests) {
     _deadline?.cancel();
+    if (ref.isPaused) {
+      return;
+    }
     final now = DateTime.now();
     DateTime? earliest;
     for (final request in requests) {
@@ -430,7 +462,11 @@ final class ReviewController extends Notifier<ReviewState> {
     // One extra second, so the server time is past the deadline too.
     _deadline = Timer(
       earliest.difference(now) + const Duration(seconds: 1),
-      () => unawaited(read()),
+      () {
+        if (ref.mounted && !ref.isPaused) {
+          unawaited(read());
+        }
+      },
     );
   }
 
@@ -441,9 +477,11 @@ final class ReviewController extends Notifier<ReviewState> {
   }
 }
 
-/// The owner's requests for one suit filter. It ends when the review
-/// screen closes or the player scope changes. After an ordinary decline it
-/// stays for [undoLimit], so the undo snackbar still works.
+/// The owner's requests for one suit filter. The unfiltered Requests Received
+/// list (`null`) stays in memory for the signed-in session and selected
+/// convention (#572). A per-suit filter ends when the review screen closes or
+/// the player scope changes. After an ordinary decline it stays for
+/// [undoLimit], so the undo snackbar still works.
 final NotifierProviderFamily<ReviewController, ReviewState, int?>
 reviewControllerProvider = NotifierProvider.autoDispose
     .family<ReviewController, ReviewState, int?>(ReviewController.new);

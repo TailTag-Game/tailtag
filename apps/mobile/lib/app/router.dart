@@ -10,6 +10,7 @@ import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/app/entry/entry_stage.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/features/account_access/access_flow_controller.dart";
 import "package:tailtag_mobile/features/account_access/account_access_screen.dart";
 import "package:tailtag_mobile/features/account_access/code_entry_screen.dart";
@@ -19,9 +20,7 @@ import "package:tailtag_mobile/features/avatar/avatar_control.dart";
 import "package:tailtag_mobile/features/avatar/avatar_controller.dart";
 import "package:tailtag_mobile/features/avatar/avatar_screen.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
-import "package:tailtag_mobile/features/catches/catches_controller.dart";
 import "package:tailtag_mobile/features/catches/catches_screen.dart";
-import "package:tailtag_mobile/features/catches/requests_controller.dart";
 import "package:tailtag_mobile/features/catches/requests_screen.dart";
 import "package:tailtag_mobile/features/catches/scan_screen.dart";
 import "package:tailtag_mobile/features/conventions/convention_home_screen.dart";
@@ -35,7 +34,6 @@ import "package:tailtag_mobile/features/fursuits/tag_screen.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_screen.dart";
 import "package:tailtag_mobile/features/passkeys/passkey_screen.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
-import "package:tailtag_mobile/features/reviews/review_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_screen.dart";
 
@@ -627,34 +625,28 @@ class _HomeShell extends ConsumerWidget {
   }
 
   /// A section that stays alive in the bar reads again each time it opens
-  /// (#511 AC25, AC29). A new section reads when its screen starts.
+  /// (#511 AC25, AC29; #572). A new section reads when its screen starts.
   void _readOnOpen(WidgetRef ref, String path) {
     final stage = ref.read(entryControllerProvider);
     if (stage is! EntryConventionHome) {
       return;
     }
-    final conventionId = stage.enrollment.convention.id;
     switch (path) {
       case AppPaths.home || AppPaths.suits:
         if (ref.read(pendingSummaryProvider.exists)) {
           unawaited(ref.read(pendingSummaryProvider.notifier).read());
         }
       case AppPaths.catches:
-        final provider = catchesControllerProvider(conventionId);
-        if (ref.read(provider.exists)) {
-          unawaited(ref.read(provider.notifier).read());
-        }
+        ref
+            .read(sectionOpenSignalProvider(OpenSection.catches).notifier)
+            .fire();
       case AppPaths.requests:
         if (ref.read(pendingSummaryProvider.exists)) {
           unawaited(ref.read(pendingSummaryProvider.notifier).read());
         }
-        if (ref.read(requestsControllerProvider.exists)) {
-          unawaited(ref.read(requestsControllerProvider.notifier).read());
-        }
-        final review = reviewControllerProvider(null);
-        if (ref.read(review.exists)) {
-          unawaited(ref.read(review.notifier).read());
-        }
+        ref
+            .read(sectionOpenSignalProvider(OpenSection.requests).notifier)
+            .fire();
     }
   }
 }
@@ -705,7 +697,15 @@ class _ConventionHomeRoute extends ConsumerWidget {
         ),
       ),
       reviewEntry: ReviewEntry.home(
-        onOpen: () => context.go(AppPaths.requestsReceived),
+        onOpen: () {
+          ref
+              .read(
+                sectionOpenSignalProvider(OpenSection.requestsReceived)
+                    .notifier,
+              )
+              .fire();
+          context.go(AppPaths.requestsReceived);
+        },
         onIneligible: entry.refreshHome,
       ),
       accountMenu: AccountMenuButton(

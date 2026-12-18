@@ -558,3 +558,20 @@ final class EntryController extends Notifier<EntryStage> {
 final entryControllerProvider = NotifierProvider<EntryController, EntryStage>(
   EntryController.new,
 );
+
+/// The active convention ID of the signed-in session, or null when no
+/// convention is selected.
+///
+/// It stays unchanged while the convention picker is open so cancelling the
+/// picker keeps in-memory lists (#572).
+final selectedConventionIdProvider = Provider<int?>((ref) {
+  return ref.watch(
+    entryControllerProvider.select(
+      (stage) => switch (stage) {
+        EntryConventionHome(:final enrollment) => enrollment.convention.id,
+        EntryConventionPicker(:final current) => current?.convention.id,
+        _ => null,
+      },
+    ),
+  );
+});

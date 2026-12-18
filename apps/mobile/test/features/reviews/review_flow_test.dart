@@ -2,7 +2,9 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/features/reviews/review_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -836,5 +838,257 @@ void main() {
 
     expect(_key("review-row-2"), findsOneWidget);
     expect(_key("requests-empty"), findsNothing);
+  });
+
+  testWidgets("Requests Received keeps its list across Sent/Received switches "
+      "and reopens, suppresses off-screen foreground reads, and keeps rows on "
+      "a failed refresh (#572)", (tester) async {
+    final app = await _openReview(
+      tester,
+      [
+        _rows([_owner(id: 2)]),
+      ],
+      setUp: (network) => network.enqueueCatch(
+        "GET /api/catches/requests/",
+        const ConventionReply(body: '{"results": []}'),
+      ),
+    );
+    expect(find.text("Sam"), findsOneWidget);
+    expect(app.network.catchCount(_list), 1);
+
+    await app.tap("requests-tab-sent");
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(app.network.catchCount(_list), 1);
+
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("requests-tab-received");
+
+    expect(find.text("Sam"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(app.network.catchCount(_list), 2);
+
+    app.network.releaseCatch(0, _rows([_owner(id: 3, name: "Jordan")]));
+    await app.settle();
+
+    expect(find.text("Jordan"), findsOneWidget);
+    expect(find.text("Sam"), findsNothing);
+
+    await app.tap("nav-home");
+    app.network.enqueueCatch(_list, ConventionReply.stalled);
+    await app.tap("nav-requests");
+
+    expect(find.text("Jordan"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    app.network.releaseCatch(1, const ConventionReply(status: 500));
+    await app.settle();
+
+    expect(find.text("Jordan"), findsOneWidget);
+    expect(_key("review-banner"), findsOneWidget);
+  });
+
+  testWidgets("per-suit ReviewScreen stays auto-disposing on close (#572)", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 7200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final convention = conventionJson(reviewOpen: true);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [
+        ConventionReply.selection(enrollmentJson(convention: convention)),
+      ],
+    );
+    for (var i = 0; i < 6; i++) {
+      network
+        ..enqueueEnrollments(
+          ConventionReply.list([enrollmentJson(convention: convention)]),
+        )
+        ..enqueueCatch(_summary, _count(2));
+    }
+    const suitList = ConventionReply(
+      body:
+          '[{"id": 5, '
+          '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
+          '"name": "Alpha", "photo_url": "https://media.test/5.jpg", '
+          '"is_enabled": true, "catch_approval_mode": "manual"}]',
+    );
+    network
+      ..enqueueSuit("GET /api/fursuits/", suitList)
+      ..enqueueSuit("GET /api/fursuits/", suitList)
+      ..enqueueSuit(
+        "GET /api/conventions/10/fursuit-activations/",
+        const ConventionReply(body: "[]"),
+      )
+      ..enqueueSuit(
+        "GET /api/conventions/10/fursuit-activations/",
+        const ConventionReply(body: "[]"),
+      )
+      ..enqueueCatch(_list, _rows([_owner(id: 2)]));
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+
+    await app.tap("nav-suits");
+    await app.tap("suit-row-5");
+    await app.tap("suit-review");
+    expect(find.text("Sam"), findsOneWidget);
+    expect(app.container.read(reviewControllerProvider(5).exists), isTrue);
+
+    app.container.read(routerProvider).pop();
+    await app.settle();
+    expect(app.container.read(reviewControllerProvider(5).exists), isFalse);
+  });
+
+  testWidgets(
+    "Requests Received preserves #543 banner across Sent/Received "
+    "switches, survives picker cancel, and clears on convention change (#572)",
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 7200);
+      addTearDown(tester.view.resetPhysicalSize);
+      final con10 = conventionJson(reviewOpen: true);
+      final con11 = conventionJson(id: 11, name: "Other Con", reviewOpen: true);
+      final enroll10 = enrollmentJson(convention: con10);
+      final enroll11 = enrollmentJson(
+        id: 8,
+        convention: con11,
+        selected: false,
+      );
+      final network = ScriptedNetwork.withConventions(
+        [200],
+        const [],
+        selections: [ConventionReply.selection(enroll10)],
+        conventions: [
+          ConventionReply.list([con10, con11]),
+          ConventionReply.list([con10, con11]),
+        ],
+        enrollments: [
+          for (var i = 0; i < 8; i++)
+            ConventionReply.list([enroll10, enroll11]),
+        ],
+        writes: [
+          ConventionReply.selection(enrollmentJson(id: 8, convention: con11)),
+        ],
+      );
+      for (var i = 0; i < 8; i++) {
+        network.enqueueCatch(_summary, _count(2));
+      }
+      network
+        ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+        ..enqueueCatch(_list, ConventionReply.brokenConnection)
+        ..enqueueCatch(_list, _rows([_owner(id: 2, state: "approved")]))
+        ..enqueueCatch(_list, _rows([_owner(id: 2, state: "approved")]))
+        ..enqueueCatch(_action(2, "approve"), ConventionReply.brokenConnection)
+        ..enqueueCatch(
+          "GET /api/catches/requests/",
+          const ConventionReply(body: '{"results": []}'),
+        );
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: network,
+      );
+      await app.tap("home-review");
+
+      await app.tap("review-approve-2");
+      expect(find.text(ReviewStrings.unknown), findsNothing);
+
+      await app.tap("requests-tab-sent");
+      await app.tap("requests-tab-received");
+      expect(find.text(ReviewStrings.unknown), findsOneWidget);
+
+      await app.tap("requests-tab-sent");
+      await app.tap("requests-tab-received");
+      expect(find.text(ReviewStrings.unknown), findsNothing);
+
+      // Picker cancel keeps reviewControllerProvider(null); convention change
+      // clears it.
+      await app.tap("nav-home");
+      await app.tap("convention-change");
+      await app.tap("conventions-close");
+      expect(app.container.read(reviewControllerProvider(null).exists), isTrue);
+
+      await app.tap("convention-change");
+      await app.tap("convention-action-11");
+      expect(app.path, AppPaths.home);
+      expect(
+        app.container.read(reviewControllerProvider(null).exists),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets("an in-flight review action from before a convention change is "
+      "dropped and does not clear a newer action (#572)", (tester) async {
+    tester.view.physicalSize = const Size(1200, 7200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final con10 = conventionJson(reviewOpen: true);
+    final con11 = conventionJson(id: 11, name: "Other Con", reviewOpen: true);
+    final enroll10 = enrollmentJson(convention: con10);
+    final enroll11 = enrollmentJson(id: 8, convention: con11, selected: false);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [ConventionReply.selection(enroll10)],
+      conventions: [
+        ConventionReply.list([con10, con11]),
+      ],
+      enrollments: [
+        for (var i = 0; i < 8; i++) ConventionReply.list([enroll10, enroll11]),
+      ],
+      writes: [
+        ConventionReply.selection(enrollmentJson(id: 8, convention: con11)),
+      ],
+    );
+    for (var i = 0; i < 8; i++) {
+      network.enqueueCatch(_summary, _count(2));
+    }
+    network
+      ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+      ..enqueueCatch(_action(2, "approve"), ConventionReply.stalled)
+      ..enqueueCatch(_list, _rows([_owner(id: 3, name: "Jordan")]))
+      ..enqueueCatch(_action(3, "approve"), ConventionReply.stalled)
+      ..enqueueCatch(
+        _list,
+        _rows([_owner(id: 3, name: "Jordan", state: "approved")]),
+      );
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+
+    await app.tap("home-review");
+    await app.tap("review-approve-2");
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 2);
+
+    // Switch conventions while action A (id 2) is still pending.
+    await app.tap("nav-home");
+    await app.tap("convention-change");
+    await app.tap("convention-action-11");
+    expect(app.path, AppPaths.home);
+
+    // Reopen Received at Con 11 and start action B (id 3).
+    await app.tap("home-review");
+    await app.tap("review-approve-3");
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 3);
+
+    // Late failure of action A must not write a banner or clear action B.
+    app.network.releaseCatch(0, _error(409, "request_superseded"));
+    await app.settle();
+    expect(find.text(ReviewStrings.alreadyCaught), findsNothing);
+    expect(app.container.read(reviewControllerProvider(null)).acting?.id, 3);
+
+    // Finish action B cleanly.
+    app.network.releaseCatch(
+      1,
+      _approval(_owner(id: 3, name: "Jordan", state: "approved")),
+    );
+    await app.settle();
+    expect(app.container.read(reviewControllerProvider(null)).acting, isNull);
   });
 }

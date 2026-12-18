@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -85,13 +86,32 @@ class ReviewListView extends ConsumerStatefulWidget {
 }
 
 class _ReviewListViewState extends ConsumerState<ReviewListView> {
+  int _seenIneligibleEvents = 0;
+
   ReviewController get _controller =>
       ref.read(reviewControllerProvider(widget.fursuitId).notifier);
 
   @override
   void initState() {
     super.initState();
-    // A provider cannot change while a widget builds, so the read waits.
+    final provider = reviewControllerProvider(widget.fursuitId);
+    _seenIneligibleEvents = ref.read(provider.exists)
+        ? ref.read(provider).ineligibleEvents
+        : 0;
+    _readSoon();
+  }
+
+  @override
+  void didUpdateWidget(ReviewListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.convention.id != widget.convention.id ||
+        oldWidget.fursuitId != widget.fursuitId) {
+      _readSoon();
+    }
+  }
+
+  /// A provider cannot change while a widget builds, so the read waits.
+  void _readSoon() {
     scheduleMicrotask(() {
       if (mounted) {
         unawaited(_controller.read());
@@ -174,13 +194,24 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
   @override
   Widget build(BuildContext context) {
     final provider = reviewControllerProvider(widget.fursuitId);
-    ref.listen(provider, (previous, next) {
-      if (next.banner == ReviewBanner.ineligible &&
-          previous?.banner != ReviewBanner.ineligible) {
-        widget.onReloadHome();
-      }
-    });
+    // Only `ref.watch` subscribes to `reviewControllerProvider` so
+    // `TickerMode(enabled: false)` on an inactive shell tab pauses it (#572).
+    if (widget.fursuitId == null) {
+      ref
+        ..listen(
+          sectionOpenSignalProvider(OpenSection.requests),
+          (_, _) => _readSoon(),
+        )
+        ..listen(
+          sectionOpenSignalProvider(OpenSection.requestsReceived),
+          (_, _) => _readSoon(),
+        );
+    }
     final state = ref.watch(provider);
+    if (state.ineligibleEvents > _seenIneligibleEvents) {
+      scheduleMicrotask(widget.onReloadHome);
+    }
+    _seenIneligibleEvents = state.ineligibleEvents;
     final controller = _controller;
     final requests = state.requests;
     final newest = requests == null ? const <int>{} : _newestOfTrio(requests);
