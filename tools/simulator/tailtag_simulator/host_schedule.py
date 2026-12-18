@@ -13,7 +13,7 @@ import signal
 import sys
 import time
 import uuid
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -212,19 +212,34 @@ def check_in(event: Literal["start", "success", "fail"]) -> bool:
 
 
 def start(host: Host, kind: str, *, clock: Callable[[], datetime] = _now) -> int:
-    """Run one night or one smoke run. `finish` reports the end, also after a crash."""
+    """Run one night or one smoke run. A night reports its own end (AC22).
+
+    systemd 255 hides the credentials from ExecStopPost, so `finish` cannot report.
+    A crash sends no end, and Healthchecks.io then alerts after the grace time.
+    """
     if kind == "nightly":
         check_in("start")
-    with _one_at_a_time(host):
-        record = {
-            "schema_version": 1,
-            "started_at": clock().isoformat(timespec="seconds"),
-        }
-        _write(host.state / f"last-{kind}.json", {**record, "result": "interrupted"})
-        result = _run_profiles(host, kind, clock)
-        _write(host.state / f"last-{kind}.json", {**record, "result": result})
-    print(f"{'PASS' if result == 'passed' else 'STOP'} {kind} {result}", flush=True)
-    return 0 if result == "passed" else 1
+    passed, result = False, "interrupted"
+    try:
+        with _one_at_a_time(host):
+            record = {
+                "schema_version": 1,
+                "started_at": clock().isoformat(timespec="seconds"),
+            }
+            _write(
+                host.state / f"last-{kind}.json", {**record, "result": "interrupted"}
+            )
+            result = _run_profiles(host, kind, clock)
+            # A night passes only with the evidence that `finish` would settle later.
+            if kind == "nightly" and result == "passed" and not _settle(host):
+                result = "not_settled"
+            _write(host.state / f"last-{kind}.json", {**record, "result": result})
+            passed = result == "passed"
+    finally:
+        if kind == "nightly":
+            check_in("success" if passed else "fail")
+    print(f"{'PASS' if passed else 'STOP'} {kind} {result}", flush=True)
+    return 0 if passed else 1
 
 
 def _attempt(name: str, step: Callable[[], object]) -> bool:
@@ -258,37 +273,32 @@ def _end_unit_processes(host: Host) -> bool:
     return False
 
 
-def finish(host: Host, kind: str, environment: Mapping[str, str]) -> int:
-    """Remove leftovers, publish the evidence and report the night (AC20, AC22).
+def _settle(host: Host) -> bool:
+    """Remove the run containers and publish the evidence; the caller holds the lock."""
+    swept = _attempt(
+        "containers_remain",
+        lambda: asyncio.run(host_runner.remove_run_containers(host.state)),
+    )
+    # A container that stays must not hide the evidence.
+    published = _attempt("not_published", lambda: publish(host.state, host.code))
+    return swept and published
+
+
+def finish(host: Host, kind: str) -> int:
+    """Remove leftovers and publish the evidence (AC20). It reads no credential.
 
     systemd runs this after every stop of a run, and after a restart of the host.
     """
 
-    def sweep() -> bool:
-        return asyncio.run(host_runner.remove_run_containers(host.state))
-
     def settle() -> bool:
         with _one_at_a_time(host):
-            swept = _attempt("containers_remain", sweep)
-            # A container that stays must not hide the evidence.
-            published = _attempt(
-                "not_published", lambda: publish(host.state, host.code)
-            )
-            return swept and published
+            return _settle(host)
 
     # After a restart of the host, nothing is left to end.
     ended = kind == "boot" or _attempt(
         "processes_remain", lambda: _end_unit_processes(host)
     )
     settled = _attempt("not_settled", settle) and ended
-    if kind == "nightly":
-        # `systemctl stop` also counts as a success for systemd, so ask for exit 0.
-        passed = (
-            settled
-            and environment.get("SERVICE_RESULT") == "success"
-            and environment.get("EXIT_STATUS") == "0"  # A signal gives its name.
-        )
-        check_in("success" if passed else "fail")
     return 0 if settled else 1
 
 
@@ -319,9 +329,9 @@ def main(argv: Sequence[str] | None = None, host: Host | None = None) -> int:
         if args.command in ("nightly", "smoke"):
             return start(host, args.command)
         if args.command == "finish":
-            return finish(host, args.kind, os.environ)
+            return finish(host, args.kind)
         if args.command == "boot":  # A power loss skips every stop command.
-            return finish(host, "boot", {})
+            return finish(host, "boot")
         if args.command == "recover":
             return recover(host, args.run_id)
         if args.command == "arm":

@@ -41,7 +41,6 @@ from tailtag_simulator.host_schedule import Host, finish, main, refusal, start
 MONDAY = datetime(2026, 12, 14, 8, 15, tzinfo=UTC)
 CHECKIN = "https://hc-ping.com/" + "a" * 8 + "-aaaa" * 3 + "-" + "a" * 12
 HELD = "aaaaaaaa-0000-4000-8000-000000000001"
-DONE = {"SERVICE_RESULT": "success", "EXIT_STATUS": "0"}
 
 
 class Rig:
@@ -180,7 +179,7 @@ def test_a_scheduled_smoke_runs_to_settled_published_evidence(
     argv = entries[1]["argv"]
     assert argv[argv.index("--root") + 1] == str(rig.host.state)
     assert entries[0]["payload"]["scenario_id"] == "journeys"
-    assert finish(rig.host, "smoke", DONE) == 0
+    assert finish(rig.host, "smoke") == 0
     shared = rig.host.code / "operator-state"
     assert {path.name for path in shared.iterdir()} == {
         f"{RUN}.used.json",
@@ -328,32 +327,62 @@ def test_a_bad_credential_starts_no_profile(rig: Rig, credential: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "event"),
+    ("night", "event"),
     [
-        ({}, ""),
-        ({"EXIT_STATUS": "1", "SERVICE_RESULT": "exit-code"}, "/fail"),
-        # systemd reports success for `systemctl stop` and for its SIGTERM.
-        ({"EXIT_STATUS": "TERM"}, "/fail"),
-        ({"SERVICE_RESULT": "timeout"}, "/fail"),
-        ({"container": "stays"}, "/fail"),
-        ({"publish": "fails"}, "/fail"),
+        ("passes", ""),
+        ("fails", "/fail"),
+        ("container", "/fail"),
+        ("publish", "/fail"),
+        ("disarmed", "/fail"),
+        ("outside", "/fail"),
     ],
 )
-def test_the_check_hears_success_only_for_a_clean_night(
-    rig: Rig, change: dict[str, str], event: str
+def test_the_night_reports_its_own_end(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, night: str, event: str
 ) -> None:
-    """AC20, AC22."""
-    host_run(rig.host.state, RUN, "settled")
-    if "container" in change:
-        rig.containers(f"{CID} {RUN}\n")
-    if "publish" in change:
-        (rig.host.code / "runs" / RUN).write_text("in the way")
-    unsettled = bool({"container", "publish"} & set(change))
-    assert finish(rig.host, "nightly", {**DONE, **change}) == unsettled
-    assert rig.checkins == [(event, {"rid": str(uuid.UUID("c" * 32))})]
-    # A container that stays does not hide the evidence.
+    """AC20, AC22: success only for a passed night whose evidence settled."""
+
+    def run(host: Host, profile: str, _credentials: object) -> bool:
+        host_run(host.state, RUN, "settled")
+        if profile == "normal" and night == "container":
+            rig.containers(f"{CID} {RUN}\n")
+        if profile == "normal" and night == "publish":
+            (host.code / "runs" / RUN).write_text("in the way")
+        return night != "fails"
+
+    monkeypatch.setattr(host_schedule, "_run_profile", run)
+    friday = MONDAY.replace(day=18, hour=7 if night == "outside" else 8)
+    if night != "disarmed":
+        rig.arm(friday + timedelta(days=1))
+    assert start(rig.host, "nightly", clock=lambda: friday) == bool(event)
+    if night in ("container", "publish"):
+        assert rig.result("nightly") == "not_settled"
+    rid = {"rid": str(uuid.UUID("c" * 32))}
+    assert rig.checkins == [("/start", rid), (event, rid)]
     published = (rig.host.code / "runs" / RUN / "host.json").exists()
-    assert published == ("publish" not in change)
+    # A night that did not pass leaves the evidence to `finish`.
+    assert published == (night in ("passes", "container"))
+
+
+def test_a_busy_night_still_reports_a_failure(rig: Rig) -> None:
+    """AC22: a night that cannot take the schedule lock alerts too."""
+    rig.arm()
+    lock = host_schedule._one_at_a_time  # pyright: ignore[reportPrivateUsage]
+    with lock(rig.host), pytest.raises(BlockingIOError):
+        start(rig.host, "nightly", clock=rig.clock)
+    assert [event for event, _ in rig.checkins] == ["/start", "/fail"]
+
+
+def test_the_stop_command_settles_without_the_credentials(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """AC20: systemd 255 hides the credentials from ExecStopPost, so `finish` reads none."""
+    host_run(rig.host.state, RUN, "settled")
+    monkeypatch.setenv("CREDENTIALS_DIRECTORY", str(rig.root / "hidden"))
+    assert finish(rig.host, "nightly") == 0
+    assert (rig.host.code / "runs" / RUN / "host.json").exists()
+    assert rig.checkins == []
+    assert "WARN" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("unit", ["tailtag-sim@nightly.service", "user@1000.service"])
@@ -365,8 +394,8 @@ def test_the_rest_of_the_unit_dies_before_the_sweep(rig: Rig, unit: str) -> None
     with subprocess.Popen(["sleep", "60"]) as client:
         (group / "cgroup.procs").write_text(f"{os.getpid()}\n{client.pid}\n")
         # The file still names the client, so the night cannot be a success.
-        assert finish(rig.host, "nightly", DONE) == 1
-        assert rig.checkins[0][0] == "/fail"
+        assert finish(rig.host, "nightly") == 1
+        assert rig.checkins == []
         # A command in any other unit kills nothing.
         assert (client.poll() is None) == (unit == "user@1000.service")
         client.kill()
@@ -378,7 +407,7 @@ def test_recover_resolves_one_hold_and_publishes_it(
     """AC20: only a person with a receipt clears a hold, and only for that run."""
     with admit_run(rig.host.state, host_manifest()):
         pass
-    assert finish(rig.host, "smoke", {}) == 0
+    assert finish(rig.host, "smoke") == 0
     shown = rig.host.code / "runs" / RUN / "recovery-hold.json"
     assert shown.exists()
     identity = host_manifest()["backend_identity"]
@@ -401,9 +430,10 @@ def test_a_lost_check_in_never_blocks_a_run_and_never_prints_its_address(
     (rig.root / "scenario").write_text("runner_failure")
     assert start(rig.host, "nightly", clock=rig.clock) == 1
     assert "run" in [entry["op"] for entry in records(rig.root / "runner.jsonl")]
-    assert [event for event, _ in rig.checkins] == ["/start"] * 3
+    assert [event for event, _ in rig.checkins] == ["/start"] * 3 + ["/fail"] * 3
     output = capsys.readouterr()
     assert "WARN check-in start not recorded" in output.out
+    assert "WARN check-in fail not recorded" in output.out
     assert "hc-ping" not in output.out + output.err
 
 
