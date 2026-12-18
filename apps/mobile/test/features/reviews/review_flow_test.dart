@@ -329,6 +329,38 @@ void main() {
     }
   });
 
+  testWidgets("on a short screen, an approval that does not land scrolls "
+      "the list up to its banner (#542)", (tester) async {
+    final rows = _rows([
+      for (var id = 1; id <= 8; id++) _owner(id: id, handle: "p$id"),
+    ]);
+    final app = await _openReview(
+      tester,
+      [rows, rows, rows],
+      setUp: (network) => network.enqueueCatch(
+        _action(8, "approve"),
+        ConventionReply.brokenConnection,
+      ),
+    );
+    tester.view.physicalSize = const Size(1080, 1500);
+    await app.settle();
+    final list = find
+        .descendant(of: _key("review-list"), matching: find.byType(Scrollable))
+        .first;
+    final scroll = tester.state<ScrollableState>(list).position;
+    await tester.scrollUntilVisible(
+      _key("review-approve-8"),
+      300,
+      scrollable: list,
+    );
+    expect(scroll.pixels, greaterThan(0));
+
+    await app.tap("review-approve-8");
+
+    expect(scroll.pixels, 0);
+    expect(find.text(ReviewStrings.unknown).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("a 403 reads the home state again", (tester) async {
     final app = await _openReview(
       tester,

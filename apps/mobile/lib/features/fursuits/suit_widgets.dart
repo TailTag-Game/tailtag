@@ -44,7 +44,7 @@ String disabledReasonText(DisabledReason reason) => switch (reason) {
 
 /// The one banner of a suit screen, or null. A read failure replaces any
 /// other banner.
-Widget? suitsBanner(SuitsState state, VoidCallback onTryAgain) {
+StatusBanner? suitsBanner(SuitsState state, VoidCallback onTryAgain) {
   final failure = state.readFailure;
   if (failure != null) {
     return StatusBanner(
