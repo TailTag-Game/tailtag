@@ -17,6 +17,8 @@ Terms used here:
   unfinished record.
 - A tombstone is a stored SHA-256 digest of a deleted Clerk user ID. Sign-in
   rejects that subject with 401 and the code `account_deleted`.
+- A shell is a Render shell on a service. It starts outside the app folder, so
+  run `cd /app` first in each new shell.
 - A blocked account is a staff user, an operator audit actor, or a user that a
   Staging reset identity row names. It cannot delete itself.
 
@@ -87,7 +89,7 @@ Before the restore:
 
 1. Make sure that no player can start a deletion until the restored database
    serves traffic.
-2. On the environment's web service, run
+2. In a shell on the environment's web service, run
    `python manage.py sweep_account_deletions`. Run it again until the output shows `0 unfinished`.
    If a record stays unfinished,
    [find the reason](#find-and-finish-unfinished-deletions) and fix it.

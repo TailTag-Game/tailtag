@@ -146,7 +146,7 @@ A PITR restore can bring back request rows that cleanup already deleted. Run cle
 
 1. Restore the database, as in [Restore the database with PITR](../development/staging.md#restore-the-database-with-pitr).
 2. Copy the internal URL of the restored database from **Connect > Internal**. Note its host.
-3. Open a shell on the web service of the same environment with `render ssh`. That service still uses the live database, so point this one shell at the restored database. Paste the URL at the hidden prompt:
+3. Open a shell on the web service of the same environment with `render ssh`, and run `cd /app`. That service still uses the live database, so point this one shell at the restored database. Paste the URL at the hidden prompt:
 
    ```bash
    read -rs DATABASE_URL && export DATABASE_URL
