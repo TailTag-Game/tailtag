@@ -53,6 +53,7 @@ Root owns the units, the tools, the releases, and the workspaces.
 - In unattended mode, the relay ignores every ssh config file and the ssh agent. It uses one explicit key path.
 - An explicit flag makes the simulator read the Clerk key once from a pipe. The flag works only for a run that has a host manifest.
 - No credential is in a process argument, an environment variable, a log, or a report.
+- systemd 255 hides the credentials from the stop command of a unit. So the run itself sends the result of the night to Healthchecks.io. After a crash, Healthchecks.io alerts when the grace time ends.
 
 ### Limits on the schedule
 
