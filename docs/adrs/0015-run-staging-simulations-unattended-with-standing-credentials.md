@@ -78,7 +78,11 @@ The owner accepts these risks:
 
 - A person who takes over the host while the credentials are there gets a shell on Staging and control of its Clerk users.
 - Render cannot limit the SSH key to one service, command, or address.
-- The Render account of the simulator can have no 2FA. A person with its password can then read the Staging variables and open a shell on Staging. The owner accepted this on 12-17-2026.
+- The Render account of the simulator can have no 2FA. The owner accepted this on 12-17-2026. A person with its password can do these things:
+  - Read the Staging variables, open a shell on Staging, and change or deploy the Staging services.
+  - See Development and start a deploy there.
+  - Add an SSH key of their own. That key stays until a rotation removes every key and sets a new password.
+- The Healthchecks.io account can have no 2FA. A person with its password can pause or delete the check, or change the alert email. That person can also read the ping URL and report false successes. A failed night then sends no alert. That person gets no access to Staging.
 - Neither credential expires by itself.
 - The owner can learn about a copied key days later, at the next review of the Render audit log.
 - A restart of Staging in the last 3.5 minutes of a run is not detected.
