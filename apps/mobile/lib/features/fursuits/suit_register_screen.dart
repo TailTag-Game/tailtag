@@ -5,6 +5,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -69,7 +70,12 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
 
   Future<void> _pickPhoto() async {
     _closeKeyboard();
-    final outcome = await pickPhoto(context, ref.read(photoSourceProvider));
+    final outcome = await pickPhoto(
+      context,
+      ref.read(photoSourceProvider),
+      cropper: ref.read(photoCropperProvider),
+      shape: PhotoCropShape.roundedSquare,
+    );
     if (!mounted) {
       return;
     }

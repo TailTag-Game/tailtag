@@ -1,5 +1,7 @@
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
+import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -33,16 +35,18 @@ final class PhotoPickProblem extends PhotoPickOutcome {
   final String message;
 }
 
-/// Shows the photo choice sheet, then the device picker.
+/// Shows the photo choice sheet, the device picker, and the in-app crop step.
 ///
-/// Suit photos and the player avatar share it (#560). The picker scales and
-/// re-encodes each photo. On iPhone, a HEIC photo arrives as a JPEG. If a
-/// device returns a HEIC file anyway, the server refuses it with a 400, and
-/// the caller asks for another photo.
+/// Suit photos and the player avatar share it (#560, #569). The device picker
+/// caps large photos at 4096 px and quality 95 so iPhone HEIC photos arrive as
+/// JPEG with bounded RAM. The crop step crops to [shape], caps the cropped
+/// side at 2048 px, and encodes JPEG quality 85 with no metadata.
 Future<PhotoPickOutcome> pickPhoto(
   BuildContext context,
-  PhotoSource source,
-) async {
+  PhotoSource source, {
+  required PhotoCropper cropper,
+  required PhotoCropShape shape,
+}) async {
   final origin = await showModalBottomSheet<PhotoOrigin>(
     context: context,
     showDragHandle: true,
@@ -52,9 +56,9 @@ Future<PhotoPickOutcome> pickPhoto(
   if (origin == null) {
     return const PhotoPickCancelled();
   }
+  final PickedPhoto? picked;
   try {
-    final photo = await source.pick(origin);
-    return photo == null ? const PhotoPickCancelled() : PhotoPicked(photo);
+    picked = await source.pick(origin);
   } on PhotoAccessDenied catch (denied) {
     return PhotoPickProblem(switch (denied.origin) {
       PhotoOrigin.camera => PhotoStrings.cameraDenied,
@@ -63,6 +67,15 @@ Future<PhotoPickOutcome> pickPhoto(
   } on PhotoPickFailed {
     return const PhotoPickProblem(PhotoStrings.pickFailed);
   }
+  if (picked == null || !context.mounted) {
+    return const PhotoPickCancelled();
+  }
+  final cropped = await cropper.crop(context, picked, shape: shape);
+  return switch (cropped) {
+    PhotoCropped(:final photo) => PhotoPicked(photo),
+    PhotoCropCancelled() => const PhotoPickCancelled(),
+    PhotoCropFailed() => const PhotoPickProblem(PhotoStrings.pickFailed),
+  };
 }
 
 class _PhotoChoiceSheet extends StatelessWidget {

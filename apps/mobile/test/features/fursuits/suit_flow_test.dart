@@ -3,6 +3,8 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
+import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
@@ -18,6 +20,7 @@ const _activations = "GET /api/conventions/10/fursuit-activations/";
 const _participation = "PUT /api/conventions/10/fursuit-activations/5/";
 const _session = "PUT /api/conventions/10/fursuit-activations/5/catch-session/";
 const _rename = "PATCH /api/fursuits/5/";
+const _replacePhoto = "PUT /api/fursuits/5/photo/";
 
 String _fursuit({
   int id = 5,
@@ -60,6 +63,10 @@ String _activation({
 ConventionReply _rows(List<String> items) => ConventionReply.list(items);
 
 const _photo = PickedPhoto(bytes: [0xFF, 0xD8, 0xFF, 0xD9], name: "suit.jpg");
+const _croppedPhoto = PickedPhoto(
+  bytes: [0xFF, 0xD8, 0x05, 0x06, 0xFF, 0xD9],
+  name: "suit-cropped.jpg",
+);
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -77,6 +84,7 @@ Future<AppHarness> _openSuits(
   WidgetTester tester,
   ScriptedNetwork network, {
   PhotoSource? photoSource,
+  PhotoCropper? photoCropper,
   FakeAuthSession? session,
 }) async {
   tester.view.physicalSize = const Size(1200, 5400);
@@ -86,6 +94,7 @@ Future<AppHarness> _openSuits(
     session: session ?? FakeAuthSession(initial: const AuthSignedIn()),
     network: network,
     photoSource: photoSource,
+    photoCropper: photoCropper,
   );
   expect(app.path, AppPaths.home);
   await app.tap("nav-suits");
@@ -101,6 +110,8 @@ Future<AppHarness> _openSuit(
   List<String> activation = const [],
   List<(String, ConventionReply)> later = const [],
   List<ConventionReply> summaries = const [],
+  PhotoSource? photoSource,
+  PhotoCropper? photoCropper,
   int lists = 4,
 }) async {
   final suits = _rows([if (fursuit.isEmpty) _fursuit() else fursuit]);
@@ -118,7 +129,12 @@ Future<AppHarness> _openSuit(
   for (final reply in summaries) {
     network.enqueueCatch(_summary, reply);
   }
-  final app = await _openSuits(tester, network);
+  final app = await _openSuits(
+    tester,
+    network,
+    photoSource: photoSource,
+    photoCropper: photoCropper,
+  );
   await app.tap("suit-row-5");
   expect(_top(app), AppPaths.suit(5));
   return app;
@@ -255,6 +271,126 @@ void main() {
 
       expect(find.text(PhotoStrings.cameraDenied), findsNothing);
       expect(_key("register-photo-preview"), findsOneWidget);
+    });
+
+    testWidgets("registration crops in the suit card shape, keeps the current "
+        "photo on cancel or error, and uploads cropped bytes on confirm", (
+      tester,
+    ) async {
+      final photos = FakePhotoSource()
+        ..results.addAll([_photo, _photo, _photo]);
+      final cropper = FakePhotoCropper()
+        ..outcomes.addAll([
+          const PhotoCropCancelled(),
+          const PhotoCropFailed(),
+          const PhotoCropped(_croppedPhoto),
+        ]);
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_create, ConventionReply(status: 201, body: _fursuit()));
+      final app = await _openSuits(
+        tester,
+        network,
+        photoSource: photos,
+        photoCropper: cropper,
+      );
+      await app.tap("suits-register");
+      await tester.enterText(_key("register-name"), "Alpha");
+
+      // Cancel keeps no photo and Save disabled.
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      expect(_key("register-photo-preview"), findsNothing);
+      expect(_key("register-photo-message"), findsNothing);
+
+      // Crop failure shows the error and keeps no photo.
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      expect(find.text(PhotoStrings.pickFailed), findsOneWidget);
+      expect(_key("register-photo-preview"), findsNothing);
+
+      // Confirm sets the cropped photo and uploads its bytes.
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      expect(find.text(PhotoStrings.pickFailed), findsNothing);
+      expect(_key("register-photo-preview"), findsOneWidget);
+
+      await app.tap("register-save");
+      expect(cropper.calls.map((call) => call.shape), [
+        PhotoCropShape.roundedSquare,
+        PhotoCropShape.roundedSquare,
+        PhotoCropShape.roundedSquare,
+      ]);
+      final createRequest = app.network.suitRequests.singleWhere(
+        (item) => item.request == _create,
+      );
+      expect(createRequest.body, contains('filename="${_croppedPhoto.name}"'));
+      expect(
+        createRequest.body,
+        contains(String.fromCharCodes(_croppedPhoto.bytes)),
+      );
+      expect(
+        createRequest.body,
+        isNot(contains(String.fromCharCodes(_photo.bytes))),
+      );
+    });
+
+    testWidgets("replacing a suit photo crops in the suit card shape, uploads "
+        "cropped bytes on confirm, and uploads nothing on cancel or error", (
+      tester,
+    ) async {
+      final photos = FakePhotoSource()
+        ..results.addAll([_photo, _photo, _photo]);
+      final cropper = FakePhotoCropper()
+        ..outcomes.addAll([
+          const PhotoCropCancelled(),
+          const PhotoCropFailed(),
+          const PhotoCropped(_croppedPhoto),
+        ]);
+      final app = await _openSuit(
+        tester,
+        photoSource: photos,
+        photoCropper: cropper,
+        later: [(_replacePhoto, ConventionReply(body: _fursuit()))],
+      );
+
+      // Cancel: no upload.
+      await app.tap("suit-edit-menu");
+      await app.tap("suit-change-photo");
+      await app.tap("photo-choose");
+      expect(_count(app, _replacePhoto), 0);
+
+      // Failure: snackbar shown and no upload.
+      await app.tap("suit-edit-menu");
+      await app.tap("suit-change-photo");
+      await app.tap("photo-choose");
+      expect(_count(app, _replacePhoto), 0);
+      expect(find.text(PhotoStrings.pickFailed), findsOneWidget);
+      // Wait for the snackbar to clear so it does not cover the bottom sheet.
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+
+      // Confirm: uploads the cropped bytes.
+      await app.tap("suit-edit-menu");
+      await app.tap("suit-change-photo");
+      await app.tap("photo-choose");
+      expect(cropper.calls.map((call) => call.shape), [
+        PhotoCropShape.roundedSquare,
+        PhotoCropShape.roundedSquare,
+        PhotoCropShape.roundedSquare,
+      ]);
+      final putRequest = app.network.suitRequests.singleWhere(
+        (item) => item.request == _replacePhoto,
+      );
+      expect(putRequest.body, contains('filename="${_croppedPhoto.name}"'));
+      expect(
+        putRequest.body,
+        contains(String.fromCharCodes(_croppedPhoto.bytes)),
+      );
+      expect(
+        putRequest.body,
+        isNot(contains(String.fromCharCodes(_photo.bytes))),
+      );
+      expect(find.text(FursuitStrings.photoSaved), findsOneWidget);
     });
   });
 

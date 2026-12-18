@@ -4,6 +4,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
@@ -15,10 +16,15 @@ import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/features/avatar/avatar_controller.dart";
 import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 
-/// Opens the shared photo sheet and uploads the picked photo. The upload
-/// starts at once (#560 G3, G9), with no crop (G5).
+/// Opens the shared photo sheet, crops the photo inside a 1:1 circular mask
+/// (#569), and uploads the cropped photo (#560 G3, G9).
 Future<void> chooseAvatarPhoto(BuildContext context, WidgetRef ref) async {
-  final outcome = await pickPhoto(context, ref.read(photoSourceProvider));
+  final outcome = await pickPhoto(
+    context,
+    ref.read(photoSourceProvider),
+    cropper: ref.read(photoCropperProvider),
+    shape: PhotoCropShape.circle,
+  );
   if (!context.mounted) {
     return;
   }

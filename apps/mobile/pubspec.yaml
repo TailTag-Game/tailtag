@@ -24,6 +24,8 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.2.0
   http: ^1.6.0
+  # Encodes cropped photos to JPEG quality 85 in a background isolate (#569).
+  image: ^4.6.0
   image_picker: ^1.2.4
   material_ui: ^1.13.0
   mobile_scanner: ^7.5.0

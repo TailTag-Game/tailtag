@@ -138,7 +138,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 |------|------------|--------|
 | QR code display | F7 | One consumer. It draws the code with `barcode_widget`. |
 | QR scanner view | F8 | One consumer. It reads codes with `mobile_scanner` and asks for the camera with `permission_handler`. It has its own camera permission screens. |
-| Photo picker field | F2, F4 | It needs a photo package. `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet) and the device picker for suit photos and the player avatar. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
+| Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
 
@@ -614,7 +614,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 
 #### Content limits
 
-- The image fills the shape and is cropped to fit. The server stores the original image without a crop, so the crop is only visual.
+- The image fills the shape (`BoxFit.cover`). The mobile app crops each new photo to a 1:1 square before upload, and the server stores the uploaded image without server-side cropping. Circular and rounded-square edges remain visual clips.
 - The placeholder shows up to two initials. The initials are the first character of the first two words of the name.
 - If the name is empty, the placeholder shows `Icons.person_outlined` for a player or `Icons.pets_outlined` for a fursuit.
 - A player placeholder is violet and a fursuit placeholder is pink, so a list of placeholders looks like a sheet of stickers. The name and the empty-name icon tell the kinds apart, not the color.

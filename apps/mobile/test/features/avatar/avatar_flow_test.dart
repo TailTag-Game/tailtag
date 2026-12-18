@@ -5,6 +5,8 @@ import "package:tailtag_mobile/app/entry/entry_stage.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
+import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
@@ -24,6 +26,10 @@ const _delete = "DELETE /api/profile/avatar/";
 const _oldUrl = "https://media.test/old.jpg";
 const _newUrl = "https://media.test/new.jpg";
 const _photo = PickedPhoto(bytes: [0xFF, 0xD8, 0xFF, 0xD9], name: "me.jpg");
+const _croppedPhoto = PickedPhoto(
+  bytes: [0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9],
+  name: "me-cropped.jpg",
+);
 const _otherPhoto = PickedPhoto(bytes: [0xFF, 0xD8, 0x00, 0xD9], name: "b.jpg");
 
 Finder _key(String key) => find.byKey(Key(key));
@@ -78,6 +84,7 @@ Future<AppHarness> _signedIn(
   bool onPicker = false,
   String? avatarUrl,
   FakePhotoSource? photos,
+  FakePhotoCropper? cropper,
   FakeAuthSession? session,
 }) async {
   tester.view.physicalSize = const Size(1200, 3000);
@@ -94,6 +101,7 @@ Future<AppHarness> _signedIn(
     session: session ?? FakeAuthSession(initial: const AuthSignedIn()),
     network: network,
     photoSource: photos,
+    photoCropper: cropper,
   );
   expect(app.path, onPicker ? AppPaths.conventionPicker : AppPaths.home);
   return app;
@@ -390,6 +398,54 @@ void main() {
       expect(_key("avatar-photo-message"), findsNothing);
       expect(_enabled(tester, "avatar-choose"), isTrue);
     });
+
+    testWidgets("confirming a profile crop uploads only the cropped photo and "
+        "canceling or failing keeps the current avatar", (tester) async {
+      final photos = FakePhotoSource()
+        ..results.addAll([_photo, _photo, _photo]);
+      final cropper = FakePhotoCropper()
+        ..outcomes.addAll([
+          const PhotoCropCancelled(),
+          const PhotoCropFailed(),
+          const PhotoCropped(_croppedPhoto),
+        ]);
+      final app = await _signedIn(
+        tester,
+        avatarUrl: _oldUrl,
+        photos: photos,
+        cropper: cropper,
+      );
+      app.network.enqueueAvatar(
+        ConventionReply(body: _profile(avatarUrl: _newUrl)),
+      );
+      await _openAvatarScreen(app);
+
+      // Cancel: uploads nothing and keeps the current avatar.
+      await _choose(app);
+      expect(app.network.avatarRequests, isEmpty);
+      expect(_screenAvatar(tester), _oldUrl);
+      expect(_key("avatar-photo-message"), findsNothing);
+
+      // Crop failure: shows the standard pick-failed message and uploads
+      // nothing.
+      await _choose(app);
+      expect(app.network.avatarRequests, isEmpty);
+      expect(find.text(PhotoStrings.pickFailed), findsOneWidget);
+      expect(_screenAvatar(tester), _oldUrl);
+
+      // Confirm: uploads the cropped bytes, not the raw picked bytes.
+      await _choose(app);
+      expect(cropper.calls, hasLength(3));
+      expect(
+        cropper.calls.every((call) => call.shape == PhotoCropShape.circle),
+        isTrue,
+      );
+      final uploaded = app.network.avatarRequests.single;
+      expect(uploaded.request, _put);
+      expect(_carries(uploaded.body, _croppedPhoto), isTrue);
+      expect(_carries(uploaded.body, _photo), isFalse);
+      expect(_screenAvatar(tester), _newUrl);
+    });
   });
 
   group("onboarding", () {
@@ -398,6 +454,7 @@ void main() {
     Future<AppHarness> onForm(
       WidgetTester tester, {
       FakePhotoSource? photos,
+      FakePhotoCropper? cropper,
       List<ProfileReply> then = const [],
     }) async {
       tester.view.physicalSize = const Size(1200, 3000);
@@ -407,6 +464,7 @@ void main() {
         session: FakeAuthSession(initial: const AuthSignedIn()),
         network: ScriptedNetwork([200], [ProfileReply.incomplete, ...then]),
         photoSource: photos,
+        photoCropper: cropper,
       );
       expect(app.path, AppPaths.onboarding);
       return app;
@@ -505,6 +563,37 @@ void main() {
       app.network.releaseProfile(0, ProfileReply(body: _profile()));
       await app.settle();
       expect(app.path, AppPaths.home);
+    });
+
+    testWidgets("onboarding uses the circle crop frame, uploads cropped bytes "
+        "on confirm, and uploads nothing on cancel", (tester) async {
+      final photos = FakePhotoSource()..results.addAll([_photo, _photo]);
+      final cropper = FakePhotoCropper()
+        ..outcomes.addAll([
+          const PhotoCropCancelled(),
+          const PhotoCropped(_croppedPhoto),
+        ]);
+      final app = await onForm(tester, photos: photos, cropper: cropper);
+      app.network.enqueueAvatar(
+        ConventionReply(body: _profile(avatarUrl: _newUrl, complete: false)),
+      );
+
+      // Cancel keeps no photo and sends no request.
+      await _choose(app);
+      expect(app.network.avatarRequests, isEmpty);
+      expect(find.text(AvatarStrings.addPhoto), findsOneWidget);
+
+      // Confirm sends only the cropped bytes.
+      await _choose(app);
+      expect(cropper.calls.map((call) => call.shape), [
+        PhotoCropShape.circle,
+        PhotoCropShape.circle,
+      ]);
+      final uploaded = app.network.avatarRequests.single;
+      expect(uploaded.request, _put);
+      expect(_carries(uploaded.body, _croppedPhoto), isTrue);
+      expect(_carries(uploaded.body, _photo), isFalse);
+      expect(find.text(AvatarStrings.changePhoto), findsOneWidget);
     });
   });
 }

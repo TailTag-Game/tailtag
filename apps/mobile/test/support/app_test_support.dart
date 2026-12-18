@@ -23,6 +23,8 @@ import "package:tailtag_mobile/core/feature_flags/feature_flags_repository.dart"
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_repository.dart";
+import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
+import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
@@ -594,6 +596,7 @@ Future<AppHarness> pumpApp(
   required FakeAuthSession session,
   ScriptedNetwork? network,
   PhotoSource? photoSource,
+  PhotoCropper? photoCropper,
   TagShare? tagShare,
   FakeQrScanners? scanners,
   FakeCameraPermission? camera,
@@ -631,6 +634,11 @@ Future<AppHarness> pumpApp(
       ),
       if (photoSource != null)
         photoSourceProvider.overrideWithValue(photoSource),
+      // Flow tests bypass the real crop screen unless they inject their own
+      // cropper; photo_crop_screen_test exercises InAppPhotoCropper directly.
+      photoCropperProvider.overrideWithValue(
+        photoCropper ?? FakePhotoCropper(),
+      ),
       // The share sheet and its files are faked in every app test.
       tagShareProvider.overrideWithValue(tagShare ?? FakeTagShare()),
       // The system browser is faked in every app test (#562).
@@ -684,6 +692,32 @@ final class FakePhotoSource implements PhotoSource {
       throw result;
     }
     return result as PickedPhoto?;
+  }
+}
+
+/// The in-app photo cropper, faked at the cropper seam for flow tests (#569).
+///
+/// Each call records the picked photo and requested [PhotoCropShape] and
+/// returns the next queued [PhotoCropOutcome], passing the picked photo
+/// through unchanged when [outcomes] is empty.
+final class FakePhotoCropper implements PhotoCropper {
+  /// The queued outcomes, in order.
+  final List<PhotoCropOutcome> outcomes = [];
+
+  /// The recorded crop calls, in order.
+  final List<({PickedPhoto photo, PhotoCropShape shape})> calls = [];
+
+  @override
+  Future<PhotoCropOutcome> crop(
+    BuildContext context,
+    PickedPhoto photo, {
+    required PhotoCropShape shape,
+  }) async {
+    calls.add((photo: photo, shape: shape));
+    if (outcomes.isEmpty) {
+      return PhotoCropped(photo);
+    }
+    return outcomes.removeAt(0);
   }
 }
 
