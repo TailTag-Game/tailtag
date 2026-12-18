@@ -15,8 +15,10 @@ incident is in [Staging backend first response](staging-first-response.md).
 ## Where it lives and who sees it
 
 - The dashboard and monitors live in the Sentry project that Development and
-  Staging share. Every widget and monitor is set to the `staging` environment.
-  Development is never alerted on.
+  Staging share. Every widget and metric monitor is set to the `staging`
+  environment. The `catch-request-cleanup` cron monitor gets check-ins from
+  both environments. A failed or missed Development cleanup run also emails
+  the observability owner, as [the shared alert](#building-or-changing-the-configuration) describes.
 - Only the observability owner has Sentry access, and alert email goes only to
   them. Access, roles, and how to grant them follow the
   [telemetry retention and access policy](../architecture/backend/telemetry-retention-access.md#5-access).
@@ -168,6 +170,10 @@ observability owner when a connected monitor's issue is created and when a
 resolved issue comes back. Without the second trigger, a monitor that fires a
 second time reopens its old issue and sends nothing. The alert's action
 interval is 0 minutes, so every trigger notifies.
+
+The alert's environment is "All environments". The metric monitors filter to
+`staging` themselves. The `catch-request-cleanup` cron monitor has no
+environment filter, so its Development issues trigger this alert too.
 
 Saving the shared alert, including after using **Send Test Notification**, can
 replace its connected monitors with "Issue Stream: All Projects". That
