@@ -230,10 +230,16 @@ def start(host: Host, kind: str, *, clock: Callable[[], datetime] = _now) -> int
                 host.state / f"last-{kind}.json", {**record, "result": "interrupted"}
             )
             result = _run_profiles(host, kind, clock)
-            # A night passes only with the evidence that `finish` would settle later.
-            if kind == "nightly" and result == "passed" and not _settle(host):
+            last = host.state / f"last-{kind}.json"
+            _write(last, {**record, "result": result})
+            # The owner reads the result and any hold before the check reports it.
+            if kind == "nightly" and not _settle(host) and result == "passed":
                 result = "not_settled"
-            _write(host.state / f"last-{kind}.json", {**record, "result": result})
+                _write(last, {**record, "result": result})
+                _attempt(
+                    "not_published",
+                    lambda: publish(host.state, host.code, status_only=True),
+                )
             passed = result == "passed"
     finally:
         if kind == "nightly":

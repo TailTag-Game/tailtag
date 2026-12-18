@@ -60,6 +60,7 @@ class Rig:
         self.members.parent.mkdir(parents=True)
         self.members.write_text(f"{os.getpid()}\n")
         self.checkins: list[tuple[str, dict[str, str]]] = []
+        self.shown: list[str | None] = []  # The shared result when a check-in comes.
         self.checkin_answer: tuple[int, str] = (200, "OK")
         self.clock = lambda: MONDAY
         sha = str(section(host_manifest(), "release")["simulator_sha"])
@@ -129,6 +130,10 @@ class Rig:
             assert address.startswith(CHECKIN)
             self.checkins.append(
                 (address.removeprefix(CHECKIN), dict(request.url.params))
+            )
+            shared = self.host.code / "operator-state/last-nightly.json"
+            self.shown.append(
+                json.loads(shared.read_text())["result"] if shared.exists() else None
             )
             status, text = self.checkin_answer
             return httpx.Response(status, text=text)
@@ -359,9 +364,10 @@ def test_the_night_reports_its_own_end(
         assert rig.result("nightly") == "not_settled"
     rid = {"rid": str(uuid.UUID("c" * 32))}
     assert rig.checkins == [("/start", rid), (event, rid)]
+    # The owner can read the result, and any hold, before the check reports it.
+    assert rig.shown[-1] == rig.result("nightly")
     published = (rig.host.code / "runs" / RUN / "host.json").exists()
-    # A night that did not pass leaves the evidence to `finish`.
-    assert published == (night in ("passes", "container"))
+    assert published == (night in ("passes", "fails", "container"))
 
 
 def test_a_busy_night_still_reports_a_failure(rig: Rig) -> None:
