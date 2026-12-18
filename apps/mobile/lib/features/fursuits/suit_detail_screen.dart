@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
@@ -178,6 +179,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(suitsControllerProvider(widget.convention.id));
     final fursuit = state.fursuit(widget.fursuitId);
+    final banner = suitsBanner(state, _controller.read);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -196,35 +198,40 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          // The counts decide whether the approval parts show, so a pull
-          // to refresh reads them too (#512 AC30).
-          onRefresh: () => Future.wait([
-            _controller.read(),
-            ref.read(pendingSummaryProvider.notifier).read(),
-          ]),
-          child: ListView(
-            key: const Key("suit-detail"),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
-            children: [
-              if (suitsBanner(state, _controller.read) case final banner?)
-                _inset(banner),
-              // A suit that is not in the list yet can arrive with the read
-              // that runs. The screen says "not found" only after the read.
-              if (fursuit == null && state.reading)
-                const SuitsLoading()
-              else if (fursuit == null && state.fursuits != null)
-                _inset(
-                  Text(
-                    FursuitStrings.suitMissing,
-                    key: const Key("suit-missing"),
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                )
-              else if (fursuit != null)
-                ..._content(context, state, fursuit),
-            ],
+        // A write fails lower on the screen, so the banner scrolls into view
+        // (#542).
+        child: BannerScrollTop(
+          banner: banner,
+          child: RefreshIndicator(
+            // The counts decide whether the approval parts show, so a pull
+            // to refresh reads them too (#512 AC30).
+            onRefresh: () => Future.wait([
+              _controller.read(),
+              ref.read(pendingSummaryProvider.notifier).read(),
+            ]),
+            child: ListView(
+              key: const Key("suit-detail"),
+              primary: true,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
+              children: [
+                if (banner != null) _inset(banner),
+                // A suit that is not in the list yet can arrive with the read
+                // that runs. The screen says "not found" only after the read.
+                if (fursuit == null && state.reading)
+                  const SuitsLoading()
+                else if (fursuit == null && state.fursuits != null)
+                  _inset(
+                    Text(
+                      FursuitStrings.suitMissing,
+                      key: const Key("suit-missing"),
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  )
+                else if (fursuit != null)
+                  ..._content(context, state, fursuit),
+              ],
+            ),
           ),
         ),
       ),

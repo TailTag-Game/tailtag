@@ -10,6 +10,7 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -183,83 +184,90 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
     final controller = _controller;
     final requests = state.requests;
     final newest = requests == null ? const <int>{} : _newestOfTrio(requests);
-    return RefreshIndicator(
-      onRefresh: controller.read,
-      child: ListView(
-        key: const Key("review-list"),
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
-        children: [
-          ?widget.header,
-          if (_banner(state, controller.read) case final banner?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                TokenSpacing.xl,
-                0,
-                TokenSpacing.xl,
-                TokenSpacing.lg,
+    final banner = _banner(state, controller.read);
+    // An action fails lower in the list, so the banner scrolls into view
+    // (#542).
+    return BannerScrollTop(
+      banner: banner,
+      child: RefreshIndicator(
+        onRefresh: controller.read,
+        child: ListView(
+          key: const Key("review-list"),
+          primary: true,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
+          children: [
+            ?widget.header,
+            if (banner != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TokenSpacing.xl,
+                  0,
+                  TokenSpacing.xl,
+                  TokenSpacing.lg,
+                ),
+                child: banner,
               ),
-              child: banner,
-            ),
-          if (requests == null && state.reading)
-            const DelayedVisibility(
-              child: Padding(
-                padding: EdgeInsets.all(TokenSpacing.xl),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: UiStrings.loading,
+            if (requests == null && state.reading)
+              const DelayedVisibility(
+                child: Padding(
+                  padding: EdgeInsets.all(TokenSpacing.xl),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: UiStrings.loading,
+                    ),
                   ),
                 ),
-              ),
-            )
-          else if (requests != null && requests.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(TokenSpacing.xl),
-              child: EmptyState(
-                key: Key("review-empty"),
-                icon: Icons.inbox_outlined,
-                title: ReviewStrings.empty,
-                body: ReviewStrings.emptyBody,
-              ),
-            )
-          else if (requests != null)
-            for (final group in _groups(requests)) ...[
-              _GroupHeader(
-                conventionId: group.conventionId,
-                convention: state.conventions[group.conventionId],
-                deadlineAt: group.requests.first.reviewDeadlineAt,
-              ),
-              for (final (part, rows) in [
-                (
-                  ReviewStrings.toReviewPart,
-                  group.requests.where(_isPending).toList(),
+              )
+            else if (requests != null && requests.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(TokenSpacing.xl),
+                child: EmptyState(
+                  key: Key("review-empty"),
+                  icon: Icons.inbox_outlined,
+                  title: ReviewStrings.empty,
+                  body: ReviewStrings.emptyBody,
                 ),
-                (
-                  ReviewStrings.decidedPart,
-                  group.requests
-                      .where((request) => !_isPending(request))
-                      .toList(),
+              )
+            else if (requests != null)
+              for (final group in _groups(requests)) ...[
+                _GroupHeader(
+                  conventionId: group.conventionId,
+                  convention: state.conventions[group.conventionId],
+                  deadlineAt: group.requests.first.reviewDeadlineAt,
                 ),
-              ])
-                if (rows.isNotEmpty) ...[
-                  _PartHeader(label: part),
-                  for (final request in rows)
-                    _ReviewRow(
-                      request: request,
-                      conventionName:
-                          state.conventions[request.conventionId]?.name ??
-                          CatchStrings.otherConvention,
-                      newest: newest.contains(request.id),
-                      acting: state.acting,
-                      onApprove: () => unawaited(_approve(request)),
-                      onDecline: (conventionName) =>
-                          unawaited(_decline(request, conventionName)),
-                      onRestore: () => unawaited(_restore(request)),
-                      onUnblock: () => unawaited(_unblock(request)),
-                    ),
-                ],
-            ],
-        ],
+                for (final (part, rows) in [
+                  (
+                    ReviewStrings.toReviewPart,
+                    group.requests.where(_isPending).toList(),
+                  ),
+                  (
+                    ReviewStrings.decidedPart,
+                    group.requests
+                        .where((request) => !_isPending(request))
+                        .toList(),
+                  ),
+                ])
+                  if (rows.isNotEmpty) ...[
+                    _PartHeader(label: part),
+                    for (final request in rows)
+                      _ReviewRow(
+                        request: request,
+                        conventionName:
+                            state.conventions[request.conventionId]?.name ??
+                            CatchStrings.otherConvention,
+                        newest: newest.contains(request.id),
+                        acting: state.acting,
+                        onApprove: () => unawaited(_approve(request)),
+                        onDecline: (conventionName) =>
+                            unawaited(_decline(request, conventionName)),
+                        onRestore: () => unawaited(_restore(request)),
+                        onUnblock: () => unawaited(_unblock(request)),
+                      ),
+                  ],
+              ],
+          ],
+        ),
       ),
     );
   }
@@ -297,7 +305,7 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
     ];
   }
 
-  Widget? _banner(ReviewState state, Future<void> Function() onTryAgain) {
+  StatusBanner? _banner(ReviewState state, Future<void> Function() onTryAgain) {
     final failure = state.readFailure;
     if (failure != null) {
       return StatusBanner(

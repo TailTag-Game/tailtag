@@ -215,6 +215,43 @@ void main() {
     }
   });
 
+  testWidgets("on a short screen, a withdrawal that does not land scrolls "
+      "the list up to its banner (#542)", (tester) async {
+    final rows = _requests([for (var id = 1; id <= 8; id++) _request(id: id)]);
+    final app = await _openRequests(
+      tester,
+      [rows, rows],
+      setUp: (network) => network.enqueueCatch(
+        _withdrawPath(8),
+        ConventionReply.brokenConnection,
+      ),
+    );
+    tester.view.physicalSize = const Size(1080, 1500);
+    await app.settle();
+    final list = find
+        .descendant(
+          of: _key("requests-list"),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final scroll = tester.state<ScrollableState>(list).position;
+    await tester.scrollUntilVisible(
+      _key("request-withdraw-8"),
+      300,
+      scrollable: list,
+    );
+    expect(scroll.pixels, greaterThan(0));
+
+    await app.tap("request-withdraw-8");
+    await app.tap("withdraw-confirm");
+
+    expect(scroll.pixels, 0);
+    expect(
+      find.text(CatchStrings.withdrawUnknown).hitTestable(),
+      findsOneWidget,
+    );
+  });
+
   testWidgets("when the read after an unknown withdrawal fails, the next "
       "read shows the banner and the read after it clears it", (tester) async {
     final app = await _openRequests(

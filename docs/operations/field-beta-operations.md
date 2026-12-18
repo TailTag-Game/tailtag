@@ -15,8 +15,10 @@ incident is in [Staging backend first response](staging-first-response.md).
 ## Where it lives and who sees it
 
 - The dashboard and monitors live in the Sentry project that Development and
-  Staging share. Every widget and monitor is set to the `staging` environment.
-  Development is never alerted on.
+  Staging share. Every widget and metric monitor is set to the `staging`
+  environment. The `catch-request-cleanup` cron monitor gets check-ins from
+  both environments. A failed or missed Development cleanup run also emails
+  the observability owner, as [the shared alert](#building-or-changing-the-configuration) describes.
 - Only the observability owner has Sentry access, and alert email goes only to
   them. Access, roles, and how to grant them follow the
   [telemetry retention and access policy](../architecture/backend/telemetry-retention-access.md#5-access).
@@ -65,8 +67,8 @@ M6, D6, D7, and D10 were built for
 Staging had emitted their metrics. M8 was built for
 [#560](https://github.com/TailTag-Game/tailtag/issues/560) on 11-29-2026. The
 rest was built for #216. M9 belongs to
-[#559](https://github.com/TailTag-Game/tailtag/issues/559). The owner builds it
-after the Staging deploy, as [building M9](#building-m9) describes.
+[#559](https://github.com/TailTag-Game/tailtag/issues/559). It was built on
+12-16-2026, as [building M9](#building-m9) describes.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -169,11 +171,15 @@ resolved issue comes back. Without the second trigger, a monitor that fires a
 second time reopens its old issue and sends nothing. The alert's action
 interval is 0 minutes, so every trigger notifies.
 
+The alert's environment is "All environments". The metric monitors filter to
+`staging` themselves. The `catch-request-cleanup` cron monitor has no
+environment filter, so its Development issues trigger this alert too.
+
 Saving the shared alert, including after using **Send Test Notification**, can
 replace its connected monitors with "Issue Stream: All Projects". That
 disconnects every monitor and makes the alert fire on any issue in any
 environment. After any edit to the alert, check that it is still connected to
-exactly M1 to M9.
+exactly M1 to M9 and the `catch-request-cleanup` cron monitor.
 
 The recipient's own Sentry notification settings must allow issue alert email
 for the project (**User Settings → Notifications → Issue Alerts**, including
@@ -186,7 +192,7 @@ A sweep emits its metric only when it has an unfinished deletion to try, so the
 M9 query returns no data at first. To get data without a real failure, let the
 sweep finish one synthetic record:
 
-1. Open a shell on `tailtag-api-stg`. Add the record. Its Clerk user does not
+1. Open a shell on `tailtag-api-stg`, and run `cd /app`. Add the record. Its Clerk user does not
    exist, and it has no images:
 
    ```bash
@@ -200,7 +206,9 @@ sweep finish one synthetic record:
    [Find the reason](account-deletion.md#find-and-finish-unfinished-deletions)
    first. The synthetic record goes away in the next sweep that succeeds.
 4. Follow the steps above, but use `succeeded` in the query instead of `failed`.
-5. Do the R-9 check in the [rehearsal](#rehearsal). It ends with the filter set
+5. Wait five minutes after you save the monitor. A signal in the first minute
+   can open no issue.
+6. Do the R-9 check in the [rehearsal](#rehearsal). It ends with the filter set
    to `failed`. Make sure that the saved monitor shows `failed`.
 
 #### Building M1
@@ -342,3 +350,15 @@ against the same deployment:
 
 The full #217 run is in the
 [field-beta observability validation](../development/field-beta-observability-validation.md).
+
+M9 was built and rehearsed for #559 on 12-16-2026, against Staging deployment
+`dep-dchg2vs0916s73d0fhlg` at `40c60a5`. Times are UTC.
+
+- **R-9 passed.** M9's filter was set to `succeeded`. A sweep at 21:36:40
+  opened no issue, because it ran less than a minute after the monitor was
+  saved. A second sweep finished one synthetic record at 21:42:05. M9 opened
+  `TAILTAG-TESTING-E`, the shared alert fired at 21:42, and the email arrived.
+  The filter was then restored to `failed`, still connected to the alert.
+  `TAILTAG-TESTING-E` resolved afterwards.
+- **Final state.** The shared alert is connected to exactly M1 to M9 and the
+  `catch-request-cleanup` cron monitor.

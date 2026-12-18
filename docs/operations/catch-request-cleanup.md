@@ -61,6 +61,8 @@ Cleanup reports to the monitor `catch-request-cleanup`. The monitor covers clean
 
 Sentry gives each environment its own monitor environment. A cron job without a [pin](#pin-the-cron-services) reports as environment `unknown`. Then an `ok` check-in from one environment can hide a missed run in the other, so pin a new cron job soon after it is created.
 
+The monitor's Sentry alert is set to all environments. A failed or missed run in Development emails the observability owner, the same as one in Staging.
+
 ### Outcome signal
 
 Each run records `tailtag.catches.request_cleanup` on the usual domain outcome channels, a Sentry count and one INFO log line. See [backend domain outcomes](backend-domain-outcomes.md#catch-request-cleanup).
@@ -146,7 +148,7 @@ A PITR restore can bring back request rows that cleanup already deleted. Run cle
 
 1. Restore the database, as in [Restore the database with PITR](../development/staging.md#restore-the-database-with-pitr).
 2. Copy the internal URL of the restored database from **Connect > Internal**. Note its host.
-3. Open a shell on the web service of the same environment with `render ssh`. That service still uses the live database, so point this one shell at the restored database. Paste the URL at the hidden prompt:
+3. Open a shell on the web service of the same environment with `render ssh`, and run `cd /app`. That service still uses the live database, so point this one shell at the restored database. Paste the URL at the hidden prompt:
 
    ```bash
    read -rs DATABASE_URL && export DATABASE_URL

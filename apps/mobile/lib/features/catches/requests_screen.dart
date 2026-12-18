@@ -9,6 +9,7 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -180,70 +181,77 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     final state = ref.watch(requestsControllerProvider);
     final controller = ref.read(requestsControllerProvider.notifier);
     final requests = state.requests;
-    return RefreshIndicator(
-      onRefresh: controller.read,
-      child: ListView(
-        key: const Key("requests-list"),
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
-        children: [
-          ?header,
-          if (_banner(state, controller.read) case final banner?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                TokenSpacing.xl,
-                0,
-                TokenSpacing.xl,
-                TokenSpacing.lg,
+    final banner = _banner(state, controller.read);
+    // A withdrawal fails lower in the list, so the banner scrolls into view
+    // (#542).
+    return BannerScrollTop(
+      banner: banner,
+      child: RefreshIndicator(
+        onRefresh: controller.read,
+        child: ListView(
+          key: const Key("requests-list"),
+          primary: true,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
+          children: [
+            ?header,
+            if (banner != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TokenSpacing.xl,
+                  0,
+                  TokenSpacing.xl,
+                  TokenSpacing.lg,
+                ),
+                child: banner,
               ),
-              child: banner,
-            ),
-          if (requests == null && state.reading)
-            const DelayedVisibility(
-              child: Padding(
-                padding: EdgeInsets.all(TokenSpacing.xl),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: UiStrings.loading,
+            if (requests == null && state.reading)
+              const DelayedVisibility(
+                child: Padding(
+                  padding: EdgeInsets.all(TokenSpacing.xl),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: UiStrings.loading,
+                    ),
                   ),
                 ),
-              ),
-            )
-          else if (requests != null && requests.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(TokenSpacing.xl),
-              child: EmptyState(
-                key: const Key("requests-empty"),
-                icon: Icons.inbox_outlined,
-                title: CatchStrings.requestsEmpty,
-                body: CatchStrings.requestsEmptyBody,
-                action: widget.convention.catchingOpen
-                    ? TailTagButton(
-                        key: const Key("requests-empty-scan"),
-                        label: CatchStrings.scanTag,
-                        icon: Icons.qr_code_scanner,
-                        onPressed: widget.onScan,
-                      )
-                    : null,
-              ),
-            )
-          else if (requests != null)
-            for (final group in _groups(requests)) ...[
-              _GroupHeader(
-                conventionId: group.conventionId,
-                convention: state.conventions[group.conventionId],
-                deadlineAt: group.requests.first.reviewDeadlineAt,
-              ),
-              for (final request in group.requests)
-                _RequestRow(
-                  request: request,
-                  withdrawing: state.withdrawing == request.id,
-                  onWithdraw: state.withdrawing == null
-                      ? () => unawaited(_withdraw(request))
+              )
+            else if (requests != null && requests.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(TokenSpacing.xl),
+                child: EmptyState(
+                  key: const Key("requests-empty"),
+                  icon: Icons.inbox_outlined,
+                  title: CatchStrings.requestsEmpty,
+                  body: CatchStrings.requestsEmptyBody,
+                  action: widget.convention.catchingOpen
+                      ? TailTagButton(
+                          key: const Key("requests-empty-scan"),
+                          label: CatchStrings.scanTag,
+                          icon: Icons.qr_code_scanner,
+                          onPressed: widget.onScan,
+                        )
                       : null,
                 ),
-            ],
-        ],
+              )
+            else if (requests != null)
+              for (final group in _groups(requests)) ...[
+                _GroupHeader(
+                  conventionId: group.conventionId,
+                  convention: state.conventions[group.conventionId],
+                  deadlineAt: group.requests.first.reviewDeadlineAt,
+                ),
+                for (final request in group.requests)
+                  _RequestRow(
+                    request: request,
+                    withdrawing: state.withdrawing == request.id,
+                    onWithdraw: state.withdrawing == null
+                        ? () => unawaited(_withdraw(request))
+                        : null,
+                  ),
+              ],
+          ],
+        ),
       ),
     );
   }
@@ -271,7 +279,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     ];
   }
 
-  Widget? _banner(RequestsState state, Future<void> Function() onTryAgain) {
+  StatusBanner? _banner(
+    RequestsState state,
+    Future<void> Function() onTryAgain,
+  ) {
     final failure = state.readFailure;
     if (failure != null) {
       return StatusBanner(

@@ -94,12 +94,14 @@ Future<AppHarness> _openSuits(
 }
 
 /// The app on the suit screen of suit 5, which has [activation] rows.
+/// [lists] suit list reads answer with the suit before the [later] ones.
 Future<AppHarness> _openSuit(
   WidgetTester tester, {
   String fursuit = "",
   List<String> activation = const [],
   List<(String, ConventionReply)> later = const [],
   List<ConventionReply> summaries = const [],
+  int lists = 4,
 }) async {
   final suits = _rows([if (fursuit.isEmpty) _fursuit() else fursuit]);
   // The list reads on open, and the suit screen reads again on open. Later
@@ -107,7 +109,7 @@ Future<AppHarness> _openSuit(
   final network = ScriptedNetwork([200])
     ..enqueueSuit(_activations, _rows(activation))
     ..enqueueSuit(_activations, _rows(activation));
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < lists; i++) {
     network.enqueueSuit(_list, suits);
   }
   for (final (request, reply) in later) {
@@ -124,6 +126,18 @@ Future<AppHarness> _openSuit(
 
 int _count(AppHarness app, String request) =>
     app.network.suitRequests.where((item) => item.request == request).length;
+
+/// The scroll position of the suit screen list.
+ScrollPosition _detailScroll(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: _key("suit-detail"),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position;
 
 bool _switchValue(WidgetTester tester, String key) =>
     tester.widget<SwitchListTile>(_key(key)).value;
@@ -537,6 +551,52 @@ void main() {
       expect(_count(app, _rename), 1);
       expect(_count(app, _list), reads + 1);
       expect(_key("suits-banner"), findsOneWidget);
+    });
+
+    testWidgets("on a short screen, a lost approval response scrolls the "
+        "screen up to its banner, and the failed read scrolls it up again "
+        "(#542, N-05)", (tester) async {
+      final app = await _openSuit(
+        tester,
+        lists: 2,
+        later: [
+          (_rename, ConventionReply.brokenConnection),
+          (_list, ConventionReply.stalled),
+        ],
+      );
+      tester.view.physicalSize = const Size(1080, 1500);
+      await app.settle();
+      final scroll = _detailScroll(tester);
+      await tester.scrollUntilVisible(
+        _key("suit-approval"),
+        300,
+        scrollable: find
+            .descendant(
+              of: _key("suit-detail"),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(scroll.pixels, greaterThan(0));
+
+      await app.tap("suit-approval");
+
+      expect(scroll.pixels, 0);
+      expect(
+        find.text(FursuitStrings.writeUnknownOutcome).hitTestable(),
+        findsOneWidget,
+      );
+
+      // The owner scrolls down again before the read after the write fails.
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await tester.pump();
+      expect(scroll.pixels, greaterThan(0));
+      app.network.releaseSuit(0, const ConventionReply(status: 500));
+      await app.settle();
+
+      expect(scroll.pixels, 0);
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsNothing);
+      expect(_key("suits-banner").hitTestable(), findsOneWidget);
     });
 
     testWidgets("a pull to refresh reads the counts again, so the approval "

@@ -1143,6 +1143,7 @@ A TailTag widget. It is a rounded block at the top of the content area, below th
 - The action sits below the text. Its label starts at the same edge as the text.
 - One banner at a time. A new banner replaces the old one.
 - The banner has no close button. It goes away when the problem is fixed or the player acts.
+- If a new banner shows while the player has scrolled down a list, the list scrolls to its top so the banner is in view ([#542](https://github.com/TailTag-Game/tailtag/issues/542)). A banner is new when it replaces no banner or when its tone or message changes. The scroll uses the Material default motion. If the system asks for reduced motion, the list jumps to its top. In Flutter, wrap the list in `BannerScrollTop` and set `primary: true` on the list.
 
 #### Variants
 
@@ -1170,7 +1171,7 @@ A TailTag widget. It is a rounded block at the top of the content area, below th
 - The icon and the text are the non-color cue.
 - 200% text scale: the text wraps and the banner grows taller.
 - Touch target: the action is at least `size.minTarget` high.
-- Focus: only the action takes focus. The live region does not move focus.
+- Focus: only the action takes focus. The live region does not move focus, and the scroll to a new banner does not move focus.
 
 #### Tokens
 
