@@ -98,6 +98,7 @@ def test_manual_submission_creates_one_pending_request_and_no_catch() -> None:
         "fursuit": {
             "id": scenario.fursuit.pk,
             "tailtag_id": str(scenario.fursuit.tailtag_id),
+            "available": True,
             "name": scenario.fursuit.name,
             "photo_url": body["request"]["fursuit"]["photo_url"],
         },

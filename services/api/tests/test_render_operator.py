@@ -377,7 +377,7 @@ def test_every_fixed_command_message_is_in_the_allowlist() -> None:
 def test_managed_upgrade_runs_the_bootstrap_reconcile_for_the_previous_set(
     operator: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """#549: the upgrade adds the four console permissions and sets a new password."""
+    """#567: the upgrade adds the two report permissions and sets a new password."""
     from accounts.management.commands.bootstrap_staging_operator import (
         EXPECTED_PERMISSION_NAMES,
     )
@@ -387,10 +387,8 @@ def test_managed_upgrade_runs_the_bootstrap_reconcile_for_the_previous_set(
         *recovery.permissions(
             frozenset(
                 {
-                    "operator_audit.view_operatorauditevent",
-                    "feature_flags.set_feature_flag",
-                    "feature_flags.view_featureflag",
-                    "catches.view_cleanuprun",
+                    "reports.view_report",
+                    "reports.close_report",
                 }
             )
         )

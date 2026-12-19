@@ -70,12 +70,13 @@ EXPECTED_OPERATOR_PERMISSIONS = {
     "feature_flags.set_feature_flag",
     "feature_flags.view_featureflag",
     "catches.view_cleanuprun",
+    "reports.view_report",
+    "reports.close_report",
 }
-CONSOLE_PERMISSIONS = {
-    "operator_audit.view_operatorauditevent",
-    "feature_flags.set_feature_flag",
-    "feature_flags.view_featureflag",
-    "catches.view_cleanuprun",
+# The permissions that the #567 upgrade adds.
+UPGRADE_PERMISSIONS = {
+    "reports.view_report",
+    "reports.close_report",
 }
 UPGRADED_OUTPUT = "Staging operator reconciled and upgraded.\n"
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -488,11 +489,11 @@ def test_bootstrap_reconciles_only_an_existing_exact_managed_operator(
 def test_bootstrap_upgrades_an_operator_that_holds_exactly_the_previous_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#549: an operator from before the operator console gains the four permissions."""
+    """#567: an operator from before reports gains the two report permissions."""
     operator = create_exact_managed_operator()
     group = operator.groups.get()  # pyright: ignore[reportUnknownMemberType]
     group.permissions.remove(  # pyright: ignore[reportUnknownMemberType]
-        *[required_permissions()[name] for name in CONSOLE_PERMISSIONS]
+        *[required_permissions()[name] for name in UPGRADE_PERMISSIONS]
     )
 
     stdout, stderr = invoke_command(
@@ -509,13 +510,13 @@ def test_bootstrap_upgrades_an_operator_that_holds_exactly_the_previous_set(
 def test_bootstrap_refuses_an_operator_that_holds_only_part_of_the_previous_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#549: only the exact previous set upgrades. Any other set is refused."""
+    """#567: only the exact previous set upgrades. Any other set is refused."""
     operator = create_exact_managed_operator()
     group = operator.groups.get()  # pyright: ignore[reportUnknownMemberType]
     group.permissions.remove(  # pyright: ignore[reportUnknownMemberType]
         *[
             required_permissions()[name]
-            for name in (*CONSOLE_PERMISSIONS, "fursuits.view_fursuit")
+            for name in (*UPGRADE_PERMISSIONS, "fursuits.view_fursuit")
         ]
     )
     before = stored_account_state(operator)

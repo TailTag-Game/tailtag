@@ -28,6 +28,8 @@ import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/tag_share.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
+import "package:tailtag_mobile/core/reports/report_providers.dart";
+import "package:tailtag_mobile/core/reports/report_repository.dart";
 import "package:tailtag_mobile/core/session/account_deletion_providers.dart";
 import "package:tailtag_mobile/core/session/account_deletion_repository.dart";
 import "package:tailtag_mobile/core/session/current_user_providers.dart";
@@ -275,8 +277,9 @@ final class ScriptedNetwork extends http.BaseClient {
   void enqueueSuit(String request, ConventionReply reply) =>
       (_suitReplies[request] ??= []).add(reply);
 
-  /// Each catch request under `/api/catches/` and each single convention
-  /// read, as `METHOD path?query` and its body text, in order.
+  /// Each catch request under `/api/catches/`, each report on
+  /// `/api/reports/`, and each single convention read, as `METHOD path?query`
+  /// and its body text, in order.
   final List<({String request, String body})> catchRequests = [];
 
   /// Queues [reply] for the next catch [request], such as
@@ -395,6 +398,7 @@ final class ScriptedNetwork extends http.BaseClient {
       return _replyWith(reply.status, reply.body);
     }
     if (request.url.path.startsWith("/api/catches/") ||
+        request.url.path == "/api/reports/" ||
         RegExp(r"^/api/conventions/[0-9]+/$").hasMatch(request.url.path)) {
       return await _sendCatch(request);
     }
@@ -651,6 +655,7 @@ Future<AppHarness> pumpApp(
       ),
       fursuitRepositoryProvider.overrideWithValue(FursuitRepository(transport)),
       catchRepositoryProvider.overrideWithValue(CatchRepository(transport)),
+      reportRepositoryProvider.overrideWithValue(ReportRepository(transport)),
       featureFlagsRepositoryProvider.overrideWithValue(
         FeatureFlagsRepository(transport),
       ),

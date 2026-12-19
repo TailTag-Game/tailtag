@@ -11,6 +11,7 @@ The [operator authorization and audit runbook](operator-authorization-audit.md) 
 - A flag is one stored on or off switch. Each environment database holds its own flags.
 - A cleanup run is one run of the `cleanup_catch_requests` command.
 - The review window is the time when owners can still act on catch requests.
+- A report is one player's complaint about a suit or a player. Its status is open or closed.
 
 ## Environment badge
 
@@ -43,7 +44,8 @@ The admin home page shows the overview above the app list. The page computes eac
 | Pending requests | `pending` requests whose review window is still open | `catches.view_catchrequest` |
 | Enabled player profiles | All enabled profiles in the environment | `profiles.view_playerprofile` |
 | Enabled fursuits | All enabled fursuits in the environment | `fursuits.view_fursuit` |
-| Latest cleanup run | Start, finish, outcome, and deleted counts | `catches.view_cleanuprun` |
+| Latest cleanup run | Start, finish, outcome, and deleted counts, with deleted reports | `catches.view_cleanuprun` |
+| Open reports | Every open player report in the environment | `reports.view_report` |
 
 A user without a permission does not see that value. The overview shows counts and convention fields only. It never shows a player, suit, request, token, or Clerk identifier.
 
@@ -77,6 +79,37 @@ The viewer keeps the audit redaction rules:
 - The list has no search box and no export.
 
 The viewer is read-only for every user, superusers included. No path adds, changes, or deletes an audit row.
+
+## Report queue
+
+Players report a suit or a player from the app ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). The console lists reports under "Reports". Opening the list needs `reports.view_report`, `reports.close_report`, or a superuser.
+
+Open reports come first, and newest reports come first within each status. Each row shows:
+
+- the time, the target type, and the snapshot. The snapshot is the suit name, or the handle and display name, at the time of the report.
+- a link to the reported suit or player profile
+- the reason, the note, and the status
+- the reporter's TailTag user ID and handle
+
+You can filter by status, target type, and reason. Every field is read-only. No path adds or deletes a report.
+
+To act on a report:
+
+1. Open the target link.
+2. If the content breaks the terms of use, turn off "Is enabled" on the suit or the profile and save. The audit log records `set_fursuit_enabled` or `set_profile_enabled`. Other players then see "Unavailable suit" or "Unavailable player".
+3. Open the report. In "Close this report as", pick "Action taken" or "No action", and save.
+
+Closing needs `reports.close_report`. The server saves the close time and the operator. The audit log records `close_report` on `reports.report`:
+
+| Case | Audit outcome |
+| --- | --- |
+| The report was open | `succeeded` |
+| The report was already closed, or the save picked no resolution | `rejected` |
+| The user lacks `reports.close_report` | `denied` |
+
+A player can report the same target again only after an operator closes the open report. The daily [catch request cleanup](catch-request-cleanup.md) deletes closed reports 30 days after they close. Account deletion deletes the reports that the player sent and the reports about the player.
+
+The owner reviews open reports within 24 hours. See [field beta operations](field-beta-operations.md) for monitor M10.
 
 ## Feature flags
 
@@ -126,4 +159,11 @@ The managed Staging operator holds the exact set in `EXPECTED_PERMISSION_NAMES`.
 - `feature_flags.view_featureflag`
 - `catches.view_cleanuprun`
 
-After the promotion that carries #549, the owner runs `managed-upgrade` on Staging. The [operator authorization and audit runbook](operator-authorization-audit.md#normal-staging-operator-provisioning) describes the steps.
+#567 added two more:
+
+- `reports.view_report`
+- `reports.close_report`
+
+`managed-upgrade` upgrades only a group that holds exactly the set before the latest addition. After #567, that is the #549 set. After the promotion that carries #567, the owner runs `managed-upgrade` on Staging. The [operator authorization and audit runbook](operator-authorization-audit.md#normal-staging-operator-provisioning) describes the steps.
+
+If Staging has not run the #549 upgrade yet, run it before the promotion that carries #567. After that promotion, the inspector refuses the pre-#549 set as `FAIL_MANAGED_OPERATOR_PERMISSION`.

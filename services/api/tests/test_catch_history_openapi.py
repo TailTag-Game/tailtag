@@ -336,7 +336,7 @@ def test_catch_history_openapi_has_the_exact_closed_success_projection() -> None
     fursuit = _assert_closed_object(
         schema,
         cast(Mapping[str, Any], catch_properties["fursuit"]),
-        fields={"id", "name", "photo_url"},
+        fields={"id", "available", "name", "photo_url"},
     )
     assert {
         name: _without_generator_presentation_metadata(field)
@@ -345,8 +345,14 @@ def test_catch_history_openapi_has_the_exact_closed_success_projection() -> None
         ).items()
     } == {
         "id": {"type": "integer", "readOnly": True},
-        "name": {"type": "string", "readOnly": True},
-        "photo_url": {"type": "string", "format": "uri", "readOnly": True},
+        "available": {"type": "boolean", "readOnly": True},
+        "name": {"type": "string", "nullable": True, "readOnly": True},
+        "photo_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": True,
+            "readOnly": True,
+        },
     }
     convention = _assert_closed_object(
         schema,

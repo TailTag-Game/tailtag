@@ -18,6 +18,10 @@ String _action(int id, String name) =>
 
 String _unblock(int id) => "DELETE /api/catches/incoming-requests/$id/block/";
 
+String _player(bool available, String name, String handle) => available
+    ? '{"available": true, "display_name": "$name", "handle": "$handle"}'
+    : '{"available": false, "display_name": null, "handle": null}';
+
 String _owner({
   required int id,
   String state = "pending",
@@ -29,13 +33,15 @@ String _owner({
   int prior = 0,
   bool blocked = false,
   bool paused = false,
+  bool playerAvailable = true,
   String requestedAt = "2026-11-09T15:00:00Z",
 }) =>
     '{"id": $id, "fursuit": {"id": $suit, '
     '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
+    '"available": true, '
     '"name": "$suitName", "photo_url": "https://media.test/$suit.jpg"}, '
     '"convention_id": $conventionId, '
-    '"player": {"display_name": "$name", "handle": "$handle"}, '
+    '"player": ${_player(playerAvailable, name, handle)}, '
     '"state": "$state", "requested_at": "$requestedAt", '
     '"undo_available_until": null, "prior_decline_count": $prior, '
     '"player_blocked": $blocked, "approval_paused": $paused, '

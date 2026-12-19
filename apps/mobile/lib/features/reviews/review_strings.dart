@@ -46,6 +46,9 @@ abstract final class ReviewStrings {
     CatchRequestState.unavailable => "No longer available",
   };
 
+  /// The name of a player that the server no longer shows (#567 AC28).
+  static const unavailablePlayer = "Unavailable player";
+
   /// The handle as the row shows it.
   static String handle(String handle) => "@$handle";
 

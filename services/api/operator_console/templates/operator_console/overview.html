@@ -40,6 +40,14 @@
       </tbody>
     </table>
   {% endif %}
+  {% if overview.open_reports is not None %}
+    <table>
+      <caption>Reports</caption>
+      <tbody>
+        <tr><th scope="row">Open reports</th><td data-testid="open-reports">{{ overview.open_reports }}</td></tr>
+      </tbody>
+    </table>
+  {% endif %}
   {% if overview.cleanup is not None %}
     <table>
       <caption>Latest cleanup run</caption>
@@ -50,6 +58,7 @@
           <tr><th scope="row">Outcome</th><td data-testid="cleanup-outcome">{{ overview.cleanup.run.get_outcome_display }}</td></tr>
           <tr><th scope="row">Deleted requests</th><td>{{ overview.cleanup.run.deleted_requests }}</td></tr>
           <tr><th scope="row">Deleted blocks</th><td>{{ overview.cleanup.run.deleted_blocks }}</td></tr>
+          <tr><th scope="row">Deleted reports</th><td>{{ overview.cleanup.run.deleted_reports }}</td></tr>
           <tr><th scope="row">Failed conventions</th><td>{{ overview.cleanup.run.failed_conventions }}</td></tr>
         {% else %}
           <tr><td>No cleanup run recorded</td></tr>

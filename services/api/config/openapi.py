@@ -47,6 +47,7 @@ _REQUIRED_BODY_OPERATIONS = frozenset(
         "catch_requests_create",
         "fursuits_update",
         "catch_incoming_requests_decline",
+        "reports_create",
     }
 )
 

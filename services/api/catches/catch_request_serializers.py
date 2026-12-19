@@ -15,6 +15,7 @@ from catches.catch_requests import SubmissionResult
 from catches.models import Catch, CatchRequest, CatchRequestState
 from catches.request_actions import UNDO_WINDOW, is_approval_paused, public_state
 from config.openapi_components import component_ref
+from fursuits.availability import is_fursuit_available
 from fursuits.models import Fursuit
 from media import service as media_service
 from profiles.models import PlayerProfile
@@ -41,8 +42,9 @@ PLAYER_REQUEST_SCHEMA = component_ref("PlayerRequest")
 class FursuitSummaryData(TypedDict):
     id: int
     tailtag_id: str
-    name: str
-    photo_url: str
+    available: bool
+    name: str | None
+    photo_url: str | None
 
 
 class PlayerRequestData(TypedDict):
@@ -75,8 +77,9 @@ class SubmissionResponseData(TypedDict):
 
 
 class OwnerRequestPlayerData(TypedDict):
-    display_name: str
-    handle: str
+    available: bool
+    display_name: str | None
+    handle: str | None
 
 
 class OwnerRequestData(TypedDict):
@@ -108,7 +111,9 @@ def player_request_data(
         raise ValueError(message)
     return {
         "id": request_row.pk,
-        "fursuit": _fursuit_summary(request_row.fursuit, request=request),
+        "fursuit": _fursuit_summary(
+            request_row.fursuit, request=request, for_owner=False
+        ),
         "convention_id": request_row.convention_id,
         "state": public_state(request_row.state),
         "requested_at": _utc(request_row.requested_at),
@@ -134,16 +139,9 @@ def owner_request_data(
     )
     return {
         "id": row.pk,
-        "fursuit": _fursuit_summary(row.fursuit, request=request),
+        "fursuit": _fursuit_summary(row.fursuit, request=request, for_owner=True),
         "convention_id": row.convention_id,
-        "player": {
-            "display_name": ""
-            if player_profile is None
-            else str(player_profile.display_name or ""),
-            "handle": ""
-            if player_profile is None
-            else str(player_profile.handle or ""),
-        },
+        "player": _owner_request_player(player_profile),
         "state": public_state(row.state),
         "requested_at": _utc(row.requested_at),
         "undo_available_until": _undo_available_until(row, now),
@@ -215,10 +213,35 @@ def _request_catch_data(catch: Catch, *, request: Request) -> RequestCatchData:
     }
 
 
-def _fursuit_summary(fursuit: Fursuit, *, request: Request) -> FursuitSummaryData:
+def _owner_request_player(
+    player_profile: PlayerProfile | None,
+) -> OwnerRequestPlayerData:
+    """The requesting player, or no name when the profile is disabled (#567)."""
+    if player_profile is None or not player_profile.is_enabled:
+        return {"available": False, "display_name": None, "handle": None}
+    return {
+        "available": True,
+        "display_name": str(player_profile.display_name or ""),
+        "handle": str(player_profile.handle or ""),
+    }
+
+
+def _fursuit_summary(
+    fursuit: Fursuit, *, request: Request, for_owner: bool
+) -> FursuitSummaryData:
+    """Project a suit. Other players get no name or photo of a disabled suit."""
+    if not for_owner and not is_fursuit_available(fursuit):
+        return {
+            "id": fursuit.pk,
+            "tailtag_id": str(fursuit.tailtag_id),
+            "available": False,
+            "name": None,
+            "photo_url": None,
+        }
     return {
         "id": fursuit.pk,
         "tailtag_id": str(fursuit.tailtag_id),
+        "available": True,
         "name": fursuit.name,
         "photo_url": _photo_url(fursuit, request=request),
     }

@@ -8,12 +8,14 @@ import 'dart:core' as _i3;
 import 'package:meta/meta.dart' as _i2;
 import 'package:tonik_util/tonik_util.dart' as _i1;
 
+/// available is false when the suit or its owner's profile is disabled. Then name and photo_url are null (#567).
 @_i2.immutable
 class CatchHistoryResponseSchemaResultsArrayFursuitModel
     extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
   const CatchHistoryResponseSchemaResultsArrayFursuitModel({
     this.id,
+    this.available,
     this.name,
     this.photoUrl,
   });
@@ -26,7 +28,7 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'available', r'name', r'photo_url'},
       listKeys: {},
       context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel',
       isHeader: isHeader,
@@ -36,10 +38,14 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
       id: _$values[r'id'].decodeSimpleInt(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.id',
       ),
-      name: _$values[r'name'].decodeSimpleString(
+      available: _$values[r'available'].decodeSimpleBool(
+        context:
+            r'CatchHistoryResponseSchemaResultsArrayFursuitModel.available',
+      ),
+      name: _$values[r'name'].decodeSimpleNullableString(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.name',
       ),
-      photoUrl: _$values[r'photo_url'].decodeSimpleUri(
+      photoUrl: _$values[r'photo_url'].decodeSimpleNullableUri(
         context:
             r'CatchHistoryResponseSchemaResultsArrayFursuitModel.photo_url',
       ),
@@ -56,10 +62,14 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
       id: _$map[r'id'].decodeJsonInt(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.id',
       ),
-      name: _$map[r'name'].decodeJsonString(
+      available: _$map[r'available'].decodeJsonBool(
+        context:
+            r'CatchHistoryResponseSchemaResultsArrayFursuitModel.available',
+      ),
+      name: _$map[r'name'].decodeJsonNullableString(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.name',
       ),
-      photoUrl: _$map[r'photo_url'].decodeJsonUri(
+      photoUrl: _$map[r'photo_url'].decodeJsonNullableUri(
         context:
             r'CatchHistoryResponseSchemaResultsArrayFursuitModel.photo_url',
       ),
@@ -73,7 +83,7 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'available', r'name', r'photo_url'},
       listKeys: {},
       context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel',
     );
@@ -81,10 +91,14 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
       id: _$values[r'id'].decodeFormInt(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.id',
       ),
-      name: _$values[r'name'].decodeFormString(
+      available: _$values[r'available'].decodeFormBool(
+        context:
+            r'CatchHistoryResponseSchemaResultsArrayFursuitModel.available',
+      ),
+      name: _$values[r'name'].decodeFormNullableString(
         context: r'CatchHistoryResponseSchemaResultsArrayFursuitModel.name',
       ),
-      photoUrl: _$values[r'photo_url'].decodeFormUri(
+      photoUrl: _$values[r'photo_url'].decodeFormNullableUri(
         context:
             r'CatchHistoryResponseSchemaResultsArrayFursuitModel.photo_url',
       ),
@@ -92,6 +106,8 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
   }
 
   final _i3.int? id;
+
+  final _i3.bool? available;
 
   final _i3.String? name;
 
@@ -102,6 +118,7 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
 
   CatchHistoryResponseSchemaResultsArrayFursuitModel Function({
     _i3.int? id,
+    _i3.bool? available,
     _i3.String? name,
     _i3.Uri? photoUrl,
   })
@@ -109,10 +126,14 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
     const _i3.Object _sentinel = _i3.Object();
     return ({
       _i3.Object? id = _sentinel,
+      _i3.Object? available = _sentinel,
       _i3.Object? name = _sentinel,
       _i3.Object? photoUrl = _sentinel,
     }) => CatchHistoryResponseSchemaResultsArrayFursuitModel(
       id: _i3.identical(id, _sentinel) ? this.id : (id as _i3.int?),
+      available: _i3.identical(available, _sentinel)
+          ? this.available
+          : (available as _i3.bool?),
       name: _i3.identical(name, _sentinel) ? this.name : (name as _i3.String?),
       photoUrl: _i3.identical(photoUrl, _sentinel)
           ? this.photoUrl
@@ -125,13 +146,19 @@ class CatchHistoryResponseSchemaResultsArrayFursuitModel
     if (_i3.identical(this, other)) return true;
     return other is CatchHistoryResponseSchemaResultsArrayFursuitModel &&
         other.id == this.id &&
+        other.available == this.available &&
         other.name == this.name &&
         other.photoUrl == this.photoUrl;
   }
 
   @_i3.override
   _i3.int get hashCode {
-    return _i3.Object.hashAll([this.id, this.name, this.photoUrl]);
+    return _i3.Object.hashAll([
+      this.id,
+      this.available,
+      this.name,
+      this.photoUrl,
+    ]);
   }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;

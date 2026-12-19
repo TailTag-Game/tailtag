@@ -47,7 +47,7 @@ has no tracking SDK.
 | Contact Info › Email Address | Yes | Yes | App Functionality | Sign-in |
 | Contact Info › Name | Yes | Yes | App Functionality | Sign-in details from Google or Apple, and the display name |
 | User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
-| User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, and blocks |
+| User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, blocks, and reports |
 | Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
 | Diagnostics › Crash Data | Yes | Yes | App Functionality | App error reports |
 | Diagnostics › Performance Data | Yes | Yes | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
@@ -88,7 +88,7 @@ answers have no ML Kit rows.
 | Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
 | App activity › Other user-generated content | Yes | Optional | App functionality | Suit names and tags |
-| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups |
+| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups. Reports that a player sends, and reports about a player ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). |
 | App info and performance › Crash logs | Yes | Required | App functionality, Analytics | App error reports |
 | App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, app error reports, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
@@ -98,6 +98,36 @@ answers have no ML Kit rows.
 Crash logs list Analytics because Google's definition of Analytics includes
 finding and fixing crashes. Suit names and tags are Optional because a player
 chooses whether to add a suit.
+
+## Content rating answers
+
+These are the answers that the owner enters in the Play content rating
+questionnaire, the Play target audience section, and the Apple age rating
+questionnaire. Before this section, they had no durable home in the
+repository. Report and block tools came with
+[#567](https://github.com/TailTag-Game/tailtag/issues/567).
+
+| Store | Question | Answer |
+| --- | --- | --- |
+| Play | App category | Game |
+| Play | Users can interact or share content with other users | Yes. Players see suit names, suit photos, handles, and display names. |
+| Play | Users can report other users or content | Yes. The app has "Report suit" and "Report player". |
+| Play | Users can block other users | Yes. A suit owner can block a player from catch requests for the convention. |
+| Play | Shares the player's physical location with other users | No |
+| Play | Digital purchases | No |
+| Play | Target age group | 18 and older |
+| Apple | User-generated content | Yes. Suit names, suit photos, handles, and display names. |
+| Apple | Messaging and chat | No |
+| Apple | Ways to report and block | Yes. The same report and block tools as on Play. |
+
+Apple guideline 1.2 asks an app with user content to filter it, let players
+report it, let players block abusive users, and publish contact details. The
+operator console report queue and the profile and suit enable switches do the
+filtering. See [operator console](operator-console.md). The policy page gives
+the contact address.
+
+The owner sets the Apple age rating before the first App Store submission. If
+a store question changes its wording, the owner updates this table to match.
 
 ## Keep the policy current
 

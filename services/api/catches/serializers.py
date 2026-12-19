@@ -16,6 +16,7 @@ from conventions.serializers import (
     FURSUIT_CATCH_CREDENTIAL_RESOLUTION_VALIDATION_ERROR_SCHEMA,
     FursuitCatchCredentialResolutionRequestSerializer,  # noqa: F401  # pyright: ignore[reportUnusedImport] - re-exported request contract.
 )
+from fursuits.availability import is_fursuit_available
 from media import service as media_service
 
 from .models import Catch
@@ -182,16 +183,27 @@ CATCH_HISTORY_RESPONSE_SCHEMA: dict[str, object] = {
                     "fursuit": {
                         "type": "object",
                         "additionalProperties": False,
+                        "description": (
+                            "available is false when the suit or its owner's "
+                            "profile is disabled. Then name and photo_url are "
+                            "null (#567)."
+                        ),
                         "properties": {
                             "id": {"type": "integer", "readOnly": True},
-                            "name": {"type": "string", "readOnly": True},
+                            "available": {"type": "boolean", "readOnly": True},
+                            "name": {
+                                "type": "string",
+                                "nullable": True,
+                                "readOnly": True,
+                            },
                             "photo_url": {
                                 "type": "string",
                                 "format": "uri",
+                                "nullable": True,
                                 "readOnly": True,
                             },
                         },
-                        "required": ["id", "name", "photo_url"],
+                        "required": ["id", "available", "name", "photo_url"],
                     },
                     "convention": {
                         "type": "object",
@@ -251,8 +263,9 @@ class CatchHistoryQueryError(ValueError):
 
 class CatchHistoryFursuitData(TypedDict):
     id: int
-    name: str
-    photo_url: str
+    available: bool
+    name: str | None
+    photo_url: str | None
 
 
 class CatchHistoryConventionData(TypedDict):
@@ -392,15 +405,23 @@ def catch_confirmation_response_data(
 def catch_history_entry_data(
     catch: Catch, *, request: Request
 ) -> CatchHistoryEntryData:
-    """Project one eager-loaded Catch into the closed player-safe history entry."""
+    """Project one eager-loaded Catch into the closed player-safe history entry.
+
+    A disabled suit, or a suit whose owner is disabled, has no name or photo
+    (#567 G2).
+    """
+    available = is_fursuit_available(catch.fursuit)
     return {
         "id": catch.pk,
         "fursuit": {
             "id": catch.fursuit.pk,
-            "name": catch.fursuit.name,
+            "available": available,
+            "name": catch.fursuit.name if available else None,
             "photo_url": request.build_absolute_uri(
                 media_service.read_image_url(catch.fursuit.photo_key)
-            ),
+            )
+            if available
+            else None,
         },
         "convention": {
             "id": catch.convention.pk,

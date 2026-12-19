@@ -268,6 +268,7 @@ VALUE_LABELS = (
     "Enabled player profiles",
     "Enabled fursuits",
     "Latest cleanup run",
+    "Open reports",
 )
 
 
@@ -295,6 +296,7 @@ VALUE_LABELS = (
         (("profiles.view_playerprofile",), ("Totals", "Enabled player profiles")),
         (("fursuits.view_fursuit",), ("Totals", "Enabled fursuits")),
         (("catches.view_cleanuprun",), ("Latest cleanup run",)),
+        (("reports.view_report",), ("Open reports",)),
     ],
 )
 def test_each_overview_value_needs_its_own_view_permission(

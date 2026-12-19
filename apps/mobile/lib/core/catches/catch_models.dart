@@ -33,19 +33,31 @@ final class TagPayload {
 }
 
 /// A suit as a catch read shows it.
+///
+/// The server hides the name and the photo of a suit that is no longer
+/// available, so [name] and [photoUrl] are null then (#567). A scanned suit
+/// and the owner's own suit are always available.
 @immutable
 final class CatchFursuit {
   /// Creates a suit summary.
-  const new({required this.id, required this.name, required this.photoUrl});
+  const new({
+    required this.id,
+    required this.name,
+    required this.photoUrl,
+    this.available = true,
+  });
 
   /// The server ID.
   final int id;
 
-  /// The suit name.
-  final String name;
+  /// The suit name, or null when the suit is not [available].
+  final String? name;
 
-  /// The signed photo URL.
-  final Uri photoUrl;
+  /// The signed photo URL, or null when the suit is not [available].
+  final Uri? photoUrl;
+
+  /// Whether the server still shows the suit.
+  final bool available;
 }
 
 /// The suit that a scanned tag resolves to at the player's convention.
@@ -122,16 +134,27 @@ final class PlayerCatchRequest {
 }
 
 /// The player who sent a request on one of the owner's suits.
+///
+/// The server hides the names of a player who is no longer available, so
+/// [displayName] and [handle] are null then (#567).
 @immutable
 final class RequestPlayer {
   /// Creates a player.
-  const new({required this.displayName, required this.handle});
+  const new({
+    required this.displayName,
+    required this.handle,
+    this.available = true,
+  });
 
-  /// The display name.
-  final String displayName;
+  /// The display name, or null when the player is not [available].
+  final String? displayName;
 
-  /// The unique handle, without "@".
-  final String handle;
+  /// The unique handle, without "@", or null when the player is not
+  /// [available].
+  final String? handle;
+
+  /// Whether the server still shows the player.
+  final bool available;
 }
 
 /// One request on one of the owner's suits (#512).
@@ -187,9 +210,11 @@ final class OwnerCatchRequest {
   /// When the convention's review window closes.
   final DateTime reviewDeadlineAt;
 
-  /// The key of the player, suit, and convention. Handles are unique.
+  /// The key of the player, suit, and convention. Handles are unique. A
+  /// player that is not available has no handle, so the request stands for
+  /// itself.
   ({String handle, int fursuitId, int conventionId}) get trio => (
-    handle: player.handle,
+    handle: player.handle ?? "request:$id",
     fursuitId: fursuit.id,
     conventionId: conventionId,
   );

@@ -85,6 +85,7 @@ class OwnerRequest extends _i1.ObjectParameterEncodable
 
   final _i3.int conventionId;
 
+  /// available is false when the player's profile is disabled. Then display_name and handle are null (#567).
   final _i5.OwnerRequestPlayerModel player;
 
   final _i6.CatchRequestState state;

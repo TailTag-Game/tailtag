@@ -8,12 +8,14 @@ import 'dart:core' as _i3;
 import 'package:meta/meta.dart' as _i2;
 import 'package:tonik_util/tonik_util.dart' as _i1;
 
+/// available is false when the suit or its owner's profile is disabled. Then name and photo_url are null (#567). The owner always sees their own suit.
 @_i2.immutable
 class FursuitSummary extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
   const FursuitSummary({
     required this.id,
     required this.tailtagId,
+    required this.available,
     required this.name,
     required this.photoUrl,
   });
@@ -26,7 +28,7 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'id', r'tailtag_id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'tailtag_id', r'available', r'name', r'photo_url'},
       listKeys: {},
       context: r'FursuitSummary',
       isHeader: isHeader,
@@ -37,10 +39,13 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
       tailtagId: _$values[r'tailtag_id'].decodeSimpleString(
         context: r'FursuitSummary.tailtag_id',
       ),
-      name: _$values[r'name'].decodeSimpleString(
+      available: _$values[r'available'].decodeSimpleBool(
+        context: r'FursuitSummary.available',
+      ),
+      name: _$values[r'name'].decodeSimpleNullableString(
         context: r'FursuitSummary.name',
       ),
-      photoUrl: _$values[r'photo_url'].decodeSimpleUri(
+      photoUrl: _$values[r'photo_url'].decodeSimpleNullableUri(
         context: r'FursuitSummary.photo_url',
       ),
     );
@@ -53,8 +58,13 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
       tailtagId: _$map[r'tailtag_id'].decodeJsonString(
         context: r'FursuitSummary.tailtag_id',
       ),
-      name: _$map[r'name'].decodeJsonString(context: r'FursuitSummary.name'),
-      photoUrl: _$map[r'photo_url'].decodeJsonUri(
+      available: _$map[r'available'].decodeJsonBool(
+        context: r'FursuitSummary.available',
+      ),
+      name: _$map[r'name'].decodeJsonNullableString(
+        context: r'FursuitSummary.name',
+      ),
+      photoUrl: _$map[r'photo_url'].decodeJsonNullableUri(
         context: r'FursuitSummary.photo_url',
       ),
     );
@@ -67,7 +77,7 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'id', r'tailtag_id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'tailtag_id', r'available', r'name', r'photo_url'},
       listKeys: {},
       context: r'FursuitSummary',
     );
@@ -76,8 +86,13 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
       tailtagId: _$values[r'tailtag_id'].decodeFormString(
         context: r'FursuitSummary.tailtag_id',
       ),
-      name: _$values[r'name'].decodeFormString(context: r'FursuitSummary.name'),
-      photoUrl: _$values[r'photo_url'].decodeFormUri(
+      available: _$values[r'available'].decodeFormBool(
+        context: r'FursuitSummary.available',
+      ),
+      name: _$values[r'name'].decodeFormNullableString(
+        context: r'FursuitSummary.name',
+      ),
+      photoUrl: _$values[r'photo_url'].decodeFormNullableUri(
         context: r'FursuitSummary.photo_url',
       ),
     );
@@ -87,35 +102,44 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
 
   final _i3.String tailtagId;
 
-  final _i3.String name;
+  final _i3.bool available;
 
-  final _i3.Uri photoUrl;
+  final _i3.String? name;
+
+  final _i3.Uri? photoUrl;
 
   @_i3.override
   _i3.Object? toJson() => {
     r'id': this.id,
     r'tailtag_id': this.tailtagId,
+    r'available': this.available,
     r'name': this.name,
-    r'photo_url': this.photoUrl.toString(),
+    r'photo_url': this.photoUrl?.toString(),
   };
 
   FursuitSummary Function({
     _i3.int? id,
     _i3.String? tailtagId,
+    _i3.bool? available,
     _i3.String? name,
     _i3.Uri? photoUrl,
   })
   get copyWith {
+    const _i3.Object _sentinel = _i3.Object();
     return ({
       _i3.int? id,
       _i3.String? tailtagId,
-      _i3.String? name,
-      _i3.Uri? photoUrl,
+      _i3.bool? available,
+      _i3.Object? name = _sentinel,
+      _i3.Object? photoUrl = _sentinel,
     }) => FursuitSummary(
       id: id ?? this.id,
       tailtagId: tailtagId ?? this.tailtagId,
-      name: name ?? this.name,
-      photoUrl: photoUrl ?? this.photoUrl,
+      available: available ?? this.available,
+      name: _i3.identical(name, _sentinel) ? this.name : (name as _i3.String?),
+      photoUrl: _i3.identical(photoUrl, _sentinel)
+          ? this.photoUrl
+          : (photoUrl as _i3.Uri?),
     );
   }
 
@@ -125,6 +149,7 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
     return other is FursuitSummary &&
         other.id == this.id &&
         other.tailtagId == this.tailtagId &&
+        other.available == this.available &&
         other.name == this.name &&
         other.photoUrl == this.photoUrl;
   }
@@ -134,6 +159,7 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
     return _i3.Object.hashAll([
       this.id,
       this.tailtagId,
+      this.available,
       this.name,
       this.photoUrl,
     ]);
@@ -148,8 +174,17 @@ class FursuitSummary extends _i1.ObjectParameterEncodable
     final _$result = <_i3.String, _i1.PropertyValue>{};
     _$result[r'id'] = _i1.PropertyValue.scalar(this.id.toString());
     _$result[r'tailtag_id'] = _i1.PropertyValue.scalar(this.tailtagId);
-    _$result[r'name'] = _i1.PropertyValue.scalar(this.name);
-    _$result[r'photo_url'] = _i1.PropertyValue.scalar(this.photoUrl.toString());
+    _$result[r'available'] = _i1.PropertyValue.scalar(
+      this.available.toString(),
+    );
+    if (this.name != null) {
+      _$result[r'name'] = _i1.PropertyValue.scalar(this.name!);
+    }
+    if (this.photoUrl != null) {
+      _$result[r'photo_url'] = _i1.PropertyValue.scalar(
+        this.photoUrl!.toString(),
+      );
+    }
     return _$result;
   }
 

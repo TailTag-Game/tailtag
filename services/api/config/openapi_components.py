@@ -24,6 +24,18 @@ def component_ref(name: str) -> dict[str, object]:
 
 
 CATCH_APPROVAL_MODES: Final = ("manual", "automatic")
+# Mirrors of reports.models values, because this module imports no models.
+# tests/test_reports_api.py keeps them equal.
+REPORT_TARGETS: Final = ("suit", "player")
+REPORT_REASONS: Final = (
+    "inappropriate_photo",
+    "inappropriate_name",
+    "harassment",
+    "impersonation",
+    "under_18",
+    "other",
+)
+REPORT_NOTE_MAX_LENGTH: Final = 500
 PLAYER_REQUEST_STATES: Final = (
     "pending",
     "approved",
@@ -55,13 +67,19 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
     "FursuitSummary": {
         "type": "object",
         "additionalProperties": False,
+        "description": (
+            "available is false when the suit or its owner's profile is disabled. "
+            "Then name and photo_url are null (#567). The owner always sees "
+            "their own suit."
+        ),
         "properties": {
             "id": {"type": "integer"},
             "tailtag_id": {"type": "string", "format": "uuid"},
-            "name": {"type": "string"},
-            "photo_url": {"type": "string", "format": "uri"},
+            "available": {"type": "boolean"},
+            "name": {"type": "string", "nullable": True},
+            "photo_url": {"type": "string", "format": "uri", "nullable": True},
         },
-        "required": ["id", "tailtag_id", "name", "photo_url"],
+        "required": ["id", "tailtag_id", "available", "name", "photo_url"],
     },
     "PlayerRequest": {
         "type": "object",
@@ -222,11 +240,16 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
             "player": {
                 "type": "object",
                 "additionalProperties": False,
+                "description": (
+                    "available is false when the player's profile is disabled. "
+                    "Then display_name and handle are null (#567)."
+                ),
                 "properties": {
-                    "display_name": {"type": "string"},
-                    "handle": {"type": "string"},
+                    "available": {"type": "boolean"},
+                    "display_name": {"type": "string", "nullable": True},
+                    "handle": {"type": "string", "nullable": True},
                 },
-                "required": ["display_name", "handle"],
+                "required": ["available", "display_name", "handle"],
             },
             "state": {"$ref": "#/components/schemas/CatchRequestState"},
             "requested_at": _TIME,
@@ -289,5 +312,61 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
             "catch": {"$ref": "#/components/schemas/RequestCatch"},
         },
         "required": ["request", "catch"],
+    },
+    # #567: player reports.
+    "ReportPayload": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": (
+            "Exactly one source. A suit takes tag_payload, catch_request_id, or "
+            "catch_id. A player takes catch_request_id."
+        ),
+        "properties": {
+            "target": {"type": "string", "enum": list(REPORT_TARGETS)},
+            "tag_payload": {"type": "string"},
+            "catch_request_id": {"type": "integer", "minimum": 1},
+            "catch_id": {"type": "integer", "minimum": 1},
+            "reason": {"type": "string", "enum": list(REPORT_REASONS)},
+            "note": {"type": "string", "maxLength": REPORT_NOTE_MAX_LENGTH},
+        },
+        "required": ["target", "reason"],
+    },
+    "ReportReceived": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"status": {"type": "string", "enum": ["received"]}},
+        "required": ["status"],
+    },
+    "ReportError": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": (
+            "invalid_report, report_target_unavailable, or self_report_not_allowed."
+        ),
+        "properties": {
+            "code": {
+                "type": "string",
+                "enum": [
+                    "invalid_report",
+                    "report_target_unavailable",
+                    "self_report_not_allowed",
+                ],
+            },
+            "detail": {"type": "string"},
+        },
+        "required": ["code", "detail"],
+    },
+    "ReportRefusal": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": (
+            "rate_limited. The Retry-After header carries the same number of seconds."
+        ),
+        "properties": {
+            "code": {"type": "string", "enum": ["rate_limited"]},
+            "detail": {"type": "string"},
+            "retry_after_seconds": {"type": "integer", "minimum": 1},
+        },
+        "required": ["code", "detail", "retry_after_seconds"],
     },
 }

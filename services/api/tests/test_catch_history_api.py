@@ -661,9 +661,10 @@ def test_catch_history_projects_only_the_approved_closed_fields() -> None:
     assert set(result) == {"id", "fursuit", "convention", "caught_at"}
     assert result["id"] == history.catch.pk
     fursuit = cast(dict[str, object], result["fursuit"])
-    assert set(fursuit) == {"id", "name", "photo_url"}
+    assert set(fursuit) == {"id", "available", "name", "photo_url"}
     assert fursuit == {
         "id": history.fursuit.pk,
+        "available": True,
         "name": history.fursuit.name,
         "photo_url": "http://testserver/api/media/images/fake-read",
     }

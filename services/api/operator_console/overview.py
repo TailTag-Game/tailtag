@@ -24,6 +24,7 @@ from conventions.models import (
 from conventions.review_deadline import database_now
 from fursuits.models import Fursuit
 from profiles.models import PlayerProfile
+from reports.models import Report, ReportStatus
 
 VIEW_CONVENTION: Final = "conventions.view_convention"
 VIEW_ENROLLMENT: Final = "conventions.view_conventionenrollment"
@@ -32,6 +33,7 @@ VIEW_REQUEST: Final = "catches.view_catchrequest"
 VIEW_PROFILE: Final = "profiles.view_playerprofile"
 VIEW_FURSUIT: Final = "fursuits.view_fursuit"
 VIEW_CLEANUP_RUN: Final = "catches.view_cleanuprun"
+VIEW_REPORT: Final = "reports.view_report"
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class Overview:
     enabled_profiles: int | None
     enabled_fursuits: int | None
     cleanup: CleanupSummary | None
+    open_reports: int | None
 
 
 def build_overview(user: User) -> Overview:
@@ -91,6 +94,11 @@ def build_overview(user: User) -> Overview:
                 run=CleanupRun.objects.order_by("-started_at", "-pk").first()
             )
             if user.has_perm(VIEW_CLEANUP_RUN)
+            else None
+        ),
+        open_reports=(
+            Report.objects.filter(status=ReportStatus.OPEN).count()
+            if user.has_perm(VIEW_REPORT)
             else None
         ),
     )

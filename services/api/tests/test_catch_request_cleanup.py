@@ -160,8 +160,8 @@ def test_cleanup_deletes_closed_history_and_keeps_catches(
     first = _cleanup()
     second = _cleanup()
 
-    assert first == "Deleted 5 catch requests and 1 blocks.\n"
-    assert second == "Deleted 0 catch requests and 0 blocks.\n"
+    assert first == "Deleted 5 catch requests, 1 blocks, and 0 reports.\n"
+    assert second == "Deleted 0 catch requests, 0 blocks, and 0 reports.\n"
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert not CatchBlock.objects.filter(convention=scenario.convention).exists()
     assert sorted(CatchRequest.objects.values_list("pk", flat=True)) == sorted(
@@ -243,7 +243,7 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
     retry = _cleanup()
 
     assert after_failure == (True, False)
-    assert retry == "Deleted 1 catch requests and 0 blocks.\n"
+    assert retry == "Deleted 1 catch requests, 0 blocks, and 0 reports.\n"
     assert list(
         CleanupRun.objects.order_by("pk").values_list(
             "outcome", "deleted_requests", "failed_conventions"
@@ -293,7 +293,7 @@ def test_a_failed_run_record_write_never_changes_the_cleanup_run(
 
     output = _cleanup()
 
-    assert output == "Deleted 1 catch requests and 0 blocks.\n"
+    assert output == "Deleted 1 catch requests, 0 blocks, and 0 reports.\n"
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert telemetry.check_ins() == [
         ("catch-request-cleanup", "in_progress"),

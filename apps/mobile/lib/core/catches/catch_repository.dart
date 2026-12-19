@@ -302,15 +302,12 @@ final class CatchRepository {
   static OwnerCatchRequest _ownerRequest(api.OwnerRequest wire) =>
       OwnerCatchRequest(
         id: wire.id,
-        fursuit: CatchFursuit(
-          id: wire.fursuit.id,
-          name: wire.fursuit.name,
-          photoUrl: wire.fursuit.photoUrl,
-        ),
+        fursuit: _summary(wire.fursuit),
         conventionId: wire.conventionId,
         player: RequestPlayer(
           displayName: wire.player.displayName,
           handle: wire.player.handle,
+          available: wire.player.available,
         ),
         state: _state(wire.state),
         requestedAt: wire.requestedAt,
@@ -324,24 +321,30 @@ final class CatchRepository {
   static PlayerCatchRequest _request(api.PlayerRequest wire) =>
       PlayerCatchRequest(
         id: wire.id,
-        fursuit: CatchFursuit(
-          id: wire.fursuit.id,
-          name: wire.fursuit.name,
-          photoUrl: wire.fursuit.photoUrl,
-        ),
+        fursuit: _summary(wire.fursuit),
         conventionId: wire.conventionId,
         state: _state(wire.state),
         requestedAt: wire.requestedAt,
         reviewDeadlineAt: wire.reviewDeadlineAt,
       );
 
+  static CatchFursuit _summary(api.FursuitSummary wire) => CatchFursuit(
+    id: wire.id,
+    name: wire.name,
+    photoUrl: wire.photoUrl,
+    // A suit with no name cannot show, so it counts as not available.
+    available: wire.available && wire.name != null,
+  );
+
   /// The generated model makes every history field optional. A row without
-  /// one cannot show a real catch, so it fails closed.
+  /// one cannot show a real catch, so it fails closed. A suit that is not
+  /// available has no name and no photo, and the row still shows (#567).
   static CaughtFursuit _caught(
     api.CatchHistoryResponseSchemaResultsArrayModel wire,
   ) {
     final id = wire.id;
     final fursuitId = wire.fursuit.id;
+    final available = wire.fursuit.available;
     final name = wire.fursuit.name;
     final photo = wire.fursuit.photoUrl;
     final conventionId = wire.convention.id;
@@ -349,8 +352,8 @@ final class CatchRepository {
     final caughtAt = wire.caughtAt;
     if (id == null ||
         fursuitId == null ||
-        name == null ||
-        photo == null ||
+        available == null ||
+        (available && (name == null || photo == null)) ||
         conventionId == null ||
         conventionName == null ||
         caughtAt == null) {
@@ -358,7 +361,12 @@ final class CatchRepository {
     }
     return CaughtFursuit(
       id: id,
-      fursuit: CatchFursuit(id: fursuitId, name: name, photoUrl: photo),
+      fursuit: CatchFursuit(
+        id: fursuitId,
+        name: available ? name : null,
+        photoUrl: available ? photo : null,
+        available: available,
+      ),
       conventionId: conventionId,
       conventionName: conventionName,
       caughtAt: caughtAt,

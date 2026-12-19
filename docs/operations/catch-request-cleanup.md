@@ -26,7 +26,7 @@ Cleanup runs whatever the `CATCH_REQUESTS_ENABLED` gate value is. With no histor
 
 ## Run record
 
-Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and three counts: deleted requests, deleted blocks, and failed conventions. It holds no convention, request, block, or player ID.
+Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and four counts: deleted requests, deleted blocks, failed conventions, and deleted reports. It holds no convention, request, block, or player ID.
 
 The outcome is `running` until the run ends, then `succeeded` or `failed`. If the row write fails, the run goes on. The Sentry check-ins and the outcome signal do not change. No job prunes these rows.
 
@@ -36,6 +36,7 @@ The outcome is `running` until the run ends, then `succeeded` or `failed`. If th
 | --- | --- |
 | Request rows and blocks | Hidden from players and owners at the deadline. Deleted by the first successful run after the deadline. |
 | Operators | Can inspect rows in the admin until cleanup deletes them. |
+| Player reports | Open reports stay. The same run deletes each closed report 30 days after an operator closed it (#567). |
 | Catches | Kept. Cleanup never touches them. |
 | Operator audit rows | Kept with no expiry. An `invalidate_catch_request` row keeps the request ID after the request is gone. The ID holds no personal content. |
 | Render PITR (point-in-time recovery) history | Deleted rows stay recoverable for up to 7 days. The owner accepted this exposure (#502 G8). |
@@ -74,6 +75,8 @@ Each run records `tailtag.catches.request_cleanup` on the usual domain outcome c
 | `failed` | | 1 | At least one convention failed, or the run stopped. |
 
 A failure for one convention writes one ERROR log line with `error_type` only, and the run continues with the next convention. Cleanup then exits with status 1.
+
+After the conventions, the run deletes old closed reports. If that step fails, it writes one ERROR log line, "Report cleanup failed.", with `error_type` only. The run record says `failed`, and cleanup exits with status 1. The next run retries.
 
 Render also emails a failed run when failure notifications are on for the service.
 
@@ -168,7 +171,7 @@ A PITR restore can bring back request rows that cleanup already deleted. Run cle
    python manage.py cleanup_catch_requests
    ```
 
-   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests and 0 blocks.`
+   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests, 0 blocks, and 0 reports.`
 6. Run `unset DATABASE_URL` and close the shell.
 7. Only then move traffic to the restored database. Moving Staging to a restored database needs its own reviewed plan.
 

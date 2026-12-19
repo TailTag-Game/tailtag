@@ -62,6 +62,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "/api/profile/",
         "/api/profile/avatar/",
         "/api/profile/terms/",
+        "/api/reports/",
         "/api/schema/",
     }
     profile = schema["paths"]["/api/profile/"]
