@@ -131,6 +131,18 @@ final class EntryOnboarding extends EntryStage {
   String toString() => "EntryOnboarding";
 }
 
+/// The onboarded player has not accepted the current terms of use (#567).
+///
+/// It blocks every other signed-in screen until the player accepts, signs
+/// out, or opens the passkey or account deletion screen.
+final class EntryTermsAcceptance extends EntryStage {
+  /// Creates the stage.
+  const new() : super();
+
+  @override
+  String toString() => "EntryTermsAcceptance";
+}
+
 /// The server reports that the profile is disabled. It offers no onboarding
 /// or participation write.
 final class EntryAccountUnavailable extends EntryStage {

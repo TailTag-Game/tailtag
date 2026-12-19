@@ -391,6 +391,7 @@ void main() {
       find.byKey(const Key("onboarding-display-name")),
       "Finn",
     );
+    await app.tap("onboarding-terms");
     await app.tap("onboarding-continue");
     expect(app.path, AppPaths.home);
 

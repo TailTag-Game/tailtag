@@ -32,6 +32,7 @@ final class PlayerProfileRepository {
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
         handleChangeAvailableAt: body.handleChangeAvailableAt,
+        termsAcceptanceRequired: body.termsAcceptanceRequired,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileRetrieveResponse() => throw const ApiUnexpectedFailure(),
@@ -40,9 +41,13 @@ final class PlayerProfileRepository {
 
   /// Sends both text fields exactly as given; throws an [ApiFailure] on any
   /// failure. The server owns normalization and every rule.
+  ///
+  /// A [termsVersion] accepts that terms of use version in the same save
+  /// (#567).
   Future<PlayerProfile> save({
     required String handle,
     required String displayName,
+    int? termsVersion,
     ApiCancellation? cancellation,
   }) async {
     final response = await _transport.execute(
@@ -50,7 +55,11 @@ final class PlayerProfileRepository {
       cancellation: cancellation,
       call: (token) => _transport.profile.profileUpdate(
         body: ApiProfilePutBodyRequestBodyJson(
-          ProfilePut(handle: handle, displayName: displayName),
+          ProfilePut(
+            handle: handle,
+            displayName: displayName,
+            termsVersion: termsVersion,
+          ),
         ),
         cancellation: token,
       ),
@@ -63,6 +72,7 @@ final class PlayerProfileRepository {
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
         handleChangeAvailableAt: body.handleChangeAvailableAt,
+        termsAcceptanceRequired: body.termsAcceptanceRequired,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileUpdateResponse() => throw const ApiUnexpectedFailure(),
@@ -94,6 +104,7 @@ final class PlayerProfileRepository {
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
         handleChangeAvailableAt: body.handleChangeAvailableAt,
+        termsAcceptanceRequired: body.termsAcceptanceRequired,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfilePartialUpdateResponse() => throw const ApiUnexpectedFailure(),
@@ -125,9 +136,41 @@ final class PlayerProfileRepository {
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
         handleChangeAvailableAt: body.handleChangeAvailableAt,
+        termsAcceptanceRequired: body.termsAcceptanceRequired,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileAvatarUpdateResponse() => throw const ApiUnexpectedFailure(),
+    };
+  }
+
+  /// Accepts terms of use [termsVersion] and returns the new profile; throws
+  /// an [ApiFailure] on any failure (#567). A repeat changes nothing.
+  Future<PlayerProfile> acceptTerms({
+    required int termsVersion,
+    ApiCancellation? cancellation,
+  }) async {
+    final response = await _transport.execute(
+      operationId: "profileTermsCreate",
+      cancellation: cancellation,
+      call: (token) => _transport.profile.profileTermsCreate(
+        body: ApiProfileTermsPostBodyRequestBodyJson(
+          ProfileTerms(termsVersion: termsVersion),
+        ),
+        cancellation: token,
+      ),
+    );
+    return switch (response) {
+      ProfileTermsCreateResponse200(:final body) => _profile(
+        handle: body.handle,
+        displayName: body.displayName,
+        avatarUrl: body.avatarUrl,
+        onboardingComplete: body.onboardingComplete,
+        isEnabled: body.isEnabled,
+        handleChangeAvailableAt: body.handleChangeAvailableAt,
+        termsAcceptanceRequired: body.termsAcceptanceRequired,
+      ),
+      // The transport throws for every non-2xx status before this point.
+      ProfileTermsCreateResponse() => throw const ApiUnexpectedFailure(),
     };
   }
 
@@ -158,8 +201,11 @@ final class PlayerProfileRepository {
     required bool? onboardingComplete,
     required bool? isEnabled,
     required DateTime? handleChangeAvailableAt,
+    required bool? termsAcceptanceRequired,
   }) {
-    if (onboardingComplete == null || isEnabled == null) {
+    if (onboardingComplete == null ||
+        isEnabled == null ||
+        termsAcceptanceRequired == null) {
       throw const ApiUnexpectedFailure(statusCode: 200);
     }
     return PlayerProfile(
@@ -169,6 +215,7 @@ final class PlayerProfileRepository {
       onboardingComplete: onboardingComplete,
       isEnabled: isEnabled,
       handleChangeAvailableAt: handleChangeAvailableAt,
+      termsAcceptanceRequired: termsAcceptanceRequired,
     );
   }
 }

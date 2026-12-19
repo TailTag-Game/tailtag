@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from typing import Final, cast
+from typing import Final, Literal, cast
 
 import psycopg
 from django.core.files import File
@@ -21,6 +21,12 @@ from profiles.normalization import (
     normalize_display_name,
     normalize_handle,
 )
+from profiles.terms import (
+    CURRENT_TERMS_VERSION,
+    TermsAcceptanceRequiredError,
+    terms_acceptance_required,
+    terms_gate_enabled,
+)
 
 HANDLE_UNIQUE_CONSTRAINT: Final[str] = "profiles_player_profile_handle_unique"
 HANDLE_CHANGE_COOLDOWN: Final[timedelta] = timedelta(days=30)
@@ -32,6 +38,9 @@ __all__ = [
     "ProfileDisabledError",
     "ProfileIncompleteError",
     "ProfileValueError",
+    "TermsAcceptanceRequiredError",
+    "TermsVersionError",
+    "accept_terms",
     "get_or_create_profile",
     "handle_change_available_at",
     "patch_text_profile",
@@ -60,6 +69,14 @@ class ProfileDisabledError(Exception):
 
 class ProfileIncompleteError(Exception):
     """The requested operation requires completed onboarding."""
+
+
+class TermsVersionError(Exception):
+    """The terms version is missing while the gate is on, or is not current."""
+
+    def __init__(self, code: Literal["required", "outdated"]) -> None:
+        super().__init__("Terms version not accepted.")
+        self.code = code
 
 
 def get_or_create_profile(user: User) -> PlayerProfile:
@@ -100,8 +117,18 @@ def handle_change_available_at(
     return available_at if current_time < available_at else None
 
 
-def put_text_profile(user: User, *, handle: str, display_name: str) -> PlayerProfile:
-    """Create or fully replace the enabled user's normalized text profile."""
+def put_text_profile(
+    user: User,
+    *,
+    handle: str,
+    display_name: str,
+    terms_version: int | None = None,
+) -> PlayerProfile:
+    """Create or fully replace the enabled user's normalized text profile.
+
+    A current ``terms_version`` records terms acceptance in the same
+    transaction. While the terms gate is on, onboarding needs it (#567 AC3).
+    """
     normalized_handle = normalize_handle(handle)
     normalized_display_name = normalize_display_name(display_name)
 
@@ -109,6 +136,12 @@ def put_text_profile(user: User, *, handle: str, display_name: str) -> PlayerPro
         profile = _locked_profile(user)
         _require_enabled(profile)
         is_onboarding = profile.onboarding_completed_at is None
+        accepting_terms = _accepting_terms(terms_version)
+        if not accepting_terms:
+            if not is_onboarding:
+                _require_terms_accepted(profile)
+            elif terms_gate_enabled():
+                raise TermsVersionError("required")
         handle_changing = not is_onboarding and profile.handle != normalized_handle
         now: datetime | None = None
         if handle_changing:
@@ -127,6 +160,9 @@ def put_text_profile(user: User, *, handle: str, display_name: str) -> PlayerPro
             assert now is not None
             profile.handle_changed_at = now
             update_fields.append("handle_changed_at")
+        if accepting_terms and terms_acceptance_required(profile):
+            _record_terms_acceptance(profile)
+            update_fields.extend(("terms_accepted_at", "terms_version"))
         _save_text_profile(profile, update_fields)
     return profile
 
@@ -147,6 +183,7 @@ def patch_text_profile(
             or profile.display_name is None
         ):
             raise ProfileIncompleteError()
+        _require_terms_accepted(profile)
 
         normalized_handle = normalize_handle(
             profile.handle if handle is None else handle
@@ -175,10 +212,28 @@ def patch_text_profile(
     return profile
 
 
+def accept_terms(user: User, *, terms_version: int) -> PlayerProfile:
+    """Record that the enabled user accepted the current terms (#567 AC4).
+
+    A repeat keeps the first acceptance time.
+    """
+    with transaction.atomic():
+        profile = _locked_profile(user)
+        _require_enabled(profile)
+        if not _accepting_terms(terms_version):
+            raise TermsVersionError("required")
+        if terms_acceptance_required(profile):
+            _record_terms_acceptance(profile)
+            profile.save(update_fields=["terms_accepted_at", "terms_version"])
+    return profile
+
+
 def replace_profile_avatar(user: User, *, upload: File[bytes]) -> PlayerProfile:
     """Replace the enabled user's optional avatar using the media lifecycle seam."""
     with _avatar_operation_lock(user) as profile:
         _require_enabled(profile)
+        if profile.onboarding_complete:
+            _require_terms_accepted(profile)
         media_service.replace_image(
             upload,
             old_key=profile.avatar_key,
@@ -251,6 +306,25 @@ def _require_handle_change_allowed(profile: PlayerProfile, *, now: datetime) -> 
 def _require_enabled(profile: PlayerProfile) -> None:
     if not profile.is_enabled:
         raise ProfileDisabledError()
+
+
+def _accepting_terms(terms_version: int | None) -> bool:
+    """Return whether a supplied version accepts the current terms."""
+    if terms_version is None:
+        return False
+    if terms_version != CURRENT_TERMS_VERSION:
+        raise TermsVersionError("outdated")
+    return True
+
+
+def _require_terms_accepted(profile: PlayerProfile) -> None:
+    if terms_acceptance_required(profile) and terms_gate_enabled():
+        raise TermsAcceptanceRequiredError()
+
+
+def _record_terms_acceptance(profile: PlayerProfile) -> None:
+    profile.terms_accepted_at = _database_now()
+    profile.terms_version = CURRENT_TERMS_VERSION
 
 
 def _raise_if_handle_taken(user: User, handle: str) -> None:

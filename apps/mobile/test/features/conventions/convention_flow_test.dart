@@ -1426,6 +1426,7 @@ void main() {
           ScriptedNetwork([200], [ProfileReply.incomplete, ...then]),
         );
         await tester.enterText(_key("onboarding-handle"), "finn_42");
+        await app.tap("onboarding-terms");
         return app;
       }
 

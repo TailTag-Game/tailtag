@@ -61,8 +61,24 @@ final linkOpenerProvider = Provider<LinkOpener>(
 ///
 /// When the browser does not open, a dialog shows the address as selectable
 /// text.
-Future<void> openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
-  final url = ref.read(privacyPolicyUrlProvider);
+Future<void> openPrivacyPolicy(BuildContext context, WidgetRef ref) =>
+    openPolicyPage(
+      context,
+      ref,
+      url: ref.read(privacyPolicyUrlProvider),
+      fallbackTitle: PrivacyPolicyStrings.fallbackTitle,
+    );
+
+/// Opens a policy page at [url] in the browser.
+///
+/// When the browser does not open, a dialog titled [fallbackTitle] shows the
+/// address as selectable text.
+Future<void> openPolicyPage(
+  BuildContext context,
+  WidgetRef ref, {
+  required Uri url,
+  required String fallbackTitle,
+}) async {
   final opened = await ref.read(linkOpenerProvider).open(url);
   if (opened || !context.mounted) {
     return;
@@ -70,7 +86,7 @@ Future<void> openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text(PrivacyPolicyStrings.fallbackTitle),
+      title: Text(fallbackTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

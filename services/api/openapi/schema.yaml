@@ -2154,8 +2154,11 @@ paths:
                 properties:
                   passkeys_enabled:
                     type: boolean
+                  terms_required:
+                    type: boolean
                 required:
                 - passkeys_enabled
+                - terms_required
                 additionalProperties: false
           description: ''
   /api/fursuits/:
@@ -2796,6 +2799,9 @@ paths:
                     format: date-time
                     nullable: true
                     readOnly: true
+                  terms_acceptance_required:
+                    type: boolean
+                    readOnly: true
                 required:
                 - handle
                 - display_name
@@ -2803,6 +2809,7 @@ paths:
                 - onboarding_complete
                 - is_enabled
                 - handle_change_available_at
+                - terms_acceptance_required
           description: ''
         '401':
           description: Authentication credentials were not provided.
@@ -2811,7 +2818,8 @@ paths:
     put:
       operationId: profile_update
       description: Completely replace handle and display_name while preserving the
-        independently managed avatar state.
+        independently managed avatar state. A current terms_version records terms
+        of use acceptance.
       tags:
       - profile
       requestBody:
@@ -2860,6 +2868,9 @@ paths:
                     format: date-time
                     nullable: true
                     readOnly: true
+                  terms_acceptance_required:
+                    type: boolean
+                    readOnly: true
                 required:
                 - handle
                 - display_name
@@ -2867,13 +2878,15 @@ paths:
                 - onboarding_complete
                 - is_enabled
                 - handle_change_available_at
+                - terms_acceptance_required
           description: ''
         '400':
           description: The supplied profile fields are invalid.
         '401':
           description: Authentication credentials were not provided.
         '403':
-          description: The player profile is disabled.
+          description: The player profile is disabled, or the terms gate is on and
+            the player has not accepted the current terms (code terms_acceptance_required).
     patch:
       operationId: profile_partial_update
       description: Read or mutate the authenticated user's private player profile.
@@ -2924,6 +2937,9 @@ paths:
                     format: date-time
                     nullable: true
                     readOnly: true
+                  terms_acceptance_required:
+                    type: boolean
+                    readOnly: true
                 required:
                 - handle
                 - display_name
@@ -2931,13 +2947,15 @@ paths:
                 - onboarding_complete
                 - is_enabled
                 - handle_change_available_at
+                - terms_acceptance_required
           description: ''
         '400':
           description: The supplied profile fields are invalid.
         '401':
           description: Authentication credentials were not provided.
         '403':
-          description: The player profile is disabled.
+          description: The player profile is disabled, or the terms gate is on and
+            the player has not accepted the current terms (code terms_acceptance_required).
   /api/profile/avatar/:
     put:
       operationId: profile_avatar_update
@@ -2984,6 +3002,9 @@ paths:
                     format: date-time
                     nullable: true
                     readOnly: true
+                  terms_acceptance_required:
+                    type: boolean
+                    readOnly: true
                 required:
                 - handle
                 - display_name
@@ -2991,13 +3012,15 @@ paths:
                 - onboarding_complete
                 - is_enabled
                 - handle_change_available_at
+                - terms_acceptance_required
           description: ''
         '400':
           description: The uploaded avatar is invalid.
         '401':
           description: Authentication credentials were not provided.
         '403':
-          description: The player profile is disabled.
+          description: The player profile is disabled, or the terms gate is on and
+            the player has not accepted the current terms (code terms_acceptance_required).
     delete:
       operationId: profile_avatar_destroy
       description: Mutate the authenticated user's independently managed avatar.
@@ -3008,6 +3031,77 @@ paths:
       responses:
         '204':
           description: The avatar was removed.
+        '401':
+          description: Authentication credentials were not provided.
+        '403':
+          description: The player profile is disabled.
+  /api/profile/terms/:
+    post:
+      operationId: profile_terms_create
+      description: Record terms of use acceptance. A repeat keeps the first acceptance
+        time.
+      tags:
+      - profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileTerms'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProfileTerms'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfileTerms'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  handle:
+                    type: string
+                    nullable: true
+                    readOnly: true
+                  display_name:
+                    type: string
+                    nullable: true
+                    readOnly: true
+                  avatar_url:
+                    type: string
+                    format: uri
+                    nullable: true
+                    readOnly: true
+                  onboarding_complete:
+                    type: boolean
+                    readOnly: true
+                  is_enabled:
+                    type: boolean
+                    readOnly: true
+                  handle_change_available_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    readOnly: true
+                  terms_acceptance_required:
+                    type: boolean
+                    readOnly: true
+                required:
+                - handle
+                - display_name
+                - avatar_url
+                - onboarding_complete
+                - is_enabled
+                - handle_change_available_at
+                - terms_acceptance_required
+          description: ''
+        '400':
+          description: The terms version is missing or not current.
         '401':
           description: Authentication credentials were not provided.
         '403':
@@ -3432,10 +3526,26 @@ components:
           type: string
         display_name:
           type: string
+        terms_version:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          description: The terms of use version that the player accepts. While the
+            terms gate is on, onboarding needs the current version.
       required:
       - display_name
       - handle
       additionalProperties: false
+    ProfileTerms:
+      type: object
+      properties:
+        terms_version:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          description: The terms of use version that the player accepts.
+      required:
+      - terms_version
     SelectActiveConventionRequest:
       type: object
       description: Request serializer for selecting an active convention.

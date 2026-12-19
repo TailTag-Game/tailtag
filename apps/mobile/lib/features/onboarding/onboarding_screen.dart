@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/core/privacy/terms_of_use.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -45,6 +46,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _handle = TextEditingController();
   final _displayName = TextEditingController();
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
+  bool _termsAccepted = false;
 
   @override
   void dispose() {
@@ -54,7 +56,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _submit() {
-    if (widget.avatarBusy) {
+    if (widget.avatarBusy || !_termsAccepted) {
       return;
     }
     setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
@@ -64,7 +66,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     unawaited(
       ref
           .read(onboardingControllerProvider.notifier)
-          .submit(handle: _handle.text, displayName: _displayName.text),
+          .submit(
+            handle: _handle.text,
+            displayName: _displayName.text,
+            termsVersion: termsOfUseVersion,
+          ),
     );
   }
 
@@ -149,11 +155,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       controller.clearFieldError(OnboardingField.displayName),
                   onFieldSubmitted: (_) => _submit(),
                 ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CheckboxListTile(
+                      key: const Key("onboarding-terms"),
+                      value: _termsAccepted,
+                      enabled: idle,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text(TermsOfUseStrings.agree),
+                      onChanged: (value) =>
+                          setState(() => _termsAccepted = value ?? false),
+                    ),
+                    const TermsOfUseLink(key: Key("onboarding-terms-link")),
+                  ],
+                ),
                 TailTagButton(
                   key: const Key("onboarding-continue"),
                   label: OnboardingStrings.submit,
                   loading: state.pending == OnboardingPending.save,
-                  onPressed: state.canContinue && !widget.avatarBusy
+                  onPressed:
+                      state.canContinue && !widget.avatarBusy && _termsAccepted
                       ? _submit
                       : null,
                 ),

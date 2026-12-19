@@ -26,6 +26,7 @@ from profiles.serializers import (
     AvatarPutSerializer,
     ProfilePatchSerializer,
     ProfilePutSerializer,
+    ProfileTermsSerializer,
     profile_response_data,
 )
 from profiles.services import (
@@ -34,15 +35,28 @@ from profiles.services import (
     ProfileDisabledError,
     ProfileIncompleteError,
     ProfileValueError,
+    TermsAcceptanceRequiredError,
+    TermsVersionError,
+    accept_terms,
     get_or_create_profile,
     patch_text_profile,
     put_text_profile,
     remove_profile_avatar,
     replace_profile_avatar,
 )
+from profiles.terms import TERMS_ACCEPTANCE_REQUIRED_CODE, terms_acceptance_denied
 
 if TYPE_CHECKING:
     from django.core.files import File
+
+
+_FORBIDDEN_403 = OpenApiResponse(
+    description=(
+        "The player profile is disabled, or the terms gate is on and the "
+        "player has not accepted the current terms (code "
+        f"{TERMS_ACCEPTANCE_REQUIRED_CODE})."
+    )
+)
 
 
 class ProfileView(APIView):
@@ -74,11 +88,12 @@ class ProfileView(APIView):
             401: OpenApiResponse(
                 description="Authentication credentials were not provided."
             ),
-            403: OpenApiResponse(description="The player profile is disabled."),
+            403: _FORBIDDEN_403,
         },
         description=(
             "Completely replace handle and display_name while preserving the "
-            "independently managed avatar state."
+            "independently managed avatar state. A current terms_version "
+            "records terms of use acceptance."
         ),
     )
     def put(self, request: Request) -> Response:
@@ -92,6 +107,8 @@ class ProfileView(APIView):
             ProfileValueError,
             ProfileIncompleteError,
             ProfileDisabledError,
+            TermsAcceptanceRequiredError,
+            TermsVersionError,
         ) as error:
             _raise_domain_error(error)
         return _profile_response(profile)
@@ -106,7 +123,7 @@ class ProfileView(APIView):
             401: OpenApiResponse(
                 description="Authentication credentials were not provided."
             ),
-            403: OpenApiResponse(description="The player profile is disabled."),
+            403: _FORBIDDEN_403,
         },
     )
     def patch(self, request: Request) -> Response:
@@ -128,7 +145,43 @@ class ProfileView(APIView):
             ProfileValueError,
             ProfileIncompleteError,
             ProfileDisabledError,
+            TermsAcceptanceRequiredError,
+            TermsVersionError,
         ) as error:
+            _raise_domain_error(error)
+        return _profile_response(profile)
+
+
+class ProfileTermsView(APIView):
+    """Record that the authenticated player accepts the current terms of use."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        request=ProfileTermsSerializer,
+        responses={
+            200: OpenApiResponse(response=PROFILE_RESPONSE_SCHEMA),
+            400: OpenApiResponse(
+                description="The terms version is missing or not current."
+            ),
+            401: OpenApiResponse(
+                description="Authentication credentials were not provided."
+            ),
+            403: OpenApiResponse(description="The player profile is disabled."),
+        },
+        description=(
+            "Record terms of use acceptance. A repeat keeps the first acceptance time."
+        ),
+    )
+    def post(self, request: Request) -> Response:
+        serializer = ProfileTermsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            profile = accept_terms(
+                _user(request),
+                terms_version=serializer.validated_data["terms_version"],
+            )
+        except (ProfileDisabledError, TermsVersionError) as error:
             _raise_domain_error(error)
         return _profile_response(profile)
 
@@ -155,7 +208,7 @@ class ProfileAvatarView(APIView):
             401: OpenApiResponse(
                 description="Authentication credentials were not provided."
             ),
-            403: OpenApiResponse(description="The player profile is disabled."),
+            403: _FORBIDDEN_403,
         },
         description="Replace the independently managed avatar using multipart/form-data.",
     )
@@ -178,7 +231,7 @@ class ProfileAvatarView(APIView):
                     ]
                 }
             ) from None
-        except ProfileDisabledError as error:
+        except (ProfileDisabledError, TermsAcceptanceRequiredError) as error:
             _raise_domain_error(error)
         return _profile_response(profile)
 
@@ -218,7 +271,9 @@ def _raise_domain_error(
     | HandleCooldownError
     | ProfileValueError
     | ProfileIncompleteError
-    | ProfileDisabledError,
+    | ProfileDisabledError
+    | TermsAcceptanceRequiredError
+    | TermsVersionError,
 ) -> NoReturn:
     if isinstance(error, DuplicateHandleError):
         raise serializers.ValidationError(
@@ -250,4 +305,14 @@ def _raise_domain_error(
                 ]
             }
         ) from None
+    if isinstance(error, TermsVersionError):
+        raise serializers.ValidationError(
+            {
+                "terms_version": [
+                    ErrorDetail("Accept the current terms of use.", code=error.code)
+                ]
+            }
+        ) from None
+    if isinstance(error, TermsAcceptanceRequiredError):
+        raise terms_acceptance_denied() from None
     raise PermissionDenied() from None

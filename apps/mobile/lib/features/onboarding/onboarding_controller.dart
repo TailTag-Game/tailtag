@@ -116,10 +116,12 @@ final class OnboardingController extends Notifier<OnboardingState> {
     return const OnboardingState();
   }
 
-  /// Saves both fields exactly as typed.
+  /// Saves both fields exactly as typed, with the accepted [termsVersion]
+  /// (#567).
   Future<void> submit({
     required String handle,
     required String displayName,
+    required int termsVersion,
   }) async {
     if (!state.canContinue) {
       return;
@@ -134,6 +136,7 @@ final class OnboardingController extends Notifier<OnboardingState> {
           .save(
             handle: handle,
             displayName: displayName,
+            termsVersion: termsVersion,
             cancellation: scope.cancellation,
           );
     } on ApiFailure catch (failure) {

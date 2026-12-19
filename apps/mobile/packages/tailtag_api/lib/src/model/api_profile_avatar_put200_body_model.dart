@@ -18,6 +18,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
     this.onboardingComplete,
     this.isEnabled,
     this.handleChangeAvailableAt,
+    this.termsAcceptanceRequired,
   });
 
   factory ApiProfileAvatarPut200BodyModel.fromSimple(
@@ -35,6 +36,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
         r'onboarding_complete',
         r'is_enabled',
         r'handle_change_available_at',
+        r'terms_acceptance_required',
       },
       listKeys: {},
       context: r'ApiProfileAvatarPut200BodyModel',
@@ -62,6 +64,11 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
             context:
                 r'ApiProfileAvatarPut200BodyModel.handle_change_available_at',
           ),
+      termsAcceptanceRequired: _$values[r'terms_acceptance_required']
+          .decodeSimpleBool(
+            context:
+                r'ApiProfileAvatarPut200BodyModel.terms_acceptance_required',
+          ),
     );
   }
 
@@ -88,6 +95,11 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
             context:
                 r'ApiProfileAvatarPut200BodyModel.handle_change_available_at',
           ),
+      termsAcceptanceRequired: _$map[r'terms_acceptance_required']
+          .decodeJsonBool(
+            context:
+                r'ApiProfileAvatarPut200BodyModel.terms_acceptance_required',
+          ),
     );
   }
 
@@ -105,6 +117,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
         r'onboarding_complete',
         r'is_enabled',
         r'handle_change_available_at',
+        r'terms_acceptance_required',
       },
       listKeys: {},
       context: r'ApiProfileAvatarPut200BodyModel',
@@ -130,6 +143,11 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
             context:
                 r'ApiProfileAvatarPut200BodyModel.handle_change_available_at',
           ),
+      termsAcceptanceRequired: _$values[r'terms_acceptance_required']
+          .decodeFormBool(
+            context:
+                r'ApiProfileAvatarPut200BodyModel.terms_acceptance_required',
+          ),
     );
   }
 
@@ -145,6 +163,8 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.DateTime? handleChangeAvailableAt;
 
+  final _i3.bool? termsAcceptanceRequired;
+
   @_i3.override
   _i3.Object? toJson() => <_i3.String, _i3.Object?>{};
 
@@ -155,6 +175,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
     _i3.bool? onboardingComplete,
     _i3.bool? isEnabled,
     _i3.DateTime? handleChangeAvailableAt,
+    _i3.bool? termsAcceptanceRequired,
   })
   get copyWith {
     const _i3.Object _sentinel = _i3.Object();
@@ -165,6 +186,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
       _i3.Object? onboardingComplete = _sentinel,
       _i3.Object? isEnabled = _sentinel,
       _i3.Object? handleChangeAvailableAt = _sentinel,
+      _i3.Object? termsAcceptanceRequired = _sentinel,
     }) => ApiProfileAvatarPut200BodyModel(
       handle: _i3.identical(handle, _sentinel)
           ? this.handle
@@ -184,6 +206,9 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
       handleChangeAvailableAt: _i3.identical(handleChangeAvailableAt, _sentinel)
           ? this.handleChangeAvailableAt
           : (handleChangeAvailableAt as _i3.DateTime?),
+      termsAcceptanceRequired: _i3.identical(termsAcceptanceRequired, _sentinel)
+          ? this.termsAcceptanceRequired
+          : (termsAcceptanceRequired as _i3.bool?),
     );
   }
 
@@ -196,7 +221,8 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
         other.avatarUrl == this.avatarUrl &&
         other.onboardingComplete == this.onboardingComplete &&
         other.isEnabled == this.isEnabled &&
-        other.handleChangeAvailableAt == this.handleChangeAvailableAt;
+        other.handleChangeAvailableAt == this.handleChangeAvailableAt &&
+        other.termsAcceptanceRequired == this.termsAcceptanceRequired;
   }
 
   @_i3.override
@@ -208,6 +234,7 @@ class ApiProfileAvatarPut200BodyModel extends _i1.ObjectParameterEncodable
       this.onboardingComplete,
       this.isEnabled,
       this.handleChangeAvailableAt,
+      this.termsAcceptanceRequired,
     ]);
   }
 

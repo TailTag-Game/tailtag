@@ -85,6 +85,7 @@ The console lists flags under "Feature flags". A migration seeds each flag. No c
 | Flag | Seeded value | Meaning |
 | --- | --- | --- |
 | `passkeys_enabled` | Off | The app shows passkey options only when this flag is on. [#548](https://github.com/TailTag-Game/tailtag/issues/548) added the app behavior. |
+| `terms_required` | Off | When this flag is on, a player must accept the current terms of use before they take part. [#567](https://github.com/TailTag-Game/tailtag/issues/567) added the gate. |
 
 To change a flag:
 
@@ -99,6 +100,18 @@ Each change is a sensitive action with the audit action `set_feature_flag`. A ch
 ### Development step after #548
 
 The flag starts off in every environment. After the #548 build deploys to Development, turn `passkeys_enabled` on in the Development console. Development already has the Clerk passkey setup. Leave Staging off until its passkey setup is ready.
+
+### The `terms_required` flag
+
+The terms of use are at `/terms/` on the API host. A player accepts them with the onboarding checkbox. A player who onboarded before #567 accepts them on a blocking screen in the app.
+
+While the flag is off, the server records each acceptance but does not require one. While the flag is on, the server applies these rules:
+
+- A player who has not accepted the current terms is not eligible to take part. Other players cannot find or catch that player's suits.
+- Profile edits, avatar uploads after onboarding, and suit writes return 403 with the code `terms_acceptance_required`.
+- Onboarding without the terms checkbox returns 400.
+
+The flag starts off in every environment. Turn it on only after testers have a build with the terms screen. The simulator pool does not accept the terms yet. While the flag is on, simulator runs fail in that environment. An older build cannot show the terms screen, so its players cannot accept the terms. To turn the gate off again, turn the flag off. Turning it off keeps every recorded acceptance.
 
 ## Permissions
 

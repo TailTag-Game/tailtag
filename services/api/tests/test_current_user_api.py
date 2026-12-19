@@ -176,6 +176,7 @@ def test_product_routes_remain_unversioned_and_do_not_add_public_user_surfaces(
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
+        "/api/profile/terms/",
         "/api/conventions/",
         "/api/conventions/{id}/",
         "/api/conventions/active/",

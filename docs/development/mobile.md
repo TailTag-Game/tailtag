@@ -412,8 +412,9 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
 | Signed out | Account access | Create account, sign in, continue with Apple (iOS only), continue with Google |
 | Identity, profile, and selection loading | Loading | Sign out |
 | Identity, profile, or selection read failed | Error message | Try again, manage passkeys, sign out |
-| Onboarding | Optional avatar control, then the Handle and Display name form | Add photo, continue, manage passkeys, sign out |
+| Onboarding | Optional avatar control, the Handle and Display name form, then the terms of use checkbox | Add photo, open the terms, agree, continue, manage passkeys, sign out |
 | Account unavailable | Warning message | Refresh, manage passkeys, sign out |
+| Terms acceptance | Terms of use message and link | Open the terms, accept, manage passkeys, delete account, sign out |
 | Signing out | Loading | Wait |
 | Sign-out failed | Error message | Try again, return to TailTag |
 | Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), profile photo, manage passkeys, sign out |
@@ -428,6 +429,9 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
   selects a convention for the player.
 - A disabled profile selects the account-unavailable stage, even when the
   profile is incomplete.
+- An enabled, complete profile with `terms_acceptance_required` selects the
+  terms acceptance stage (#567). Continue on the onboarding form stays off
+  until the player agrees to the terms, and the save sends `terms_version`.
 - After a save with no definite answer, the form locks Continue. Try again
   reads the profile and sends no save. If the profile is still incomplete, the
   player presses Continue again.

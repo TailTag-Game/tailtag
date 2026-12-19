@@ -17,6 +17,7 @@ final Finder _genericError = find.text(GenericError.unknown.message);
 const _handle = "onboarding-handle";
 const _name = "onboarding-display-name";
 const _continue = "onboarding-continue";
+const _terms = "onboarding-terms";
 const _passkeys = "entry-manage-passkeys";
 const _signOut = "entry-sign-out";
 
@@ -46,6 +47,8 @@ Future<AppHarness> _onForm(
     network: ScriptedNetwork([200], [ProfileReply.incomplete, ...then]),
   );
   expect(app.path, AppPaths.onboarding);
+  // The terms checkbox gates Continue (#567). Its own tests start unticked.
+  await app.tap(_terms);
   return app;
 }
 
@@ -69,6 +72,28 @@ Future<void> _submit(AppHarness app) async {
 }
 
 void main() {
+  testWidgets("Continue waits for the terms box, and the link opens the "
+      "terms page (#567)", (tester) async {
+    final browser = FakeLinkOpener();
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: ScriptedNetwork([200], [ProfileReply.incomplete]),
+      linkOpener: browser,
+    );
+    await _fill(tester);
+
+    expect(_buttonEnabled(tester, _continue), isFalse);
+    await app.tap("onboarding-terms-link");
+    expect(browser.opened, [Uri.parse("https://api.tailtag.test/terms/")]);
+
+    await app.tap(_terms);
+    expect(_buttonEnabled(tester, _continue), isTrue);
+    await app.tap(_terms);
+    expect(_buttonEnabled(tester, _continue), isFalse);
+    expect(app.network.profilePuts, isEmpty);
+  });
+
   group("client rules", () {
     final cases = <({String handle, String name, int errors})>[
       (handle: "", name: "", errors: 2),
@@ -139,7 +164,7 @@ void main() {
       await app.tap(_continue);
 
       expect(app.network.profilePuts, [
-        {"handle": " Finn_42 ", "display_name": "  Finn  "},
+        {"handle": " Finn_42 ", "display_name": "  Finn  ", "terms_version": 1},
       ]);
     });
   });
@@ -592,6 +617,9 @@ void main() {
 
       expect(_unknownOutcome, findsNothing);
       expect(_value(tester, _handle), isEmpty);
+      // The next player must agree to the terms again (#567).
+      expect(_buttonEnabled(tester, _continue), isFalse);
+      await app.tap(_terms);
       expect(_buttonEnabled(tester, _continue), isTrue);
     });
   });

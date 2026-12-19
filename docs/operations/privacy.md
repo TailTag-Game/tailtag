@@ -15,7 +15,7 @@ that keeps them current.
 | The app account menu | "Privacy policy" item |
 | The app deletion screen | "Privacy policy" link |
 | `/account-deletion/` | A link to `/privacy/` |
-| `/privacy/` | A link to `/account-deletion/` |
+| `/privacy/` | A link to `/account-deletion/` and a link to `/terms/` |
 | `https://tailtag.app` homepage | "Privacy policy" link |
 
 The app builds the URL from `TAILTAG_API_BASE_URL` plus `/privacy/`. Each build

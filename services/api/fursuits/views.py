@@ -47,6 +47,8 @@ from fursuits.serializers import (
     fursuit_response_data,
 )
 from media.images import ImageValidationError
+from profiles.eligibility import is_blocked_only_by_terms
+from profiles.terms import terms_acceptance_denied
 
 _AUTH_401 = OpenApiResponse(description="Authentication credentials were not provided.")
 _FORBIDDEN_403 = OpenApiResponse(description="The player profile is not eligible.")
@@ -125,7 +127,7 @@ class FursuitListCreateView(_FursuitAPIView):
         except FursuitNameError as error:
             _raise_name_error(error)
         except services.FursuitWriteIneligibleError:
-            raise PermissionDenied from None
+            raise _ineligible(_user(request)) from None
         return _fursuit_response(fursuit, status_code=status.HTTP_201_CREATED)
 
 
@@ -180,7 +182,7 @@ class FursuitDetailView(_FursuitAPIView):
         except Fursuit.DoesNotExist:
             raise Http404 from None
         except services.FursuitWriteIneligibleError:
-            raise PermissionDenied from None
+            raise _ineligible(_user(request)) from None
         return _fursuit_response(fursuit)
 
 
@@ -221,7 +223,7 @@ class FursuitPhotoView(_FursuitAPIView):
         except Fursuit.DoesNotExist:
             raise Http404 from None
         except services.FursuitWriteIneligibleError:
-            raise PermissionDenied from None
+            raise _ineligible(_user(request)) from None
         return _fursuit_response(fursuit)
 
 
@@ -286,7 +288,7 @@ class FursuitTagView(_FursuitTagAPIView):
         except Fursuit.DoesNotExist:
             return _fursuit_not_found()
         except tags.TagOwnerIneligibleError:
-            raise PermissionDenied from None
+            raise _ineligible(_user(request)) from None
         except tags.TagFursuitDisabledError:
             return _fursuit_disabled()
         return _tag_response(view)
@@ -326,7 +328,7 @@ class FursuitTagReplaceView(_FursuitTagAPIView):
         except Fursuit.DoesNotExist:
             return _fursuit_not_found()
         except tags.TagOwnerIneligibleError:
-            raise PermissionDenied from None
+            raise _ineligible(_user(request)) from None
         except tags.TagFursuitDisabledError:
             return _fursuit_disabled()
         except tags.TagVersionConflictError as error:
@@ -401,11 +403,18 @@ def _owned_or_404(user: User, fursuit_id: int) -> Fursuit:
         raise Http404 from None
 
 
+def _ineligible(user: User) -> Exception:
+    """Return the 403 for an ineligible owner, coded when only terms block it."""
+    if is_blocked_only_by_terms(user):
+        return terms_acceptance_denied()
+    return PermissionDenied()
+
+
 def _require_eligible(user: User) -> None:
     try:
         services.require_fursuit_write_eligible(user)
     except services.FursuitWriteIneligibleError:
-        raise PermissionDenied from None
+        raise _ineligible(user) from None
 
 
 def _raise_image_error(error: ImageValidationError) -> NoReturn:

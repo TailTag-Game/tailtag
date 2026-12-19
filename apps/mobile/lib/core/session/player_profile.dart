@@ -7,6 +7,7 @@ final class PlayerProfile {
   const new({
     required this.onboardingComplete,
     required this.isEnabled,
+    this.termsAcceptanceRequired = false,
     this.handle,
     this.displayName,
     this.avatarUrl,
@@ -30,4 +31,8 @@ final class PlayerProfile {
 
   /// When the handle can change next (UTC), or null when allowed now (#570).
   final DateTime? handleChangeAvailableAt;
+
+  /// Whether the server reports that the player has not accepted the current
+  /// terms of use (#567).
+  final bool termsAcceptanceRequired;
 }
