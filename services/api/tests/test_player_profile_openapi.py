@@ -87,6 +87,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "avatar_url",
         "onboarding_complete",
         "is_enabled",
+        "handle_change_available_at",
     }
     assert successful.get("additionalProperties") is False
     assert successful["required"] == [
@@ -95,12 +96,18 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "avatar_url",
         "onboarding_complete",
         "is_enabled",
+        "handle_change_available_at",
     ]
     assert successful["properties"]["handle"]["nullable"] is True
     assert successful["properties"]["display_name"]["nullable"] is True
     assert successful["properties"]["avatar_url"]["nullable"] is True
     assert successful["properties"]["onboarding_complete"]["readOnly"] is True
     assert successful["properties"]["is_enabled"]["readOnly"] is True
+    assert successful["properties"]["handle_change_available_at"]["nullable"] is True
+    assert successful["properties"]["handle_change_available_at"]["readOnly"] is True
+    assert (
+        successful["properties"]["handle_change_available_at"]["format"] == "date-time"
+    )
     put_body_reference = profile["put"]["requestBody"]["content"]["application/json"][
         "schema"
     ]

@@ -167,6 +167,7 @@ final class AvatarController extends Notifier<AvatarState> {
           displayName: current.displayName,
           onboardingComplete: current.onboardingComplete,
           isEnabled: current.isEnabled,
+          handleChangeAvailableAt: current.handleChangeAvailableAt,
         );
         state = AvatarState(
           update: AvatarUpdate(scope, cleared, AvatarAction.remove),

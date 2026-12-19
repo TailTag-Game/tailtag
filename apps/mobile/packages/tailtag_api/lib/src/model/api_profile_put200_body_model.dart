@@ -17,6 +17,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
     this.avatarUrl,
     this.onboardingComplete,
     this.isEnabled,
+    this.handleChangeAvailableAt,
   });
 
   factory ApiProfilePut200BodyModel.fromSimple(
@@ -33,6 +34,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
         r'avatar_url',
         r'onboarding_complete',
         r'is_enabled',
+        r'handle_change_available_at',
       },
       listKeys: {},
       context: r'ApiProfilePut200BodyModel',
@@ -55,6 +57,10 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       isEnabled: _$values[r'is_enabled'].decodeSimpleBool(
         context: r'ApiProfilePut200BodyModel.is_enabled',
       ),
+      handleChangeAvailableAt: _$values[r'handle_change_available_at']
+          .decodeSimpleNullableDateTime(
+            context: r'ApiProfilePut200BodyModel.handle_change_available_at',
+          ),
     );
   }
 
@@ -76,6 +82,10 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       isEnabled: _$map[r'is_enabled'].decodeJsonBool(
         context: r'ApiProfilePut200BodyModel.is_enabled',
       ),
+      handleChangeAvailableAt: _$map[r'handle_change_available_at']
+          .decodeJsonNullableDateTime(
+            context: r'ApiProfilePut200BodyModel.handle_change_available_at',
+          ),
     );
   }
 
@@ -92,6 +102,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
         r'avatar_url',
         r'onboarding_complete',
         r'is_enabled',
+        r'handle_change_available_at',
       },
       listKeys: {},
       context: r'ApiProfilePut200BodyModel',
@@ -112,6 +123,10 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       isEnabled: _$values[r'is_enabled'].decodeFormBool(
         context: r'ApiProfilePut200BodyModel.is_enabled',
       ),
+      handleChangeAvailableAt: _$values[r'handle_change_available_at']
+          .decodeFormNullableDateTime(
+            context: r'ApiProfilePut200BodyModel.handle_change_available_at',
+          ),
     );
   }
 
@@ -125,6 +140,8 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.bool? isEnabled;
 
+  final _i3.DateTime? handleChangeAvailableAt;
+
   @_i3.override
   _i3.Object? toJson() => <_i3.String, _i3.Object?>{};
 
@@ -134,6 +151,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
     _i3.Uri? avatarUrl,
     _i3.bool? onboardingComplete,
     _i3.bool? isEnabled,
+    _i3.DateTime? handleChangeAvailableAt,
   })
   get copyWith {
     const _i3.Object _sentinel = _i3.Object();
@@ -143,6 +161,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       _i3.Object? avatarUrl = _sentinel,
       _i3.Object? onboardingComplete = _sentinel,
       _i3.Object? isEnabled = _sentinel,
+      _i3.Object? handleChangeAvailableAt = _sentinel,
     }) => ApiProfilePut200BodyModel(
       handle: _i3.identical(handle, _sentinel)
           ? this.handle
@@ -159,6 +178,9 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       isEnabled: _i3.identical(isEnabled, _sentinel)
           ? this.isEnabled
           : (isEnabled as _i3.bool?),
+      handleChangeAvailableAt: _i3.identical(handleChangeAvailableAt, _sentinel)
+          ? this.handleChangeAvailableAt
+          : (handleChangeAvailableAt as _i3.DateTime?),
     );
   }
 
@@ -170,7 +192,8 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
         other.displayName == this.displayName &&
         other.avatarUrl == this.avatarUrl &&
         other.onboardingComplete == this.onboardingComplete &&
-        other.isEnabled == this.isEnabled;
+        other.isEnabled == this.isEnabled &&
+        other.handleChangeAvailableAt == this.handleChangeAvailableAt;
   }
 
   @_i3.override
@@ -181,6 +204,7 @@ class ApiProfilePut200BodyModel extends _i1.ObjectParameterEncodable
       this.avatarUrl,
       this.onboardingComplete,
       this.isEnabled,
+      this.handleChangeAvailableAt,
     ]);
   }
 

@@ -32,6 +32,9 @@ class PlayerProfile(models.Model):
     onboarding_completed_at: models.DateTimeField[datetime | None, datetime | None] = (
         models.DateTimeField(null=True)
     )
+    handle_changed_at: models.DateTimeField[datetime | None, datetime | None] = (
+        models.DateTimeField(null=True)
+    )
     is_enabled: models.BooleanField[bool, bool] = models.BooleanField(default=True)
 
     class Meta:
@@ -65,6 +68,11 @@ class PlayerProfile(models.Model):
                     )
                 ),
                 name="profiles_player_profile_onboarding_state_consistent",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(handle_changed_at__isnull=True)
+                | models.Q(onboarding_completed_at__isnull=False),
+                name="profiles_player_profile_handle_changed_needs_onboarding",
             ),
         ]
 

@@ -16,3 +16,4 @@ navigation through callbacks, so a feature never imports `lib/app/`.
 | `onboarding` | The handle and display name form, its save, and read-first recovery (#481) |
 | `conventions` | The convention picker and home, participation writes, and read-first recovery (#482) |
 | `avatar` | The onboarding avatar control, the avatar screen, and their uploads and removal (#560). The app layer places the control in the onboarding form. |
+| `profile` | The post-onboarding Edit profile screen for changing handle and display name (#570). |

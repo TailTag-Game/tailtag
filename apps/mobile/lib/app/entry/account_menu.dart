@@ -12,6 +12,7 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
+import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
 
 /// The top app bar trigger that opens the account actions sheet.
 ///
@@ -23,6 +24,7 @@ class AccountMenuButton extends StatelessWidget {
     required this.onManagePasskeys,
     required this.onSignOut,
     this.onDeleteAccount,
+    this.onOpenEditProfile,
     this.onOpenProfilePhoto,
     this.profile,
     this.onOpenAuthProof,
@@ -41,6 +43,10 @@ class AccountMenuButton extends StatelessWidget {
   /// Opens the account deletion screen, or null when leaving the screen is
   /// disabled (#555).
   final VoidCallback? onDeleteAccount;
+
+  /// Opens the Edit profile screen, or null to hide the item (#570). Only the
+  /// convention picker and the home pass it.
+  final VoidCallback? onOpenEditProfile;
 
   /// Opens the avatar screen, or null to hide the item (#560). Only the
   /// convention picker and the home pass it.
@@ -66,6 +72,12 @@ class AccountMenuButton extends StatelessWidget {
       useSafeArea: true,
       builder: (sheetContext) => _AccountSheet(
         profile: _hasIdentity ? profile : null,
+        onOpenEditProfile: onOpenEditProfile == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                onOpenEditProfile!();
+              },
         onOpenProfilePhoto: onOpenProfilePhoto == null
             ? null
             : () {
@@ -130,6 +142,7 @@ class AccountMenuButton extends StatelessWidget {
 class _AccountSheet extends ConsumerWidget {
   const new({
     required this.profile,
+    required this.onOpenEditProfile,
     required this.onOpenProfilePhoto,
     required this.onManagePasskeys,
     required this.onSignOut,
@@ -138,6 +151,7 @@ class _AccountSheet extends ConsumerWidget {
   });
 
   final PlayerProfile? profile;
+  final VoidCallback? onOpenEditProfile;
   final VoidCallback? onOpenProfilePhoto;
   final VoidCallback? onManagePasskeys;
   final VoidCallback onSignOut;
@@ -189,6 +203,13 @@ class _AccountSheet extends ConsumerWidget {
               ),
               const Divider(height: TokenSpacing.md),
             ],
+            if (onOpenEditProfile != null)
+              ListTile(
+                key: const Key("entry-edit-profile"),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text(EditProfileStrings.editProfile),
+                onTap: onOpenEditProfile,
+              ),
             if (onOpenProfilePhoto != null)
               ListTile(
                 key: const Key("entry-profile-photo"),

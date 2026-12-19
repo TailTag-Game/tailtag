@@ -2791,12 +2791,18 @@ paths:
                   is_enabled:
                     type: boolean
                     readOnly: true
+                  handle_change_available_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    readOnly: true
                 required:
                 - handle
                 - display_name
                 - avatar_url
                 - onboarding_complete
                 - is_enabled
+                - handle_change_available_at
           description: ''
         '401':
           description: Authentication credentials were not provided.
@@ -2849,12 +2855,18 @@ paths:
                   is_enabled:
                     type: boolean
                     readOnly: true
+                  handle_change_available_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    readOnly: true
                 required:
                 - handle
                 - display_name
                 - avatar_url
                 - onboarding_complete
                 - is_enabled
+                - handle_change_available_at
           description: ''
         '400':
           description: The supplied profile fields are invalid.
@@ -2907,12 +2919,18 @@ paths:
                   is_enabled:
                     type: boolean
                     readOnly: true
+                  handle_change_available_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    readOnly: true
                 required:
                 - handle
                 - display_name
                 - avatar_url
                 - onboarding_complete
                 - is_enabled
+                - handle_change_available_at
           description: ''
         '400':
           description: The supplied profile fields are invalid.
@@ -2961,12 +2979,18 @@ paths:
                   is_enabled:
                     type: boolean
                     readOnly: true
+                  handle_change_available_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    readOnly: true
                 required:
                 - handle
                 - display_name
                 - avatar_url
                 - onboarding_complete
                 - is_enabled
+                - handle_change_available_at
           description: ''
         '400':
           description: The uploaded avatar is invalid.

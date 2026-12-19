@@ -18,6 +18,7 @@ EXPECTED_CONSTRAINTS = {
     HANDLE_UNIQUE,
     "profiles_player_profile_handle_format",
     "profiles_player_profile_onboarding_state_consistent",
+    "profiles_player_profile_handle_changed_needs_onboarding",
 }
 
 
@@ -98,6 +99,11 @@ def test_profile_database_accepts_default_and_completed_shapes_but_rejects_inval
                 display_name=display_name,
                 onboarding_completed_at=completed_at,
             )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        PlayerProfile.objects.create(
+            user=create_test_user(),
+            handle_changed_at=timezone.now(),
+        )
 
 
 @pytest.mark.parametrize(

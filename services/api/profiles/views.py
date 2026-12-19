@@ -30,6 +30,7 @@ from profiles.serializers import (
 )
 from profiles.services import (
     DuplicateHandleError,
+    HandleCooldownError,
     ProfileDisabledError,
     ProfileIncompleteError,
     ProfileValueError,
@@ -87,6 +88,7 @@ class ProfileView(APIView):
             profile = put_text_profile(_user(request), **serializer.validated_data)
         except (
             DuplicateHandleError,
+            HandleCooldownError,
             ProfileValueError,
             ProfileIncompleteError,
             ProfileDisabledError,
@@ -122,6 +124,7 @@ class ProfileView(APIView):
             profile = patch_text_profile(_user(request), **serializer.validated_data)
         except (
             DuplicateHandleError,
+            HandleCooldownError,
             ProfileValueError,
             ProfileIncompleteError,
             ProfileDisabledError,
@@ -212,6 +215,7 @@ def _require_avatar_mutation_enabled(user: User) -> None:
 
 def _raise_domain_error(
     error: DuplicateHandleError
+    | HandleCooldownError
     | ProfileValueError
     | ProfileIncompleteError
     | ProfileDisabledError,
@@ -219,6 +223,17 @@ def _raise_domain_error(
     if isinstance(error, DuplicateHandleError):
         raise serializers.ValidationError(
             {"handle": [ErrorDetail("This handle is already in use.", code="unique")]}
+        ) from None
+    if isinstance(error, HandleCooldownError):
+        raise serializers.ValidationError(
+            {
+                "handle": [
+                    ErrorDetail(
+                        "You can change your handle once every 30 days.",
+                        code="cooldown",
+                    )
+                ]
+            }
         ) from None
     if isinstance(error, ProfileValueError):
         raise serializers.ValidationError(

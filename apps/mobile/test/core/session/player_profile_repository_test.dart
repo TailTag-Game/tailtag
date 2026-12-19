@@ -17,11 +17,13 @@ void main() {
   group("fetch maps the server response", () {
     const incomplete =
         '{"handle": null, "display_name": null, "avatar_url": null, '
-        '"onboarding_complete": false, "is_enabled": true}';
+        '"onboarding_complete": false, "is_enabled": true, '
+        '"handle_change_available_at": null}';
     const disabled =
         '{"handle": "finn_42", "display_name": "Finn", '
         '"avatar_url": "https://cdn.example/a.webp", '
-        '"onboarding_complete": true, "is_enabled": false}';
+        '"onboarding_complete": true, "is_enabled": false, '
+        '"handle_change_available_at": "2027-01-17T12:00:00Z"}';
 
     test("an incomplete profile keeps its null text fields", () async {
       final profile = await _fetch(incomplete);
@@ -31,6 +33,7 @@ void main() {
       expect(profile.avatarUrl, isNull);
       expect(profile.onboardingComplete, isFalse);
       expect(profile.isEnabled, isTrue);
+      expect(profile.handleChangeAvailableAt, isNull);
     });
 
     test("a completed, disabled profile keeps every server value", () async {
@@ -41,6 +44,7 @@ void main() {
       expect(profile.avatarUrl, Uri.parse("https://cdn.example/a.webp"));
       expect(profile.onboardingComplete, isTrue);
       expect(profile.isEnabled, isFalse);
+      expect(profile.handleChangeAvailableAt, DateTime.utc(2027, 1, 17, 12));
     });
 
     const noCompletion =
@@ -76,6 +80,29 @@ void main() {
         "display_name": "  Finn  ",
       });
       expect(profile.onboardingComplete, isTrue);
+    });
+  });
+
+  group("patch", () {
+    const updated =
+        '{"handle": "wolf_42", "display_name": "Wolf", "avatar_url": null, '
+        '"onboarding_complete": true, "is_enabled": true, '
+        '"handle_change_available_at": "2027-01-17T12:00:00Z"}';
+
+    test("sends only supplied fields to PATCH /api/profile/", () async {
+      final client = FakeHttpClient.respond(200, body: updated);
+
+      final profile = await _repository(client).patch(displayName: "Wolf");
+
+      final request = client.requests.single;
+      expect(request.method, "PATCH");
+      expect(request.url, Uri.parse("https://dev.tailtag.app/api/profile/"));
+      expect(jsonDecode(utf8.decode(request.bodyBytes)), {
+        "display_name": "Wolf",
+      });
+      expect(profile.handle, "wolf_42");
+      expect(profile.displayName, "Wolf");
+      expect(profile.handleChangeAvailableAt, DateTime.utc(2027, 1, 17, 12));
     });
   });
 }

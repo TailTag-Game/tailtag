@@ -10,6 +10,7 @@ final class PlayerProfile {
     this.handle,
     this.displayName,
     this.avatarUrl,
+    this.handleChangeAvailableAt,
   });
 
   /// The unique handle, or null before onboarding.
@@ -26,4 +27,7 @@ final class PlayerProfile {
 
   /// Whether the server allows this player to take part.
   final bool isEnabled;
+
+  /// When the handle can change next (UTC), or null when allowed now (#570).
+  final DateTime? handleChangeAvailableAt;
 }
