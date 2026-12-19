@@ -62,6 +62,7 @@ SetupStep = Literal[
     "frontend_token",
     "profile_read",
     "profile_write",
+    "terms_accept",
     "profile_validation",
     "unknown",
 ]

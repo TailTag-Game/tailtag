@@ -62,6 +62,10 @@ MAX_POOL_SIZE: Final = 1000
 TOKEN_WAIT_SECONDS: Final = 61.0
 SETUP_WAIT_SECONDS: Final = 4.0
 PROFILE_PATH: Final = "/api/profile/"
+TERMS_PATH: Final = "/api/profile/terms/"
+# The terms of use version that pool players accept. It must match
+# CURRENT_TERMS_VERSION in services/api/profiles/terms.py (#567).
+TERMS_VERSION: Final = 1
 
 LAUNCHER_TIMEOUT_SECONDS: Final = limits.LAUNCHER_TIMEOUT_SECONDS
 MAX_LAUNCHER_OUTPUT_BYTES: Final = 65536
@@ -367,7 +371,7 @@ async def simulate_round(context: PoolSimulationContext) -> tuple[Reply, ...]:
     return tuple(replies)
 
 
-def _profile(reply: Reply) -> tuple[object, object, object]:
+def _profile(reply: Reply) -> tuple[object, object, object, object]:
     raw = reply.body
     if reply.status != 200 or not isinstance(raw, dict):
         runtime = active_runtime()
@@ -375,19 +379,20 @@ def _profile(reply: Reply) -> tuple[object, object, object]:
             runtime.abort("correctness")
         raise PhaseFailed
     body = cast(dict[str, object], raw)
-    return body.get("handle"), body.get("display_name"), body.get("onboarding_complete")
+    return (
+        body.get("handle"),
+        body.get("display_name"),
+        body.get("onboarding_complete"),
+        body.get("terms_acceptance_required"),
+    )
 
 
 async def _profile_request(
-    client: ApiClient, step: SetupStep, body: Mapping[str, object] | None = None
-) -> tuple[object, object, object]:
+    step: SetupStep, request: Awaitable[Reply]
+) -> tuple[object, object, object, object]:
     with setup_boundary(step):
         try:
-            reply = (
-                await client.get(PROFILE_PATH)
-                if body is None
-                else await client.put(PROFILE_PATH, body)
-            )
+            reply = await request
         except TransportFailed as error:
             raise setup_failure("timeout" if error.timed_out else "transport") from None
         except RequestFailed:
@@ -401,15 +406,35 @@ async def _profile_request(
 
 
 async def _ensure_profile(client: ApiClient, pool: str, index: int) -> None:
-    """Onboard a never-onboarded identity once; accept only the exact pool profile."""
+    """Onboard a never-onboarded identity once; accept only the exact pool profile.
+
+    Onboarding accepts the current terms of use. An identity that onboarded
+    before the terms existed accepts them once here (#567).
+    """
     handle, name = pool_handle(pool, index), pool_display_name(pool, index)
-    current = await _profile_request(client, "profile_read")
-    if current == (None, None, False):
+    current = await _profile_request("profile_read", client.get(PROFILE_PATH))
+    if current[:3] == (None, None, False):
         current = await _profile_request(
-            client, "profile_write", {"handle": handle, "display_name": name}
+            "profile_write",
+            client.put(
+                PROFILE_PATH,
+                {
+                    "handle": handle,
+                    "display_name": name,
+                    "terms_version": TERMS_VERSION,
+                },
+            ),
+        )
+    if current[:3] == (handle, name, True) and current[3] is True:
+        current = await _profile_request(
+            "terms_accept", client.post(TERMS_PATH, {"terms_version": TERMS_VERSION})
         )
     with setup_boundary("profile_validation", "identity_invalid"):
-        if current[:2] != (handle, name) or current[2] is not True:
+        if (
+            current[:2] != (handle, name)
+            or current[2] is not True
+            or current[3] is True
+        ):
             runtime = active_runtime()
             if runtime is not None:
                 runtime.abort("correctness")

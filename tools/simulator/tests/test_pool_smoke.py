@@ -55,7 +55,7 @@ DIAG_LINE = re.compile(
     r"DIAG setup index=\d+ step=(backend_lookup|identity_validation|backend_sessions"
     r"|backend_session_revoke|backend_ticket_lookup|backend_ticket_create"
     r"|frontend_client|frontend_sign_in|frontend_token|profile_read|profile_write"
-    r"|profile_validation|unknown) failure=(http|timeout|transport|invalid_response"
+    r"|terms_accept|profile_validation|unknown) failure=(http|timeout|transport|invalid_response"
     r"|identity_invalid|unknown) status=([1-5]\d{2}|none) "
     r"elapsed=(lt_1s|lt_5s|lt_10s|ge_10s|unknown)"
 )
@@ -136,7 +136,8 @@ def smoke(
 
 @pytest.fixture
 def happy(world: World) -> tuple[Run, World, FakeChannel]:
-    world.profiles[0] = onboarded(0)  # already onboarded; 1 and 2 are not
+    # 0 onboarded before the terms existed; 1 and 2 are not onboarded.
+    world.profiles[0] = onboarded(0, terms_version=None)
     channel = FakeChannel(world)
     return smoke(world, channel), world, channel
 
@@ -277,16 +278,29 @@ def test_leftover_sessions_are_revoked_and_profiles_onboarded_only_when_empty(
             ("backend", f"POST /v1/sessions/sess_old{index}/revoke")
         )
         assert revoke < world.log.index(("ticket", str(index)))
-    # Only never-onboarded identities are PUT, with the pool handle and name, using
-    # their own token; the already onboarded one is only read.
+    # Only never-onboarded identities are PUT, with the pool handle, name, and the
+    # terms version, using their own token. The identity that onboarded before the
+    # terms existed accepts them once instead (#567).
+    terms = {"terms_version": 1}
     assert world.puts == {
-        1: {"handle": "sp_p1_1", "display_name": "Sim p1 1"},
-        2: {"handle": "sp_p1_2", "display_name": "Sim p1 2"},
+        1: {"handle": "sp_p1_1", "display_name": "Sim p1 1", **terms},
+        2: {"handle": "sp_p1_2", "display_name": "Sim p1 2", **terms},
     }
-    puts = {
-        (m, i) for m, p, i in world.api_calls if p == "/api/profile/" and m == "PUT"
-    }
-    assert puts == {("PUT", 1), ("PUT", 2)}
+    assert world.terms_accepts == {0: terms}
+    writes = [(m, p, i) for m, p, i in world.api_calls if m != "GET"]
+    assert sorted(writes, key=lambda w: (w[2] or 0, w[1])) == [
+        ("POST", "/api/profile/terms/", 0),
+        ("PUT", "/api/profile/", 1),
+        ("PUT", "/api/profile/", 2),
+    ]
+
+
+def test_an_identity_that_accepted_the_terms_is_only_read(world: World) -> None:
+    world.profiles[0] = onboarded(0)
+
+    assert smoke(world, FakeChannel(world)).code == 0
+
+    assert [(m, p) for m, p, i in world.api_calls if i == 0 and m != "GET"] == []
 
 
 def test_a_generated_run_id_is_a_canonical_uuid_the_lease_service_accepts(
@@ -487,6 +501,7 @@ BOUNDARY_FAILURES = {
     "profile-403": "step=profile_read failure=http status=403",
     "profile-201": "step=profile_read failure=http status=201",
     "profile-timeout": "step=profile_read failure=timeout status=none",
+    "terms-403": "step=terms_accept failure=http status=403",
     "unexpected-exception": "step=unknown failure=unknown status=none",
 }
 
@@ -503,6 +518,8 @@ def test_setup_diagnostic_preserves_the_failing_boundary_without_leaks_or_retrie
     elapsed = 100.0
     sentinel = "SENTINEL-private https://provider.invalid/user_SECRET1/sess_1?TICKET1"
 
+    if case == "terms-403":
+        world.profiles[1] = onboarded(1, terms_version=None)
     if case == "sign-in-429-cleanup-fails":
         # Replace only each module's monotonic namespace, not global time or the
         # injected JWT/SafetyRuntime clocks. All successful boundaries take 0s.
@@ -545,6 +562,8 @@ def test_setup_diagnostic_preserves_the_failing_boundary_without_leaks_or_retrie
             or case.startswith("profile-")
             and profile
             and request.method == "GET"
+            or case == "terms-403"
+            and path == "/api/profile/terms/"
         )
         if failing:
             failures.append(request)
@@ -570,6 +589,7 @@ def test_setup_diagnostic_preserves_the_failing_boundary_without_leaks_or_retrie
                 "nested-token-401": 401,
                 "profile-403": 403,
                 "profile-201": 201,
+                "terms-403": 403,
             }[case]
             return httpx.Response(
                 status, text=sentinel, headers={"x-private": sentinel}
