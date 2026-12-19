@@ -33,22 +33,47 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
+  late String _baselineHandle = widget.profile?.handle ?? "";
+  late String _baselineDisplayName = widget.profile?.displayName ?? "";
   late final TextEditingController _handle = TextEditingController(
-    text: widget.profile?.handle ?? "",
+    text: _baselineHandle,
   );
   late final TextEditingController _displayName = TextEditingController(
-    text: widget.profile?.displayName ?? "",
+    text: _baselineDisplayName,
   );
+  Timer? _cooldownTimer;
 
   @override
   void initState() {
     super.initState();
     _handle.addListener(_onTextChanged);
     _displayName.addListener(_onTextChanged);
+    _scheduleCooldownTimer();
+  }
+
+  @override
+  void didUpdateWidget(EditProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextHandle = widget.profile?.handle ?? "";
+    final nextDisplayName = widget.profile?.displayName ?? "";
+    if (_handle.text == _baselineHandle && nextHandle != _baselineHandle) {
+      _handle.text = nextHandle;
+    }
+    if (_displayName.text == _baselineDisplayName &&
+        nextDisplayName != _baselineDisplayName) {
+      _displayName.text = nextDisplayName;
+    }
+    _baselineHandle = nextHandle;
+    _baselineDisplayName = nextDisplayName;
+    if (widget.profile?.handleChangeAvailableAt !=
+        oldWidget.profile?.handleChangeAvailableAt) {
+      _scheduleCooldownTimer();
+    }
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _handle
       ..removeListener(_onTextChanged)
       ..dispose();
@@ -56,6 +81,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ..removeListener(_onTextChanged)
       ..dispose();
     super.dispose();
+  }
+
+  void _scheduleCooldownTimer() {
+    _cooldownTimer?.cancel();
+    _cooldownTimer = null;
+    final availableAt = widget.profile?.handleChangeAvailableAt;
+    if (availableAt == null) {
+      return;
+    }
+    final remaining = availableAt.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      return;
+    }
+    _cooldownTimer = Timer(remaining + const Duration(milliseconds: 50), () {
+      if (!mounted) {
+        return;
+      }
+      if (_isHandleLocked) {
+        _scheduleCooldownTimer();
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   void _onTextChanged() => setState(() {});
@@ -66,10 +114,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   bool get _handleChanged =>
-      !_isHandleLocked && _handle.text != (widget.profile?.handle ?? "");
+      !_isHandleLocked && _handle.text != _baselineHandle;
 
-  bool get _displayNameChanged =>
-      _displayName.text != (widget.profile?.displayName ?? "");
+  bool get _displayNameChanged => _displayName.text != _baselineDisplayName;
 
   bool _canSave(EditProfileState state) =>
       !state.saving &&
@@ -189,7 +236,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     validator: (value) =>
                         _required(value, ProfileFieldStrings.handleEmpty),
                     onChanged: (_) =>
-                        controller.clearFieldError(EditProfileField.handle),
+                        controller.onFieldEdited(EditProfileField.handle),
                   ),
                   TextFormField(
                     key: const Key("edit-profile-display-name"),
@@ -205,9 +252,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     validator: (value) =>
                         _required(value, ProfileFieldStrings.displayNameEmpty),
-                    onChanged: (_) => controller.clearFieldError(
-                      EditProfileField.displayName,
-                    ),
+                    onChanged: (_) =>
+                        controller.onFieldEdited(EditProfileField.displayName),
                     onFieldSubmitted: (_) => _submit(state),
                   ),
                   TailTagButton(

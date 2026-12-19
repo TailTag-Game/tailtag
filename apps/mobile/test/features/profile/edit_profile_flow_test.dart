@@ -1,7 +1,10 @@
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/session/player_profile.dart";
+import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/session/profile_field_strings.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
@@ -370,6 +373,121 @@ void main() {
       ]);
       expect(_top(app), AppPaths.home);
       expect(find.text(EditProfileStrings.profileSaved), findsOneWidget);
+    });
+
+    testWidgets(
+      "editing a field after failure clears stale retry and saves new value",
+      (tester) async {
+        final app = await _signedIn(tester);
+        await _openEditProfile(app);
+
+        app.network
+          ..enqueueProfile(ProfileReply.brokenConnection)
+          ..enqueueProfile(ProfileReply(body: _profile(handle: "lynx_7")));
+
+        await _type(tester, "edit-profile-handle", "panther_9");
+        await app.tap("edit-profile-save");
+        expect(_key("edit-profile-banner"), findsOneWidget);
+        expect(find.text(UiStrings.tryAgain), findsOneWidget);
+
+        await _type(tester, "edit-profile-handle", "lynx_7");
+        expect(_key("edit-profile-banner"), findsNothing);
+        expect(find.text(UiStrings.tryAgain), findsNothing);
+
+        await app.tap("edit-profile-save");
+        expect(app.network.profilePatches, [
+          {"handle": "panther_9"},
+          {"handle": "lynx_7"},
+        ]);
+        expect(_top(app), AppPaths.home);
+      },
+    );
+
+    testWidgets(
+      "profile refresh syncs untouched fields and preserves edited fields",
+      (tester) async {
+        final app = await _signedIn(tester);
+        await _openEditProfile(app);
+
+        await _type(tester, "edit-profile-handle", "lynx_7");
+
+        // Another session changed display name; foreground refresh adopts it.
+        final scope = app.container.read(playerScopeProvider);
+        app.container
+            .read(entryControllerProvider.notifier)
+            .acceptProfileUpdate(
+              scope,
+              const PlayerProfile(
+                handle: "finn_42",
+                displayName: "Panther",
+                onboardingComplete: true,
+                isEnabled: true,
+              ),
+            );
+        await app.settle();
+
+        final handleField = tester.widget<TextFormField>(
+          _key("edit-profile-handle"),
+        );
+        final nameField = tester.widget<TextFormField>(
+          _key("edit-profile-display-name"),
+        );
+        expect(handleField.controller?.text, "lynx_7");
+        expect(nameField.controller?.text, "Panther");
+
+        app.network.enqueueProfile(
+          ProfileReply(
+            body: _profile(handle: "lynx_7", displayName: "Panther"),
+          ),
+        );
+        await app.tap("edit-profile-save");
+
+        expect(app.network.profilePatches, [
+          {"handle": "lynx_7"},
+        ]);
+        expect(_top(app), AppPaths.home);
+      },
+    );
+
+    testWidgets("unlocks handle automatically when cooldown expires", (
+      tester,
+    ) async {
+      final app = await _signedIn(tester);
+      await _openEditProfile(app);
+
+      final scope = app.container.read(playerScopeProvider);
+      final expiresSoon = DateTime.now().toUtc().add(
+        const Duration(milliseconds: 400),
+      );
+      app.container
+          .read(entryControllerProvider.notifier)
+          .acceptProfileUpdate(
+            scope,
+            PlayerProfile(
+              handle: "finn_42",
+              displayName: "Finn",
+              onboardingComplete: true,
+              isEnabled: true,
+              handleChangeAvailableAt: expiresSoon,
+            ),
+          );
+      await tester.pump();
+
+      expect(
+        tester.widget<TextFormField>(_key("edit-profile-handle")).enabled,
+        isFalse,
+      );
+
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(
+        tester.widget<TextFormField>(_key("edit-profile-handle")).enabled,
+        isTrue,
+      );
+      expect(find.text(ProfileFieldStrings.handleHelper), findsOneWidget);
     });
   });
 }

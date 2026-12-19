@@ -126,20 +126,24 @@ final class EditProfileController extends Notifier<EditProfileState> {
     }
   }
 
-  /// Clears the server message of [field] after the player edits it.
-  void clearFieldError(EditProfileField field) {
+  /// Clears the server message for [field] and invalidates any captured retry
+  /// after the player edits the form, so Try again cannot replay stale values.
+  void onFieldEdited(EditProfileField field) {
+    final hadRetry = _retry != null;
+    _retry = null;
     final current = state;
-    final error = switch (field) {
-      EditProfileField.handle => current.handleError,
-      EditProfileField.displayName => current.displayNameError,
+    final clearField = switch (field) {
+      EditProfileField.handle => current.handleError != null,
+      EditProfileField.displayName => current.displayNameError != null,
     };
-    if (error == null) {
+    final clearRetryBanner = current.banner == EditProfileBanner.retry;
+    if (!clearField && !clearRetryBanner && !hadRetry) {
       return;
     }
     state = EditProfileState(
       saving: current.saving,
-      banner: current.banner,
-      failure: current.failure,
+      banner: clearRetryBanner ? null : current.banner,
+      failure: clearRetryBanner ? null : current.failure,
       handleError: field == EditProfileField.handle
           ? null
           : current.handleError,
