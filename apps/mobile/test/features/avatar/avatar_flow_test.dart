@@ -35,13 +35,20 @@ const _otherPhoto = PickedPhoto(bytes: [0xFF, 0xD8, 0x00, 0xD9], name: "b.jpg");
 Finder _key(String key) => find.byKey(Key(key));
 
 /// A completed profile in the server's response shape.
-String _profile({String? avatarUrl, bool complete = true}) => complete
+String _profile({
+  String? avatarUrl,
+  bool complete = true,
+  String? availableAt,
+}) => complete
     ? '{"handle": "finn_42", "display_name": "Finn", '
           '"avatar_url": ${avatarUrl == null ? "null" : '"$avatarUrl"'}, '
-          '"onboarding_complete": true, "is_enabled": true}'
+          '"onboarding_complete": true, "is_enabled": true, '
+          '"handle_change_available_at": '
+          '${availableAt == null ? "null" : '"$availableAt"'}}'
     : '{"handle": null, "display_name": null, '
           '"avatar_url": ${avatarUrl == null ? "null" : '"$avatarUrl"'}, '
-          '"onboarding_complete": false, "is_enabled": true}';
+          '"onboarding_complete": false, "is_enabled": true, '
+          '"handle_change_available_at": null}';
 
 /// Whether a multipart [body] carries [photo] as its file. Each request has
 /// its own boundary, so the bodies differ.
@@ -83,6 +90,7 @@ Future<AppHarness> _signedIn(
   WidgetTester tester, {
   bool onPicker = false,
   String? avatarUrl,
+  String? availableAt,
   FakePhotoSource? photos,
   FakePhotoCropper? cropper,
   FakeAuthSession? session,
@@ -91,7 +99,11 @@ Future<AppHarness> _signedIn(
   addTearDown(tester.view.resetPhysicalSize);
   final network = ScriptedNetwork(
     [200],
-    [ProfileReply(body: _profile(avatarUrl: avatarUrl))],
+    [
+      ProfileReply(
+        body: _profile(avatarUrl: avatarUrl, availableAt: availableAt),
+      ),
+    ],
   );
   if (onPicker) {
     network.enqueueSelection(ConventionReply.selection(null));
@@ -269,7 +281,12 @@ void main() {
   group("removal", () {
     testWidgets("Remove asks first, Cancel sends nothing, and a confirmed "
         "removal shows the placeholder", (tester) async {
-      final app = await _signedIn(tester, avatarUrl: _oldUrl);
+      const lockedUntil = "2027-01-17T12:00:00Z";
+      final app = await _signedIn(
+        tester,
+        avatarUrl: _oldUrl,
+        availableAt: lockedUntil,
+      );
       await _openAvatarScreen(app);
       expect(_screenAvatar(tester), _oldUrl);
 
@@ -290,6 +307,12 @@ void main() {
       expect(find.text(AvatarStrings.photoRemoved), findsOneWidget);
       await _back(app);
       expect(_menuAvatar(tester), isNull);
+      final stage =
+          app.container.read(entryControllerProvider) as EntryConventionHome;
+      expect(
+        stage.profile?.handleChangeAvailableAt,
+        DateTime.parse(lockedUntil),
+      );
     });
   });
 

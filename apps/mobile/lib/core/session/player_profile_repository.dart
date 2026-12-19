@@ -31,6 +31,7 @@ final class PlayerProfileRepository {
         avatarUrl: body.avatarUrl,
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
+        handleChangeAvailableAt: body.handleChangeAvailableAt,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileRetrieveResponse() => throw const ApiUnexpectedFailure(),
@@ -61,9 +62,41 @@ final class PlayerProfileRepository {
         avatarUrl: body.avatarUrl,
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
+        handleChangeAvailableAt: body.handleChangeAvailableAt,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileUpdateResponse() => throw const ApiUnexpectedFailure(),
+    };
+  }
+
+  /// Partially updates an onboarded profile with only the supplied text
+  /// fields; throws an [ApiFailure] on any failure (#570).
+  Future<PlayerProfile> patch({
+    String? handle,
+    String? displayName,
+    ApiCancellation? cancellation,
+  }) async {
+    final response = await _transport.execute(
+      operationId: "profilePartialUpdate",
+      cancellation: cancellation,
+      call: (token) => _transport.profile.profilePartialUpdate(
+        body: ApiProfilePatchBodyRequestBodyJson(
+          PatchedProfilePatch(handle: handle, displayName: displayName),
+        ),
+        cancellation: token,
+      ),
+    );
+    return switch (response) {
+      ProfilePartialUpdateResponse200(:final body) => _profile(
+        handle: body.handle,
+        displayName: body.displayName,
+        avatarUrl: body.avatarUrl,
+        onboardingComplete: body.onboardingComplete,
+        isEnabled: body.isEnabled,
+        handleChangeAvailableAt: body.handleChangeAvailableAt,
+      ),
+      // The transport throws for every non-2xx status before this point.
+      ProfilePartialUpdateResponse() => throw const ApiUnexpectedFailure(),
     };
   }
 
@@ -91,6 +124,7 @@ final class PlayerProfileRepository {
         avatarUrl: body.avatarUrl,
         onboardingComplete: body.onboardingComplete,
         isEnabled: body.isEnabled,
+        handleChangeAvailableAt: body.handleChangeAvailableAt,
       ),
       // The transport throws for every non-2xx status before this point.
       ProfileAvatarUpdateResponse() => throw const ApiUnexpectedFailure(),
@@ -123,6 +157,7 @@ final class PlayerProfileRepository {
     required Uri? avatarUrl,
     required bool? onboardingComplete,
     required bool? isEnabled,
+    required DateTime? handleChangeAvailableAt,
   }) {
     if (onboardingComplete == null || isEnabled == null) {
       throw const ApiUnexpectedFailure(statusCode: 200);
@@ -133,6 +168,7 @@ final class PlayerProfileRepository {
       avatarUrl: avatarUrl,
       onboardingComplete: onboardingComplete,
       isEnabled: isEnabled,
+      handleChangeAvailableAt: handleChangeAvailableAt,
     );
   }
 }

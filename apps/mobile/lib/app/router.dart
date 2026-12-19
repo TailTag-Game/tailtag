@@ -33,6 +33,7 @@ import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/fursuits/tag_screen.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_screen.dart";
 import "package:tailtag_mobile/features/passkeys/passkey_screen.dart";
+import "package:tailtag_mobile/features/profile/edit_profile_screen.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_screen.dart";
@@ -88,6 +89,9 @@ abstract final class AppPaths {
 
   /// The home of the selected convention.
   static const home = "/";
+
+  /// The Edit profile screen, above the picker or the home (#570).
+  static const editProfile = "/account/profile";
 
   /// The avatar screen, above the picker or the home (#560).
   static const profilePhoto = "/account/photo";
@@ -193,10 +197,12 @@ String? redirectFor(
           location == AppPaths.scan ||
           location == AppPaths.catches ||
           location == AppPaths.requests ||
+          location == AppPaths.editProfile ||
           location == AppPaths.profilePhoto ||
           (kDebugMode && location == AppPaths.authProof),
     EntryConventionPicker() =>
       location == home ||
+          location == AppPaths.editProfile ||
           location == AppPaths.profilePhoto ||
           (kDebugMode && location == AppPaths.authProof),
     _ => location == home,
@@ -358,6 +364,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : null,
             accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
               profile: profile,
+              onOpenEditProfile: () => context.push(AppPaths.editProfile),
               onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
               onManagePasskeys: canLeave ? entry.openPasskeys : null,
               onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
@@ -528,6 +535,29 @@ final routerProvider = Provider<GoRouter>((ref) {
                 .refreshHome,
             onClose: () => context.go(AppPaths.home),
           ),
+        ),
+      ),
+      // The Edit profile screen covers the bar of the home (#570 G5).
+      GoRoute(
+        path: AppPaths.editProfile,
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final stage = ref.watch(entryControllerProvider);
+            return EditProfileScreen(
+              profile: switch (stage) {
+                EntryConventionPicker(:final profile) => profile,
+                EntryConventionHome(:final profile) => profile,
+                _ => null,
+              },
+              onProfileUpdated: (scope, profile) {
+                final entry = ref.read(entryControllerProvider.notifier);
+                if (context.canPop()) {
+                  context.pop();
+                }
+                entry.acceptProfileUpdate(scope, profile);
+              },
+            );
+          },
         ),
       ),
       // The avatar screen covers the bar of the home (#560 G4).
@@ -710,6 +740,7 @@ class _ConventionHomeRoute extends ConsumerWidget {
       ),
       accountMenu: AccountMenuButton(
         profile: stage.profile,
+        onOpenEditProfile: () => context.push(AppPaths.editProfile),
         onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
         onManagePasskeys: entry.openPasskeys,
         onDeleteAccount: entry.openAccountDeletion,

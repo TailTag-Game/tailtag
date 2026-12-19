@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TypedDict
 
 from drf_spectacular.types import OpenApiTypes
@@ -13,6 +14,7 @@ from rest_framework import serializers
 from media import service as media_service
 from media.images import ImageRejectionCode
 from profiles.models import PlayerProfile
+from profiles.services import handle_change_available_at
 
 MEDIA_ERROR_MESSAGES = {
     ImageRejectionCode.FILE_TOO_LARGE: "The avatar file is too large.",
@@ -36,6 +38,12 @@ PROFILE_RESPONSE_SCHEMA: dict[str, object] = {
         },
         "onboarding_complete": {"type": "boolean", "readOnly": True},
         "is_enabled": {"type": "boolean", "readOnly": True},
+        "handle_change_available_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": True,
+            "readOnly": True,
+        },
     },
     "required": [
         "handle",
@@ -43,6 +51,7 @@ PROFILE_RESPONSE_SCHEMA: dict[str, object] = {
         "avatar_url",
         "onboarding_complete",
         "is_enabled",
+        "handle_change_available_at",
     ],
 }
 
@@ -80,6 +89,7 @@ class ProfileResponseData(TypedDict):
     avatar_url: str | None
     onboarding_complete: bool
     is_enabled: bool
+    handle_change_available_at: str | None
 
 
 def profile_response_data(profile: PlayerProfile) -> ProfileResponseData:
@@ -89,10 +99,18 @@ def profile_response_data(profile: PlayerProfile) -> ProfileResponseData:
         if profile.avatar_key is None
         else media_service.read_image_url(profile.avatar_key)
     )
+    available_at = handle_change_available_at(profile)
     return {
         "handle": profile.handle,
         "display_name": profile.display_name,
         "avatar_url": avatar_url,
         "onboarding_complete": profile.onboarding_complete,
         "is_enabled": profile.is_enabled,
+        "handle_change_available_at": None
+        if available_at is None
+        else _utc(available_at),
     }
+
+
+def _utc(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")

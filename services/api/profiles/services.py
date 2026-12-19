@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
-from typing import Final
+from datetime import datetime, timedelta
+from typing import Final, cast
 
 import psycopg
 from django.core.files import File
@@ -22,13 +23,17 @@ from profiles.normalization import (
 )
 
 HANDLE_UNIQUE_CONSTRAINT: Final[str] = "profiles_player_profile_handle_unique"
+HANDLE_CHANGE_COOLDOWN: Final[timedelta] = timedelta(days=30)
 
 __all__ = [
+    "HANDLE_CHANGE_COOLDOWN",
     "DuplicateHandleError",
+    "HandleCooldownError",
     "ProfileDisabledError",
     "ProfileIncompleteError",
     "ProfileValueError",
     "get_or_create_profile",
+    "handle_change_available_at",
     "patch_text_profile",
     "put_text_profile",
     "remove_profile_avatar",
@@ -39,6 +44,14 @@ __all__ = [
 
 class DuplicateHandleError(Exception):
     """The requested normalized handle is already owned."""
+
+
+class HandleCooldownError(Exception):
+    """The player must wait before changing their handle again."""
+
+    def __init__(self, *, available_at: datetime) -> None:
+        super().__init__("Handle cooldown active.")
+        self.available_at = available_at
 
 
 class ProfileDisabledError(Exception):
@@ -76,6 +89,17 @@ def set_profile_enabled(
         return OperatorTransition(value=profile, changed=True)
 
 
+def handle_change_available_at(
+    profile: PlayerProfile, *, now: datetime | None = None
+) -> datetime | None:
+    """Return when the handle can change next, or None when allowed now."""
+    if profile.handle_changed_at is None:
+        return None
+    available_at = profile.handle_changed_at + HANDLE_CHANGE_COOLDOWN
+    current_time = _database_now() if now is None else now
+    return available_at if current_time < available_at else None
+
+
 def put_text_profile(user: User, *, handle: str, display_name: str) -> PlayerProfile:
     """Create or fully replace the enabled user's normalized text profile."""
     normalized_handle = normalize_handle(handle)
@@ -84,14 +108,25 @@ def put_text_profile(user: User, *, handle: str, display_name: str) -> PlayerPro
     with transaction.atomic():
         profile = _locked_profile(user)
         _require_enabled(profile)
-        _raise_if_handle_taken(user, normalized_handle)
+        is_onboarding = profile.onboarding_completed_at is None
+        handle_changing = not is_onboarding and profile.handle != normalized_handle
+        now: datetime | None = None
+        if handle_changing:
+            now = _database_now()
+            _require_handle_change_allowed(profile, now=now)
+        if is_onboarding or handle_changing:
+            _raise_if_handle_taken(user, normalized_handle)
 
         profile.handle = normalized_handle
         profile.display_name = normalized_display_name
         update_fields: list[str] = ["handle", "display_name"]
-        if profile.onboarding_completed_at is None:
-            profile.onboarding_completed_at = timezone.now()
+        if is_onboarding:
+            profile.onboarding_completed_at = _database_now()
             update_fields.append("onboarding_completed_at")
+        elif handle_changing:
+            assert now is not None
+            profile.handle_changed_at = now
+            update_fields.append("handle_changed_at")
         _save_text_profile(profile, update_fields)
     return profile
 
@@ -119,13 +154,19 @@ def patch_text_profile(
         normalized_display_name = normalize_display_name(
             profile.display_name if display_name is None else display_name
         )
-        if handle is not None:
+        handle_changing = profile.handle != normalized_handle
+        now: datetime | None = None
+        if handle_changing:
+            now = _database_now()
+            _require_handle_change_allowed(profile, now=now)
             _raise_if_handle_taken(user, normalized_handle)
 
         update_fields: list[str] = []
-        if profile.handle != normalized_handle:
+        if handle_changing:
+            assert now is not None
             profile.handle = normalized_handle
-            update_fields.append("handle")
+            profile.handle_changed_at = now
+            update_fields.extend(("handle", "handle_changed_at"))
         if profile.display_name != normalized_display_name:
             profile.display_name = normalized_display_name
             update_fields.append("display_name")
@@ -190,6 +231,21 @@ def _commit_avatar_removal(user: User) -> None:
 def _locked_profile(user: User) -> PlayerProfile:
     get_or_create_profile(user)
     return PlayerProfile.objects.select_for_update().get(user=user)
+
+
+def _database_now() -> datetime:
+    """Return the PostgreSQL clock after taking row locks."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT clock_timestamp()")
+        row = cursor.fetchone()
+    assert row is not None
+    return cast(datetime, row[0])
+
+
+def _require_handle_change_allowed(profile: PlayerProfile, *, now: datetime) -> None:
+    available_at = handle_change_available_at(profile, now=now)
+    if available_at is not None:
+        raise HandleCooldownError(available_at=available_at)
 
 
 def _require_enabled(profile: PlayerProfile) -> None:

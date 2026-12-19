@@ -55,6 +55,7 @@ def test_profile_admin_limits_staff_operators_to_safe_inspection_and_enabled_edi
         display_name="Safe",
         avatar_key="images/0123456789abcdef0123456789abcdef.png",
         onboarding_completed_at=timezone.now(),
+        handle_changed_at=timezone.now(),
     )
     client = Client()
     client.force_login(operator)
@@ -82,9 +83,15 @@ def test_profile_admin_limits_staff_operators_to_safe_inspection_and_enabled_edi
     assert b"safe_1" in rendered
     assert b"Safe" in rendered
     assert b"images/0123456789abcdef0123456789abcdef.png" not in rendered
+    assert b"handle_changed_at" not in rendered
     assert profile.user.clerk_user_id.encode() not in rendered
     assert LogEntry.objects.filter(object_id=str(profile.pk)).exists()
     assert not change_response.context["adminform"].form.fields["is_enabled"].disabled
+    from profiles.admin import PlayerProfileAdmin
+
+    assert PlayerProfileAdmin.fields is not None
+    assert "handle_changed_at" not in PlayerProfileAdmin.fields
+    assert "handle_changed_at" not in PlayerProfileAdmin.list_display
 
 
 @pytest.mark.django_db

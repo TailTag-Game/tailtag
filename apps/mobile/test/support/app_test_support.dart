@@ -52,7 +52,8 @@ final class ProfileReply {
 
   static const _completeBody =
       '{"handle": "finn_42", "display_name": "Finn", "avatar_url": null, '
-      '"onboarding_complete": true, "is_enabled": true}';
+      '"onboarding_complete": true, "is_enabled": true, '
+      '"handle_change_available_at": null}';
 
   /// An enabled, completed profile.
   static const complete = ProfileReply();
@@ -61,21 +62,24 @@ final class ProfileReply {
   static const incomplete = ProfileReply(
     body:
         '{"handle": null, "display_name": null, "avatar_url": null, '
-        '"onboarding_complete": false, "is_enabled": true}',
+        '"onboarding_complete": false, "is_enabled": true, '
+        '"handle_change_available_at": null}',
   );
 
   /// A disabled profile that finished onboarding.
   static const disabled = ProfileReply(
     body:
         '{"handle": "finn_42", "display_name": "Finn", "avatar_url": null, '
-        '"onboarding_complete": true, "is_enabled": false}',
+        '"onboarding_complete": true, "is_enabled": false, '
+        '"handle_change_available_at": null}',
   );
 
   /// A disabled profile with no onboarding yet.
   static const disabledIncomplete = ProfileReply(
     body:
         '{"handle": null, "display_name": null, "avatar_url": null, '
-        '"onboarding_complete": false, "is_enabled": false}',
+        '"onboarding_complete": false, "is_enabled": false, '
+        '"handle_change_available_at": null}',
   );
 
   /// The connection breaks before an answer arrives.
@@ -225,6 +229,9 @@ final class ScriptedNetwork extends http.BaseClient {
 
   /// The JSON body of each `PUT /api/profile/`, in order.
   final List<Map<String, Object?>> profilePuts = [];
+
+  /// The JSON body of each `PATCH /api/profile/`, in order (#570).
+  final List<Map<String, Object?>> profilePatches = [];
 
   /// The number of `GET /api/profile/` requests sent so far.
   int profileGets = 0;
@@ -392,6 +399,10 @@ final class ScriptedNetwork extends http.BaseClient {
     final bytes = await request.finalize().toBytes();
     if (request.method == "PUT") {
       profilePuts.add(jsonDecode(utf8.decode(bytes)) as Map<String, Object?>);
+    } else if (request.method == "PATCH") {
+      profilePatches.add(
+        jsonDecode(utf8.decode(bytes)) as Map<String, Object?>,
+      );
     } else {
       profileGets++;
     }

@@ -1,3 +1,4 @@
+import "package:tailtag_mobile/core/session/profile_field_strings.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_controller.dart";
 
@@ -7,19 +8,19 @@ abstract final class OnboardingStrings {
   static const title = "Set up your profile";
 
   /// The handle field label.
-  static const handleLabel = "Handle";
+  static const String handleLabel = ProfileFieldStrings.handleLabel;
 
   /// The handle helper text.
-  static const handleHelper = "Use 2 to 32 letters, numbers, or underscores.";
+  static const String handleHelper = ProfileFieldStrings.handleHelper;
 
   /// The display name field label.
-  static const displayNameLabel = "Display name";
+  static const String displayNameLabel = ProfileFieldStrings.displayNameLabel;
 
   /// The empty handle error.
-  static const handleEmpty = "Enter a handle";
+  static const String handleEmpty = ProfileFieldStrings.handleEmpty;
 
   /// The empty display name error.
-  static const displayNameEmpty = "Enter a display name";
+  static const String displayNameEmpty = ProfileFieldStrings.displayNameEmpty;
 
   /// The submit action.
   static const submit = "Continue";
