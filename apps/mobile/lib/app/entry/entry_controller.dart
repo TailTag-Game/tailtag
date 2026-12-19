@@ -87,10 +87,13 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
-  /// Selects the stage from a server [profile] that the onboarding form
-  /// resolved. A result from a closed [scope] or another stage is dropped.
+  /// Selects the stage from a server [profile] that the onboarding form or
+  /// the terms screen resolved. A result from a closed [scope] or another
+  /// stage is dropped.
   void acceptProfile(PlayerScope scope, PlayerProfile profile) {
-    if (_isCurrent(scope) && state is EntryOnboarding) {
+    final current = state;
+    if (_isCurrent(scope) &&
+        (current is EntryOnboarding || current is EntryTermsAcceptance)) {
       unawaited(_guardRead(scope, () => _routeFromProfile(scope, profile)));
     }
   }
@@ -192,6 +195,7 @@ final class EntryController extends Notifier<EntryStage> {
             current is! EntryConventionPicker &&
             current is! EntryIdentityFailed &&
             current is! EntryOnboarding &&
+            current is! EntryTermsAcceptance &&
             current is! EntryAccountUnavailable)) {
       return;
     }
@@ -219,6 +223,7 @@ final class EntryController extends Notifier<EntryStage> {
             current is! EntryConventionPicker &&
             current is! EntryIdentityFailed &&
             current is! EntryOnboarding &&
+            current is! EntryTermsAcceptance &&
             current is! EntryAccountUnavailable)) {
       return;
     }
@@ -529,12 +534,18 @@ final class EntryController extends Notifier<EntryStage> {
 
   /// The stage of a profile that cannot participate, or null for an
   /// eligible one. A disabled profile comes first, even when it is
-  /// incomplete.
+  /// incomplete. Onboarding accepts the terms, so the terms screen is only
+  /// for an onboarded profile (#567).
   static EntryStage? _stageForIneligible(PlayerProfile profile) {
     if (!profile.isEnabled) {
       return const EntryAccountUnavailable();
     }
-    return profile.onboardingComplete ? null : const EntryOnboarding();
+    if (!profile.onboardingComplete) {
+      return const EntryOnboarding();
+    }
+    return profile.termsAcceptanceRequired
+        ? const EntryTermsAcceptance()
+        : null;
   }
 
   /// The app never selects a convention for the player.

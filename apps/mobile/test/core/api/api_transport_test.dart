@@ -224,7 +224,8 @@ void main() {
       200,
       body:
           '{"handle": null, "display_name": null, "avatar_url": null, '
-          '"onboarding_complete": false, "is_enabled": true}',
+          '"onboarding_complete": false, "is_enabled": true, '
+          '"terms_acceptance_required": true}',
     );
 
     final result = await _avatar(createTestTransport(inner));

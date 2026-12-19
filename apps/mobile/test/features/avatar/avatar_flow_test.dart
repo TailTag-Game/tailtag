@@ -44,11 +44,13 @@ String _profile({
           '"avatar_url": ${avatarUrl == null ? "null" : '"$avatarUrl"'}, '
           '"onboarding_complete": true, "is_enabled": true, '
           '"handle_change_available_at": '
-          '${availableAt == null ? "null" : '"$availableAt"'}}'
+          '${availableAt == null ? "null" : '"$availableAt"'}, '
+          '"terms_acceptance_required": false}'
     : '{"handle": null, "display_name": null, '
           '"avatar_url": ${avatarUrl == null ? "null" : '"$avatarUrl"'}, '
           '"onboarding_complete": false, "is_enabled": true, '
-          '"handle_change_available_at": null}';
+          '"handle_change_available_at": null, '
+          '"terms_acceptance_required": true}';
 
 /// Whether a multipart [body] carries [photo] as its file. Each request has
 /// its own boundary, so the bodies differ.
@@ -490,6 +492,7 @@ void main() {
         photoCropper: cropper,
       );
       expect(app.path, AppPaths.onboarding);
+      await app.tap("onboarding-terms");
       return app;
     }
 

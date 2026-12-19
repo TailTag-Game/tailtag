@@ -27,7 +27,7 @@ class _JsonResponse(Protocol):
 def assert_profile_response(
     response: _JsonResponse, *, is_enabled: bool = True
 ) -> dict[str, object]:
-    """Assert the approved six-field runtime representation and return it."""
+    """Assert the approved seven-field runtime representation and return it."""
     data = response.json()
     assert set(data) == {
         "handle",
@@ -36,6 +36,7 @@ def assert_profile_response(
         "onboarding_complete",
         "is_enabled",
         "handle_change_available_at",
+        "terms_acceptance_required",
     }
     assert data["is_enabled"] is is_enabled
     return data

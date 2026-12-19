@@ -61,6 +61,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
+        "/api/profile/terms/",
         "/api/schema/",
     }
     profile = schema["paths"]["/api/profile/"]
@@ -88,6 +89,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "onboarding_complete",
         "is_enabled",
         "handle_change_available_at",
+        "terms_acceptance_required",
     }
     assert successful.get("additionalProperties") is False
     assert successful["required"] == [
@@ -97,6 +99,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "onboarding_complete",
         "is_enabled",
         "handle_change_available_at",
+        "terms_acceptance_required",
     ]
     assert successful["properties"]["handle"]["nullable"] is True
     assert successful["properties"]["display_name"]["nullable"] is True

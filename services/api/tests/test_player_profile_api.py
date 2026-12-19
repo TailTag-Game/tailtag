@@ -31,6 +31,7 @@ DEFAULT_PROFILE = {
     "onboarding_complete": False,
     "is_enabled": True,
     "handle_change_available_at": None,
+    "terms_acceptance_required": True,
 }
 RESERVED_HANDLES = (
     "admin",
@@ -213,6 +214,7 @@ def test_initial_put_normalizes_complete_text_profile(
         "onboarding_complete": True,
         "is_enabled": True,
         "handle_change_available_at": None,
+        "terms_acceptance_required": True,
     }
     assert_profile_response(response)
 

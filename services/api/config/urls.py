@@ -12,6 +12,7 @@ from accounts.views import (
     AccountDeletionView,
     CurrentUserView,
     PrivacyPolicyPageView,
+    TermsOfUsePageView,
 )
 from feature_flags.views import PublicFeatureFlagsView
 from health import views as health_views
@@ -29,6 +30,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
         "privacy/",
         PrivacyPolicyPageView.as_view(),
         name="privacy-policy-page",
+    ),
+    path(
+        "terms/",
+        TermsOfUsePageView.as_view(),
+        name="terms-of-use-page",
     ),
     path(
         "api/feature-flags/",

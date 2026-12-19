@@ -76,6 +76,15 @@ final class ProfileUpdate extends _i1.HttpOperation<_i2.ProfileUpdateResponse> {
             contentType: _i5.MediaType.parse(r'text/plain'),
           ),
         );
+        if (value.value.termsVersion != null) {
+          _$multipartFiles.add(
+            _i5.MultipartFile.fromBytes(
+              (r'terms_version').replaceAll(r'\', r'\\'),
+              _i8.utf8.encode(value.value.termsVersion!.toString()),
+              contentType: _i5.MediaType.parse(r'text/plain'),
+            ),
+          );
+        }
         if (_$multipartFiles.isEmpty) {
           throw _i4.EncodingException(
             r'Multipart request body must contain at least one part.',

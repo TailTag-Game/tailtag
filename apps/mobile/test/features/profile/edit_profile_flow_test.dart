@@ -25,7 +25,8 @@ String _profile({
     '{"handle": "$handle", "display_name": "$displayName", '
     '"avatar_url": null, "onboarding_complete": true, "is_enabled": true, '
     '"handle_change_available_at": '
-    '${availableAt == null ? "null" : '"$availableAt"'}}';
+    '${availableAt == null ? "null" : '"$availableAt"'}, '
+    '"terms_acceptance_required": false}';
 
 String _top(AppHarness app) => app.container
     .read(routerProvider)

@@ -53,7 +53,8 @@ final class ProfileReply {
   static const _completeBody =
       '{"handle": "finn_42", "display_name": "Finn", "avatar_url": null, '
       '"onboarding_complete": true, "is_enabled": true, '
-      '"handle_change_available_at": null}';
+      '"handle_change_available_at": null, '
+      '"terms_acceptance_required": false}';
 
   /// An enabled, completed profile.
   static const complete = ProfileReply();
@@ -63,7 +64,8 @@ final class ProfileReply {
     body:
         '{"handle": null, "display_name": null, "avatar_url": null, '
         '"onboarding_complete": false, "is_enabled": true, '
-        '"handle_change_available_at": null}',
+        '"handle_change_available_at": null, '
+        '"terms_acceptance_required": true}',
   );
 
   /// A disabled profile that finished onboarding.
@@ -71,7 +73,18 @@ final class ProfileReply {
     body:
         '{"handle": "finn_42", "display_name": "Finn", "avatar_url": null, '
         '"onboarding_complete": true, "is_enabled": false, '
-        '"handle_change_available_at": null}',
+        '"handle_change_available_at": null, '
+        '"terms_acceptance_required": false}',
+  );
+
+  /// An enabled, onboarded profile that has not accepted the current terms
+  /// of use (#567).
+  static const termsRequired = ProfileReply(
+    body:
+        '{"handle": "finn_42", "display_name": "Finn", "avatar_url": null, '
+        '"onboarding_complete": true, "is_enabled": true, '
+        '"handle_change_available_at": null, '
+        '"terms_acceptance_required": true}',
   );
 
   /// A disabled profile with no onboarding yet.
@@ -79,7 +92,8 @@ final class ProfileReply {
     body:
         '{"handle": null, "display_name": null, "avatar_url": null, '
         '"onboarding_complete": false, "is_enabled": false, '
-        '"handle_change_available_at": null}',
+        '"handle_change_available_at": null, '
+        '"terms_acceptance_required": true}',
   );
 
   /// The connection breaks before an answer arrives.
@@ -162,7 +176,8 @@ final class ConventionReply {
 /// Each `GET /api/me/` gets the next queued status at once. When that queue
 /// is empty, the request waits until the test calls [release].
 ///
-/// Each `/api/profile/` request gets the next [ProfileReply]. When that queue
+/// Each `/api/profile/` and `/api/profile/terms/` request gets the next
+/// [ProfileReply]. When that queue
 /// is empty, the answer is a completed profile. When the selection queue is
 /// empty, the answer is a selected convention, so a test about identity or
 /// sign-out reaches the home.
@@ -212,7 +227,7 @@ final class ScriptedNetwork extends http.BaseClient {
   /// default, so tests about other flows see every passkey control (#548).
   /// Flag reads stay out of [log].
   ConventionReply flags = const ConventionReply(
-    body: '{"passkeys_enabled": true}',
+    body: '{"passkeys_enabled": true, "terms_required": false}',
   );
 
   /// The number of `GET /api/feature-flags/` requests sent so far.
@@ -232,6 +247,9 @@ final class ScriptedNetwork extends http.BaseClient {
 
   /// The JSON body of each `PATCH /api/profile/`, in order (#570).
   final List<Map<String, Object?>> profilePatches = [];
+
+  /// The JSON body of each `POST /api/profile/terms/`, in order (#567).
+  final List<Map<String, Object?>> termsAccepts = [];
 
   /// The number of `GET /api/profile/` requests sent so far.
   int profileGets = 0;
@@ -360,7 +378,8 @@ final class ScriptedNetwork extends http.BaseClient {
       return _replyWith(flags.status, flags.body);
     }
     log.add("${request.method} ${request.url.path}");
-    if (request.url.path == "/api/profile/") {
+    if (request.url.path == "/api/profile/" ||
+        request.url.path == "/api/profile/terms/") {
       return await _sendProfile(request);
     }
     if (request.url.path == "/api/profile/avatar/") {
@@ -403,6 +422,8 @@ final class ScriptedNetwork extends http.BaseClient {
       profilePatches.add(
         jsonDecode(utf8.decode(bytes)) as Map<String, Object?>,
       );
+    } else if (request.method == "POST") {
+      termsAccepts.add(jsonDecode(utf8.decode(bytes)) as Map<String, Object?>);
     } else {
       profileGets++;
     }

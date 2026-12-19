@@ -583,7 +583,7 @@ def test_the_passkeys_flag_is_seeded_off_and_flags_cannot_be_added_or_deleted() 
     renamed = client.post(_flag_url(flag), {"key": "renamed", "enabled": "on"})
 
     flag.refresh_from_db()
-    assert (flag.key, FeatureFlag.objects.count()) == ("passkeys_enabled", 1)
+    assert (flag.key, FeatureFlag.objects.count()) == ("passkeys_enabled", 2)
     assert 'name="enabled"' in page and 'name="key"' not in page
     assert (add.status_code, delete.status_code, renamed.status_code) == (403, 403, 302)
     assert flag.enabled is True

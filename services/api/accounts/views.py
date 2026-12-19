@@ -21,6 +21,7 @@ from accounts.deletion import (
     AccountNotFound,
     delete_account,
 )
+from profiles.terms import CURRENT_TERMS_VERSION
 
 if TYPE_CHECKING:
     from accounts.models import User
@@ -157,3 +158,15 @@ class PrivacyPolicyPageView(TemplateView):
     """The public privacy policy page for players (#562)."""
 
     template_name = "accounts/privacy.html"
+
+
+class TermsOfUsePageView(TemplateView):
+    """The public terms of use page for players (#567 AC1)."""
+
+    template_name = "accounts/terms.html"
+
+    def get_context_data(self, **kwargs: object) -> dict[str, object]:
+        return {
+            **super().get_context_data(**kwargs),
+            "terms_version": CURRENT_TERMS_VERSION,
+        }

@@ -55,7 +55,7 @@ def test_any_caller_reads_only_the_public_flags_without_authentication(
     response = Client().get(URL, headers=headers)
 
     assert response.status_code == 200
-    assert response.json() == {"passkeys_enabled": True}
+    assert response.json() == {"passkeys_enabled": True, "terms_required": False}
     assert response["Cache-Control"] == "no-store"
     assert verified == []
 
@@ -65,15 +65,21 @@ def test_each_read_returns_the_stored_value_and_a_missing_row_reads_as_off() -> 
     """An admin change shows on the next read, and no row fails closed."""
     client = Client()
     _set_passkeys(enabled=True)
-    assert client.get(URL).json() == {"passkeys_enabled": True}
+    assert client.get(URL).json() == {
+        "passkeys_enabled": True,
+        "terms_required": False,
+    }
 
     _set_passkeys(enabled=False)
-    assert client.get(URL).json() == {"passkeys_enabled": False}
+    assert client.get(URL).json() == {
+        "passkeys_enabled": False,
+        "terms_required": False,
+    }
 
     FeatureFlag.objects.filter(key="passkeys_enabled").delete()
     response = client.get(URL)
     assert response.status_code == 200
-    assert response.json() == {"passkeys_enabled": False}
+    assert response.json() == {"passkeys_enabled": False, "terms_required": False}
 
 
 @pytest.mark.django_db
@@ -114,7 +120,10 @@ def test_openapi_documents_a_public_closed_flag_response(client: Client) -> None
     response_schema = cast(Mapping[str, Any], body["schema"])
     assert response_schema == {
         "type": "object",
-        "properties": {"passkeys_enabled": {"type": "boolean"}},
-        "required": ["passkeys_enabled"],
+        "properties": {
+            "passkeys_enabled": {"type": "boolean"},
+            "terms_required": {"type": "boolean"},
+        },
+        "required": ["passkeys_enabled", "terms_required"],
         "additionalProperties": False,
     }

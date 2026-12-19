@@ -45,6 +45,7 @@ def test_foundation_exposes_profile_current_user_and_infrastructure_routes(
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",
+        "/api/profile/terms/",
         "/api/conventions/",
         "/api/conventions/{id}/",
         "/api/conventions/active/",

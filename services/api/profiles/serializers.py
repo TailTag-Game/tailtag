@@ -15,6 +15,7 @@ from media import service as media_service
 from media.images import ImageRejectionCode
 from profiles.models import PlayerProfile
 from profiles.services import handle_change_available_at
+from profiles.terms import terms_acceptance_required
 
 MEDIA_ERROR_MESSAGES = {
     ImageRejectionCode.FILE_TOO_LARGE: "The avatar file is too large.",
@@ -44,6 +45,7 @@ PROFILE_RESPONSE_SCHEMA: dict[str, object] = {
             "nullable": True,
             "readOnly": True,
         },
+        "terms_acceptance_required": {"type": "boolean", "readOnly": True},
     },
     "required": [
         "handle",
@@ -52,16 +54,34 @@ PROFILE_RESPONSE_SCHEMA: dict[str, object] = {
         "onboarding_complete",
         "is_enabled",
         "handle_change_available_at",
+        "terms_acceptance_required",
     ],
 }
 
 
-class ProfilePutSerializer(serializers.Serializer[dict[str, str]]):
+class ProfilePutSerializer(serializers.Serializer[dict[str, object]]):
     handle = serializers.CharField(
         allow_blank=False, allow_null=False, trim_whitespace=False
     )
     display_name = serializers.CharField(
         allow_blank=False, allow_null=False, trim_whitespace=False
+    )
+    terms_version = serializers.IntegerField(
+        required=False,
+        help_text=(
+            "The terms of use version that the player accepts. While the "
+            "terms gate is on, onboarding needs the current version."
+        ),
+        min_value=1,
+        max_value=32767,
+    )
+
+
+class ProfileTermsSerializer(serializers.Serializer[dict[str, int]]):
+    terms_version = serializers.IntegerField(
+        help_text="The terms of use version that the player accepts.",
+        min_value=1,
+        max_value=32767,
     )
 
 
@@ -90,6 +110,7 @@ class ProfileResponseData(TypedDict):
     onboarding_complete: bool
     is_enabled: bool
     handle_change_available_at: str | None
+    terms_acceptance_required: bool
 
 
 def profile_response_data(profile: PlayerProfile) -> ProfileResponseData:
@@ -109,6 +130,7 @@ def profile_response_data(profile: PlayerProfile) -> ProfileResponseData:
         "handle_change_available_at": None
         if available_at is None
         else _utc(available_at),
+        "terms_acceptance_required": terms_acceptance_required(profile),
     }
 
 

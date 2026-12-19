@@ -35,7 +35,13 @@ BACKEND_HOST: Final = "api.clerk.com"
 FRONTEND_HOST: Final = "clerk.staging.tailtag.app"
 API_HOST: Final = "staging.tailtag.app"
 ALLOWED_API_PATHS: Final = frozenset(
-    {"/health/identity", "/health/ready", "/api/me/", "/api/profile/"}
+    {
+        "/health/identity",
+        "/health/ready",
+        "/api/me/",
+        "/api/profile/",
+        "/api/profile/terms/",
+    }
 )
 
 # Far in the future, so a session that is not handed the injected clock sees every
@@ -93,8 +99,13 @@ def pool_handle(index: int) -> str:
     return f"sp_{POOL}_{index}"
 
 
-def onboarded(index: int) -> dict[str, object]:
-    return {"handle": pool_handle(index), "display_name": f"Sim {POOL} {index}"}
+def onboarded(index: int, *, terms_version: int | None = 1) -> dict[str, object]:
+    """A pool profile; terms_version None means it onboarded before #567."""
+    return {
+        "handle": pool_handle(index),
+        "display_name": f"Sim {POOL} {index}",
+        "terms_version": terms_version,
+    }
 
 
 def not_onboarded() -> dict[str, object]:
@@ -144,6 +155,7 @@ class World:
     api_requests: list[httpx.Request] = field(default_factory=list[httpx.Request])
     me_tokens: dict[int, list[str]] = field(default_factory=dict[int, list[str]])
     puts: dict[int, object] = field(default_factory=dict[int, object])
+    terms_accepts: dict[int, object] = field(default_factory=dict[int, object])
     _mints: int = 0
     _clients: int = 0
 
@@ -344,7 +356,13 @@ class World:
             self.profiles[index] = {
                 "handle": self.put_handle_override.get(index, body["handle"]),
                 "display_name": body["display_name"],
+                "terms_version": body.get("terms_version"),
             }
+            return self._profile(index)
+        if (method, path) == ("POST", "/api/profile/terms/"):
+            body = json.loads(request.content)
+            self.terms_accepts[index] = body
+            self.profiles[index]["terms_version"] = body["terms_version"]
             return self._profile(index)
         extra = self.route(method, path, index) if self.route is not None else None
         if extra is not None:
@@ -357,10 +375,12 @@ class World:
         return httpx.Response(
             200,
             json={
-                **profile,
+                "handle": profile["handle"],
+                "display_name": profile["display_name"],
                 "avatar_url": None,
                 "onboarding_complete": profile["handle"] is not None,
                 "is_enabled": True,
+                "terms_acceptance_required": profile.get("terms_version") != 1,
             },
         )
 

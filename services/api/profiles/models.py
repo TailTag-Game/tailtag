@@ -36,6 +36,12 @@ class PlayerProfile(models.Model):
         models.DateTimeField(null=True)
     )
     is_enabled: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    terms_accepted_at: models.DateTimeField[datetime | None, datetime | None] = (
+        models.DateTimeField(null=True)
+    )
+    terms_version: models.PositiveSmallIntegerField[int | None, int | None] = (
+        models.PositiveSmallIntegerField(null=True)
+    )
 
     class Meta:
         permissions: ClassVar[list[tuple[str, str]]] = [
@@ -73,6 +79,17 @@ class PlayerProfile(models.Model):
                 condition=models.Q(handle_changed_at__isnull=True)
                 | models.Q(onboarding_completed_at__isnull=False),
                 name="profiles_player_profile_handle_changed_needs_onboarding",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    terms_accepted_at__isnull=True, terms_version__isnull=True
+                )
+                | models.Q(
+                    terms_accepted_at__isnull=False,
+                    terms_version__isnull=False,
+                    terms_version__gte=1,
+                ),
+                name="profiles_player_profile_terms_acceptance_complete",
             ),
         ]
 

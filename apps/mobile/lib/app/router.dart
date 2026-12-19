@@ -37,6 +37,7 @@ import "package:tailtag_mobile/features/profile/edit_profile_screen.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_screen.dart";
+import "package:tailtag_mobile/features/terms/terms_acceptance_screen.dart";
 
 /// The route paths of the entry stages and the account-access flow.
 abstract final class AppPaths {
@@ -83,6 +84,9 @@ abstract final class AppPaths {
 
   /// The disabled-profile screen.
   static const accountUnavailable = "/account-unavailable";
+
+  /// The terms of use acceptance screen (#567).
+  static const termsAcceptance = "/terms-acceptance";
 
   /// The convention picker.
   static const conventionPicker = "/conventions";
@@ -167,6 +171,7 @@ String pathForStage(EntryStage stage) => switch (stage) {
   EntryAccountDeletion() => AppPaths.accountDeletion,
   EntryOnboarding() => AppPaths.onboarding,
   EntryAccountUnavailable() => AppPaths.accountUnavailable,
+  EntryTermsAcceptance() => AppPaths.termsAcceptance,
   EntryConventionPicker() => AppPaths.conventionPicker,
   EntryConventionHome() => AppPaths.home,
 };
@@ -349,6 +354,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppPaths.accountUnavailable,
         builder: (context, state) => const AccountUnavailableScreen(),
+      ),
+      GoRoute(
+        path: AppPaths.termsAcceptance,
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final entry = ref.read(entryControllerProvider.notifier);
+            return TermsAcceptanceScreen(
+              onResolved: entry.acceptProfile,
+              accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
+                onManagePasskeys: canLeave ? entry.openPasskeys : null,
+                onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
+                onSignOut: entry.signOut,
+              ),
+              onSignOut: entry.signOut,
+            );
+          },
+        ),
       ),
       GoRoute(
         path: AppPaths.conventionPicker,

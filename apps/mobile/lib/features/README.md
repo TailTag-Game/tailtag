@@ -17,3 +17,4 @@ navigation through callbacks, so a feature never imports `lib/app/`.
 | `conventions` | The convention picker and home, participation writes, and read-first recovery (#482) |
 | `avatar` | The onboarding avatar control, the avatar screen, and their uploads and removal (#560). The app layer places the control in the onboarding form. |
 | `profile` | The post-onboarding Edit profile screen for changing handle and display name (#570). |
+| `terms` | The blocking terms of use acceptance screen for onboarded players, and its accept request (#567). |
