@@ -364,6 +364,7 @@ def test_privacy_and_terms_pages_cover_suit_bios_and_version_two() -> None:
     assert "Your suits: their names, bios, photos, and tags" in privacy
     assert "a copy of the reported suit name and bio" in privacy
     assert "the suit name, the suit bio, the suit photo, and the convention." in privacy
+    assert "the current suit bio, and the suit photo in their catch history." in privacy
 
     terms = client.get("/terms/").content.decode()
     assert CURRENT_TERMS_VERSION == 2

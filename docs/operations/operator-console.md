@@ -144,7 +144,7 @@ While the flag is off, the server records each acceptance but does not require o
 - Profile edits, avatar uploads after onboarding, and suit writes return 403 with the code `terms_acceptance_required`.
 - Onboarding without the terms checkbox returns 400.
 
-The flag starts off in every environment. Turn it on only after testers have a build with the terms screen. An older build cannot show the terms screen, so its players cannot accept the terms. To turn the gate off again, turn the flag off. Turning it off keeps every recorded acceptance.
+The flag starts off in every environment. Turn it on only after testers have a build that matches the current terms version. An older build cannot accept a newer terms version while the flag is on. If you increase the terms version, turn the flag off before you deploy the API. Turn it back on after testers update their app. Turning it off keeps every recorded acceptance.
 
 The simulator pool accepts the current terms during setup, so simulator runs keep working while the flag is on.
 

@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
@@ -11,6 +12,7 @@ import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -1066,6 +1068,44 @@ void main() {
       expect(find.text(FursuitStrings.bioRemoved), findsOneWidget);
       expect(_key("suit-bio"), findsNothing);
       expect(_key("suit-add-bio"), findsOneWidget);
+    });
+
+    testWidgets("a bio field error restarts an overlapped read so expiry "
+        "polling resumes (#574)", (tester) async {
+      final app = await _openSuit(
+        tester,
+        lists: 2,
+        later: [
+          (_list, ConventionReply.stalled),
+          (
+            _rename,
+            const ConventionReply(
+              status: 400,
+              body: '{"bio": ["Enter plain text for the bio."]}',
+            ),
+          ),
+          (_list, _rows([_fursuit()])),
+        ],
+      );
+      final readsBefore = _count(app, _list);
+
+      await app.tap("suit-add-bio");
+      await tester.enterText(_key("bio-field"), "Bad\tbio");
+
+      // Start a refresh read that stalls in flight, then submit a bio edit
+      // that fails with a field error while that read is running.
+      unawaited(
+        app.container.read(suitsControllerProvider(10).notifier).read(),
+      );
+      await tester.pump();
+      expect(_count(app, _list), readsBefore + 1);
+
+      await app.tap("bio-save");
+      expect(find.text("Enter plain text for the bio."), findsOneWidget);
+      // The overlapped read was dropped, so a fresh read replaces it.
+      expect(_count(app, _list), readsBefore + 2);
+      app.network.releaseSuit(0, _rows([_fursuit()]));
+      await app.settle();
     });
   });
 }

@@ -14,6 +14,9 @@ final class CodePointLimitFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
+      return newValue;
+    }
     final runes = newValue.text.runes;
     if (runes.length <= limit) {
       return newValue;

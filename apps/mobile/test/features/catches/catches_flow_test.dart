@@ -502,4 +502,27 @@ void main() {
     expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
     expect(find.byKey(const Key("catch-detail-bio")), findsOneWidget);
   });
+
+  testWidgets("an open catch detail sheet closes when a foreground refresh "
+      "marks its suit unavailable (#574)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1, bio: "Friendly fox.")]),
+    ]);
+
+    await app.tap("catch-open-1");
+    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    expect(find.text("Friendly fox."), findsOneWidget);
+
+    app.network
+      ..enqueueEnrollments(
+        ConventionReply.list([enrollmentJson(convention: conventionJson())]),
+      )
+      ..enqueueCatch(_history, _page([_catch(1, available: false)]));
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+
+    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
+    expect(find.text("Friendly fox."), findsNothing);
+    expect(find.text(CatchStrings.unavailableSuit), findsOneWidget);
+  });
 }

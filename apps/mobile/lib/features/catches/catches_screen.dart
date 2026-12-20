@@ -166,6 +166,13 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                             caught: catches[index],
                             showConvention: state.filter == null,
                             onShown: onShownFor(index, catches.length),
+                            onOpen: () => unawaited(
+                              _showCatchDetail(
+                                context,
+                                widget.convention.id,
+                                catches[index],
+                              ),
+                            ),
                           ),
                         ),
                       )
@@ -191,6 +198,13 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                                     caught: catches[first],
                                     showConvention: state.filter == null,
                                     onShown: onShownFor(first, catches.length),
+                                    onOpen: () => unawaited(
+                                      _showCatchDetail(
+                                        context,
+                                        widget.convention.id,
+                                        catches[first],
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 Expanded(
@@ -201,6 +215,13 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                                           onShown: onShownFor(
                                             second,
                                             catches.length,
+                                          ),
+                                          onOpen: () => unawaited(
+                                            _showCatchDetail(
+                                              context,
+                                              widget.convention.id,
+                                              catches[second],
+                                            ),
                                           ),
                                         )
                                       : const SizedBox.shrink(),
@@ -303,11 +324,13 @@ class _CatchCard extends StatefulWidget {
     required this.caught,
     required this.showConvention,
     required this.onShown,
+    required this.onOpen,
   });
 
   final CaughtFursuit caught;
   final bool showConvention;
   final VoidCallback? onShown;
+  final VoidCallback onOpen;
 
   @override
   State<_CatchCard> createState() => _CatchCardState();
@@ -413,7 +436,7 @@ class _CatchCardState extends State<_CatchCard> {
               label: suitName,
               child: InkWell(
                 key: Key("catch-open-${caught.id}"),
-                onTap: () => unawaited(_showCatchDetail(context, caught)),
+                onTap: widget.onOpen,
                 child: content,
               ),
             ),
@@ -425,6 +448,7 @@ class _CatchCardState extends State<_CatchCard> {
 /// plain-text bio, and a Report suit action (#574 G2).
 Future<void> _showCatchDetail(
   BuildContext parentContext,
+  int conventionId,
   CaughtFursuit caught,
 ) async {
   final suitName = caught.fursuit.name;
@@ -437,8 +461,8 @@ Future<void> _showCatchDetail(
     useSafeArea: true,
     isScrollControlled: true,
     builder: (sheetContext) => _CatchDetailSheet(
-      caught: caught,
-      suitName: suitName,
+      conventionId: conventionId,
+      initialCaught: caught,
       onReport: () {
         Navigator.of(sheetContext).pop();
         if (parentContext.mounted) {
@@ -454,22 +478,57 @@ Future<void> _showCatchDetail(
   );
 }
 
-class _CatchDetailSheet extends StatelessWidget {
+class _CatchDetailSheet extends ConsumerStatefulWidget {
   const new({
-    required this.caught,
-    required this.suitName,
+    required this.conventionId,
+    required this.initialCaught,
     required this.onReport,
   });
 
-  final CaughtFursuit caught;
-  final String suitName;
+  final int conventionId;
+  final CaughtFursuit initialCaught;
   final VoidCallback onReport;
 
   @override
+  ConsumerState<_CatchDetailSheet> createState() => _CatchDetailSheetState();
+}
+
+class _CatchDetailSheetState extends ConsumerState<_CatchDetailSheet> {
+  bool _closing = false;
+
+  void _closeSoon() {
+    if (_closing) {
+      return;
+    }
+    _closing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final catches = ref.watch(
+      catchesControllerProvider(widget.conventionId).select((s) => s.catches),
+    );
+    CaughtFursuit? current = widget.initialCaught;
+    if (catches != null) {
+      current = catches
+          .where((item) => item.id == widget.initialCaught.id)
+          .firstOrNull;
+    }
+    final suitName = current != null && current.fursuit.available
+        ? current.fursuit.name
+        : null;
+    if (current == null || suitName == null) {
+      _closeSoon();
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
-    final bio = caught.fursuit.bio ?? "";
-    final time = CatchStrings.instant(context, caught.caughtAt);
+    final bio = current.fursuit.bio ?? "";
+    final time = CatchStrings.instant(context, current.caughtAt);
     return SafeArea(
       child: SingleChildScrollView(
         key: const Key("catch-detail-sheet"),
@@ -488,7 +547,7 @@ class _CatchDetailSheet extends StatelessWidget {
               child: TailTagAvatar(
                 name: suitName,
                 kind: AvatarKind.fursuit,
-                imageUrl: caught.fursuit.photoUrl?.toString(),
+                imageUrl: current.fursuit.photoUrl?.toString(),
                 size: AvatarSize.photo,
               ),
             ),
@@ -502,7 +561,7 @@ class _CatchDetailSheet extends StatelessWidget {
               ),
             ),
             Text(
-              "${caught.conventionName}\n$time",
+              "${current.conventionName}\n$time",
               key: const Key("catch-detail-meta"),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -522,7 +581,7 @@ class _CatchDetailSheet extends StatelessWidget {
                 label: ReportStrings.reportSuit,
                 icon: Icons.flag_outlined,
                 variant: TailTagButtonVariant.secondaryText,
-                onPressed: onReport,
+                onPressed: widget.onReport,
               ),
             ),
           ],

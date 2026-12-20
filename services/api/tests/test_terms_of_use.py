@@ -106,10 +106,10 @@ def test_onboarding_with_the_current_terms_records_acceptance(gate: bool) -> Non
     [
         pytest.param(True, {}, id="gate-on-missing"),
         pytest.param(
-            False, {"terms_version": CURRENT_TERMS_VERSION + 1}, id="gate-off-future"
+            True, {"terms_version": CURRENT_TERMS_VERSION - 1}, id="gate-on-old"
         ),
         pytest.param(
-            False, {"terms_version": CURRENT_TERMS_VERSION - 1}, id="gate-off-old"
+            False, {"terms_version": CURRENT_TERMS_VERSION + 1}, id="gate-off-future"
         ),
     ],
 )
@@ -131,6 +131,33 @@ def test_onboarding_refuses_missing_or_wrong_terms_and_saves_nothing(
     assert not PlayerProfile.objects.filter(
         user=user, terms_version__isnull=False
     ).exists()
+
+
+def test_onboarding_with_prior_terms_version_works_while_gate_is_off() -> None:
+    """An older app build still onboards while the gate is off, recording its version."""
+    prior_version = CURRENT_TERMS_VERSION - 1
+    user = create_test_user()
+
+    response = _onboard(
+        force_authenticated_client(user=user), terms_version=prior_version
+    )
+
+    assert response.status_code == 200, response.content
+    assert response.json()["terms_acceptance_required"] is True
+    profile = PlayerProfile.objects.get(user=user)
+    assert profile.onboarding_complete
+    assert profile.terms_version == prior_version
+    assert profile.terms_accepted_at is not None
+    assert is_participation_eligible(user)
+
+    # Turning the gate on requires the player to accept the current version.
+    _set_gate(enabled=True)
+    assert not is_participation_eligible(user)
+    accepted = _accept(force_authenticated_client(user=user), CURRENT_TERMS_VERSION)
+    assert accepted.status_code == 200
+    assert accepted.json()["terms_acceptance_required"] is False
+    profile.refresh_from_db()
+    assert profile.terms_version == CURRENT_TERMS_VERSION
 
 
 def test_onboarding_without_terms_still_works_while_the_gate_is_off() -> None:
