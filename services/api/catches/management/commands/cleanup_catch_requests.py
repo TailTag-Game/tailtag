@@ -36,12 +36,14 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         with monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
             result = run_cleanup()
-            if not result.succeeded:
+            if result.failed_conventions:
                 raise CommandError(
                     "Catch request cleanup failed for "
                     f"{result.failed_conventions} convention(s). The next run retries."
                 )
+            if result.reports_failed:
+                raise CommandError("Report cleanup failed. The next run retries.")
         self.stdout.write(
-            f"Deleted {sum(result.deleted_requests.values())} catch requests and "
-            f"{result.deleted_blocks} blocks."
+            f"Deleted {sum(result.deleted_requests.values())} catch requests, "
+            f"{result.deleted_blocks} blocks, and {result.deleted_reports} reports."
         )

@@ -44,6 +44,7 @@ from observability.outcomes import Outcome, Reason, Signal, record_outcome
 from operator_audit.models import OperatorAuditEvent
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
+from reports.services import delete_account_reports
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -275,6 +276,8 @@ def _delete_rows(user: User) -> list[str]:
     if avatar_key is not None:
         image_keys.append(avatar_key)
 
+    # Reports made by the player and about the player or the suits (#567 G11).
+    delete_account_reports(user, suit_ids=suit_ids)
     touches_account = Q(fursuit_id__in=suit_ids)
     for queryset in (
         Catch.objects.filter(touches_account | Q(catcher_user=user)),

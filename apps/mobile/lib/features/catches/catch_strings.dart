@@ -161,6 +161,9 @@ abstract final class CatchStrings {
   static String reviewUntilInstant(String when) =>
       "Owners can review until $when";
 
+  /// The name of a suit that the server no longer shows (#567 AC28).
+  static const unavailableSuit = "Unavailable suit";
+
   /// The request state labels.
   static String stateLabel(CatchRequestState state) => switch (state) {
     CatchRequestState.pending => "Waiting for review",

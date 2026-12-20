@@ -10,6 +10,8 @@ import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
 import "package:tailtag_mobile/core/catches/qr_scanner.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/reports/report_menu_button.dart";
+import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -241,6 +243,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
           ScanPhase.preview || ScanPhase.submitting => _PreviewView(
             state: state,
             conventionName: _convention.name,
+            reportSubject: controller.reportSubject,
             onConfirm: controller.confirm,
             onScanAgain: controller.scanAgain,
           ),
@@ -510,12 +513,14 @@ class _PreviewView extends StatelessWidget {
   const new({
     required this.state,
     required this.conventionName,
+    required this.reportSubject,
     required this.onConfirm,
     required this.onScanAgain,
   });
 
   final ScanState state;
   final String conventionName;
+  final ReportSubject? reportSubject;
   final VoidCallback onConfirm;
   final VoidCallback onScanAgain;
 
@@ -526,7 +531,9 @@ class _PreviewView extends StatelessWidget {
       return const _Loading();
     }
     final textTheme = Theme.of(context).textTheme;
-    final name = preview.fursuit.name;
+    // A scanned suit is always available.
+    final name = preview.fursuit.name ?? "";
+    final reportSubject = this.reportSubject;
     final submitting = state.phase == ScanPhase.submitting;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(TokenSpacing.xl),
@@ -542,10 +549,19 @@ class _PreviewView extends StatelessWidget {
               child: Column(
                 spacing: TokenSpacing.md,
                 children: [
+                  if (reportSubject != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ReportMenuButton(
+                        key: const Key("report-menu-scan"),
+                        subject: reportSubject,
+                        targetName: name,
+                      ),
+                    ),
                   TailTagAvatar(
                     name: name,
                     kind: AvatarKind.fursuit,
-                    imageUrl: preview.fursuit.photoUrl.toString(),
+                    imageUrl: preview.fursuit.photoUrl?.toString(),
                     size: AvatarSize.photo,
                   ),
                   Text(
@@ -618,9 +634,9 @@ class _Outcome extends StatelessWidget {
           children: [
             if (suit != null)
               TailTagAvatar(
-                name: suit.name,
+                name: suit.name ?? "",
                 kind: AvatarKind.fursuit,
-                imageUrl: suit.photoUrl.toString(),
+                imageUrl: suit.photoUrl?.toString(),
                 size: AvatarSize.large,
               ),
             if (badge != null)

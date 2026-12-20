@@ -17,6 +17,7 @@ String _withdrawPath(int id) => "POST /api/catches/requests/$id/withdraw/";
 
 String _request({
   required int id,
+  bool available = true,
   String state = "pending",
   int conventionId = 10,
   String name = "Alpha",
@@ -25,7 +26,9 @@ String _request({
 }) =>
     '{"id": $id, "fursuit": {"id": ${id + 100}, '
     '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
-    '"name": "$name", "photo_url": "https://media.test/$id.jpg"}, '
+    '"available": $available, '
+    '"name": ${available ? '"$name"' : "null"}, '
+    '"photo_url": ${available ? '"https://media.test/$id.jpg"' : "null"}}, '
     '"convention_id": $conventionId, "state": "$state", '
     '"requested_at": "$requestedAt", "review_deadline_at": "$deadline"}';
 
@@ -246,7 +249,13 @@ void main() {
     expect(scroll.pixels, greaterThan(0));
 
     await app.tap("request-withdraw-8");
-    await app.tap("withdraw-confirm");
+    await tester.tap(_key("withdraw-confirm"));
+    // Short steps let the scroll animation finish before the list changes
+    // again. A single long step lets the second read cut it off.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await app.settle();
 
     expect(scroll.pixels, 0);
     expect(

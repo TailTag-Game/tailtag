@@ -47,6 +47,7 @@ final class ApiTransport {
     conventions = ConventionsApi(server);
     fursuits = FursuitsApi(server);
     catches = CatchesApi(server);
+    reports = ReportsApi(server);
     featureFlags = FeatureFlagsApi(server);
   }
 
@@ -71,6 +72,9 @@ final class ApiTransport {
 
   /// The generated `/api/catches/` operations.
   late final CatchesApi catches;
+
+  /// The generated `/api/reports/` operations.
+  late final ReportsApi reports;
 
   /// The generated `/api/feature-flags/` operations.
   late final FeatureFlagsApi featureFlags;

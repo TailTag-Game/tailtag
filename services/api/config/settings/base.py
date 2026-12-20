@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "operator_audit.apps.OperatorAuditConfig",
     "profiles.apps.ProfilesConfig",
     "rehearsal.apps.RehearsalConfig",
+    "reports.apps.ReportsConfig",
     "simulation_fixtures.apps.SimulationFixturesConfig",
     "simulation_pool.apps.SimulationPoolConfig",
 ]

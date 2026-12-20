@@ -25,6 +25,7 @@ class Signal(StrEnum):
     REQUEST_DECISION = "tailtag.catches.request_decision"
     ACCOUNT_DELETION = "tailtag.accounts.deletion"
     ACCOUNT_DELETION_SWEEP = "tailtag.accounts.deletion_sweep"
+    REPORT_CREATED = "tailtag.reports.created"
 
 
 class Outcome(StrEnum):
@@ -109,6 +110,17 @@ class Reason(StrEnum):
     CLERK_UNAVAILABLE = "clerk_unavailable"
     DEADLINE_EXCEEDED = "deadline_exceeded"
     DATABASE_UNAVAILABLE = "database_unavailable"
+    # Player reports (#567). A created or repeated report carries its report
+    # reason, and a refusal carries why. `other`, `rate_limited`, and the
+    # target reasons above are shared.
+    INAPPROPRIATE_PHOTO = "inappropriate_photo"
+    INAPPROPRIATE_NAME = "inappropriate_name"
+    HARASSMENT = "harassment"
+    IMPERSONATION = "impersonation"
+    UNDER_18 = "under_18"
+    REPORT_INVALID = "report_invalid"
+    SOURCE_UNKNOWN = "source_unknown"
+    SELF_REPORT = "self_report"
 
 
 def record_outcome(

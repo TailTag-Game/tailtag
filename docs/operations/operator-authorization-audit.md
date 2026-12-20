@@ -37,6 +37,7 @@ for other sensitive actions.
 | `revoke_fursuit_tag` | `fursuits.fursuittag` | `fursuits.revoke_fursuit_tag` is independently sufficient for this action. `fursuits.view_fursuittag` or `fursuits.revoke_fursuit_tag` permits inspection. `fursuits.change_fursuittag` and `fursuits.delete_fursuittag` are not required. The admin never shows a tag token or payload, and revocation creates no replacement. |
 | `invalidate_catch_request` | `catches.catchrequest` | `catches.invalidate_catch_request` is independently sufficient for this action. `catches.view_catchrequest` or `catches.invalidate_catch_request` permits inspection. Only a pending or declined request in an open review window can be invalidated. Any other target records `rejected`. No admin path approves, declines, restores, edits, or deletes a request (#507). |
 | `set_feature_flag` | `feature_flags.featureflag` | `feature_flags.set_feature_flag` is independently sufficient for this action. `feature_flags.view_featureflag` or `feature_flags.set_feature_flag` permits inspection. Only migrations add or delete a flag. A save that keeps the same value records `rejected`. The audit row never holds the flag value (#549). |
+| `close_report` | `reports.report` | `reports.close_report` is independently sufficient for this action. `reports.view_report` or `reports.close_report` permits inspection. Only an open report can be closed, with the resolution `action_taken` or `no_action`. A closed report, or a save with no resolution, records `rejected`. No admin path adds, edits, or deletes a report (#567). |
 
 Normal `change_convention` still governs ordinary metadata corrections and
 non-playable lifecycle changes; it does not cross the playability boundary.
@@ -109,21 +110,24 @@ automatically during build, pre-deploy, startup, health check, or Gunicorn.
 exact permission set. #507 added `catches.invalidate_catch_request`,
 `catches.view_catchrequest`, and `catches.view_catchblock`. #549 added
 `operator_audit.view_operatorauditevent`, `feature_flags.set_feature_flag`,
-`feature_flags.view_featureflag`, and `catches.view_cleanuprun`. An operator
-made before #549 holds the previous set. The operator inspector then reports
+`feature_flags.view_featureflag`, and `catches.view_cleanuprun`. #567 added
+`reports.view_report` and `reports.close_report`. An operator made before #567
+holds the previous set. The operator inspector then reports
 `FAIL_MANAGED_OPERATOR_UPGRADABLE`. In that state, the other managed and
 emergency commands stop at their precondition. The upgrade path accepts only
-the set from just before #549. Staging upgraded to the #504 set on 2026-11-10.
+the set from just before #567, which is the #549 set. Staging upgraded to the
+#504 set on 2026-11-10. If Staging still holds the set from before #549, run
+the #549 upgrade before the promotion that carries #567.
 
 To upgrade, run the same launcher with `managed-upgrade` instead of
-`managed-create`, after the promotion that carries #549:
+`managed-create`, after the promotion that carries #567:
 
 ```bash
 uv --directory services/api run --locked --no-sync python ../../scripts/api_staging_render_ssh.py managed-upgrade
 ```
 
 Enter the same confirmation phrase as for `managed-create`, the existing
-operator identifier, and a new password twice. The command adds the four permissions,
+operator identifier, and a new password twice. The command adds the missing permissions,
 sets the new password, and prints `Staging operator reconciled and upgraded.`
 The launcher then requires the inspector result `PASS`. Any other permission
 set fails closed with `FAIL_MANAGED_OPERATOR_PERMISSION`.

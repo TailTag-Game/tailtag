@@ -388,6 +388,7 @@ def test_the_owner_list_shows_the_owner_request_fields() -> None:
         "fursuit": by_id[second_id]["fursuit"],
         "convention_id": scenario.convention.pk,
         "player": {
+            "available": True,
             "display_name": scenario.catcher_profile.display_name,
             "handle": scenario.catcher_profile.handle,
         },

@@ -15,9 +15,11 @@ String _catch(
   int id, {
   int conventionId = 10,
   String convention = "Test Con",
+  bool available = true,
 }) =>
-    '{"id": $id, "fursuit": {"id": ${id + 100}, "name": "Suit $id", '
-    '"photo_url": "https://media.test/$id.jpg"}, '
+    '{"id": $id, "fursuit": {"id": ${id + 100}, "available": $available, '
+    '"name": ${available ? '"Suit $id"' : "null"}, '
+    '"photo_url": ${available ? '"https://media.test/$id.jpg"' : "null"}}, '
     '"convention": {"id": $conventionId, "name": "$convention"}, '
     '"caught_at": "2026-11-09T15:00:00Z"}';
 

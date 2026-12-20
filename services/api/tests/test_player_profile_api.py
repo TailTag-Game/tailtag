@@ -718,6 +718,7 @@ def test_existing_catch_request_shows_updated_handle_and_display_name(
     results = incoming.json()["results"]
     assert len(results) == 1
     assert results[0]["player"] == {
+        "available": True,
         "handle": "renamed_catcher",
         "display_name": "Renamed Catcher",
     }

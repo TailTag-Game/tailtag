@@ -318,6 +318,10 @@ class CleanupRun(models.Model):
     deleted_blocks: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(
         default=0
     )
+    # Closed player reports past their retention period (#567 G10).
+    deleted_reports: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=0)
+    )
     failed_conventions: models.PositiveIntegerField[int, int] = (
         models.PositiveIntegerField(default=0)
     )

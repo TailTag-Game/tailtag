@@ -29,7 +29,7 @@ String _previewBody({int conventionId = 10}) =>
 String _request({String state = "pending", int conventionId = 10}) =>
     '{"id": 31, "fursuit": {"id": 5, '
     '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
-    '"name": "Alpha", "photo_url": "https://media.test/5.jpg"}, '
+    '"available": true, "name": "Alpha", "photo_url": "https://media.test/5.jpg"}, '
     '"convention_id": $conventionId, "state": "$state", '
     '"requested_at": "2026-11-09T15:00:00Z", '
     '"review_deadline_at": "2026-11-13T05:00:00Z"}';

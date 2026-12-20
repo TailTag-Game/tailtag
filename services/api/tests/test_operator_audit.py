@@ -315,6 +315,7 @@ def test_audit_enums_are_the_closed_sensitive_action_and_target_vocabulary() -> 
         "revoke_fursuit_tag",
         "invalidate_catch_request",
         "set_feature_flag",
+        "close_report",
     )
     assert tuple(OperatorTargetType.values) == (
         "catches.catch",
@@ -328,6 +329,7 @@ def test_audit_enums_are_the_closed_sensitive_action_and_target_vocabulary() -> 
         "fursuits.fursuittag",
         "catches.catchrequest",
         "feature_flags.featureflag",
+        "reports.report",
     )
     assert tuple(OperatorActorClass.values) == (
         "operator",

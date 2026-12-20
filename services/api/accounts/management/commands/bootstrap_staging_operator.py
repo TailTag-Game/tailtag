@@ -46,15 +46,14 @@ EXPECTED_PERMISSION_NAMES = {
     "feature_flags.set_feature_flag",
     "feature_flags.view_featureflag",
     "catches.view_cleanuprun",
+    "reports.view_report",
+    "reports.close_report",
 }
-# The exact set before #549 added the operator console. Reconciling an
-# operator whose group holds exactly this set upgrades the group to
-# EXPECTED_PERMISSION_NAMES.
+# The exact set before #567 added reports. Reconciling an operator whose
+# group holds exactly this set upgrades the group to EXPECTED_PERMISSION_NAMES.
 PREVIOUS_PERMISSION_NAMES = EXPECTED_PERMISSION_NAMES - {
-    "operator_audit.view_operatorauditevent",
-    "feature_flags.set_feature_flag",
-    "feature_flags.view_featureflag",
-    "catches.view_cleanuprun",
+    "reports.view_report",
+    "reports.close_report",
 }
 
 __all__ = ["Command"]

@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
+import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 
 /// Where a scan stands.
@@ -175,6 +176,13 @@ final class ScanController extends Notifier<ScanState> {
     _payload = payload;
     unawaited(_preview());
     return true;
+  }
+
+  /// What a report of the scanned suit names, or null when no tag is held.
+  /// The payload leaves this controller only inside the report request.
+  ReportSubject? get reportSubject {
+    final payload = _payload;
+    return payload == null ? null : ReportSubject.suitFromScan(payload);
   }
 
   /// Drops the payload and the outcome, and scans again.

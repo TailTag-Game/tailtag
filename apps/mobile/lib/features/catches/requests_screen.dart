@@ -4,6 +4,8 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/reports/report_menu_button.dart";
+import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
@@ -475,7 +477,8 @@ class _RequestRow extends StatelessWidget {
       },
       label: CatchStrings.stateLabel(request.state),
     );
-    final name = request.fursuit.name;
+    final suitName = request.fursuit.available ? request.fursuit.name : null;
+    final name = suitName ?? CatchStrings.unavailableSuit;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: TokenSpacing.xl,
@@ -489,31 +492,59 @@ class _RequestRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // One semantics node joins the name, the time, and the state.
-              MergeSemantics(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: TokenSpacing.lg,
-                  ),
-                  leading: TailTagAvatar(
-                    name: name,
-                    kind: AvatarKind.fursuit,
-                    imageUrl: request.fursuit.photoUrl.toString(),
-                  ),
-                  title: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: StatusBadge.rowSubtitle(
-                    context,
-                    badge,
-                    subtitle: Text(
-                      CatchStrings.instant(context, request.requestedAt),
+              Row(
+                children: [
+                  Expanded(
+                    // One semantics node joins the name, the time, and the
+                    // state.
+                    child: MergeSemantics(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: TokenSpacing.lg,
+                        ),
+                        leading: TailTagAvatar(
+                          // An unavailable suit shows the paw placeholder.
+                          name: suitName ?? "",
+                          kind: AvatarKind.fursuit,
+                          imageUrl: suitName == null
+                              ? null
+                              : request.fursuit.photoUrl?.toString(),
+                        ),
+                        title: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        // The menu takes the trailing space, so the badge
+                        // always sits below the time.
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: TokenSpacing.xs,
+                          children: [
+                            Text(
+                              CatchStrings.instant(
+                                context,
+                                request.requestedAt,
+                              ),
+                            ),
+                            badge,
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  trailing: StatusBadge.rowTrailing(context, badge),
-                ),
+                  if (suitName != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: TokenSpacing.xs,
+                      ),
+                      child: ReportMenuButton(
+                        key: Key("report-menu-request-${request.id}"),
+                        subject: ReportSubject.suitFromRequest(request.id),
+                        targetName: suitName,
+                      ),
+                    ),
+                ],
               ),
               if (request.state == CatchRequestState.pending)
                 Padding(

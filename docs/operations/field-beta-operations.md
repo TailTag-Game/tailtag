@@ -68,7 +68,10 @@ Staging had emitted their metrics. M8 was built for
 [#560](https://github.com/TailTag-Game/tailtag/issues/560) on 11-29-2026. The
 rest was built for #216. M9 belongs to
 [#559](https://github.com/TailTag-Game/tailtag/issues/559). It was built on
-12-16-2026, as [building M9](#building-m9) describes.
+12-16-2026, as [building M9](#building-m9) describes. M10 belongs to
+[#567](https://github.com/TailTag-Game/tailtag/issues/567). The owner builds it
+after the promotion that carries #567, as [building M10](#building-m10)
+describes.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -86,6 +89,7 @@ to one alert that emails the observability owner.
 | M7 | Authentication failures | Application Metrics: `sum` of `tailtag.authentication.verification`, `tailtag.reason` is `token_invalid` or `claims_missing` or `verifier_misconfigured` or `user_resolution_unavailable` or `other` | 10 minutes | Above 4 |
 | M8 | Media delete failures | Application Metrics: `sum` of `tailtag.media.storage.operations`, `rpc.method` is `DeleteObject` and `tailtag.outcome` is `failed` | 10 minutes | Above 0 |
 | M9 | Account deletion sweep failures | Application Metrics: `sum` of `tailtag.accounts.deletion_sweep`, `tailtag.outcome` is `failed` | 10 minutes | Above 0 |
+| M10 | New player report | Application Metrics: `sum` of `tailtag.reports.created`, `tailtag.outcome` is `succeeded` | 10 minutes | Above 0 |
 
 ### Why these thresholds
 
@@ -120,6 +124,11 @@ without a real problem.
 - **M9** fires when one daily sweep cannot finish one account deletion. The
   player's Clerk user or images are then still there about a day after the
   request (#559). It also fires when the sweep cannot read its records. One sweep runs each day, so a higher threshold hides a failure.
+- **M10** fires on each new player report. A repeat of an open report records
+  `already_pending` and does not fire it. V0 has few players, so each report
+  needs a person to look at it. The owner reviews a report within 24 hours.
+  During a convention, the owner checks the report queue at least twice a day,
+  even with no alert (#567).
 
 ## When an alert fires
 
@@ -138,6 +147,7 @@ without a real problem.
 | M7 | D9 for which reason rose | [Clerk or authentication failure](staging-first-response.md#clerk-or-authentication-failure) |
 | M8 | `tailtag.media.storage.operations` grouped by `tailtag.reason`; Render logs for "Media cleanup failed after" | [Storage or media failure](staging-first-response.md#storage-or-media-failure) |
 | M9 | `tailtag.accounts.deletion_sweep` grouped by `tailtag.reason`; the Render log of the last `tailtag-cleanup-stg` run | [Find and finish unfinished deletions](account-deletion.md#find-and-finish-unfinished-deletions) |
+| M10 | The open reports in the console | [Report queue](operator-console.md#report-queue) |
 
 Response is best effort by the observability owner. There is no on-call
 rotation. When preserving anything about the incident, follow the
@@ -179,7 +189,7 @@ Saving the shared alert, including after using **Send Test Notification**, can
 replace its connected monitors with "Issue Stream: All Projects". That
 disconnects every monitor and makes the alert fire on any issue in any
 environment. After any edit to the alert, check that it is still connected to
-exactly M1 to M9 and the `catch-request-cleanup` cron monitor.
+exactly M1 to M10 and the `catch-request-cleanup` cron monitor.
 
 The recipient's own Sentry notification settings must allow issue alert email
 for the project (**User Settings → Notifications → Issue Alerts**, including
@@ -210,6 +220,21 @@ sweep finish one synthetic record:
    can open no issue.
 6. Do the R-9 check in the [rehearsal](#rehearsal). It ends with the filter set
    to `failed`. Make sure that the saved monitor shows `failed`.
+
+#### Building M10
+
+The server emits `tailtag.reports.created` only when a player sends a report,
+so the M10 query returns no data at first. To get data, the owner sends one
+report on Staging:
+
+1. Sign in to a Staging build with the owner's test account.
+2. From catch history, report a synthetic suit that another account owns.
+   The server refuses a report on the owner's own suit. Pick "Other" and
+   write "M10 setup" in the note.
+3. Wait five minutes, and then save M10 with the query in the table.
+4. Make sure that M10 opens an issue for the next report. Send a second report
+   on another test suit.
+5. In the console, close both reports as "No action".
 
 #### Building M1
 

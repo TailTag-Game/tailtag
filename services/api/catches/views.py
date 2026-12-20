@@ -505,7 +505,7 @@ class CatchHistoryView(APIView):
         try:
             catches = (
                 Catch.objects.filter(catcher_user=_user(request))
-                .select_related("fursuit", "convention")
+                .select_related("fursuit__owner__player_profile", "convention")
                 .order_by("-caught_at", "-id")
             )
             if query.convention_id is not None:
@@ -686,9 +686,9 @@ class CatchRequestView(APIView):
                     status.HTTP_400_BAD_REQUEST,
                 )
             rows = rows.filter(convention_id=int(raw))
-        rows = rows.select_related("fursuit", "convention").order_by(
-            "-requested_at", "-id"
-        )
+        rows = rows.select_related(
+            "fursuit__owner__player_profile", "convention"
+        ).order_by("-requested_at", "-id")
         return Response(
             {"results": [player_request_data(row, request=request) for row in rows]}
         )

@@ -4,6 +4,8 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/reports/report_menu_button.dart";
+import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
@@ -140,7 +142,8 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
       showDragHandle: true,
       useSafeArea: true,
       builder: (context) => _DeclineSheet(
-        suitName: request.fursuit.name,
+        // The owner's own suit is always available.
+        suitName: request.fursuit.name ?? "",
         conventionName: conventionName,
       ),
     );
@@ -564,8 +567,12 @@ class _ReviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final player = request.player;
-    final name = player.displayName;
-    final handle = ReviewStrings.handle(player.handle);
+    final playerHandle = player.available ? player.handle : null;
+    final name = player.displayName ?? ReviewStrings.unavailablePlayer;
+    final handle = playerHandle == null
+        ? null
+        : ReviewStrings.handle(playerHandle);
+    final suitName = request.fursuit.name ?? "";
     final time = CatchStrings.instant(context, request.requestedAt);
     final stateLabel = ReviewStrings.stateLabel(request.state);
     final pending = request.state == CatchRequestState.pending;
@@ -621,8 +628,8 @@ class _ReviewRow extends StatelessWidget {
     // One semantics node joins every fact about the request (#512 AC32).
     final summary = [
       name,
-      handle,
-      request.fursuit.name,
+      ?handle,
+      suitName,
       conventionName,
       time,
       stateLabel,
@@ -644,60 +651,81 @@ class _ReviewRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                container: true,
-                label: summary,
-                excludeSemantics: true,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: TokenSpacing.lg,
-                  ),
-                  leading: TailTagAvatar(
-                    name: request.fursuit.name,
-                    kind: AvatarKind.fursuit,
-                    imageUrl: request.fursuit.photoUrl.toString(),
-                  ),
-                  title: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: TokenSpacing.xs,
-                    children: [
-                      Text("$handle · ${request.fursuit.name}"),
-                      Text(time),
-                      if (declines != null) Text(declines),
-                      Wrap(
-                        spacing: TokenSpacing.sm,
-                        runSpacing: TokenSpacing.xs,
-                        children: [
-                          StatusBadge(
-                            tone: switch (request.state) {
-                              CatchRequestState.approved => StatusTone.success,
-                              CatchRequestState.declined => StatusTone.warning,
-                              _ => StatusTone.neutral,
-                            },
-                            label: stateLabel,
-                          ),
-                          if (request.playerBlocked)
-                            StatusBadge(
-                              key: Key("review-blocked-${request.id}"),
-                              tone: StatusTone.warning,
-                              label: ReviewStrings.blocked,
-                            ),
-                        ],
-                      ),
-                      if (paused)
-                        Text(
-                          ReviewStrings.paused,
-                          key: Key("review-paused-${request.id}"),
-                          style: textTheme.bodyMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      label: summary,
+                      excludeSemantics: true,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: TokenSpacing.lg,
                         ),
-                    ],
+                        leading: TailTagAvatar(
+                          name: suitName,
+                          kind: AvatarKind.fursuit,
+                          imageUrl: request.fursuit.photoUrl?.toString(),
+                        ),
+                        title: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: TokenSpacing.xs,
+                          children: [
+                            Text(
+                              handle == null ? suitName : "$handle · $suitName",
+                            ),
+                            Text(time),
+                            if (declines != null) Text(declines),
+                            Wrap(
+                              spacing: TokenSpacing.sm,
+                              runSpacing: TokenSpacing.xs,
+                              children: [
+                                StatusBadge(
+                                  tone: switch (request.state) {
+                                    CatchRequestState.approved =>
+                                      StatusTone.success,
+                                    CatchRequestState.declined =>
+                                      StatusTone.warning,
+                                    _ => StatusTone.neutral,
+                                  },
+                                  label: stateLabel,
+                                ),
+                                if (request.playerBlocked)
+                                  StatusBadge(
+                                    key: Key("review-blocked-${request.id}"),
+                                    tone: StatusTone.warning,
+                                    label: ReviewStrings.blocked,
+                                  ),
+                              ],
+                            ),
+                            if (paused)
+                              Text(
+                                ReviewStrings.paused,
+                                key: Key("review-paused-${request.id}"),
+                                style: textTheme.bodyMedium,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (handle != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: TokenSpacing.xs,
+                      ),
+                      child: ReportMenuButton(
+                        key: Key("report-menu-review-${request.id}"),
+                        subject: ReportSubject.playerFromRequest(request.id),
+                        targetName: handle,
+                      ),
+                    ),
+                ],
               ),
               if (buttons.isNotEmpty)
                 Padding(

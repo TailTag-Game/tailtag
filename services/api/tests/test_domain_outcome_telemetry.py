@@ -120,6 +120,7 @@ CLEANUP_SIGNAL = "tailtag.catches.request_cleanup"
 DECISION_SIGNAL = "tailtag.catches.request_decision"
 DELETION_SIGNAL = "tailtag.accounts.deletion"
 DELETION_SWEEP_SIGNAL = "tailtag.accounts.deletion_sweep"
+REPORT_SIGNAL = "tailtag.reports.created"
 EXPECTED_SIGNALS = {
     CATCH_SIGNAL,
     RESOLUTION_SIGNAL,
@@ -129,6 +130,7 @@ EXPECTED_SIGNALS = {
     DECISION_SIGNAL,
     DELETION_SIGNAL,
     DELETION_SWEEP_SIGNAL,
+    REPORT_SIGNAL,
 }
 EXPECTED_OUTCOMES = {
     "created",
@@ -195,6 +197,14 @@ EXPECTED_REASONS = {
     "clerk_unavailable",
     "deadline_exceeded",
     "database_unavailable",
+    "inappropriate_photo",
+    "inappropriate_name",
+    "harassment",
+    "impersonation",
+    "under_18",
+    "report_invalid",
+    "source_unknown",
+    "self_report",
 }
 
 

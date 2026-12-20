@@ -3106,6 +3106,66 @@ paths:
           description: Authentication credentials were not provided.
         '403':
           description: The player profile is disabled.
+  /api/reports/:
+    post:
+      operationId: reports_create
+      description: Report a suit or a player from a scanned tag, a catch request,
+        or a catch. The server finds the target from the source. A repeat of an open
+        report returns 200 and stores nothing.
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportPayload'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportReceived'
+          description: The server stored the report.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportReceived'
+          description: The caller already has an open report on the target.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportError'
+          description: invalid_report
+        '401':
+          description: Authentication failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportError'
+          description: report_target_unavailable
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportError'
+          description: self_report_not_allowed
+        '429':
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until the next report can succeed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRefusal'
+          description: rate_limited
   /api/schema/:
     get:
       operationId: schema_retrieve
@@ -3360,19 +3420,27 @@ components:
               fursuit:
                 type: object
                 additionalProperties: false
+                description: available is false when the suit or its owner's profile
+                  is disabled. Then name and photo_url are null (#567).
                 properties:
                   id:
                     type: integer
                     readOnly: true
+                  available:
+                    type: boolean
+                    readOnly: true
                   name:
                     type: string
+                    nullable: true
                     readOnly: true
                   photo_url:
                     type: string
                     format: uri
+                    nullable: true
                     readOnly: true
                 required:
                 - id
+                - available
                 - name
                 - photo_url
               convention:
@@ -3594,20 +3662,27 @@ components:
     FursuitSummary:
       type: object
       additionalProperties: false
+      description: available is false when the suit or its owner's profile is disabled.
+        Then name and photo_url are null (#567). The owner always sees their own suit.
       properties:
         id:
           type: integer
         tailtag_id:
           type: string
           format: uuid
+        available:
+          type: boolean
         name:
           type: string
+          nullable: true
         photo_url:
           type: string
           format: uri
+          nullable: true
       required:
       - id
       - tailtag_id
+      - available
       - name
       - photo_url
     PlayerRequest:
@@ -3806,12 +3881,19 @@ components:
         player:
           type: object
           additionalProperties: false
+          description: available is false when the player's profile is disabled. Then
+            display_name and handle are null (#567).
           properties:
+            available:
+              type: boolean
             display_name:
               type: string
+              nullable: true
             handle:
               type: string
+              nullable: true
           required:
+          - available
           - display_name
           - handle
         state:
@@ -3887,6 +3969,85 @@ components:
       required:
       - request
       - catch
+    ReportPayload:
+      type: object
+      additionalProperties: false
+      description: Exactly one source. A suit takes tag_payload, catch_request_id,
+        or catch_id. A player takes catch_request_id.
+      properties:
+        target:
+          type: string
+          enum:
+          - suit
+          - player
+        tag_payload:
+          type: string
+        catch_request_id:
+          type: integer
+          minimum: 1
+        catch_id:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          enum:
+          - inappropriate_photo
+          - inappropriate_name
+          - harassment
+          - impersonation
+          - under_18
+          - other
+        note:
+          type: string
+          maxLength: 500
+      required:
+      - target
+      - reason
+    ReportReceived:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - received
+      required:
+      - status
+    ReportError:
+      type: object
+      additionalProperties: false
+      description: invalid_report, report_target_unavailable, or self_report_not_allowed.
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_report
+          - report_target_unavailable
+          - self_report_not_allowed
+        detail:
+          type: string
+      required:
+      - code
+      - detail
+    ReportRefusal:
+      type: object
+      additionalProperties: false
+      description: rate_limited. The Retry-After header carries the same number of
+        seconds.
+      properties:
+        code:
+          type: string
+          enum:
+          - rate_limited
+        detail:
+          type: string
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+      required:
+      - code
+      - detail
+      - retry_after_seconds
   securitySchemes:
     BearerAuth:
       type: http

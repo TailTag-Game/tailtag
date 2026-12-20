@@ -41,6 +41,7 @@ session ID, and never a credential or token.
 | `tailtag.catches.request_decision` | How are catch requests resolved: approved, declined, undone, restored, withdrawn, or invalidated, and why? |
 | `tailtag.accounts.deletion` | Did a player account deletion finish, stay unfinished, get refused, or fail, and why? |
 | `tailtag.accounts.deletion_sweep` | Did the daily sweep finish each unfinished account deletion, and if not, why? |
+| `tailtag.reports.created` | Did a player report store a new report, repeat an open one, or get refused, and why? |
 
 ## Outcomes and reasons
 
@@ -145,6 +146,27 @@ before records a new outcome in each later sweep.
 | `failed` | `deletion_not_configured` | The service that ran the sweep has no `CLERK_SECRET_KEY`. |
 
 Monitor M9 fires on one `failed` outcome. See
+[field beta operations](field-beta-operations.md#monitors).
+
+### Player reports
+
+`POST /api/reports/` records this signal once for each attempt (#567). A
+created or repeated report carries the report reason. A refusal carries why.
+The signal never carries the note, a name, a handle, or an ID.
+
+| Outcome | Reason | Meaning |
+| --- | --- | --- |
+| `succeeded` | `inappropriate_photo`, `inappropriate_name`, `harassment`, `impersonation`, `under_18`, or `other` | The server stored a new report with this reason. |
+| `already_pending` | The same reasons | The player already has an open report on this target. The server stored nothing. |
+| `rejected` | `report_invalid` | The body had a wrong target, source, reason, field, or note. |
+| `rejected` | `source_unknown` | The catch request or catch is not the caller's, or its review window closed. |
+| `rejected` | `caller_ineligible`, or a target reason from tag preview | The caller cannot take part, or the scanned tag does not resolve to a catchable suit. See [target reasons](#target-reasons). |
+| `rejected` | `target_ineligible` | The reported suit is disabled or its owner is disabled, or the reported player is disabled or has no profile. Other players no longer see that content. |
+| `rejected` | `requests_unavailable` | The catch request gate is off. A report from a scanned tag or a catch request is refused. A report from catch history still works. |
+| `rejected` | `self_report` | The target is the caller's own suit or profile. |
+| `rejected` | `rate_limited` | The player sent 20 new reports in the last 24 hours. |
+
+Monitor M10 fires on one `succeeded` outcome. See
 [field beta operations](field-beta-operations.md#monitors).
 
 ### Credential resolution

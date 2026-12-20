@@ -78,6 +78,8 @@ MANAGED_PERMISSIONS = frozenset(
         "feature_flags.set_feature_flag",
         "feature_flags.view_featureflag",
         "catches.view_cleanuprun",
+        "reports.view_report",
+        "reports.close_report",
     }
 )
 LIMITED_PERMISSIONS = frozenset(

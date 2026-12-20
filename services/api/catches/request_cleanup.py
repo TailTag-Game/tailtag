@@ -31,6 +31,7 @@ from catches.models import (
 from conventions.models import Convention
 from conventions.review_deadline import database_now
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
+from reports.services import delete_expired_reports
 
 _logger = logging.getLogger(__name__)
 
@@ -51,10 +52,12 @@ class CleanupResult:
     deleted_requests: Counter[str] = field(default_factory=Counter[str])
     deleted_blocks: int = 0
     failed_conventions: int = 0
+    deleted_reports: int = 0
+    reports_failed: bool = False
 
     @property
     def succeeded(self) -> bool:
-        return self.failed_conventions == 0
+        return self.failed_conventions == 0 and not self.reports_failed
 
 
 def run_cleanup() -> CleanupResult:
@@ -78,6 +81,7 @@ def run_cleanup() -> CleanupResult:
                 continue
             result.deleted_requests.update(requests)
             result.deleted_blocks += blocks
+        _clean_reports(result)
     except BaseException:
         _finish_run_record(run_id, result, succeeded=False)
         record_outcome(Signal.REQUEST_CLEANUP, Outcome.FAILED)
@@ -121,9 +125,26 @@ def _finish_run_record(
             deleted_requests=sum(result.deleted_requests.values()),
             deleted_blocks=result.deleted_blocks,
             failed_conventions=result.failed_conventions,
+            deleted_reports=result.deleted_reports,
         )
     except Exception as error:  # noqa: BLE001 - the record is display-only.
         _log_run_record_failure(error)
+
+
+def _clean_reports(result: CleanupResult) -> None:
+    """Delete closed reports past retention (#567 G10). A failure fails the run."""
+    try:
+        result.deleted_reports = delete_expired_reports()
+    except Exception as error:  # noqa: BLE001 - the next run retries.
+        result.reports_failed = True
+        # No traceback: an exception message can carry row values.
+        _logger.error(
+            "Report cleanup failed.",
+            extra={
+                "event": str(Signal.REQUEST_CLEANUP),
+                "error_type": type(error).__name__,
+            },
+        )
 
 
 def _log_run_record_failure(error: Exception) -> None:
