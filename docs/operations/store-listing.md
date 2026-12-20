@@ -46,7 +46,7 @@ HOW TO PLAY
 - Your collection keeps every suit you caught, grouped by convention.
 
 FOR FURSUITERS
-- Add your suits with a name and a photo.
+- Add your suits with a name, a photo, and a short bio.
 - Each suit gets its own TailTag code. Print it or show it on your phone.
 - Choose whether catches count right away or wait for your approval. You can review catch requests during the convention and for two days after it ends.
 - If you replace a tag, the old printed and saved copies stop working.
@@ -72,7 +72,7 @@ The owner makes sure that each claim is still true on the day of submission.
 | Claim | Source | Action if it changes |
 | --- | --- | --- |
 | "A real person reviews every report." | The report queue in the [operator console](operator-console.md) and the M10 monitor in [field beta operations](field-beta-operations.md) | Remove the sentence if nobody works the report queue |
-| "Add your suits with a name and a photo." | The suit screens on `main` | When the fursuit bio from [#574](https://github.com/TailTag-Game/tailtag/issues/574) ships, change it to "a name, a photo, and a short bio" |
+| "Add your suits with a name, a photo, and a short bio." | The suit screens on `main`. The bio came with [#574](https://github.com/TailTag-Game/tailtag/issues/574). | Change the line if a suit field is added or removed |
 | The privacy policy URL | The [store URLs](privacy.md#store-urls) table | Change it together with the other store URLs |
 | No line about ads or purchases | The content rating answers say no digital purchases | Add "Free to play, with no ads and no in-app purchases." only if the Play ads declaration also says no ads |
 
