@@ -281,7 +281,7 @@ def test_leftover_sessions_are_revoked_and_profiles_onboarded_only_when_empty(
     # Only never-onboarded identities are PUT, with the pool handle, name, and the
     # terms version, using their own token. The identity that onboarded before the
     # terms existed accepts them once instead (#567).
-    terms = {"terms_version": 1}
+    terms = {"terms_version": 2}
     assert world.puts == {
         1: {"handle": "sp_p1_1", "display_name": "Sim p1 1", **terms},
         2: {"handle": "sp_p1_2", "display_name": "Sim p1 2", **terms},

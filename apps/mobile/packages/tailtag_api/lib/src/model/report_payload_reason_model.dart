@@ -17,6 +17,7 @@ enum ReportPayloadReasonModel
         _i1.UriEncodable {
   inappropriatePhoto(r'inappropriate_photo'),
   inappropriateName(r'inappropriate_name'),
+  inappropriateBio(r'inappropriate_bio'),
   harassment(r'harassment'),
   impersonation(r'impersonation'),
   under18(r'under_18'),

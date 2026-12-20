@@ -505,6 +505,7 @@ def test_other_players_see_an_unavailable_suit_without_its_name_or_photo(
         "id": scenario.fursuit.pk,
         "available": False,
         "name": None,
+        "bio": None,
         "photo_url": None,
     }
     assert (sent["available"], sent["name"], sent["photo_url"]) == (False, None, None)

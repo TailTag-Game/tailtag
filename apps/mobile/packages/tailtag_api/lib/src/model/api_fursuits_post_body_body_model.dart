@@ -11,7 +11,11 @@ import 'package:tonik_util/tonik_util.dart' as _i1;
 @_i2.immutable
 class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
-  const ApiFursuitsPostBodyBodyModel({required this.name, required this.photo});
+  const ApiFursuitsPostBodyBodyModel({
+    required this.name,
+    required this.photo,
+    this.bio,
+  });
 
   factory ApiFursuitsPostBodyBodyModel.fromSimple(
     _i3.String? value, {
@@ -21,7 +25,7 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'name', r'photo'},
+      expectedKeys: {r'name', r'bio', r'photo'},
       listKeys: {},
       context: r'ApiFursuitsPostBodyBodyModel',
       isHeader: isHeader,
@@ -30,6 +34,9 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     return ApiFursuitsPostBodyBodyModel(
       name: _$values[r'name'].decodeSimpleString(
         context: r'ApiFursuitsPostBodyBodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeSimpleNullableString(
+        context: r'ApiFursuitsPostBodyBodyModel.bio',
       ),
       photo: _i1.TonikFileBytes(
         _$values[r'photo'].decodeSimpleBinary(
@@ -44,6 +51,9 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     return ApiFursuitsPostBodyBodyModel(
       name: _$map[r'name'].decodeJsonString(
         context: r'ApiFursuitsPostBodyBodyModel.name',
+      ),
+      bio: _$map[r'bio'].decodeJsonNullableString(
+        context: r'ApiFursuitsPostBodyBodyModel.bio',
       ),
       photo: _i1.TonikFileBytes(
         _$map[r'photo'].decodeJsonBinary(
@@ -60,13 +70,16 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'name', r'photo'},
+      expectedKeys: {r'name', r'bio', r'photo'},
       listKeys: {},
       context: r'ApiFursuitsPostBodyBodyModel',
     );
     return ApiFursuitsPostBodyBodyModel(
       name: _$values[r'name'].decodeFormString(
         context: r'ApiFursuitsPostBodyBodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeFormNullableString(
+        context: r'ApiFursuitsPostBodyBodyModel.bio',
       ),
       photo: _i1.TonikFileBytes(
         _$values[r'photo'].decodeFormBinary(
@@ -78,24 +91,33 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.String name;
 
+  final _i3.String? bio;
+
   final _i1.TonikFile photo;
 
   @_i3.override
   _i3.Object? toJson() => {
     r'name': this.name,
+    if (this.bio != null) r'bio': this.bio,
     r'photo': this.photo.toBytes().decodeToString(),
   };
 
   ApiFursuitsPostBodyBodyModel Function({
     _i3.String? name,
+    _i3.String? bio,
     _i1.TonikFile? photo,
   })
   get copyWith {
-    return ({_i3.String? name, _i1.TonikFile? photo}) =>
-        ApiFursuitsPostBodyBodyModel(
-          name: name ?? this.name,
-          photo: photo ?? this.photo,
-        );
+    const _i3.Object _sentinel = _i3.Object();
+    return ({
+      _i3.String? name,
+      _i3.Object? bio = _sentinel,
+      _i1.TonikFile? photo,
+    }) => ApiFursuitsPostBodyBodyModel(
+      name: name ?? this.name,
+      bio: _i3.identical(bio, _sentinel) ? this.bio : (bio as _i3.String?),
+      photo: photo ?? this.photo,
+    );
   }
 
   @_i3.override
@@ -103,12 +125,13 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
     if (_i3.identical(this, other)) return true;
     return other is ApiFursuitsPostBodyBodyModel &&
         other.name == this.name &&
+        other.bio == this.bio &&
         other.photo == this.photo;
   }
 
   @_i3.override
   _i3.int get hashCode {
-    return _i3.Object.hashAll([this.name, this.photo]);
+    return _i3.Object.hashAll([this.name, this.bio, this.photo]);
   }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;
@@ -119,6 +142,9 @@ class ApiFursuitsPostBodyBodyModel extends _i1.ObjectParameterEncodable
   }) {
     final _$result = <_i3.String, _i1.PropertyValue>{};
     _$result[r'name'] = _i1.PropertyValue.scalar(this.name);
+    if (this.bio != null) {
+      _$result[r'bio'] = _i1.PropertyValue.scalar(this.bio!);
+    }
     _$result[r'photo'] = _i1.PropertyValue.scalar(
       this.photo.toBytes().decodeToString(),
     );

@@ -74,10 +74,11 @@ def test_preview_resolves_at_the_selected_convention_and_writes_nothing(
     body = response.json()
     assert body["convention_id"] == scenario.convention.pk
     fursuit = body["fursuit"]
-    assert set(fursuit) == {"id", "tailtag_id", "name", "photo_url"}
+    assert set(fursuit) == {"id", "tailtag_id", "name", "bio", "photo_url"}
     assert fursuit["id"] == scenario.fursuit.pk
     assert fursuit["tailtag_id"] == str(scenario.fursuit.tailtag_id)
     assert fursuit["name"] == scenario.fursuit.name
+    assert fursuit["bio"] == scenario.fursuit.bio
     assert _row_counts() == before
     assert_no_token_leak(response.content.decode())
     assert_logs_hold_no_token(caplog)

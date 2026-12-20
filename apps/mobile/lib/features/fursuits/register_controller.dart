@@ -30,6 +30,7 @@ final class RegisterState {
     this.photo,
     this.saving = false,
     this.nameError,
+    this.bioError,
     this.photoError,
     this.banner,
     this.failure,
@@ -44,6 +45,9 @@ final class RegisterState {
 
   /// The server's message for the name, or null.
   final String? nameError;
+
+  /// The server's message for the bio, or null.
+  final String? bioError;
 
   /// The server's message for the photo, or null.
   final String? photoError;
@@ -72,9 +76,9 @@ final class RegisterController extends Notifier<RegisterState> {
     state = RegisterState(photo: photo, banner: state.banner);
   }
 
-  /// Saves a suit with [name] and the picked photo. It sends nothing when
-  /// a save runs or the form has no photo.
-  Future<void> save(String name) async {
+  /// Saves a suit with [name], optional [bio], and the picked photo. It sends
+  /// nothing when a save runs or the form has no photo.
+  Future<void> save(String name, {String bio = ""}) async {
     final photo = state.photo;
     if (state.saving || photo == null) {
       return;
@@ -86,6 +90,7 @@ final class RegisterController extends Notifier<RegisterState> {
           .read(fursuitRepositoryProvider)
           .createFursuit(
             name: name,
+            bio: bio,
             photo: photo,
             cancellation: scope.cancellation,
           );
@@ -120,12 +125,14 @@ final class RegisterController extends Notifier<RegisterState> {
         );
       case ApiValidationFailure(:final fieldErrors):
         final name = _first(fieldErrors["name"]);
+        final bioError = _first(fieldErrors["bio"]);
         final photoError = _first(fieldErrors["photo"]);
         return RegisterState(
           photo: photo,
           nameError: name,
+          bioError: bioError,
           photoError: photoError,
-          banner: name == null && photoError == null
+          banner: name == null && bioError == null && photoError == null
               ? RegisterBanner.failed
               : null,
           failure: failure,

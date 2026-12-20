@@ -41,6 +41,9 @@ enum SuitWrite {
   /// A new name.
   name,
 
+  /// A new or cleared bio (#574).
+  bio,
+
   /// A new photo.
   photo,
 
@@ -283,6 +286,15 @@ final class SuitsController extends Notifier<SuitsState> {
         return () => _replace(fursuit);
       }, field: "name");
 
+  /// Sets or clears the bio of suit [fursuitId].
+  Future<SuitWriteResult> updateBio(int fursuitId, String bio) =>
+      _write(fursuitId, SuitWrite.bio, (scope) async {
+        final fursuit = await ref
+            .read(fursuitRepositoryProvider)
+            .updateBio(fursuitId, bio: bio, cancellation: scope.cancellation);
+        return () => _replace(fursuit);
+      }, field: "bio");
+
   /// Sets the approval mode of suit [fursuitId]. A change applies only to
   /// new requests, so pending requests stay pending.
   Future<SuitWriteResult> setApprovalMode(
@@ -386,16 +398,23 @@ final class SuitsController extends Notifier<SuitsState> {
       if (!live()) {
         return const SuitWriteFailed();
       }
+      final droppedRead = readWasRunning && _lastRead == mark;
       finish();
-      return await _afterFailedWrite(scope, failure, field);
+      return await _afterFailedWrite(
+        scope,
+        failure,
+        field,
+        droppedRead: droppedRead,
+      );
     }
   }
 
   Future<SuitWriteResult> _afterFailedWrite(
     PlayerScope scope,
     ApiFailure failure,
-    String? field,
-  ) async {
+    String? field, {
+    required bool droppedRead,
+  }) async {
     switch (failure) {
       case ApiCancelledFailure():
         return const SuitWriteFailed();
@@ -406,6 +425,9 @@ final class SuitsController extends Notifier<SuitsState> {
       case ApiValidationFailure(:final fieldErrors):
         final fieldMessage = field == null ? null : _first(fieldErrors[field]);
         if (fieldMessage != null) {
+          if (droppedRead) {
+            unawaited(read());
+          }
           return SuitWriteFieldError(fieldMessage);
         }
         final message = fieldErrors.values.map(_first).nonNulls.firstOrNull;

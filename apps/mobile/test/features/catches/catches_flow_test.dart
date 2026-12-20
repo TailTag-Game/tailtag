@@ -1,7 +1,10 @@
+import "dart:convert";
+
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
@@ -16,9 +19,11 @@ String _catch(
   int conventionId = 10,
   String convention = "Test Con",
   bool available = true,
+  String bio = "",
 }) =>
     '{"id": $id, "fursuit": {"id": ${id + 100}, "available": $available, '
     '"name": ${available ? '"Suit $id"' : "null"}, '
+    '"bio": ${available ? jsonEncode(bio) : "null"}, '
     '"photo_url": ${available ? '"https://media.test/$id.jpg"' : "null"}}, '
     '"convention": {"id": $conventionId, "name": "$convention"}, '
     '"caught_at": "2026-11-09T15:00:00Z"}';
@@ -430,5 +435,94 @@ void main() {
     await app.tap("account-deletion-confirm");
     expect(app.path, AppPaths.access);
     expect(app.container.read(catchesControllerProvider(10).exists), isFalse);
+  });
+
+  testWidgets("tapping an available catch opens a detail sheet with bio and "
+      "report action; unavailable catches stay non-tappable (#574)", (
+    tester,
+  ) async {
+    final app = await _openCatches(tester, [
+      _page([
+        _catch(1, bio: "Friendly fox.\nHigh fives welcome!"),
+        _catch(2),
+        _catch(3, available: false),
+      ]),
+    ]);
+
+    expect(find.byKey(const Key("catch-open-1")), findsOneWidget);
+    expect(find.byKey(const Key("catch-open-2")), findsOneWidget);
+    expect(find.byKey(const Key("catch-open-3")), findsNothing);
+
+    await app.tap("catch-open-1");
+    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key("catch-detail-name"))).data,
+      "Suit 1",
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key("catch-detail-bio"))).data,
+      "Friendly fox.\nHigh fives welcome!",
+    );
+    expect(find.byKey(const Key("catch-detail-report")), findsOneWidget);
+
+    await app.tap("catch-detail-report");
+    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
+    expect(find.text(ReportStrings.reportSuit), findsOneWidget);
+    expect(
+      find.byKey(const Key("report-reason-inappropriateBio")),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.text(ReportStrings.reportSuit))).pop();
+    await app.settle();
+
+    // A caught suit with an empty bio omits the bio block in the sheet.
+    await app.tap("catch-open-2");
+    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    expect(find.byKey(const Key("catch-detail-bio")), findsNothing);
+    Navigator.of(tester.element(find.byKey(const Key("catch-detail-sheet"))))
+        .pop();
+    await app.settle();
+
+    // Tapping an unavailable card does not open a detail sheet.
+    await tester.tap(find.byKey(const Key("catch-row-3")));
+    await app.settle();
+    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
+  });
+
+  testWidgets("the catch detail sheet renders without clipping at 200% text "
+      "scale (#574)", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await _openCatches(tester, [
+      _page([_catch(1, bio: "A" * 300)]),
+    ], physicalSize: const Size(1080, 2400));
+
+    await app.tap("catch-open-1");
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    expect(find.byKey(const Key("catch-detail-bio")), findsOneWidget);
+  });
+
+  testWidgets("an open catch detail sheet closes when a foreground refresh "
+      "marks its suit unavailable (#574)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1, bio: "Friendly fox.")]),
+    ]);
+
+    await app.tap("catch-open-1");
+    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    expect(find.text("Friendly fox."), findsOneWidget);
+
+    app.network
+      ..enqueueEnrollments(
+        ConventionReply.list([enrollmentJson(convention: conventionJson())]),
+      )
+      ..enqueueCatch(_history, _page([_catch(1, available: false)]));
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+
+    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
+    expect(find.text("Friendly fox."), findsNothing);
+    expect(find.text(CatchStrings.unavailableSuit), findsOneWidget);
   });
 }

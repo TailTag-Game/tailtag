@@ -14,6 +14,7 @@ from rest_framework.exceptions import ErrorDetail
 
 from config.openapi_components import component_ref
 from fursuits.models import CatchApprovalMode, Fursuit
+from fursuits.normalization import FURSUIT_BIO_MAX_LENGTH
 from media import service as media_service
 from media.images import ImageRejectionCode
 
@@ -32,6 +33,7 @@ FURSUIT_RESPONSE_SCHEMA: dict[str, object] = {
         "id": {"type": "integer", "readOnly": True},
         "tailtag_id": {"type": "string", "format": "uuid", "readOnly": True},
         "name": {"type": "string"},
+        "bio": {"type": "string"},
         "photo_url": {"type": "string", "format": "uri", "readOnly": True},
         "is_enabled": {"type": "boolean", "readOnly": True},
         "catch_approval_mode": component_ref("CatchApprovalMode"),
@@ -40,6 +42,7 @@ FURSUIT_RESPONSE_SCHEMA: dict[str, object] = {
         "id",
         "tailtag_id",
         "name",
+        "bio",
         "photo_url",
         "is_enabled",
         "catch_approval_mode",
@@ -51,6 +54,7 @@ FURSUIT_CREATE_REQUEST_SCHEMA: dict[str, object] = {
     "additionalProperties": False,
     "properties": {
         "name": {"type": "string"},
+        "bio": {"type": "string", "maxLength": FURSUIT_BIO_MAX_LENGTH},
         "photo": {"type": "string", "format": "binary"},
     },
     "required": ["name", "photo"],
@@ -59,9 +63,10 @@ FURSUIT_CREATE_REQUEST_SCHEMA: dict[str, object] = {
 FURSUIT_PATCH_REQUEST_SCHEMA: dict[str, object] = {
     "type": "object",
     "additionalProperties": False,
-    "description": "Send name, catch_approval_mode, or both.",
+    "description": "Send one or more of name, bio, and catch_approval_mode.",
     "properties": {
         "name": {"type": "string"},
+        "bio": {"type": "string", "maxLength": FURSUIT_BIO_MAX_LENGTH},
         "catch_approval_mode": component_ref("CatchApprovalMode"),
     },
     "minProperties": 1,
@@ -84,15 +89,25 @@ class FursuitCreateSerializer(serializers.Serializer[dict[str, object]]):
     name = serializers.CharField(
         allow_blank=False, allow_null=False, trim_whitespace=False
     )
+    bio = serializers.CharField(
+        allow_blank=True,
+        allow_null=False,
+        trim_whitespace=False,
+        required=False,
+        default="",
+    )
     photo = PhotoUploadField(allow_empty_file=False)
 
 
-_PATCH_FIELDS = frozenset({"name", "catch_approval_mode"})
+_PATCH_FIELDS = frozenset({"name", "bio", "catch_approval_mode"})
 
 
 class FursuitPatchSerializer(serializers.Serializer[dict[str, str]]):
     name = serializers.CharField(
         allow_blank=False, allow_null=False, trim_whitespace=False, required=False
+    )
+    bio = serializers.CharField(
+        allow_blank=True, allow_null=False, trim_whitespace=False, required=False
     )
     catch_approval_mode = serializers.ChoiceField(
         choices=CatchApprovalMode.choices, required=False
@@ -109,7 +124,7 @@ class FursuitPatchSerializer(serializers.Serializer[dict[str, str]]):
                 {
                     "non_field_errors": [
                         ErrorDetail(
-                            "Provide name, catch_approval_mode, or both.",
+                            "Provide one or more of name, bio, and catch_approval_mode.",
                             code="invalid",
                         )
                     ]
@@ -126,6 +141,7 @@ class FursuitResponseData(TypedDict):
     id: int
     tailtag_id: str
     name: str
+    bio: str
     photo_url: str
     is_enabled: bool
     catch_approval_mode: str
@@ -137,6 +153,7 @@ def fursuit_response_data(fursuit: Fursuit) -> FursuitResponseData:
         "id": fursuit.pk,
         "tailtag_id": str(fursuit.tailtag_id),
         "name": fursuit.name,
+        "bio": fursuit.bio,
         "photo_url": media_service.read_image_url(fursuit.photo_key),
         "is_enabled": fursuit.is_enabled,
         "catch_approval_mode": fursuit.catch_approval_mode,

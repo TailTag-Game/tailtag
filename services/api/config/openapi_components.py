@@ -30,6 +30,7 @@ REPORT_TARGETS: Final = ("suit", "player")
 REPORT_REASONS: Final = (
     "inappropriate_photo",
     "inappropriate_name",
+    "inappropriate_bio",
     "harassment",
     "impersonation",
     "under_18",

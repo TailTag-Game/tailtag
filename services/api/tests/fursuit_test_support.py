@@ -30,6 +30,7 @@ def assert_fursuit_data(data: dict[str, object]) -> dict[str, object]:
         "id",
         "tailtag_id",
         "name",
+        "bio",
         "photo_url",
         "is_enabled",
         "catch_approval_mode",
@@ -39,6 +40,7 @@ def assert_fursuit_data(data: dict[str, object]) -> dict[str, object]:
     assert isinstance(data["tailtag_id"], str)
     assert isinstance(UUID(data["tailtag_id"]), UUID)
     assert isinstance(data["name"], str)
+    assert isinstance(data["bio"], str)
     assert isinstance(data["photo_url"], str)
     assert data["photo_url"]
     assert isinstance(data["is_enabled"], bool)
@@ -74,6 +76,7 @@ def create_fursuit_record(
     *,
     owner: User,
     name: str = "Example Character",
+    bio: str = "",
     photo_key: str = "images/0123456789abcdef0123456789abcdef.png",
 ) -> Fursuit:
-    return Fursuit.objects.create(owner=owner, name=name, photo_key=photo_key)
+    return Fursuit.objects.create(owner=owner, name=name, bio=bio, photo_key=photo_key)

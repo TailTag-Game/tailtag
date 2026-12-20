@@ -18,6 +18,12 @@ abstract final class FursuitStrings {
   /// The name field label.
   static const nameLabel = "Suit name";
 
+  /// The bio field label.
+  static const bioLabel = "Bio (optional)";
+
+  /// The helper text in the bio edit sheet when a bio is already saved.
+  static const bioClearHint = "Leave blank to remove.";
+
   /// The photo field label.
   static const photoLabel = "Photo";
 
@@ -29,6 +35,12 @@ abstract final class FursuitStrings {
 
   /// The name button on the suit screen.
   static const changeName = "Change name";
+
+  /// The bio action when the suit has no bio yet.
+  static const addBio = "Add bio";
+
+  /// The bio action when the suit already has a bio.
+  static const editBio = "Edit bio";
 
   /// The edit overflow menu tooltip on the suit screen.
   static const editSuit = "Edit suit";
@@ -146,6 +158,12 @@ abstract final class FursuitStrings {
 
   /// The snackbar after a name change.
   static const nameSaved = "Name saved";
+
+  /// The snackbar after a bio save.
+  static const bioSaved = "Bio saved";
+
+  /// The snackbar after a bio is cleared.
+  static const bioRemoved = "Bio removed";
 
   /// The snackbar after a photo change.
   static const photoSaved = "Photo saved";

@@ -793,6 +793,8 @@ paths:
                         format: uuid
                       name:
                         type: string
+                      bio:
+                        type: string
                       photo_url:
                         type: string
                         format: uri
@@ -800,6 +802,7 @@ paths:
                     - id
                     - tailtag_id
                     - name
+                    - bio
                     - photo_url
                   convention_id:
                     type: integer
@@ -2188,6 +2191,8 @@ paths:
                       readOnly: true
                     name:
                       type: string
+                    bio:
+                      type: string
                     photo_url:
                       type: string
                       format: uri
@@ -2201,6 +2206,7 @@ paths:
                   - id
                   - tailtag_id
                   - name
+                  - bio
                   - photo_url
                   - is_enabled
                   - catch_approval_mode
@@ -2225,6 +2231,9 @@ paths:
               properties:
                 name:
                   type: string
+                bio:
+                  type: string
+                  maxLength: 300
                 photo:
                   type: string
                   format: binary
@@ -2250,6 +2259,8 @@ paths:
                     readOnly: true
                   name:
                     type: string
+                  bio:
+                    type: string
                   photo_url:
                     type: string
                     format: uri
@@ -2263,6 +2274,7 @@ paths:
                 - id
                 - tailtag_id
                 - name
+                - bio
                 - photo_url
                 - is_enabled
                 - catch_approval_mode
@@ -2280,7 +2292,7 @@ paths:
   /api/fursuits/{id}/:
     get:
       operationId: fursuits_retrieve
-      description: Retrieve a private player record, or change its name or approval
+      description: Retrieve a private player record, or change its name, bio, or approval
         mode.
       parameters:
       - in: path
@@ -2309,6 +2321,8 @@ paths:
                     readOnly: true
                   name:
                     type: string
+                  bio:
+                    type: string
                   photo_url:
                     type: string
                     format: uri
@@ -2322,6 +2336,7 @@ paths:
                 - id
                 - tailtag_id
                 - name
+                - bio
                 - photo_url
                 - is_enabled
                 - catch_approval_mode
@@ -2336,7 +2351,7 @@ paths:
           description: An unexpected server error occurred.
     patch:
       operationId: fursuits_update
-      description: Retrieve a private player record, or change its name or approval
+      description: Retrieve a private player record, or change its name, bio, or approval
         mode.
       parameters:
       - in: path
@@ -2352,10 +2367,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              description: Send name, catch_approval_mode, or both.
+              description: Send one or more of name, bio, and catch_approval_mode.
               properties:
                 name:
                   type: string
+                bio:
+                  type: string
+                  maxLength: 300
                 catch_approval_mode:
                   $ref: '#/components/schemas/CatchApprovalMode'
               minProperties: 1
@@ -2379,6 +2397,8 @@ paths:
                     readOnly: true
                   name:
                     type: string
+                  bio:
+                    type: string
                   photo_url:
                     type: string
                     format: uri
@@ -2392,6 +2412,7 @@ paths:
                 - id
                 - tailtag_id
                 - name
+                - bio
                 - photo_url
                 - is_enabled
                 - catch_approval_mode
@@ -2451,6 +2472,8 @@ paths:
                     readOnly: true
                   name:
                     type: string
+                  bio:
+                    type: string
                   photo_url:
                     type: string
                     format: uri
@@ -2464,6 +2487,7 @@ paths:
                 - id
                 - tailtag_id
                 - name
+                - bio
                 - photo_url
                 - is_enabled
                 - catch_approval_mode
@@ -3420,8 +3444,8 @@ components:
               fursuit:
                 type: object
                 additionalProperties: false
-                description: available is false when the suit or its owner's profile
-                  is disabled. Then name and photo_url are null (#567).
+                description: 'available is false when the suit or its owner''s profile
+                  is disabled. Then name, bio, and photo_url are null (#567, #574).'
                 properties:
                   id:
                     type: integer
@@ -3430,6 +3454,10 @@ components:
                     type: boolean
                     readOnly: true
                   name:
+                    type: string
+                    nullable: true
+                    readOnly: true
+                  bio:
                     type: string
                     nullable: true
                     readOnly: true
@@ -3442,6 +3470,7 @@ components:
                 - id
                 - available
                 - name
+                - bio
                 - photo_url
               convention:
                 type: object
@@ -3993,6 +4022,7 @@ components:
           enum:
           - inappropriate_photo
           - inappropriate_name
+          - inappropriate_bio
           - harassment
           - impersonation
           - under_18

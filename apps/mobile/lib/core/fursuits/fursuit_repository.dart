@@ -39,6 +39,7 @@ final class FursuitRepository {
           _fursuit(
             item.id,
             item.name,
+            item.bio,
             item.photoUrl,
             item.isEnabled,
             item.catchApprovalMode,
@@ -49,10 +50,11 @@ final class FursuitRepository {
     };
   }
 
-  /// Registers a suit with [name] and [photo].
+  /// Registers a suit with [name], [photo], and optional [bio].
   Future<Fursuit> createFursuit({
     required String name,
     required PickedPhoto photo,
+    String bio = "",
     ApiCancellation? cancellation,
   }) async {
     final response = await _transport.execute(
@@ -62,6 +64,7 @@ final class FursuitRepository {
       call: (token) => _transport.fursuits.fursuitsCreate(
         body: api.ApiFursuitsPostBodyBodyModel(
           name: name,
+          bio: bio.isEmpty ? null : bio,
           photo: TonikFileBytes(photo.bytes, fileName: photo.name),
         ),
         cancellation: token,
@@ -71,6 +74,7 @@ final class FursuitRepository {
       api.FursuitsCreateResponse201(:final body) => _fursuit(
         body.id,
         body.name,
+        body.bio,
         body.photoUrl,
         body.isEnabled,
         body.catchApprovalMode,
@@ -79,7 +83,7 @@ final class FursuitRepository {
     };
   }
 
-  /// Changes the name of suit [id]. It never sends the approval mode.
+  /// Changes the name of suit [id]. It never sends the bio or approval mode.
   Future<Fursuit> renameFursuit(
     int id, {
     required String name,
@@ -98,6 +102,35 @@ final class FursuitRepository {
       api.FursuitsUpdateResponse200(:final body) => _fursuit(
         body.id,
         body.name,
+        body.bio,
+        body.photoUrl,
+        body.isEnabled,
+        body.catchApprovalMode,
+      ),
+      api.FursuitsUpdateResponse() => throw const ApiUnexpectedFailure(),
+    };
+  }
+
+  /// Sets or clears the bio of suit [id]. Sending empty text clears it.
+  Future<Fursuit> updateBio(
+    int id, {
+    required String bio,
+    ApiCancellation? cancellation,
+  }) async {
+    final response = await _transport.execute(
+      operationId: "fursuitsUpdate",
+      cancellation: cancellation,
+      call: (token) => _transport.fursuits.fursuitsUpdate(
+        id: id,
+        body: api.ApiFursuitsIdPatchBodyBodyModel(bio: bio),
+        cancellation: token,
+      ),
+    );
+    return switch (response) {
+      api.FursuitsUpdateResponse200(:final body) => _fursuit(
+        body.id,
+        body.name,
+        body.bio,
         body.photoUrl,
         body.isEnabled,
         body.catchApprovalMode,
@@ -130,6 +163,7 @@ final class FursuitRepository {
       api.FursuitsUpdateResponse200(:final body) => _fursuit(
         body.id,
         body.name,
+        body.bio,
         body.photoUrl,
         body.isEnabled,
         body.catchApprovalMode,
@@ -160,6 +194,7 @@ final class FursuitRepository {
       api.FursuitsReplacePhotoResponse200(:final body) => _fursuit(
         body.id,
         body.name,
+        body.bio,
         body.photoUrl,
         body.isEnabled,
         body.catchApprovalMode,
@@ -330,6 +365,7 @@ final class FursuitRepository {
   static Fursuit _fursuit(
     int? id,
     String name,
+    String bio,
     Uri? photoUrl,
     bool? enabled,
     api.CatchApprovalMode mode,
@@ -340,6 +376,7 @@ final class FursuitRepository {
     return Fursuit(
       id: id,
       name: name,
+      bio: bio,
       photoUrl: photoUrl,
       isEnabled: enabled,
       approvalMode: switch (mode) {

@@ -1026,11 +1026,11 @@ void main() {
       final app = await _onHome(tester);
       const alphaSuit =
           '{"id": 5, "tailtag_id": "00000000-0000-4000-8000-000000000005", '
-          '"name": "Alpha", "photo_url": "https://media.test/5.jpg", '
+          '"name": "Alpha", "bio": "", "photo_url": "https://media.test/5.jpg", '
           '"is_enabled": true, "catch_approval_mode": "manual"}';
       const disabledSuit =
           '{"id": 6, "tailtag_id": "00000000-0000-4000-8000-000000000006", '
-          '"name": "Disabled Suit", '
+          '"name": "Disabled Suit", "bio": "", '
           '"photo_url": "https://media.test/6.jpg", '
           '"is_enabled": false, "catch_approval_mode": "manual"}';
       app.network
