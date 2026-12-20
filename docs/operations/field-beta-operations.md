@@ -69,9 +69,8 @@ Staging had emitted their metrics. M8 was built for
 rest was built for #216. M9 belongs to
 [#559](https://github.com/TailTag-Game/tailtag/issues/559). It was built on
 12-16-2026, as [building M9](#building-m9) describes. M10 belongs to
-[#567](https://github.com/TailTag-Game/tailtag/issues/567). The owner builds it
-after the promotion that carries #567, as [building M10](#building-m10)
-describes.
+[#567](https://github.com/TailTag-Game/tailtag/issues/567). It was built on
+12-20-2026, as [building M10](#building-m10) describes.
 
 Every monitor uses the `staging` environment, a High priority threshold only,
 and the Default resolve: the issue resolves when the value is back at or below
@@ -224,17 +223,33 @@ sweep finish one synthetic record:
 #### Building M10
 
 The server emits `tailtag.reports.created` only when a player sends a report,
-so the M10 query returns no data at first. To get data, the owner sends one
-report on Staging:
+so the M10 query returns no data at first. No mobile build uses Staging.
+[Store test builds](../development/mobile.md#store-test-builds) use
+Development. So the owner sends a refused report through the API instead. A
+refused report records the `rejected` outcome and stores no report.
 
-1. Sign in to a Staging build with the owner's test account.
-2. From catch history, report a synthetic suit that another account owns.
-   The server refuses a report on the owner's own suit. Pick "Other" and
-   write "M10 setup" in the note.
-3. Wait five minutes, and then save M10 with the query in the table.
-4. Make sure that M10 opens an issue for the next report. Send a second report
-   on another test suit.
-5. In the console, close both reports as "No action".
+1. In a private browser window, sign in at
+   `https://accounts.staging.tailtag.app/sign-in` with the owner's test
+   account.
+2. Open the browser console and run
+   `copy(await Clerk.session.getToken({skipCache:true}))`. The token expires
+   after 60 seconds.
+3. Run this block in zsh, and paste the token at the prompt. The answer must
+   be `HTTP 400` with `invalid_report`.
+
+   ```zsh
+   read -rs 'T?Session token: '; print
+   print -r -- "Authorization: Bearer $T" | curl -sS -H @- -H 'Content-Type: application/json' --data '{}' -w '\nHTTP %{http_code}\n' https://staging.tailtag.app/api/reports/; unset T
+   ```
+
+4. Wait five minutes. In **Explore**, query `tailtag.reports.created` and make
+   sure that it returns data. Set the filter to `tailtag.outcome` is
+   `succeeded`, and then save M10 with the values in the table. The monitor
+   form can select the `tailtag-mobile` project. Change it to
+   `tailtag-testing`.
+5. Do the R-10 check in the [rehearsal](#rehearsal). It ends with the filter
+   set to `succeeded` only. Make sure that the saved monitor shows only
+   `succeeded`.
 
 #### Building M1
 
@@ -275,6 +290,7 @@ change to a monitor's query.
 | R-7 | M7 | None | 5 or more `GET /api/me/` with `Authorization: Bearer` and a non-token value | Issue and email (`token_invalid`); resolves |
 | R-8 | Dashboard | None | Traffic from R-1 to R-7 | D2 to D9 and D11 show the rehearsal; D11 shows the Staging `source_sha` |
 | R-9 | M9 | `failed` → `succeeded` | The synthetic record in [building M9](#building-m9), steps 1 and 2 again | Issue and email; restore; resolves |
+| R-10 | M10 | Add `rejected` to the `succeeded` filter | A refused report from [building M10](#building-m10), steps 2 and 3 again | Issue and email; restore; resolves |
 
 R-6 needs authenticated catch traffic. Replacement Staging has no committed
 launcher for it; #217 used a temporary probe reviewed before it ran, as
@@ -386,4 +402,16 @@ M9 was built and rehearsed for #559 on 12-16-2026, against Staging deployment
   The filter was then restored to `failed`, still connected to the alert.
   `TAILTAG-TESTING-E` resolved afterwards.
 - **Final state.** The shared alert is connected to exactly M1 to M9 and the
+  `catch-request-cleanup` cron monitor.
+
+M10 was built and rehearsed for #567 on 12-20-2026, against Staging deployment
+`dep-dck3sf59el5s73bdlri0` at `cf8bba8`. Times are UTC.
+
+- **Setup.** One refused report put `tailtag.reports.created` into Explore.
+  M10 was then saved with the `succeeded` filter.
+- **R-10 passed.** M10's filter was set to `succeeded` or `rejected`. Five
+  minutes later, a second refused report was sent. M10 opened
+  `TAILTAG-TESTING-F` at 21:22, and the email arrived. The filter was then
+  restored to `succeeded`, still connected to the alert.
+- **Final state.** The shared alert is connected to exactly M1 to M10 and the
   `catch-request-cleanup` cron monitor.
