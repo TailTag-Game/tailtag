@@ -37,6 +37,7 @@ final class CatchRepository {
         fursuit: CatchFursuit(
           id: body.fursuit.id,
           name: body.fursuit.name,
+          bio: body.fursuit.bio,
           photoUrl: body.fursuit.photoUrl,
         ),
         conventionId: body.conventionId,
@@ -346,6 +347,7 @@ final class CatchRepository {
     final fursuitId = wire.fursuit.id;
     final available = wire.fursuit.available;
     final name = wire.fursuit.name;
+    final bio = wire.fursuit.bio;
     final photo = wire.fursuit.photoUrl;
     final conventionId = wire.convention.id;
     final conventionName = wire.convention.name;
@@ -353,7 +355,7 @@ final class CatchRepository {
     if (id == null ||
         fursuitId == null ||
         available == null ||
-        (available && (name == null || photo == null)) ||
+        (available && (name == null || bio == null || photo == null)) ||
         conventionId == null ||
         conventionName == null ||
         caughtAt == null) {
@@ -364,6 +366,7 @@ final class CatchRepository {
       fursuit: CatchFursuit(
         id: fursuitId,
         name: available ? name : null,
+        bio: available ? bio : null,
         photoUrl: available ? photo : null,
         available: available,
       ),

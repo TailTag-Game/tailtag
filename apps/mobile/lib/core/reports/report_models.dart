@@ -18,6 +18,9 @@ enum ReportReason {
   /// The suit name or the player name is not allowed.
   inappropriateName,
 
+  /// The suit bio is not allowed.
+  inappropriateBio,
+
   /// A player harasses another player.
   harassment,
 
@@ -35,6 +38,7 @@ enum ReportReason {
     ReportTarget.suit => const [
       inappropriatePhoto,
       inappropriateName,
+      inappropriateBio,
       impersonation,
       under18,
       other,

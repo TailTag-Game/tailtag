@@ -14,6 +14,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
   const ApiFursuitsIdPhotoPut200BodyModel({
     required this.name,
+    required this.bio,
     required this.catchApprovalMode,
     this.id,
     this.tailtagId,
@@ -33,6 +34,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
         r'id',
         r'tailtag_id',
         r'name',
+        r'bio',
         r'photo_url',
         r'is_enabled',
         r'catch_approval_mode',
@@ -51,6 +53,9 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
       ),
       name: _$values[r'name'].decodeSimpleString(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeSimpleString(
+        context: r'ApiFursuitsIdPhotoPut200BodyModel.bio',
       ),
       photoUrl: _$values[r'photo_url'].decodeSimpleUri(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.photo_url',
@@ -77,6 +82,9 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
       name: _$map[r'name'].decodeJsonString(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.name',
       ),
+      bio: _$map[r'bio'].decodeJsonString(
+        context: r'ApiFursuitsIdPhotoPut200BodyModel.bio',
+      ),
       photoUrl: _$map[r'photo_url'].decodeJsonUri(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.photo_url',
       ),
@@ -100,6 +108,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
         r'id',
         r'tailtag_id',
         r'name',
+        r'bio',
         r'photo_url',
         r'is_enabled',
         r'catch_approval_mode',
@@ -116,6 +125,9 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
       ),
       name: _$values[r'name'].decodeFormString(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeFormString(
+        context: r'ApiFursuitsIdPhotoPut200BodyModel.bio',
       ),
       photoUrl: _$values[r'photo_url'].decodeFormUri(
         context: r'ApiFursuitsIdPhotoPut200BodyModel.photo_url',
@@ -136,6 +148,8 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.String name;
 
+  final _i3.String bio;
+
   final _i3.Uri? photoUrl;
 
   final _i3.bool? isEnabled;
@@ -145,6 +159,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
   @_i3.override
   _i3.Object? toJson() => {
     r'name': this.name,
+    r'bio': this.bio,
     r'catch_approval_mode': this.catchApprovalMode.toJson(),
   };
 
@@ -152,6 +167,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
     _i3.int? id,
     _i3.String? tailtagId,
     _i3.String? name,
+    _i3.String? bio,
     _i3.Uri? photoUrl,
     _i3.bool? isEnabled,
     _i4.CatchApprovalMode? catchApprovalMode,
@@ -162,6 +178,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
       _i3.Object? id = _sentinel,
       _i3.Object? tailtagId = _sentinel,
       _i3.String? name,
+      _i3.String? bio,
       _i3.Object? photoUrl = _sentinel,
       _i3.Object? isEnabled = _sentinel,
       _i4.CatchApprovalMode? catchApprovalMode,
@@ -171,6 +188,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
           ? this.tailtagId
           : (tailtagId as _i3.String?),
       name: name ?? this.name,
+      bio: bio ?? this.bio,
       photoUrl: _i3.identical(photoUrl, _sentinel)
           ? this.photoUrl
           : (photoUrl as _i3.Uri?),
@@ -188,6 +206,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
         other.id == this.id &&
         other.tailtagId == this.tailtagId &&
         other.name == this.name &&
+        other.bio == this.bio &&
         other.photoUrl == this.photoUrl &&
         other.isEnabled == this.isEnabled &&
         other.catchApprovalMode == this.catchApprovalMode;
@@ -199,6 +218,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
       this.id,
       this.tailtagId,
       this.name,
+      this.bio,
       this.photoUrl,
       this.isEnabled,
       this.catchApprovalMode,
@@ -213,6 +233,7 @@ class ApiFursuitsIdPhotoPut200BodyModel extends _i1.ObjectParameterEncodable
   }) {
     final _$result = <_i3.String, _i1.PropertyValue>{};
     _$result[r'name'] = _i1.PropertyValue.scalar(this.name);
+    _$result[r'bio'] = _i1.PropertyValue.scalar(this.bio);
     _$result[r'catch_approval_mode'] = _i1.PropertyValue.scalar(
       this.catchApprovalMode.toJson(),
     );

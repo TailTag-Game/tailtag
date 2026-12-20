@@ -20,10 +20,11 @@ const _preview = "POST /api/catches/preview/";
 const _submit = "POST /api/catches/requests/";
 const _selection = "GET /api/conventions/active/";
 
-String _previewBody({int conventionId = 10}) =>
+String _previewBody({int conventionId = 10, String bio = ""}) =>
     '{"fursuit": {"id": 5, '
     '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
-    '"name": "Alpha", "photo_url": "https://media.test/5.jpg"}, '
+    '"name": "Alpha", "bio": ${jsonEncode(bio)}, '
+    '"photo_url": "https://media.test/5.jpg"}, '
     '"convention_id": $conventionId}';
 
 String _request({String state = "pending", int conventionId = 10}) =>
@@ -675,5 +676,36 @@ void main() {
       await expectLater(tester, meetsGuideline(guideline));
     }
     semantics.dispose();
+  });
+
+  testWidgets("scan preview shows a non-empty plain-text bio and omits an "
+      "empty one (#574)", (tester) async {
+    final scanners = FakeQrScanners();
+    final network = _network()
+      ..enqueueCatch(
+        _preview,
+        ConventionReply(
+          body: _previewBody(
+            bio: "Blue wolf.\nLoves hugs. https://example.com",
+          ),
+        ),
+      )
+      ..enqueueCatch(_preview, ConventionReply(body: _previewBody()));
+    final app = await _openScanner(
+      tester,
+      network: network,
+      scanners: scanners,
+    );
+
+    await _read(app, scanners, _payload);
+    expect(_key("scan-preview-bio"), findsOneWidget);
+    expect(
+      tester.widget<Text>(_key("scan-preview-bio")).data,
+      "Blue wolf.\nLoves hugs. https://example.com",
+    );
+
+    await app.tap("scan-again");
+    await _read(app, scanners, _payload);
+    expect(_key("scan-preview-bio"), findsNothing);
   });
 }

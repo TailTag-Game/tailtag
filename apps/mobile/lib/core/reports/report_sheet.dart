@@ -1,6 +1,5 @@
 import "dart:async";
 
-import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
@@ -8,6 +7,7 @@ import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/reports/report_providers.dart";
 import "package:tailtag_mobile/core/reports/report_strings.dart";
+import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -193,7 +193,9 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               enabled: !_sending,
               // The server counts Unicode code points, not the characters
               // that TextField.maxLength counts.
-              inputFormatters: const [_CodePointLimit(reportNoteMaxLength)],
+              inputFormatters: const [
+                CodePointLimitFormatter(reportNoteMaxLength),
+              ],
               buildCounter:
                   (
                     context, {
@@ -224,30 +226,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Keeps the note within [limit] Unicode code points, the unit that the
-/// server counts. A longer paste is cut at the limit.
-final class _CodePointLimit extends TextInputFormatter {
-  const new(this.limit);
-
-  final int limit;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final runes = newValue.text.runes;
-    if (runes.length <= limit) {
-      return newValue;
-    }
-    final text = String.fromCharCodes(runes.take(limit));
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

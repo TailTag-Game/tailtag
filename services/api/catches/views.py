@@ -277,9 +277,10 @@ _PREVIEW_RESPONSE_SCHEMA: dict[str, object] = {
                 "id": {"type": "integer"},
                 "tailtag_id": {"type": "string", "format": "uuid"},
                 "name": {"type": "string"},
+                "bio": {"type": "string"},
                 "photo_url": {"type": "string", "format": "uri"},
             },
-            "required": ["id", "tailtag_id", "name", "photo_url"],
+            "required": ["id", "tailtag_id", "name", "bio", "photo_url"],
         },
         "convention_id": {"type": "integer"},
     },
@@ -411,6 +412,7 @@ def _preview_response_data(
             "id": fursuit.pk,
             "tailtag_id": str(fursuit.tailtag_id),
             "name": fursuit.name,
+            "bio": fursuit.bio,
             "photo_url": request.build_absolute_uri(
                 media_service.read_image_url(fursuit.photo_key)
             ),

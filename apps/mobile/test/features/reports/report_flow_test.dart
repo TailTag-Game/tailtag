@@ -32,6 +32,7 @@ String _sent(bool available) =>
 String _caught(bool available) =>
     '{"id": 3, "fursuit": {"id": 105, "available": $available, '
     '"name": ${available ? '"Alpha"' : "null"}, '
+    '"bio": ${available ? '"A friendly suit"' : "null"}, '
     '"photo_url": ${available ? '"https://media.test/5.jpg"' : "null"}}, '
     '"convention": {"id": 10, "name": "Test Con"}, '
     '"caught_at": "2026-11-09T15:00:00Z"}';
@@ -115,7 +116,8 @@ final _surfaces = <_Surface>[
             body:
                 '{"fursuit": {"id": 5, '
                 '"tailtag_id": "00000000-0000-4000-8000-000000000005", '
-                '"name": "Alpha", "photo_url": "https://media.test/5.jpg"}, '
+                '"name": "Alpha", "bio": "Friendly dragon", '
+                '"photo_url": "https://media.test/5.jpg"}, '
                 '"convention_id": 10}',
           ),
         );
@@ -390,5 +392,36 @@ void main() {
     await app.settle();
     expect(_key("report-send"), findsNothing);
     expect(find.text(ReportStrings.thanks), findsOneWidget);
+  });
+
+  testWidgets("inappropriate_bio is available only on suit reports (#574)", (
+    tester,
+  ) async {
+    final suitSurface = _surfaces[0];
+    final app = await suitSurface.open(tester, available: true);
+    app.network.enqueueCatch(
+      _report,
+      const ConventionReply(status: 201, body: '{"status": "received"}'),
+    );
+    await _openSheet(app, tester, suitSurface);
+    expect(_key("report-reason-inappropriateBio"), findsOneWidget);
+    await tester.tap(_key("report-reason-inappropriateBio"));
+    await app.settle();
+    await app.tap("report-send");
+
+    final sent = app.network.catchRequests.singleWhere(
+      (item) => item.request == _report,
+    );
+    expect(jsonDecode(sent.body), {
+      "target": "suit",
+      "tag_payload": _payload,
+      "reason": "inappropriate_bio",
+    });
+
+    // Player reports do not show Inappropriate bio.
+    final playerSurface = _surfaces[3];
+    final playerApp = await playerSurface.open(tester, available: true);
+    await _openSheet(playerApp, tester, playerSurface);
+    expect(_key("report-reason-inappropriateBio"), findsNothing);
   });
 }

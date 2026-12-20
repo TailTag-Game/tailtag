@@ -6,6 +6,8 @@ import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/reports/report_menu_button.dart";
 import "package:tailtag_mobile/core/reports/report_models.dart";
+import "package:tailtag_mobile/core/reports/report_sheet.dart";
+import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
@@ -341,64 +343,186 @@ class _CatchCardState extends State<_CatchCard> {
     final suitName = caught.fursuit.available ? caught.fursuit.name : null;
     final time = CatchStrings.instant(context, caught.caughtAt);
     final theme = Theme.of(context);
+    final content = Padding(
+      padding: const EdgeInsets.all(TokenSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TokenSpacing.sm,
+        children: [
+          TailTagAvatar(
+            // An unavailable suit shows the paw placeholder.
+            name: suitName ?? "",
+            kind: AvatarKind.fursuit,
+            imageUrl: suitName == null
+                ? null
+                : caught.fursuit.photoUrl?.toString(),
+            size: AvatarSize.photo,
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: TokenSpacing.xs,
+              bottom: TokenSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  // One semantics node joins the name and the time. The
+                  // menu stays its own control.
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: TokenSpacing.xs,
+                      children: [
+                        Text(
+                          suitName ?? CatchStrings.unavailableSuit,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          widget.showConvention
+                              ? "${caught.conventionName}\n$time"
+                              : time,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (suitName != null)
+                  ReportMenuButton(
+                    key: Key("report-menu-catch-${caught.id}"),
+                    subject: ReportSubject.suitFromCatch(caught.id),
+                    targetName: suitName,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
     return Card(
       key: Key("catch-row-${caught.id}"),
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(TokenSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TokenSpacing.sm,
-          children: [
-            TailTagAvatar(
-              // An unavailable suit shows the paw placeholder.
-              name: suitName ?? "",
-              kind: AvatarKind.fursuit,
-              imageUrl: suitName == null
-                  ? null
-                  : caught.fursuit.photoUrl?.toString(),
-              size: AvatarSize.photo,
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: TokenSpacing.xs,
-                bottom: TokenSpacing.xs,
+      clipBehavior: Clip.antiAlias,
+      child: suitName == null
+          ? content
+          : Semantics(
+              label: suitName,
+              child: InkWell(
+                key: Key("catch-open-${caught.id}"),
+                onTap: () => unawaited(_showCatchDetail(context, caught)),
+                child: content,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    // One semantics node joins the name and the time. The
-                    // menu stays its own control.
-                    child: MergeSemantics(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: TokenSpacing.xs,
-                        children: [
-                          Text(
-                            suitName ?? CatchStrings.unavailableSuit,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          Text(
-                            widget.showConvention
-                                ? "${caught.conventionName}\n$time"
-                                : time,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (suitName != null)
-                    ReportMenuButton(
-                      key: Key("report-menu-catch-${caught.id}"),
-                      subject: ReportSubject.suitFromCatch(caught.id),
-                      targetName: suitName,
-                    ),
-                ],
+            ),
+    );
+  }
+}
+
+/// Shows the caught suit photo, full name, convention, caught time, optional
+/// plain-text bio, and a Report suit action (#574 G2).
+Future<void> _showCatchDetail(
+  BuildContext parentContext,
+  CaughtFursuit caught,
+) async {
+  final suitName = caught.fursuit.name;
+  if (!caught.fursuit.available || suitName == null) {
+    return;
+  }
+  await showModalBottomSheet<void>(
+    context: parentContext,
+    showDragHandle: true,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (sheetContext) => _CatchDetailSheet(
+      caught: caught,
+      suitName: suitName,
+      onReport: () {
+        Navigator.of(sheetContext).pop();
+        if (parentContext.mounted) {
+          unawaited(
+            showReportSheet(
+              parentContext,
+              ReportSubject.suitFromCatch(caught.id),
+            ),
+          );
+        }
+      },
+    ),
+  );
+}
+
+class _CatchDetailSheet extends StatelessWidget {
+  const new({
+    required this.caught,
+    required this.suitName,
+    required this.onReport,
+  });
+
+  final CaughtFursuit caught;
+  final String suitName;
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bio = caught.fursuit.bio ?? "";
+    final time = CatchStrings.instant(context, caught.caughtAt);
+    return SafeArea(
+      child: SingleChildScrollView(
+        key: const Key("catch-detail-sheet"),
+        padding: const EdgeInsets.fromLTRB(
+          TokenSpacing.xl,
+          0,
+          TokenSpacing.xl,
+          TokenSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TokenSpacing.md,
+          children: [
+            Center(
+              child: TailTagAvatar(
+                name: suitName,
+                kind: AvatarKind.fursuit,
+                imageUrl: caught.fursuit.photoUrl?.toString(),
+                size: AvatarSize.photo,
+              ),
+            ),
+            Semantics(
+              header: true,
+              child: Text(
+                suitName,
+                key: const Key("catch-detail-name"),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            Text(
+              "${caught.conventionName}\n$time",
+              key: const Key("catch-detail-meta"),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (bio.isNotEmpty)
+              Text(
+                bio,
+                key: const Key("catch-detail-bio"),
+                style: theme.textTheme.bodyLarge,
+              ),
+            const SizedBox(height: TokenSpacing.xs),
+            Align(
+              child: TailTagButton(
+                key: const Key("catch-detail-report"),
+                label: ReportStrings.reportSuit,
+                icon: Icons.flag_outlined,
+                variant: TailTagButtonVariant.secondaryText,
+                onPressed: onReport,
               ),
             ),
           ],

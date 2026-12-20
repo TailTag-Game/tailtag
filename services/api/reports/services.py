@@ -93,6 +93,7 @@ class _Target:
     profile: PlayerProfile | None
     owner_id: int
     snapshot: str
+    bio_snapshot: str = ""
 
 
 def create_report(user: User, data: ReportInput) -> ReportResult:
@@ -144,6 +145,7 @@ def _create_report(user: User, data: ReportInput) -> ReportResult:
             reason=data.reason,
             note=data.note,
             snapshot=target.snapshot,
+            bio_snapshot=target.bio_snapshot,
             created_at=now,
         )
     return ReportResult(created=True)
@@ -234,6 +236,7 @@ def _suit_target(fursuit: Fursuit) -> _Target:
         profile=None,
         owner_id=fursuit.owner_id,
         snapshot=fursuit.name,
+        bio_snapshot=fursuit.bio,
     )
 
 

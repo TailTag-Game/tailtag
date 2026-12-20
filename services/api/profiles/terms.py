@@ -15,7 +15,7 @@ from rest_framework.exceptions import PermissionDenied
 from feature_flags.models import FeatureFlag
 from profiles.models import PlayerProfile
 
-CURRENT_TERMS_VERSION: Final[int] = 1
+CURRENT_TERMS_VERSION: Final[int] = 2
 """The terms version that players must accept. Raise it when the terms change."""
 
 TERMS_REQUIRED_FLAG: Final[str] = "terms_required"

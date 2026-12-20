@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from fursuits.models import Fursuit
-from fursuits.normalization import normalize_fursuit_name
+from fursuits.normalization import normalize_fursuit_bio, normalize_fursuit_name
 from media import service as media_service
 from operator_audit.services import OperatorTransition
 from profiles.eligibility import is_participation_eligible
@@ -70,15 +70,20 @@ def set_fursuit_enabled(
         return OperatorTransition(value=fursuit, changed=True)
 
 
-def create_fursuit(user: User, *, name: str, photo: File[bytes]) -> Fursuit:
+def create_fursuit(
+    user: User, *, name: str, photo: File[bytes], bio: str = ""
+) -> Fursuit:
     """Store a required photo then atomically make its new reference durable."""
     require_fursuit_write_eligible(user)
     normalized_name = normalize_fursuit_name(name)
+    normalized_bio = normalize_fursuit_bio(bio)
     created: Fursuit | None = None
 
     def commit_reference(new_key: str) -> None:
         nonlocal created
-        created = _commit_created_fursuit(user, normalized_name, new_key)
+        created = _commit_created_fursuit(
+            user, normalized_name, normalized_bio, new_key
+        )
 
     media_service.replace_image(
         photo,
@@ -94,15 +99,17 @@ def update_fursuit(
     *,
     fursuit_id: int,
     name: str | None = None,
+    bio: str | None = None,
     catch_approval_mode: str | None = None,
 ) -> Fursuit:
-    """Update an owned fursuit name and approval mode, preserving a no-op exactly.
+    """Update an owned fursuit name, bio, and approval mode, preserving a no-op exactly.
 
     The Fursuit row lock orders a mode change against catch request submission,
     so the change applies only to submissions that commit after it (#505 AC4).
     """
     require_fursuit_write_eligible(user)
     normalized_name = None if name is None else normalize_fursuit_name(name)
+    normalized_bio = None if bio is None else normalize_fursuit_bio(bio)
     with transaction.atomic():
         _locked_eligible_profile(user)
         owned = _locked_owned_fursuit(user, fursuit_id)
@@ -110,6 +117,9 @@ def update_fursuit(
         if normalized_name is not None and owned.name != normalized_name:
             owned.name = normalized_name
             changed.add("name")
+        if normalized_bio is not None and owned.bio != normalized_bio:
+            owned.bio = normalized_bio
+            changed.add("bio")
         if (
             catch_approval_mode is not None
             and owned.catch_approval_mode != catch_approval_mode
@@ -159,11 +169,13 @@ def _fursuit_photo_operation_lock(fursuit_id: int) -> Generator[None]:
             cursor.execute("SELECT pg_advisory_unlock(%s)", [key])
 
 
-def _commit_created_fursuit(user: User, name: str, photo_key: str) -> Fursuit:
+def _commit_created_fursuit(user: User, name: str, bio: str, photo_key: str) -> Fursuit:
     """Commit creation only after the authoritative locked eligibility check."""
     with transaction.atomic():
         _locked_eligible_profile(user)
-        return Fursuit.objects.create(owner=user, name=name, photo_key=photo_key)
+        return Fursuit.objects.create(
+            owner=user, name=name, bio=bio, photo_key=photo_key
+        )
 
 
 def _commit_replaced_fursuit_photo(user: User, fursuit_id: int, photo_key: str) -> None:

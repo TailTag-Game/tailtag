@@ -62,6 +62,7 @@ _REPORT_FIELDS = (
     "created_at",
     "target_type",
     "snapshot",
+    "bio_snapshot",
     "target_link",
     "reason",
     "note",

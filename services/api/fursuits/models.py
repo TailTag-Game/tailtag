@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db import models
 
 from accounts.models import User
+from fursuits.normalization import FURSUIT_BIO_MAX_LENGTH
 from fursuits.tag_protocol import TAG_TOKEN_LENGTH
 
 
@@ -32,6 +33,12 @@ class Fursuit(models.Model):
         related_name="fursuits",
     )
     name: models.CharField[str, str] = models.CharField(max_length=50)
+    bio: models.CharField[str, str] = models.CharField(
+        max_length=FURSUIT_BIO_MAX_LENGTH,
+        blank=True,
+        default="",
+        db_default="",
+    )
     tailtag_id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         default=uuid.uuid4,
         unique=True,

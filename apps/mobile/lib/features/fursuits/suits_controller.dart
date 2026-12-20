@@ -41,6 +41,9 @@ enum SuitWrite {
   /// A new name.
   name,
 
+  /// A new or cleared bio (#574).
+  bio,
+
   /// A new photo.
   photo,
 
@@ -282,6 +285,15 @@ final class SuitsController extends Notifier<SuitsState> {
             );
         return () => _replace(fursuit);
       }, field: "name");
+
+  /// Sets or clears the bio of suit [fursuitId].
+  Future<SuitWriteResult> updateBio(int fursuitId, String bio) =>
+      _write(fursuitId, SuitWrite.bio, (scope) async {
+        final fursuit = await ref
+            .read(fursuitRepositoryProvider)
+            .updateBio(fursuitId, bio: bio, cancellation: scope.cancellation);
+        return () => _replace(fursuit);
+      }, field: "bio");
 
   /// Sets the approval mode of suit [fursuitId]. A change applies only to
   /// new requests, so pending requests stay pending.

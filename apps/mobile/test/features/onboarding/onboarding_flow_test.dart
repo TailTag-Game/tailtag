@@ -164,7 +164,7 @@ void main() {
       await app.tap(_continue);
 
       expect(app.network.profilePuts, [
-        {"handle": " Finn_42 ", "display_name": "  Finn  ", "terms_version": 1},
+        {"handle": " Finn_42 ", "display_name": "  Finn  ", "terms_version": 2},
       ]);
     });
   });

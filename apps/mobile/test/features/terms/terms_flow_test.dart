@@ -30,7 +30,7 @@ void main() {
     await app.tap("terms-accept");
 
     expect(app.network.termsAccepts, [
-      {"terms_version": 1},
+      {"terms_version": 2},
     ]);
     expect(app.path, AppPaths.home);
   });

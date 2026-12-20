@@ -37,6 +37,8 @@ final class ReportRepository {
           api.ReportPayloadReasonModel.inappropriatePhoto,
         ReportReason.inappropriateName =>
           api.ReportPayloadReasonModel.inappropriateName,
+        ReportReason.inappropriateBio =>
+          api.ReportPayloadReasonModel.inappropriateBio,
         ReportReason.harassment => api.ReportPayloadReasonModel.harassment,
         ReportReason.impersonation =>
           api.ReportPayloadReasonModel.impersonation,

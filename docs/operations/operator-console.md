@@ -86,7 +86,7 @@ Players report a suit or a player from the app ([#567](https://github.com/TailTa
 
 Open reports come first, and newest reports come first within each status. Each row shows:
 
-- the time, the target type, and the snapshot. The snapshot is the suit name, or the handle and display name, at the time of the report.
+- the time, the target type, and the snapshot. The snapshot is the suit name, or the handle and display name, at the time of the report. The detail page of a suit report also shows the bio snapshot (`bio_snapshot`), which is the suit bio at the time of the report.
 - a link to the reported suit or player profile
 - the reason, the note, and the status
 - the reporter's TailTag user ID and handle

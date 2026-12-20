@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
+import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
@@ -161,6 +162,28 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
     }
   }
 
+  Future<void> _editBio(Fursuit fursuit) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final hadBio = fursuit.bio.isNotEmpty;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => _BioSheet(
+        initialBio: fursuit.bio,
+        onSave: (bio) => _controller.updateBio(widget.fursuitId, bio),
+      ),
+    );
+    if (saved == true && mounted) {
+      final updated = ref
+          .read(suitsControllerProvider(widget.convention.id))
+          .fursuit(widget.fursuitId);
+      final cleared = hadBio && (updated?.bio.isEmpty ?? false);
+      _snack(cleared ? FursuitStrings.bioRemoved : FursuitStrings.bioSaved);
+    }
+  }
+
   Future<void> _openEditMenu(Fursuit fursuit) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -169,9 +192,14 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
       builder: (sheetContext) => _SuitEditSheet(
         conventionId: widget.convention.id,
         fursuitId: fursuit.id,
+        hasBio: fursuit.bio.isNotEmpty,
         onChangeName: () {
           Navigator.of(sheetContext).pop();
           unawaited(_changeName(fursuit));
+        },
+        onEditBio: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_editBio(fursuit));
         },
         onChangePhoto: () {
           Navigator.of(sheetContext).pop();
@@ -285,6 +313,22 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
               textAlign: TextAlign.center,
               style: textTheme.titleLarge,
             ),
+            if (fursuit.bio.isNotEmpty)
+              Text(
+                fursuit.bio,
+                key: const Key("suit-bio"),
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              )
+            else
+              Align(
+                child: TailTagButton(
+                  key: const Key("suit-add-bio"),
+                  label: FursuitStrings.addBio,
+                  variant: TailTagButtonVariant.secondaryText,
+                  onPressed: busy ? null : () => unawaited(_editBio(fursuit)),
+                ),
+              ),
             Align(child: suitBadge(badgeFor(activation))),
             const SizedBox(height: TokenSpacing.xs),
             // The tag read creates the first tag, so this screen never reads
@@ -466,13 +510,17 @@ class _SuitEditSheet extends ConsumerWidget {
   const new({
     required this.conventionId,
     required this.fursuitId,
+    required this.hasBio,
     required this.onChangeName,
+    required this.onEditBio,
     required this.onChangePhoto,
   });
 
   final int conventionId;
   final int fursuitId;
+  final bool hasBio;
   final VoidCallback onChangeName;
+  final VoidCallback onEditBio;
   final VoidCallback onChangePhoto;
 
   @override
@@ -499,6 +547,15 @@ class _SuitEditSheet extends ConsumerWidget {
               title: const Text(FursuitStrings.changeName),
               enabled: !busy,
               onTap: busy ? null : onChangeName,
+            ),
+            ListTile(
+              key: const Key("suit-edit-bio"),
+              leading: const Icon(Icons.notes_outlined),
+              title: Text(
+                hasBio ? FursuitStrings.editBio : FursuitStrings.addBio,
+              ),
+              enabled: !busy,
+              onTap: busy ? null : onEditBio,
             ),
             ListTile(
               key: const Key("suit-change-photo"),
@@ -641,6 +698,121 @@ class _RenameSheetState extends State<_RenameSheet> {
                       ? null
                       : () => unawaited(_save()),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BioSheet extends StatefulWidget {
+  const new({required this.initialBio, required this.onSave});
+
+  final String initialBio;
+  final Future<SuitWriteResult> Function(String bio) onSave;
+
+  @override
+  State<_BioSheet> createState() => _BioSheetState();
+}
+
+class _BioSheetState extends State<_BioSheet> {
+  late final TextEditingController _bio = TextEditingController(
+    text: widget.initialBio,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await widget.onSave(_bio.text);
+    if (!mounted) {
+      return;
+    }
+    switch (result) {
+      case SuitWriteDone():
+        Navigator.of(context).pop(true);
+      case SuitWriteFieldError(:final message):
+        setState(() {
+          _saving = false;
+          _error = message;
+        });
+      case SuitWriteUnknown():
+        setState(() {
+          _saving = false;
+          _error = FursuitStrings.writeUnknownOutcome;
+        });
+      case SuitWriteFailed():
+        Navigator.of(context).pop(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return PopScope(
+      canPop: !_saving,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            TokenSpacing.xl,
+            0,
+            TokenSpacing.xl,
+            TokenSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TokenSpacing.lg,
+            children: [
+              ValueListenableBuilder(
+                valueListenable: _bio,
+                builder: (context, value, _) => TextField(
+                  key: const Key("bio-field"),
+                  controller: _bio,
+                  enabled: !_saving,
+                  autofocus: true,
+                  inputFormatters: const [
+                    CodePointLimitFormatter(fursuitBioMaxLength),
+                  ],
+                  buildCounter:
+                      (
+                        context, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) => Text(
+                        "${value.text.runes.length}/$fursuitBioMaxLength",
+                        style: textTheme.bodySmall,
+                      ),
+                  minLines: 3,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: FursuitStrings.bioLabel,
+                    helperText: widget.initialBio.isNotEmpty
+                        ? FursuitStrings.bioClearHint
+                        : null,
+                    alignLabelWithHint: true,
+                    errorText: _error,
+                  ),
+                ),
+              ),
+              TailTagButton(
+                key: const Key("bio-save"),
+                label: FursuitStrings.save,
+                loading: _saving,
+                onPressed: _saving ? null : () => unawaited(_save()),
               ),
             ],
           ),

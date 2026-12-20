@@ -68,6 +68,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
         "id",
         "tailtag_id",
         "name",
+        "bio",
         "photo_url",
         "is_enabled",
         "catch_approval_mode",
@@ -76,6 +77,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
         "id",
         "tailtag_id",
         "name",
+        "bio",
         "photo_url",
         "is_enabled",
         "catch_approval_mode",
@@ -103,7 +105,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
         schema, patch["requestBody"]["content"]["application/json"]["schema"]
     )
     assert patch_body.get("additionalProperties") is False
-    assert set(patch_body["properties"]) == {"name", "catch_approval_mode"}
+    assert set(patch_body["properties"]) == {"name", "bio", "catch_approval_mode"}
     assert "required" not in patch_body
     assert patch_body["minProperties"] == 1
     assert _dereference(schema, patch_body["properties"]["catch_approval_mode"])[
@@ -113,7 +115,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
         "automatic",
     ]
     for body, expected in (
-        (create_body, {"name", "photo"}),
+        (create_body, {"name", "bio", "photo"}),
         (photo_body, {"photo"}),
     ):
         assert body.get("additionalProperties") is False
@@ -160,6 +162,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
             "id",
             "tailtag_id",
             "name",
+            "bio",
             "photo_url",
             "is_enabled",
             "catch_approval_mode",
@@ -168,6 +171,7 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
             "id",
             "tailtag_id",
             "name",
+            "bio",
             "photo_url",
             "is_enabled",
             "catch_approval_mode",
