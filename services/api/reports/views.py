@@ -6,6 +6,7 @@ from typing import cast
 
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ParseError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -71,8 +72,13 @@ class ReportView(APIView):
         },
     )
     def post(self, request: Request) -> Response:
-        serializer = ReportPayloadSerializer(data=request.data)
-        if not isinstance(request.data, dict) or not serializer.is_valid():
+        try:
+            data = request.data
+        except ParseError:
+            # A body that is not JSON gets the same answer as an invalid one.
+            data = None
+        serializer = ReportPayloadSerializer(data=data)
+        if not isinstance(data, dict) or not serializer.is_valid():
             record_invalid_report()
             return _error(
                 "invalid_report", "The report is invalid.", status.HTTP_400_BAD_REQUEST

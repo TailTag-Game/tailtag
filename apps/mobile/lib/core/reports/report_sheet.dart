@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
@@ -59,10 +60,21 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
   StatusBanner? _banner;
 
   @override
+  void initState() {
+    super.initState();
+    // The counter shows the code point count, so it updates on each edit.
+    _note.addListener(_onNoteChanged);
+  }
+
+  @override
   void dispose() {
-    _note.dispose();
+    _note
+      ..removeListener(_onNoteChanged)
+      ..dispose();
     super.dispose();
   }
+
+  void _onNoteChanged() => setState(() {});
 
   Future<void> _send() async {
     final reason = _reason;
@@ -73,6 +85,9 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       _sending = true;
       _banner = null;
     });
+    // Read the session now: the app can close this sheet before the
+    // request returns, and a closed sheet cannot read providers.
+    final session = ref.read(authSessionProvider);
     try {
       await ref
           .read(reportRepositoryProvider)
@@ -84,7 +99,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       if (failure is ApiUnauthenticatedFailure) {
         // If the session ended, the entry stage moves and the app closes
         // this sheet.
-        await ref.read(authSessionProvider).recheckSession();
+        await session.recheckSession();
       }
       if (mounted) {
         setState(() {
@@ -176,7 +191,19 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               key: const Key("report-note"),
               controller: _note,
               enabled: !_sending,
-              maxLength: reportNoteMaxLength,
+              // The server counts Unicode code points, not the characters
+              // that TextField.maxLength counts.
+              inputFormatters: const [_CodePointLimit(reportNoteMaxLength)],
+              buildCounter:
+                  (
+                    context, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) => Text(
+                    "${_note.text.runes.length}/$reportNoteMaxLength",
+                    style: textTheme.bodySmall,
+                  ),
               maxLines: 3,
               minLines: 3,
               textCapitalization: TextCapitalization.sentences,
@@ -197,6 +224,30 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Keeps the note within [limit] Unicode code points, the unit that the
+/// server counts. A longer paste is cut at the limit.
+final class _CodePointLimit extends TextInputFormatter {
+  const new(this.limit);
+
+  final int limit;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final runes = newValue.text.runes;
+    if (runes.length <= limit) {
+      return newValue;
+    }
+    final text = String.fromCharCodes(runes.take(limit));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

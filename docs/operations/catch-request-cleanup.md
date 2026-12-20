@@ -36,7 +36,7 @@ The outcome is `running` until the run ends, then `succeeded` or `failed`. If th
 | --- | --- |
 | Request rows and blocks | Hidden from players and owners at the deadline. Deleted by the first successful run after the deadline. |
 | Operators | Can inspect rows in the admin until cleanup deletes them. |
-| Player reports | Open reports stay. The same run deletes each closed report 30 days after an operator closed it (#567). |
+| Player reports | Open reports stay. The first successful run more than 30 days after an operator closed a report deletes it (#567). |
 | Catches | Kept. Cleanup never touches them. |
 | Operator audit rows | Kept with no expiry. An `invalidate_catch_request` row keeps the request ID after the request is gone. The ID holds no personal content. |
 | Render PITR (point-in-time recovery) history | Deleted rows stay recoverable for up to 7 days. The owner accepted this exposure (#502 G8). |

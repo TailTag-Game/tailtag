@@ -107,7 +107,7 @@ Closing needs `reports.close_report`. The server saves the close time and the op
 | The report was already closed, or the save picked no resolution | `rejected` |
 | The user lacks `reports.close_report` | `denied` |
 
-A player can report the same target again only after an operator closes the open report. The daily [catch request cleanup](catch-request-cleanup.md) deletes closed reports 30 days after they close. Account deletion deletes the reports that the player sent and the reports about the player.
+A player can report the same target again only after an operator closes the open report. The first daily [catch request cleanup](catch-request-cleanup.md) that runs more than 30 days after a report closes deletes it. Account deletion deletes the reports that the player sent and the reports about the player.
 
 The owner reviews open reports within 24 hours. See [field beta operations](field-beta-operations.md) for monitor M10.
 

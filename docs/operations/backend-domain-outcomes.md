@@ -161,7 +161,7 @@ The signal never carries the note, a name, a handle, or an ID.
 | `rejected` | `report_invalid` | The body had a wrong target, source, reason, field, or note. |
 | `rejected` | `source_unknown` | The catch request or catch is not the caller's, or its review window closed. |
 | `rejected` | `caller_ineligible`, or a target reason from tag preview | The caller cannot take part, or the scanned tag does not resolve to a catchable suit. See [target reasons](#target-reasons). |
-| `rejected` | `target_ineligible` | The reported player has no profile. |
+| `rejected` | `target_ineligible` | The reported suit is disabled or its owner is disabled, or the reported player is disabled or has no profile. Other players no longer see that content. |
 | `rejected` | `requests_unavailable` | The catch request gate is off. A report from a scanned tag or a catch request is refused. A report from catch history still works. |
 | `rejected` | `self_report` | The target is the caller's own suit or profile. |
 | `rejected` | `rate_limited` | The player sent 20 new reports in the last 24 hours. |

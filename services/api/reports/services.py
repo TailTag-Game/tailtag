@@ -20,6 +20,7 @@ from catches.owner_requests import open_owner_request_rows
 from catches.tag_preview import TagPreviewError, TagPreviewSelfCatchError, preview_tag
 from config.catch_requests_gate import catch_requests_enabled
 from conventions.review_deadline import database_now
+from fursuits.availability import is_fursuit_available
 from fursuits.models import Fursuit
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
 from operator_audit.services import OperatorTransition
@@ -183,22 +184,22 @@ def _reported_suit(user: User, data: ReportInput) -> Fursuit:
                 player=user,
                 convention__review_deadline_at__gt=database_now(),
             )
-            .select_related("fursuit")
+            .select_related("fursuit__owner__player_profile")
             .first()
         )
         if request is None:
             raise ReportTargetUnavailableError(Reason.SOURCE_UNKNOWN)
-        return request.fursuit
+        return _available_suit(request.fursuit)
     if data.source == "catch_id" and data.source_id is not None:
         # Catch history: only the catcher.
         catch = (
             Catch.objects.filter(pk=data.source_id, catcher_user=user)
-            .select_related("fursuit")
+            .select_related("fursuit__owner__player_profile")
             .first()
         )
         if catch is None:
             raise ReportTargetUnavailableError(Reason.SOURCE_UNKNOWN)
-        return catch.fursuit
+        return _available_suit(catch.fursuit)
     raise ReportError(Reason.REPORT_INVALID)
 
 
@@ -213,9 +214,18 @@ def _reported_player(user: User, request_id: int) -> PlayerProfile:
     if request is None:
         raise ReportTargetUnavailableError(Reason.SOURCE_UNKNOWN)
     profile = PlayerProfile.objects.filter(user_id=request.player_id).first()
-    if profile is None:
+    # A disabled player is already hidden, so every source refuses it, as the
+    # tag source does (#567 AC13).
+    if profile is None or not profile.is_enabled:
         raise ReportTargetUnavailableError(Reason.TARGET_INELIGIBLE)
     return profile
+
+
+def _available_suit(fursuit: Fursuit) -> Fursuit:
+    """Refuse a hidden suit, as tag preview does for the tag source."""
+    if not is_fursuit_available(fursuit):
+        raise ReportTargetUnavailableError(Reason.TARGET_INELIGIBLE)
+    return fursuit
 
 
 def _suit_target(fursuit: Fursuit) -> _Target:

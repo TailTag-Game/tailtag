@@ -198,6 +198,7 @@ def test_the_openapi_mirrors_match_the_model_values() -> None:
         {"target": "suit", "reason": "other", "catch_id": 1, "fursuit_id": 1},
         {"target": "suit", "reason": "other", "catch_id": 1, "note": "x" * 501},
         ["not", "an", "object"],
+        "{",
     ],
 )
 def test_an_invalid_body_returns_400_and_saves_nothing(
@@ -277,6 +278,20 @@ def _ineligible_caller(scenario: PreviewScenario) -> dict[str, Any]:
     return {"catch_request_id": request_id}
 
 
+def _hidden_suit_in_history(scenario: PreviewScenario) -> dict[str, Any]:
+    catch_id = _catch(scenario).pk
+    PlayerProfile.objects.filter(pk=scenario.owner_profile.pk).update(is_enabled=False)
+    return {"catch_id": catch_id}
+
+
+def _hidden_player(scenario: PreviewScenario) -> dict[str, Any]:
+    request_id = _request_id(scenario)
+    PlayerProfile.objects.filter(pk=scenario.catcher_profile.pk).update(
+        is_enabled=False
+    )
+    return {"catch_request_id": request_id}
+
+
 @pytest.mark.parametrize(
     ("target", "source"),
     [
@@ -286,6 +301,8 @@ def _ineligible_caller(scenario: PreviewScenario) -> dict[str, Any]:
         ("suit", _closed_window),
         ("suit", _ineligible_caller),
         ("player", _foreign_request),
+        ("suit", _hidden_suit_in_history),
+        ("player", _hidden_player),
     ],
 )
 def test_a_failed_source_check_returns_404_and_saves_nothing(

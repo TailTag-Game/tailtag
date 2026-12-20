@@ -235,7 +235,15 @@ void main() {
             reason,
       ];
       expect(shown, ReportReason.forTarget(surface.target));
-      expect(tester.widget<TextField>(_key("report-note")).maxLength, 500);
+      // The server counts code points: 251 "e" plus a combining accent
+      // look like 251 characters but are 502 code points.
+      await tester.enterText(_key("report-note"), "e\u0301" * 251);
+      await app.settle();
+      expect(
+        tester.widget<TextField>(_key("report-note")).controller!.text.runes,
+        hasLength(500),
+      );
+      expect(find.text("500/500"), findsOneWidget);
 
       app.network.enqueueCatch(
         _report,
