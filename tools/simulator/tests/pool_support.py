@@ -99,7 +99,7 @@ def pool_handle(index: int) -> str:
     return f"sp_{POOL}_{index}"
 
 
-def onboarded(index: int, *, terms_version: int | None = 1) -> dict[str, object]:
+def onboarded(index: int, *, terms_version: int | None = 2) -> dict[str, object]:
     """A pool profile; terms_version None means it onboarded before #567."""
     return {
         "handle": pool_handle(index),
@@ -380,7 +380,7 @@ class World:
                 "avatar_url": None,
                 "onboarding_complete": profile["handle"] is not None,
                 "is_enabled": True,
-                "terms_acceptance_required": profile.get("terms_version") != 1,
+                "terms_acceptance_required": profile.get("terms_version") != 2,
             },
         )
 

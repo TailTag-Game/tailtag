@@ -128,6 +128,9 @@ def put_text_profile(
 
     A current ``terms_version`` records terms acceptance in the same
     transaction. While the terms gate is on, onboarding needs it (#567 AC3).
+    While the gate is off, a prior version from an older app build still
+    completes onboarding and stores that version so it stays distinct from
+    the current terms.
     """
     normalized_handle = normalize_handle(handle)
     normalized_display_name = normalize_display_name(display_name)
@@ -136,12 +139,14 @@ def put_text_profile(
         profile = _locked_profile(user)
         _require_enabled(profile)
         is_onboarding = profile.onboarding_completed_at is None
-        accepting_terms = _accepting_terms(terms_version)
-        if not accepting_terms:
+        accepted_version = _put_terms_version(terms_version)
+        if accepted_version != CURRENT_TERMS_VERSION:
             if not is_onboarding:
                 _require_terms_accepted(profile)
             elif terms_gate_enabled():
-                raise TermsVersionError("required")
+                raise TermsVersionError(
+                    "required" if terms_version is None else "outdated"
+                )
         handle_changing = not is_onboarding and profile.handle != normalized_handle
         now: datetime | None = None
         if handle_changing:
@@ -160,8 +165,10 @@ def put_text_profile(
             assert now is not None
             profile.handle_changed_at = now
             update_fields.append("handle_changed_at")
-        if accepting_terms and terms_acceptance_required(profile):
-            _record_terms_acceptance(profile)
+        if accepted_version is not None and (
+            profile.terms_version is None or profile.terms_version < accepted_version
+        ):
+            _record_terms_acceptance(profile, version=accepted_version)
             update_fields.extend(("terms_accepted_at", "terms_version"))
         _save_text_profile(profile, update_fields)
     return profile
@@ -308,6 +315,17 @@ def _require_enabled(profile: PlayerProfile) -> None:
         raise ProfileDisabledError()
 
 
+def _put_terms_version(terms_version: int | None) -> int | None:
+    """Validate a terms version sent with PUT /api/profile/."""
+    if terms_version is None:
+        return None
+    if terms_version < 1 or terms_version > CURRENT_TERMS_VERSION:
+        raise TermsVersionError("outdated")
+    if terms_version < CURRENT_TERMS_VERSION and terms_gate_enabled():
+        raise TermsVersionError("outdated")
+    return terms_version
+
+
 def _accepting_terms(terms_version: int | None) -> bool:
     """Return whether a supplied version accepts the current terms."""
     if terms_version is None:
@@ -322,9 +340,11 @@ def _require_terms_accepted(profile: PlayerProfile) -> None:
         raise TermsAcceptanceRequiredError()
 
 
-def _record_terms_acceptance(profile: PlayerProfile) -> None:
+def _record_terms_acceptance(
+    profile: PlayerProfile, *, version: int = CURRENT_TERMS_VERSION
+) -> None:
     profile.terms_accepted_at = _database_now()
-    profile.terms_version = CURRENT_TERMS_VERSION
+    profile.terms_version = version
 
 
 def _raise_if_handle_taken(user: User, handle: str) -> None:

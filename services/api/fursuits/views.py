@@ -28,7 +28,7 @@ from accounts.models import User
 from config.catch_requests_gate import catch_requests_enabled
 from fursuits import services, tags
 from fursuits.models import Fursuit
-from fursuits.normalization import FursuitNameError
+from fursuits.normalization import FursuitBioError, FursuitNameError
 from fursuits.parsers import ClosedMultiPartParser, MultipartContract
 from fursuits.serializers import (
     FURSUIT_CREATE_REQUEST_SCHEMA,
@@ -84,7 +84,9 @@ class FursuitListCreateView(_FursuitAPIView):
 
     parser_classes = (ClosedMultiPartParser,)
     multipart_contract = MultipartContract(
-        value_fields=frozenset({"name"}), file_fields=frozenset({"photo"})
+        value_fields=frozenset({"name"}),
+        file_fields=frozenset({"photo"}),
+        optional_value_fields=frozenset({"bio"}),
     )
 
     @extend_schema(
@@ -120,19 +122,22 @@ class FursuitListCreateView(_FursuitAPIView):
             fursuit = services.create_fursuit(
                 _user(request),
                 name=cast(str, serializer.validated_data["name"]),
+                bio=cast(str, serializer.validated_data.get("bio", "")),
                 photo=serializer.validated_data["photo"],  # type: ignore[arg-type]
             )
         except ImageValidationError as error:
             _raise_image_error(error)
         except FursuitNameError as error:
             _raise_name_error(error)
+        except FursuitBioError as error:
+            _raise_bio_error(error)
         except services.FursuitWriteIneligibleError:
             raise _ineligible(_user(request)) from None
         return _fursuit_response(fursuit, status_code=status.HTTP_201_CREATED)
 
 
 class FursuitDetailView(_FursuitAPIView):
-    """Retrieve a private player record, or change its name or approval mode."""
+    """Retrieve a private player record, or change its name, bio, or approval mode."""
 
     parser_classes = (JSONParser,)
     unsupported_media_error_field = "name"
@@ -173,12 +178,15 @@ class FursuitDetailView(_FursuitAPIView):
                 _user(request),
                 fursuit_id=id,
                 name=serializer.validated_data.get("name"),
+                bio=serializer.validated_data.get("bio"),
                 catch_approval_mode=serializer.validated_data.get(
                     "catch_approval_mode"
                 ),
             )
         except FursuitNameError as error:
             _raise_name_error(error)
+        except FursuitBioError as error:
+            _raise_bio_error(error)
         except Fursuit.DoesNotExist:
             raise Http404 from None
         except services.FursuitWriteIneligibleError:
@@ -430,6 +438,12 @@ def _raise_image_error(error: ImageValidationError) -> NoReturn:
 def _raise_name_error(error: FursuitNameError) -> NoReturn:
     raise serializers.ValidationError(
         {"name": [ErrorDetail(error.safe_message, code=error.code)]}
+    ) from None
+
+
+def _raise_bio_error(error: FursuitBioError) -> NoReturn:
+    raise serializers.ValidationError(
+        {"bio": [ErrorDetail(error.safe_message, code=error.code)]}
     ) from None
 
 

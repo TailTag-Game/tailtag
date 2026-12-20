@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
+import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -38,6 +39,7 @@ class SuitRegisterScreen extends ConsumerStatefulWidget {
 
 class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   final TextEditingController _name = TextEditingController();
+  final TextEditingController _bio = TextEditingController();
 
   /// The picker message, such as a refused camera, or null.
   String? _pickMessage;
@@ -45,6 +47,7 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _bio.dispose();
     super.dispose();
   }
 
@@ -65,7 +68,11 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
 
   void _save() {
     _closeKeyboard();
-    unawaited(ref.read(registerControllerProvider.notifier).save(_name.text));
+    unawaited(
+      ref
+          .read(registerControllerProvider.notifier)
+          .save(_name.text, bio: _bio.text),
+    );
   }
 
   Future<void> _pickPhoto() async {
@@ -179,6 +186,36 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
                   }
                 },
                 onTapOutside: (_) => _closeKeyboard(),
+              ),
+              ValueListenableBuilder(
+                valueListenable: _bio,
+                builder: (context, value, _) => TextField(
+                  key: const Key("register-bio"),
+                  controller: _bio,
+                  enabled: !state.saving,
+                  inputFormatters: const [
+                    CodePointLimitFormatter(fursuitBioMaxLength),
+                  ],
+                  buildCounter:
+                      (
+                        context, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) => Text(
+                        "${value.text.runes.length}/$fursuitBioMaxLength",
+                        style: textTheme.bodySmall,
+                      ),
+                  minLines: 3,
+                  maxLines: 5,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: FursuitStrings.bioLabel,
+                    alignLabelWithHint: true,
+                    errorText: state.bioError,
+                  ),
+                  onTapOutside: (_) => _closeKeyboard(),
+                ),
               ),
               ValueListenableBuilder(
                 valueListenable: _name,

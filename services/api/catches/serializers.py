@@ -185,13 +185,18 @@ CATCH_HISTORY_RESPONSE_SCHEMA: dict[str, object] = {
                         "additionalProperties": False,
                         "description": (
                             "available is false when the suit or its owner's "
-                            "profile is disabled. Then name and photo_url are "
-                            "null (#567)."
+                            "profile is disabled. Then name, bio, and photo_url "
+                            "are null (#567, #574)."
                         ),
                         "properties": {
                             "id": {"type": "integer", "readOnly": True},
                             "available": {"type": "boolean", "readOnly": True},
                             "name": {
+                                "type": "string",
+                                "nullable": True,
+                                "readOnly": True,
+                            },
+                            "bio": {
                                 "type": "string",
                                 "nullable": True,
                                 "readOnly": True,
@@ -203,7 +208,7 @@ CATCH_HISTORY_RESPONSE_SCHEMA: dict[str, object] = {
                                 "readOnly": True,
                             },
                         },
-                        "required": ["id", "available", "name", "photo_url"],
+                        "required": ["id", "available", "name", "bio", "photo_url"],
                     },
                     "convention": {
                         "type": "object",
@@ -265,6 +270,7 @@ class CatchHistoryFursuitData(TypedDict):
     id: int
     available: bool
     name: str | None
+    bio: str | None
     photo_url: str | None
 
 
@@ -417,6 +423,7 @@ def catch_history_entry_data(
             "id": catch.fursuit.pk,
             "available": available,
             "name": catch.fursuit.name if available else None,
+            "bio": catch.fursuit.bio if available else None,
             "photo_url": request.build_absolute_uri(
                 media_service.read_image_url(catch.fursuit.photo_key)
             )

@@ -9,11 +9,15 @@ import 'package:meta/meta.dart' as _i2;
 import 'package:tailtag_api/src/model/catch_approval_mode.dart' as _i4;
 import 'package:tonik_util/tonik_util.dart' as _i1;
 
-/// Send name, catch_approval_mode, or both.
+/// Send one or more of name, bio, and catch_approval_mode.
 @_i2.immutable
 class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
-  const ApiFursuitsIdPatchBodyBodyModel({this.name, this.catchApprovalMode});
+  const ApiFursuitsIdPatchBodyBodyModel({
+    this.name,
+    this.bio,
+    this.catchApprovalMode,
+  });
 
   factory ApiFursuitsIdPatchBodyBodyModel.fromSimple(
     _i3.String? value, {
@@ -23,7 +27,7 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'name', r'catch_approval_mode'},
+      expectedKeys: {r'name', r'bio', r'catch_approval_mode'},
       listKeys: {},
       context: r'ApiFursuitsIdPatchBodyBodyModel',
       isHeader: isHeader,
@@ -32,6 +36,9 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     return ApiFursuitsIdPatchBodyBodyModel(
       name: _$values[r'name'].decodeSimpleNullableString(
         context: r'ApiFursuitsIdPatchBodyBodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeSimpleNullableString(
+        context: r'ApiFursuitsIdPatchBodyBodyModel.bio',
       ),
       catchApprovalMode: _$values[r'catch_approval_mode'] == null
           ? null
@@ -48,6 +55,9 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
       name: _$map[r'name'].decodeJsonNullableString(
         context: r'ApiFursuitsIdPatchBodyBodyModel.name',
       ),
+      bio: _$map[r'bio'].decodeJsonNullableString(
+        context: r'ApiFursuitsIdPatchBodyBodyModel.bio',
+      ),
       catchApprovalMode: _$map[r'catch_approval_mode'] == null
           ? null
           : _i4.CatchApprovalMode.fromJson(_$map[r'catch_approval_mode']),
@@ -61,13 +71,16 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'name', r'catch_approval_mode'},
+      expectedKeys: {r'name', r'bio', r'catch_approval_mode'},
       listKeys: {},
       context: r'ApiFursuitsIdPatchBodyBodyModel',
     );
     return ApiFursuitsIdPatchBodyBodyModel(
       name: _$values[r'name'].decodeFormNullableString(
         context: r'ApiFursuitsIdPatchBodyBodyModel.name',
+      ),
+      bio: _$values[r'bio'].decodeFormNullableString(
+        context: r'ApiFursuitsIdPatchBodyBodyModel.bio',
       ),
       catchApprovalMode: _$values[r'catch_approval_mode'] == null
           ? null
@@ -80,26 +93,32 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.String? name;
 
+  final _i3.String? bio;
+
   final _i4.CatchApprovalMode? catchApprovalMode;
 
   @_i3.override
   _i3.Object? toJson() => {
     if (this.name != null) r'name': this.name,
+    if (this.bio != null) r'bio': this.bio,
     if (this.catchApprovalMode != null)
       r'catch_approval_mode': this.catchApprovalMode?.toJson(),
   };
 
   ApiFursuitsIdPatchBodyBodyModel Function({
     _i3.String? name,
+    _i3.String? bio,
     _i4.CatchApprovalMode? catchApprovalMode,
   })
   get copyWith {
     const _i3.Object _sentinel = _i3.Object();
     return ({
       _i3.Object? name = _sentinel,
+      _i3.Object? bio = _sentinel,
       _i3.Object? catchApprovalMode = _sentinel,
     }) => ApiFursuitsIdPatchBodyBodyModel(
       name: _i3.identical(name, _sentinel) ? this.name : (name as _i3.String?),
+      bio: _i3.identical(bio, _sentinel) ? this.bio : (bio as _i3.String?),
       catchApprovalMode: _i3.identical(catchApprovalMode, _sentinel)
           ? this.catchApprovalMode
           : (catchApprovalMode as _i4.CatchApprovalMode?),
@@ -111,12 +130,13 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     if (_i3.identical(this, other)) return true;
     return other is ApiFursuitsIdPatchBodyBodyModel &&
         other.name == this.name &&
+        other.bio == this.bio &&
         other.catchApprovalMode == this.catchApprovalMode;
   }
 
   @_i3.override
   _i3.int get hashCode {
-    return _i3.Object.hashAll([this.name, this.catchApprovalMode]);
+    return _i3.Object.hashAll([this.name, this.bio, this.catchApprovalMode]);
   }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;
@@ -128,6 +148,9 @@ class ApiFursuitsIdPatchBodyBodyModel extends _i1.ObjectParameterEncodable
     final _$result = <_i3.String, _i1.PropertyValue>{};
     if (this.name != null) {
       _$result[r'name'] = _i1.PropertyValue.scalar(this.name!);
+    }
+    if (this.bio != null) {
+      _$result[r'bio'] = _i1.PropertyValue.scalar(this.bio!);
     }
     if (this.catchApprovalMode != null) {
       _$result[r'catch_approval_mode'] = _i1.PropertyValue.scalar(

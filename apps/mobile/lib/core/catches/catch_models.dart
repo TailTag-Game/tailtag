@@ -34,9 +34,9 @@ final class TagPayload {
 
 /// A suit as a catch read shows it.
 ///
-/// The server hides the name and the photo of a suit that is no longer
-/// available, so [name] and [photoUrl] are null then (#567). A scanned suit
-/// and the owner's own suit are always available.
+/// The server hides the name, bio, and photo of a suit that is no longer
+/// available, so [name], [bio], and [photoUrl] are null then (#567, #574). A
+/// scanned suit and the owner's own suit are always available.
 @immutable
 final class CatchFursuit {
   /// Creates a suit summary.
@@ -44,6 +44,7 @@ final class CatchFursuit {
     required this.id,
     required this.name,
     required this.photoUrl,
+    this.bio,
     this.available = true,
   });
 
@@ -52,6 +53,10 @@ final class CatchFursuit {
 
   /// The suit name, or null when the suit is not [available].
   final String? name;
+
+  /// The suit bio on preview and catch history, or null when unavailable or
+  /// omitted by the endpoint.
+  final String? bio;
 
   /// The signed photo URL, or null when the suit is not [available].
   final Uri? photoUrl;

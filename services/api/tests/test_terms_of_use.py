@@ -14,6 +14,7 @@ from accounts.models import User
 from feature_flags.models import FeatureFlag
 from profiles.eligibility import is_participation_eligible
 from profiles.models import PlayerProfile
+from profiles.terms import CURRENT_TERMS_VERSION
 from tests.authentication_support import create_test_user, force_authenticated_client
 from tests.fursuit_test_support import create_eligible_user
 from tests.profile_test_support import RECORDING_STORAGES, image_upload
@@ -54,7 +55,10 @@ def test_the_terms_page_is_public_static_html_with_no_cookie() -> None:
     page = response.content.decode()
     for active_content in ("<script", "<form", "<iframe"):
         assert active_content not in page
-    assert re.search(r"Version 1\. Last updated: \d{2}-\d{2}-\d{4}", page)
+    assert re.search(
+        rf"Version {CURRENT_TERMS_VERSION}\. Last updated: \d{{2}}-\d{{2}}-\d{{4}}",
+        page,
+    )
 
 
 _REQUIRED_STATEMENTS = (
@@ -85,13 +89,15 @@ def test_onboarding_with_the_current_terms_records_acceptance(gate: bool) -> Non
     _set_gate(enabled=gate)
     user = create_test_user()
 
-    response = _onboard(force_authenticated_client(user=user), terms_version=1)
+    response = _onboard(
+        force_authenticated_client(user=user), terms_version=CURRENT_TERMS_VERSION
+    )
 
     assert response.status_code == 200, response.content
     assert response.json()["terms_acceptance_required"] is False
     profile = PlayerProfile.objects.get(user=user)
     assert profile.onboarding_complete
-    assert profile.terms_version == 1
+    assert profile.terms_version == CURRENT_TERMS_VERSION
     assert profile.terms_accepted_at is not None
 
 
@@ -99,7 +105,12 @@ def test_onboarding_with_the_current_terms_records_acceptance(gate: bool) -> Non
     ("gate", "extra"),
     [
         pytest.param(True, {}, id="gate-on-missing"),
-        pytest.param(False, {"terms_version": 2}, id="gate-off-future"),
+        pytest.param(
+            True, {"terms_version": CURRENT_TERMS_VERSION - 1}, id="gate-on-old"
+        ),
+        pytest.param(
+            False, {"terms_version": CURRENT_TERMS_VERSION + 1}, id="gate-off-future"
+        ),
     ],
 )
 def test_onboarding_refuses_missing_or_wrong_terms_and_saves_nothing(
@@ -122,6 +133,33 @@ def test_onboarding_refuses_missing_or_wrong_terms_and_saves_nothing(
     ).exists()
 
 
+def test_onboarding_with_prior_terms_version_works_while_gate_is_off() -> None:
+    """An older app build still onboards while the gate is off, recording its version."""
+    prior_version = CURRENT_TERMS_VERSION - 1
+    user = create_test_user()
+
+    response = _onboard(
+        force_authenticated_client(user=user), terms_version=prior_version
+    )
+
+    assert response.status_code == 200, response.content
+    assert response.json()["terms_acceptance_required"] is True
+    profile = PlayerProfile.objects.get(user=user)
+    assert profile.onboarding_complete
+    assert profile.terms_version == prior_version
+    assert profile.terms_accepted_at is not None
+    assert is_participation_eligible(user)
+
+    # Turning the gate on requires the player to accept the current version.
+    _set_gate(enabled=True)
+    assert not is_participation_eligible(user)
+    accepted = _accept(force_authenticated_client(user=user), CURRENT_TERMS_VERSION)
+    assert accepted.status_code == 200
+    assert accepted.json()["terms_acceptance_required"] is False
+    profile.refresh_from_db()
+    assert profile.terms_version == CURRENT_TERMS_VERSION
+
+
 def test_onboarding_without_terms_still_works_while_the_gate_is_off() -> None:
     """AC3, AC6: old app builds keep onboarding until an operator turns the gate on."""
     user = create_test_user()
@@ -139,19 +177,19 @@ def test_the_accept_endpoint_records_once_and_refuses_other_versions() -> None:
     client = force_authenticated_client(user=user)
     assert client.get("/api/profile/").json()["terms_acceptance_required"] is True
 
-    outdated = _accept(client, 2)
+    outdated = _accept(client, CURRENT_TERMS_VERSION + 1)
     assert outdated.status_code == 400
     assert PlayerProfile.objects.get(user=user).terms_version is None
 
-    first = _accept(client, 1)
+    first = _accept(client, CURRENT_TERMS_VERSION)
     accepted_at = PlayerProfile.objects.get(user=user).terms_accepted_at
-    repeat = _accept(client, 1)
+    repeat = _accept(client, CURRENT_TERMS_VERSION)
 
     assert (first.status_code, repeat.status_code) == (200, 200)
     assert repeat.json()["terms_acceptance_required"] is False
     assert PlayerProfile.objects.get(user=user).terms_accepted_at == accepted_at
     assert APIClient().post(
-        "/api/profile/terms/", {"terms_version": 1}
+        "/api/profile/terms/", {"terms_version": CURRENT_TERMS_VERSION}
     ).status_code in {
         401,
         403,
@@ -162,7 +200,7 @@ def test_a_disabled_player_cannot_accept_terms() -> None:
     user = create_eligible_user()
     PlayerProfile.objects.filter(user=user).update(is_enabled=False)
 
-    response = _accept(force_authenticated_client(user=user), 1)
+    response = _accept(force_authenticated_client(user=user), CURRENT_TERMS_VERSION)
 
     assert response.status_code == 403
     assert PlayerProfile.objects.get(user=user).terms_version is None
@@ -195,7 +233,7 @@ def test_the_gate_blocks_participation_and_writes_until_the_player_accepts() -> 
         assert response.json()["code"] == TERMS_CODE, name
     assert PlayerProfile.objects.get(user=user).display_name == "Eligible Player"
 
-    assert _accept(client, 1).status_code == 200
+    assert _accept(client, CURRENT_TERMS_VERSION).status_code == 200
 
     assert is_participation_eligible(user)
     patched = client.patch("/api/profile/", {"display_name": "W"}, format="json")

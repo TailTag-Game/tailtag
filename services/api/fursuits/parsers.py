@@ -16,6 +16,7 @@ class MultipartContract:
 
     value_fields: frozenset[str]
     file_fields: frozenset[str]
+    optional_value_fields: frozenset[str] = frozenset()
 
 
 class ClosedMultiPartParser(MultiPartParser):
@@ -38,9 +39,11 @@ class ClosedMultiPartParser(MultiPartParser):
         if parser_context is None:
             raise RuntimeError("multipart parser context is required")
         contract = cast(MultipartContract, parser_context["view"].multipart_contract)
-        value_invalid = frozenset(parsed.data.keys()) != contract.value_fields or any(
-            len(parsed.data.getlist(field)) != 1 for field in parsed.data
-        )
+        allowed_values = contract.value_fields | contract.optional_value_fields
+        received_values = frozenset(parsed.data.keys())
+        value_invalid = not (
+            contract.value_fields <= received_values <= allowed_values
+        ) or any(len(parsed.data.getlist(field)) != 1 for field in parsed.data)
         file_invalid = frozenset(parsed.files.keys()) != contract.file_fields or any(
             len(parsed.files.getlist(field)) != 1 for field in parsed.files
         )

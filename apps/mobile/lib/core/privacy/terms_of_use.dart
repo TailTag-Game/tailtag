@@ -10,7 +10,7 @@ import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 ///
 /// It matches the server's current version. When the terms change, the
 /// server version and this one rise together.
-const termsOfUseVersion = 1;
+const termsOfUseVersion = 2;
 
 /// The text of the terms of use links and agreement (#567).
 abstract final class TermsOfUseStrings {

@@ -28,6 +28,7 @@ abstract final class ReportStrings {
   static String reason(ReportReason reason) => switch (reason) {
     ReportReason.inappropriatePhoto => "Inappropriate photo",
     ReportReason.inappropriateName => "Inappropriate name",
+    ReportReason.inappropriateBio => "Inappropriate bio",
     ReportReason.harassment => "Harassment",
     ReportReason.impersonation => "Impersonation",
     ReportReason.under18 => "May be under 18",

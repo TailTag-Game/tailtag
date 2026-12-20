@@ -210,6 +210,7 @@ Text fields show a character counter at the server limit:
 |-------|-------|
 | Display name | 50 characters |
 | Fursuit name | 50 characters |
+| Fursuit bio | 300 characters |
 | Handle | 32 characters |
 
 A convention name can have up to 255 characters. The app shows it but does not edit it.

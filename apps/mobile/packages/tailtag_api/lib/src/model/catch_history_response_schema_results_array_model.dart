@@ -67,7 +67,7 @@ class CatchHistoryResponseSchemaResultsArrayModel
 
   final _i3.int? id;
 
-  /// available is false when the suit or its owner's profile is disabled. Then name and photo_url are null (#567).
+  /// available is false when the suit or its owner's profile is disabled. Then name, bio, and photo_url are null (#567, #574).
   final _i4.CatchHistoryResponseSchemaResultsArrayFursuitModel fursuit;
 
   final _i5.CatchHistoryResponseSchemaResultsArrayConventionModel convention;

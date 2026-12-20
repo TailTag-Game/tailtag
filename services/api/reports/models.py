@@ -14,6 +14,7 @@ from django.db import models
 
 from accounts.models import User
 from fursuits.models import Fursuit
+from fursuits.normalization import FURSUIT_BIO_MAX_LENGTH
 from profiles.models import PlayerProfile
 
 NOTE_MAX_LENGTH: Final = 500
@@ -27,16 +28,18 @@ class ReportTarget(models.TextChoices):
 class ReportReason(models.TextChoices):
     INAPPROPRIATE_PHOTO = "inappropriate_photo", "Inappropriate photo"
     INAPPROPRIATE_NAME = "inappropriate_name", "Inappropriate name"
+    INAPPROPRIATE_BIO = "inappropriate_bio", "Inappropriate bio"
     HARASSMENT = "harassment", "Harassment"
     IMPERSONATION = "impersonation", "Impersonation"
     UNDER_18 = "under_18", "May be under 18"
     OTHER = "other", "Other"
 
 
-# The reasons that each target type takes (#567 G6).
+# The reasons that each target type takes (#567 G6, #574 G4).
 SUIT_REASONS: Final = (
     ReportReason.INAPPROPRIATE_PHOTO,
     ReportReason.INAPPROPRIATE_NAME,
+    ReportReason.INAPPROPRIATE_BIO,
     ReportReason.IMPERSONATION,
     ReportReason.UNDER_18,
     ReportReason.OTHER,
@@ -111,6 +114,13 @@ class Report(models.Model):
         max_length=128,
         help_text="The suit name, or the player's handle and display name, "
         "when the player sent the report.",
+    )
+    bio_snapshot: models.CharField[str, str] = models.CharField(
+        max_length=FURSUIT_BIO_MAX_LENGTH,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The suit bio when the player sent the report.",
     )
     created_at: models.DateTimeField[datetime.datetime, datetime.datetime] = (
         models.DateTimeField()

@@ -53,6 +53,15 @@ final class FursuitsCreate
         contentType: _i5.MediaType.parse(r'text/plain'),
       ),
     );
+    if (body.bio != null) {
+      _$multipartFiles.add(
+        _i5.MultipartFile.fromBytes(
+          (r'bio').replaceAll(r'\', r'\\'),
+          _i8.utf8.encode(body.bio!),
+          contentType: _i5.MediaType.parse(r'text/plain'),
+        ),
+      );
+    }
     _$multipartFiles.add(
       _i5.MultipartFile.fromBytes(
         (r'photo').replaceAll(r'\', r'\\'),

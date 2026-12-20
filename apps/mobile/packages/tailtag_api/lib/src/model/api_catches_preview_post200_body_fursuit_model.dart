@@ -16,6 +16,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     required this.id,
     required this.tailtagId,
     required this.name,
+    required this.bio,
     required this.photoUrl,
   });
 
@@ -27,7 +28,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'id', r'tailtag_id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'tailtag_id', r'name', r'bio', r'photo_url'},
       listKeys: {},
       context: r'ApiCatchesPreviewPost200BodyFursuitModel',
       isHeader: isHeader,
@@ -42,6 +43,9 @@ class ApiCatchesPreviewPost200BodyFursuitModel
       ),
       name: _$values[r'name'].decodeSimpleString(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.name',
+      ),
+      bio: _$values[r'bio'].decodeSimpleString(
+        context: r'ApiCatchesPreviewPost200BodyFursuitModel.bio',
       ),
       photoUrl: _$values[r'photo_url'].decodeSimpleUri(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.photo_url',
@@ -63,6 +67,9 @@ class ApiCatchesPreviewPost200BodyFursuitModel
       name: _$map[r'name'].decodeJsonString(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.name',
       ),
+      bio: _$map[r'bio'].decodeJsonString(
+        context: r'ApiCatchesPreviewPost200BodyFursuitModel.bio',
+      ),
       photoUrl: _$map[r'photo_url'].decodeJsonUri(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.photo_url',
       ),
@@ -76,7 +83,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'id', r'tailtag_id', r'name', r'photo_url'},
+      expectedKeys: {r'id', r'tailtag_id', r'name', r'bio', r'photo_url'},
       listKeys: {},
       context: r'ApiCatchesPreviewPost200BodyFursuitModel',
     );
@@ -90,6 +97,9 @@ class ApiCatchesPreviewPost200BodyFursuitModel
       name: _$values[r'name'].decodeFormString(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.name',
       ),
+      bio: _$values[r'bio'].decodeFormString(
+        context: r'ApiCatchesPreviewPost200BodyFursuitModel.bio',
+      ),
       photoUrl: _$values[r'photo_url'].decodeFormUri(
         context: r'ApiCatchesPreviewPost200BodyFursuitModel.photo_url',
       ),
@@ -102,6 +112,8 @@ class ApiCatchesPreviewPost200BodyFursuitModel
 
   final _i3.String name;
 
+  final _i3.String bio;
+
   final _i3.Uri photoUrl;
 
   @_i3.override
@@ -109,6 +121,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     r'id': this.id,
     r'tailtag_id': this.tailtagId,
     r'name': this.name,
+    r'bio': this.bio,
     r'photo_url': this.photoUrl.toString(),
   };
 
@@ -116,6 +129,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     _i3.int? id,
     _i3.String? tailtagId,
     _i3.String? name,
+    _i3.String? bio,
     _i3.Uri? photoUrl,
   })
   get copyWith {
@@ -123,11 +137,13 @@ class ApiCatchesPreviewPost200BodyFursuitModel
       _i3.int? id,
       _i3.String? tailtagId,
       _i3.String? name,
+      _i3.String? bio,
       _i3.Uri? photoUrl,
     }) => ApiCatchesPreviewPost200BodyFursuitModel(
       id: id ?? this.id,
       tailtagId: tailtagId ?? this.tailtagId,
       name: name ?? this.name,
+      bio: bio ?? this.bio,
       photoUrl: photoUrl ?? this.photoUrl,
     );
   }
@@ -139,6 +155,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
         other.id == this.id &&
         other.tailtagId == this.tailtagId &&
         other.name == this.name &&
+        other.bio == this.bio &&
         other.photoUrl == this.photoUrl;
   }
 
@@ -148,6 +165,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
       this.id,
       this.tailtagId,
       this.name,
+      this.bio,
       this.photoUrl,
     ]);
   }
@@ -162,6 +180,7 @@ class ApiCatchesPreviewPost200BodyFursuitModel
     _$result[r'id'] = _i1.PropertyValue.scalar(this.id.toString());
     _$result[r'tailtag_id'] = _i1.PropertyValue.scalar(this.tailtagId);
     _$result[r'name'] = _i1.PropertyValue.scalar(this.name);
+    _$result[r'bio'] = _i1.PropertyValue.scalar(this.bio);
     _$result[r'photo_url'] = _i1.PropertyValue.scalar(this.photoUrl.toString());
     return _$result;
   }

@@ -533,6 +533,7 @@ class _PreviewView extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     // A scanned suit is always available.
     final name = preview.fursuit.name ?? "";
+    final bio = preview.fursuit.bio ?? "";
     final reportSubject = this.reportSubject;
     final submitting = state.phase == ScanPhase.submitting;
     return SingleChildScrollView(
@@ -569,6 +570,13 @@ class _PreviewView extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: textTheme.titleLarge,
                   ),
+                  if (bio.isNotEmpty)
+                    Text(
+                      bio,
+                      key: const Key("scan-preview-bio"),
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium,
+                    ),
                   Text(
                     conventionName,
                     textAlign: TextAlign.center,

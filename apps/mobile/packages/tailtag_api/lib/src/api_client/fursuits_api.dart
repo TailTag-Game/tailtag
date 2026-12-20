@@ -91,7 +91,7 @@ class FursuitsApi {
     _i10.TonikCancellation? cancellation,
   }) async => this._fursuitsCreate(body: body, cancellation: cancellation);
 
-  /// Retrieve a private player record, or change its name or approval mode.
+  /// Retrieve a private player record, or change its name, bio, or approval mode.
   ///
   /// Security:
   /// - HTTP Bearer
@@ -101,7 +101,7 @@ class FursuitsApi {
     _i10.TonikCancellation? cancellation,
   }) async => this._fursuitsRetrieve(id: id, cancellation: cancellation);
 
-  /// Retrieve a private player record, or change its name or approval mode.
+  /// Retrieve a private player record, or change its name, bio, or approval mode.
   ///
   /// Security:
   /// - HTTP Bearer

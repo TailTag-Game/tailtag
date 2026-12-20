@@ -1,3 +1,6 @@
+import "dart:async";
+import "dart:convert";
+
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
@@ -9,6 +12,7 @@ import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -25,11 +29,13 @@ const _replacePhoto = "PUT /api/fursuits/5/photo/";
 String _fursuit({
   int id = 5,
   String name = "Alpha",
+  String bio = "",
   bool enabled = true,
   String mode = "manual",
 }) =>
     '{"id": $id, "tailtag_id": "00000000-0000-4000-8000-00000000000$id", '
-    '"name": "$name", "photo_url": "https://media.test/$id.jpg", '
+    '"name": "$name", "bio": ${jsonEncode(bio)}, '
+    '"photo_url": "https://media.test/$id.jpg", '
     '"is_enabled": $enabled, "catch_approval_mode": "$mode"}';
 
 const _summary = "GET /api/catches/incoming-requests/summary/";
@@ -953,6 +959,153 @@ void main() {
 
       expect(find.text("Bravo"), findsOneWidget);
       expect(find.text("Alpha"), findsNothing);
+    });
+  });
+
+  group("bio (#574)", () {
+    testWidgets("registering with a bio sends bio, caps at 300 code points, "
+        "shows inline bio errors, and displays the saved bio", (tester) async {
+      final photos = FakePhotoSource()..results.add(_photo);
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_list, _rows(const []))
+        ..enqueueSuit(
+          _create,
+          const ConventionReply(
+            status: 400,
+            body: '{"bio": ["Enter plain text for the bio."]}',
+          ),
+        )
+        ..enqueueSuit(
+          _create,
+          ConventionReply(
+            status: 201,
+            body: _fursuit(bio: "Blue dragon.\nHigh fives!"),
+          ),
+        )
+        ..enqueueSuit(
+          _list,
+          _rows([_fursuit(bio: "Blue dragon.\nHigh fives!")]),
+        );
+      final app = await _openSuits(tester, network, photoSource: photos);
+      await app.tap("suits-register");
+      await tester.enterText(_key("register-name"), "Alpha");
+      await tester.enterText(_key("register-bio"), "A" * 310);
+      await app.settle();
+      expect(find.text("300/300"), findsOneWidget);
+
+      await tester.enterText(_key("register-bio"), "Blue dragon.\nHigh fives!");
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      await app.tap("register-save");
+
+      expect(find.text("Enter plain text for the bio."), findsOneWidget);
+
+      await app.tap("register-save");
+      final creates = network.suitRequests
+          .where((item) => item.request == _create)
+          .toList();
+      expect(creates, hasLength(2));
+      expect(creates.last.body, contains('name="bio"'));
+      expect(creates.last.body, contains("Blue dragon.\nHigh fives!"));
+      expect(_top(app), AppPaths.suit(5));
+      expect(
+        tester.widget<Text>(_key("suit-bio")).data,
+        "Blue dragon.\nHigh fives!",
+      );
+      expect(_key("suit-add-bio"), findsNothing);
+    });
+
+    testWidgets("suit detail shows Add bio when empty, edits and clears bio "
+        "via the bio sheet, and surfaces inline errors", (tester) async {
+      final app = await _openSuit(tester);
+      expect(_key("suit-bio"), findsNothing);
+      expect(_key("suit-add-bio"), findsOneWidget);
+
+      // Edit via inline Add bio prompt; first try gets a field error.
+      app.network
+        ..enqueueSuit(
+          _rename,
+          const ConventionReply(
+            status: 400,
+            body: '{"bio": ["Enter plain text for the bio."]}',
+          ),
+        )
+        ..enqueueSuit(
+          _rename,
+          ConventionReply(body: _fursuit(bio: "Coffee-powered lynx.")),
+        );
+      await app.tap("suit-add-bio");
+      await tester.enterText(_key("bio-field"), "Coffee-powered lynx.");
+      await app.tap("bio-save");
+      expect(find.text("Enter plain text for the bio."), findsOneWidget);
+
+      await app.tap("bio-save");
+      expect(find.text(FursuitStrings.bioSaved), findsOneWidget);
+      expect(
+        tester.widget<Text>(_key("suit-bio")).data,
+        "Coffee-powered lynx.",
+      );
+      expect(_key("suit-add-bio"), findsNothing);
+
+      // Open overflow edit menu -> Edit bio -> clear to empty string.
+      app.network.enqueueSuit(_rename, ConventionReply(body: _fursuit()));
+      await app.tap("suit-edit-menu");
+      expect(
+        find.descendant(
+          of: _key("suit-edit-bio"),
+          matching: find.text(FursuitStrings.editBio),
+        ),
+        findsOneWidget,
+      );
+      await app.tap("suit-edit-bio");
+      await tester.enterText(_key("bio-field"), "");
+      await app.tap("bio-save");
+
+      final patches = app.network.suitRequests
+          .where((item) => item.request == _rename)
+          .toList();
+      expect(jsonDecode(patches.last.body), {"bio": ""});
+      expect(find.text(FursuitStrings.bioRemoved), findsOneWidget);
+      expect(_key("suit-bio"), findsNothing);
+      expect(_key("suit-add-bio"), findsOneWidget);
+    });
+
+    testWidgets("a bio field error restarts an overlapped read so expiry "
+        "polling resumes (#574)", (tester) async {
+      final app = await _openSuit(
+        tester,
+        lists: 2,
+        later: [
+          (_list, ConventionReply.stalled),
+          (
+            _rename,
+            const ConventionReply(
+              status: 400,
+              body: '{"bio": ["Enter plain text for the bio."]}',
+            ),
+          ),
+          (_list, _rows([_fursuit()])),
+        ],
+      );
+      final readsBefore = _count(app, _list);
+
+      await app.tap("suit-add-bio");
+      await tester.enterText(_key("bio-field"), "Bad\tbio");
+
+      // Start a refresh read that stalls in flight, then submit a bio edit
+      // that fails with a field error while that read is running.
+      unawaited(
+        app.container.read(suitsControllerProvider(10).notifier).read(),
+      );
+      await tester.pump();
+      expect(_count(app, _list), readsBefore + 1);
+
+      await app.tap("bio-save");
+      expect(find.text("Enter plain text for the bio."), findsOneWidget);
+      // The overlapped read was dropped, so a fresh read replaces it.
+      expect(_count(app, _list), readsBefore + 2);
+      app.network.releaseSuit(0, _rows([_fursuit()]));
+      await app.settle();
     });
   });
 }

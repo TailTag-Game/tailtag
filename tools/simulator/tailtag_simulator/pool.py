@@ -65,7 +65,7 @@ PROFILE_PATH: Final = "/api/profile/"
 TERMS_PATH: Final = "/api/profile/terms/"
 # The terms of use version that pool players accept. It must match
 # CURRENT_TERMS_VERSION in services/api/profiles/terms.py (#567).
-TERMS_VERSION: Final = 1
+TERMS_VERSION: Final = 2
 
 LAUNCHER_TIMEOUT_SECONDS: Final = limits.LAUNCHER_TIMEOUT_SECONDS
 MAX_LAUNCHER_OUTPUT_BYTES: Final = 65536

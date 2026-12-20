@@ -115,6 +115,7 @@ class Reason(StrEnum):
     # target reasons above are shared.
     INAPPROPRIATE_PHOTO = "inappropriate_photo"
     INAPPROPRIATE_NAME = "inappropriate_name"
+    INAPPROPRIATE_BIO = "inappropriate_bio"
     HARASSMENT = "harassment"
     IMPERSONATION = "impersonation"
     UNDER_18 = "under_18"

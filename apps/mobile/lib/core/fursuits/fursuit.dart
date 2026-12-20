@@ -1,3 +1,6 @@
+/// The longest suit bio that the server accepts, in Unicode code points (#574).
+const int fursuitBioMaxLength = 300;
+
 /// Whether the owner reviews each catch of a suit (#505, #512).
 enum CatchApprovalMode {
   /// The owner approves or declines each request. The server default.
@@ -16,6 +19,7 @@ final class Fursuit {
     required this.photoUrl,
     required this.isEnabled,
     required this.approvalMode,
+    this.bio = "",
   });
 
   /// The server ID.
@@ -23,6 +27,9 @@ final class Fursuit {
 
   /// The name, as the server normalized it.
   final String name;
+
+  /// The optional plain-text bio, as the server normalized it, or empty.
+  final String bio;
 
   /// A short-lived read URL for the photo. A new read gives a new URL.
   final Uri photoUrl;
