@@ -17,11 +17,16 @@ These fields are on the Play Console Store settings page.
 | Field | Value |
 | --- | --- |
 | App or game | Game |
-| Category | To decide. Casual fits a collection game best. |
+| Category | Casual, because it fits a collection game best |
 | Tags | Optional |
 | Contact email | `finn@finnthepanther.com`, the address that the homepage and the privacy policy already publish |
 | Phone number | Empty |
 | Website | `https://tailtag.app` (see [public homepage](homepage.md)) |
+
+The owner entered these values in Play Console on 12-20-2026. The contact
+details went live at once. The short and full descriptions below are saved
+as a store listing draft until the images in [visual assets](#visual-assets)
+exist.
 
 ## Short description
 
