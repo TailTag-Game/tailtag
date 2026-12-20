@@ -5,7 +5,7 @@ This doc supports the player privacy policy
 lives in one place: `services/api/accounts/templates/accounts/privacy.html`.
 The API serves it at `/privacy/` on each API host, with no sign-in, no cookies,
 and no scripts. This doc holds the store answers, the store URLs, and the rule
-that keeps them current.
+that keeps them current. The listing text lives in [store listing](store-listing.md).
 
 ## Where the policy is linked
 
