@@ -49,6 +49,13 @@ enum AppleRemoval {
   manual,
 }
 
+/// The note while the answer is not known. The manual note starts with "If",
+/// so Android can show it in doubt.
+AppleRemoval get appleRemovalInDoubt =>
+    defaultTargetPlatform == TargetPlatform.iOS
+    ? AppleRemoval.none
+    : AppleRemoval.manual;
+
 /// Decides which Apple note the screen shows. It never fails.
 final FutureProvider<AppleRemoval> appleRemovalProvider =
     FutureProvider.autoDispose<AppleRemoval>((ref) async {
@@ -59,8 +66,7 @@ final FutureProvider<AppleRemoval> appleRemovalProvider =
           return AppleRemoval.none;
         }
       } on AuthFailure {
-        // The manual note starts with "If", so Android can show it in doubt.
-        return onIos ? AppleRemoval.none : AppleRemoval.manual;
+        return appleRemovalInDoubt;
       }
       return onIos ? AppleRemoval.automatic : AppleRemoval.manual;
     });

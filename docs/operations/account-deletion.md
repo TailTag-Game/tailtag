@@ -315,7 +315,7 @@ it:
 - Only `services/api/accounts/apple_tokens.py` uses the key. No log, response,
   or error message carries it.
 - Set all three as Render secrets on the web service, or set none. A partial or
-  malformed set stops the API at startup.
+  malformed set stops the API at startup. An empty value counts as not set.
 - Do not set them on a cron job. The sweep never calls Apple.
 - Without them, the revocation endpoint returns 503
   `apple_revocation_unavailable`. Account deletion still works.
@@ -394,7 +394,9 @@ count that reason. See
 - The iPhone app reads the linked accounts from Clerk before the deletion. If
   that read fails and the player linked Apple on another device since the last
   read, the app does not ask Apple. TailTag then stays in the Apple Account list.
-- The server tries a failed revocation one more time only in the first 8 s, so
-  that it answers before the app gives up.
+- The server tries a failed revocation one more time only in the first 8 s.
+  This keeps most answers inside the 15 s limit of the app. It is not a hard
+  limit: DNS lookups do not count, and each socket read has its own limit. If
+  the app gives up first, the revocation can still succeed on the server.
 - The player privacy policy is at `/privacy/`. See
   [Privacy policy and store answers](privacy.md).

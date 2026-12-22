@@ -29,9 +29,10 @@ def load_apple_sign_in_configuration(
     """Load the complete Apple key material, or None when none of it is set.
 
     Without it, only the revocation is unavailable. Account deletion still works.
-    A partial or malformed set stops startup, so a typing error cannot hide.
+    An empty value counts as not set, because a host can store a blank one. A
+    partial or malformed set stops startup, so a typing error cannot hide.
     """
-    if not any(name in environment for name in _VARIABLES):
+    if not any(environment.get(name) for name in _VARIABLES):
         return None
     for name in _VARIABLES:
         if not environment.get(name):

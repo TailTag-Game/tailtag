@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from django.conf import settings as django_settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import OperationalError
 from django.test import Client
 from pytest_django.fixtures import SettingsWrapper
 
@@ -33,6 +34,7 @@ from accounts.apple_tokens import (
 )
 from accounts.models import UnfinishedAccountDeletion, User
 from config.settings.apple import load_apple_sign_in_configuration
+from observability.outcomes import Outcome, Reason, Signal
 from tests.authentication_support import create_test_user, force_authenticated_client
 from tests.observability_test_support import (
     capture_json_stdout,
@@ -249,6 +251,29 @@ def test_a_blocked_account_reaches_no_apple_call(apple: FakeApple) -> None:
 
 
 @pytest.mark.django_db
+def test_a_database_failure_before_the_call_is_unavailable(
+    apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC11, AC31: it is the documented 503 with one outcome, not a 500."""
+    outcomes: list[tuple[object, ...]] = []
+
+    def fail(_user: User) -> bool:
+        raise OperationalError("connection-sentinel")
+
+    def record(*outcome: object) -> None:
+        outcomes.append(outcome)
+
+    monkeypatch.setattr("accounts.apple_revocation.is_deletion_blocked", fail)
+    monkeypatch.setattr("accounts.apple_revocation.record_outcome", record)
+
+    assert _post(create_test_user()) == (503, "apple_revocation_unavailable")
+    assert apple.calls == []
+    assert outcomes == [
+        (Signal.APPLE_REVOCATION, Outcome.FAILED, Reason.DATABASE_UNAVAILABLE)
+    ]
+
+
+@pytest.mark.django_db
 def test_an_anonymous_request_reaches_no_apple_call(apple: FakeApple) -> None:
     response = Client().post(
         PATH, {"authorization_code": CODE}, content_type="application/json"
@@ -366,6 +391,7 @@ def test_one_outcome_and_no_secret_reaches_logs_sentry_or_the_response(
 def test_the_configuration_loads_whole_or_not_at_all() -> None:
     """AC15, AC16."""
     assert load_apple_sign_in_configuration({}) is None
+    assert load_apple_sign_in_configuration(dict.fromkeys(ENVIRONMENT, "")) is None
     configuration = load_apple_sign_in_configuration(ENVIRONMENT)
     assert configuration is not None
     assert configuration == AppleSignInConfiguration(PRIVATE_KEY, KEY_ID, TEAM_ID)

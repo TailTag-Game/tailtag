@@ -232,12 +232,15 @@ class TailTagClerkPlugin :
             }
             "hasAppleAccount" -> {
                 requireConfigured()
-                // A failed fresh read falls back to the loaded user. Android can only show the
-                // manual Apple steps, because it has no native Apple flow (#561).
-                Clerk.refreshClient()
-                return activeUser().externalAccounts.orEmpty().any {
-                    it.provider in APPLE_PROVIDERS && it.verification.isVerified()
-                }
+                // Android can only show the manual Apple steps, because it has no native Apple
+                // flow (#561). A loaded user can miss a new link, so "no" needs a fresh read.
+                val refreshed = Clerk.refreshClient()
+                val linked =
+                    activeUser().externalAccounts.orEmpty().any {
+                        it.provider in APPLE_PROVIDERS && it.verification.isVerified()
+                    }
+                if (!linked) unwrap(refreshed)
+                return linked
             }
             "passkeyAvailability" -> {
                 if (!configured) return false

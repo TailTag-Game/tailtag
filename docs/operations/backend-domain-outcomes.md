@@ -146,6 +146,7 @@ See [Sign in with Apple revocation](account-deletion.md#sign-in-with-apple-revoc
 | `rejected` | `blocked` | The account cannot delete itself. The server made no call to Apple (HTTP 409). |
 | `rejected` | `apple_code_rejected` | Apple refused the code: used, expired, or for another app (HTTP 400). |
 | `failed` | `revocation_not_configured` | The web service has no Apple key (HTTP 503). |
+| `failed` | `database_unavailable` | A database error before the call to Apple (HTTP 503). |
 | `failed` | `apple_client_rejected` | Apple refused the key, the key ID, or the team ID. Check the [Apple key](account-deletion.md#apple-key) (HTTP 503). |
 | `failed` | `apple_unavailable` | Apple did not answer in time, or answered in an unexpected way (HTTP 503). |
 | `failed` | `other` | An unexpected error (HTTP 503). The log line `Unexpected Apple revocation failure.` names the error type. |

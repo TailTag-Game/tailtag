@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import logging
 
+from django.db import Error
+
 from accounts.apple_tokens import (
     AppleClientRejected,
     AppleCodeRejected,
@@ -35,7 +37,14 @@ def revoke_apple_grant(
     A blocked account is refused before any call to Apple, because it cannot
     delete itself afterwards.
     """
-    if is_deletion_blocked(user):
+    try:
+        blocked = is_deletion_blocked(user)
+    except Error:
+        record_outcome(
+            Signal.APPLE_REVOCATION, Outcome.FAILED, Reason.DATABASE_UNAVAILABLE
+        )
+        raise AppleRevocationUnavailable() from None
+    if blocked:
         record_outcome(Signal.APPLE_REVOCATION, Outcome.REJECTED, Reason.BLOCKED)
         raise AccountDeletionBlocked()
     try:

@@ -67,6 +67,9 @@ final class FakeAuthSession implements AuthSession {
   /// native side cannot tell.
   bool? appleLinked = false;
 
+  /// When set, [hasAppleAccount] waits for it first.
+  Future<void>? appleLookup;
+
   /// What each Apple confirmation does, in order: an
   /// [AppleAuthorizationResult] to return, or an [AuthFailure] to throw.
   /// With none left, a linked account is granted and any other is not linked.
@@ -217,8 +220,10 @@ final class FakeAuthSession implements AuthSession {
   });
 
   @override
-  Future<bool> hasAppleAccount() async =>
-      appleLinked ?? (throw const AuthConnectivityFailure());
+  Future<bool> hasAppleAccount() async {
+    await appleLookup;
+    return appleLinked ?? (throw const AuthConnectivityFailure());
+  }
 
   @override
   Future<AppleAuthorizationResult> requestAppleAuthorization() =>

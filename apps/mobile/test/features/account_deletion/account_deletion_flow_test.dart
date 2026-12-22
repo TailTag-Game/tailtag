@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
@@ -362,4 +364,21 @@ void main() {
       expect(find.text(AccountDeletionStrings.appleNote), note);
     });
   }
+
+  testWidgets("on Android, the note shows until the answer is no", (
+    tester,
+  ) async {
+    final lookup = Completer<void>();
+    await _onDeletion(
+      tester,
+      setUp: (session) => session.appleLookup = lookup.future,
+    );
+    expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
+    expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
+
+    lookup.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text(AccountDeletionStrings.appleNote), findsNothing);
+  });
 }
