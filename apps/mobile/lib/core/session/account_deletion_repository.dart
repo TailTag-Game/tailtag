@@ -1,3 +1,4 @@
+import "package:tailtag_api/tailtag_api.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
 import "package:tailtag_mobile/core/api/api_transport.dart";
 
@@ -17,7 +18,7 @@ enum AccountDeletionOutcome {
   blocked,
 }
 
-/// Deletes the signed-in player's account with `DELETE /api/account/`.
+/// Revokes the Apple grant and deletes the signed-in player's account.
 ///
 /// Wire types stay inside this class: callers get an [AccountDeletionOutcome]
 /// or an [ApiFailure].
@@ -27,18 +28,46 @@ final class AccountDeletionRepository {
 
   final ApiTransport _transport;
 
+  /// Asks the server to revoke the Apple grant of [authorizationCode]
+  /// (#561). It deletes nothing.
+  ///
+  /// Null means that Apple confirmed the revocation. An outcome means that
+  /// the server refused: an earlier deletion already finished, or operator
+  /// records protect the account. Everything else throws an [ApiFailure].
+  Future<AccountDeletionOutcome?> revokeApple(String authorizationCode) =>
+      _outcomeOf(
+        () => _transport.execute(
+          operationId: "accountAppleRevocationCreate",
+          call: (token) => _transport.account.accountAppleRevocationCreate(
+            body: AppleRevocationPayload(authorizationCode: authorizationCode),
+            cancellation: token,
+          ),
+        ),
+      );
+
   /// Asks the server to delete the account.
   ///
   /// A 401 with the [accountDeletedCode] counts as deleted (#555 G20): the
   /// server tombstone rejects the old session, so a retry after a lost 204
   /// lands here. Any other 401, such as an expired or missing token, deleted
   /// nothing, so it throws like every other failure (#555 F1).
-  Future<AccountDeletionOutcome> delete() async {
+  Future<AccountDeletionOutcome> delete() async =>
+      await _outcomeOf(
+        () => _transport.execute(
+          operationId: "accountDestroy",
+          call: (token) =>
+              _transport.account.accountDestroy(cancellation: token),
+        ),
+      ) ??
+      AccountDeletionOutcome.deleted;
+
+  /// Runs [call] and maps the two refusals that both requests share. Null
+  /// means that the call succeeded.
+  static Future<AccountDeletionOutcome?> _outcomeOf(
+    Future<Object> Function() call,
+  ) async {
     try {
-      await _transport.execute(
-        operationId: "accountDestroy",
-        call: (token) => _transport.account.accountDestroy(cancellation: token),
-      );
+      await call();
     } on ApiUnauthenticatedFailure catch (failure) {
       if (failure.code == accountDeletedCode) {
         return AccountDeletionOutcome.deleted;
@@ -50,6 +79,6 @@ final class AccountDeletionRepository {
       }
       rethrow;
     }
-    return AccountDeletionOutcome.deleted;
+    return null;
   }
 }

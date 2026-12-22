@@ -230,6 +230,15 @@ class TailTagClerkPlugin :
                     }
                 return googleOutcome(oauth)
             }
+            "hasAppleAccount" -> {
+                requireConfigured()
+                // A failed fresh read falls back to the loaded user. Android can only show the
+                // manual Apple steps, because it has no native Apple flow (#561).
+                Clerk.refreshClient()
+                return activeUser().externalAccounts.orEmpty().any {
+                    it.provider in APPLE_PROVIDERS && it.verification.isVerified()
+                }
+            }
             "passkeyAvailability" -> {
                 if (!configured) return false
                 return passkeysSupported() && Clerk.passkeyFirstFactorIsEnabled
@@ -614,6 +623,7 @@ class TailTagClerkPlugin :
         const val FAILED_PREFIX = "failed:"
         // The #480 live proof saw `oauth_google`. The SDK documents `google`, so both stay.
         val GOOGLE_PROVIDERS = setOf("google", "oauth_google")
+        val APPLE_PROVIDERS = setOf("apple", "oauth_apple")
         const val HTTP_TOO_MANY_REQUESTS = 429
         const val RELOAD_TIMEOUT_MS = 20_000L
         const val STARTUP_TIMEOUT_MS = 20_000L

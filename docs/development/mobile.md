@@ -477,10 +477,12 @@ Returning runs a fresh identity read under a new scope.
 
 `apps/mobile/packages/tailtag_clerk/` is a local Flutter plugin and a member of
 the pub workspace. Its Swift and Kotlin code is the only code that imports
-Clerk. A MethodChannel (`app.tailtag/clerk`) carries ten calls: `configure`,
+Clerk. A MethodChannel (`app.tailtag/clerk`) carries these calls: `configure`,
 `startEmailSignIn`, `startEmailSignUp`, `resendEmailCode`, `verifyEmailCode`,
-`continueWithGoogle`, `continueWithApple`, `reload`, `getToken`, and `signOut`.
-Android has no `continueWithApple` method, so the call fails as `unsupported`
+`continueWithGoogle`, `continueWithApple`, `hasAppleAccount`,
+`requestAppleAuthorizationCode`, the four passkey calls, `reload`, `getToken`,
+and `signOut`. Android has no `continueWithApple` and no
+`requestAppleAuthorizationCode` method, so those calls fail as `unsupported`
 there. The iOS plugin also registers the `app.tailtag/apple-button` platform
 view. An EventChannel
 (`app.tailtag/clerk/state`) carries the state. If the native SDK cannot start,
@@ -570,6 +572,8 @@ button.
   TailTag onboarding (#481).
 - ClerkKit shows the native Apple sheet, creates the nonce, and reads the
   identity token. The plugin and the Dart code never see either value.
+- Account deletion shows a second Apple sheet and does read an authorization
+  code. See [Account deletion](#account-deletion).
 - One action creates an account or signs in, as for Google. Clerk links
   accounts. A private relay address gets no extra TailTag rule, and TailTag
   never asks for another email address.
@@ -629,6 +633,25 @@ Clerk advises tests on a physical device, so the proof runs on the iPhone.
 5. Continue with Apple and share the real email address. Use an Apple Account
    whose email matches an existing email account. `/debug/auth` shows the
    TailTag identity of that email account.
+
+#### Live Apple revocation proof
+
+This proof needs the [Apple key](../operations/account-deletion.md#apple-key) on
+Development and a physical iPhone.
+
+1. Continue with Apple and complete onboarding. In the iPhone Settings, make
+   sure that TailTag is in the Sign in with Apple list.
+2. Start the account deletion and dismiss the Apple sheet. Choose "Keep
+   account". The account still works.
+3. Start the deletion again and confirm with Apple. The app returns to the
+   account screen.
+4. Make sure that TailTag is gone from the Sign in with Apple list.
+5. Continue with Apple again. Apple shows the first-time sheet, and the app
+   opens onboarding for a new account.
+6. Sign the iPhone in to a different Apple Account. Use another sign-in method
+   for the TailTag account, and start the deletion. Confirm with Apple. The app
+   shows the choice and deletes nothing. No automated test covers this check.
+   Then remove TailTag from that other Apple Account.
 
 Never write the Apple Account, a relay address, a token, or a Clerk identifier
 in the repository, in a log, or in a pull request.
@@ -761,6 +784,20 @@ The account menu has a Delete account item on every signed-in screen that can
 leave ([#555](https://github.com/TailTag-Game/tailtag/issues/555)). It opens
 `/account/delete`, which lists what TailTag deletes. A confirmation dialog
 sends `DELETE /api/account/` through `AccountDeletionRepository`.
+
+On iOS, a player with a linked Apple account confirms with Apple first
+([#561](https://github.com/TailTag-Game/tailtag/issues/561)). The app gets
+a fresh authorization code and sends it to `POST /api/account/apple-revocation/`.
+The server then removes TailTag from the player's Apple Account.
+
+- The sign-in method of the current session does not matter. A player with no
+  linked Apple account sees no Apple sheet.
+- If the sheet is cancelled or the revocation fails, nothing is deleted yet. A
+  dialog offers "Try again", "Delete anyway", and "Keep account".
+- After the first delete request, a retry repeats only the deletion.
+- Android has no native Apple flow. It shows Apple's manual steps.
+
+These rules cover the delete request:
 
 - A 204, or a 401 with code `account_deleted`, counts as deleted. That 401
   can follow a lost 204, because the server tombstone rejects the old session.

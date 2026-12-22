@@ -4,6 +4,7 @@ import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:tailtag_clerk/tailtag_clerk.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
+import "package:tailtag_mobile/core/auth/apple_authorization.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
@@ -1002,5 +1003,82 @@ void main() {
       expect(native.callsTo("listPasskeys"), isEmpty);
       expect(native.callsTo("passkeyRemovalFacts"), isEmpty);
     });
+  });
+
+  group("requestAppleAuthorization()", () {
+    test("returns the code and never shows it as text", () async {
+      final (session, _) = await _startSession(
+        onCall: (call) => {"result": "granted", "code": "code-sentinel"},
+      );
+
+      final result = await session.requestAppleAuthorization();
+
+      expect(
+        result,
+        isA<AppleAuthorizationGranted>().having(
+          (granted) => granted.code,
+          "code",
+          "code-sentinel",
+        ),
+      );
+      expect("$result", isNot(contains("sentinel")));
+    });
+
+    for (final (name, matcher) in <(String, Matcher)>[
+      ("cancelled", isA<AppleAuthorizationCancelled>()),
+      ("notLinked", isA<AppleAuthorizationNotLinked>()),
+    ]) {
+      test("maps $name", () async {
+        final (session, _) = await _startSession(
+          onCall: (call) => {"result": name},
+        );
+
+        expect(await session.requestAppleAuthorization(), matcher);
+      });
+    }
+
+    for (final (name, reply, matcher) in <(String, Object, Matcher)>[
+      // AC4: a different Apple Account gives no code.
+      (
+        "an account mismatch",
+        {"result": "accountMismatch"},
+        isA<AuthUnexpectedFailure>(),
+      ),
+      (
+        "a grant without a code",
+        {"result": "granted"},
+        isA<AuthUnexpectedFailure>(),
+      ),
+      (
+        "a platform with no Apple method",
+        MissingPluginException(_leakedMessage),
+        isA<AuthUnsupportedFailure>(),
+      ),
+    ]) {
+      test("$name throws", () async {
+        final (session, _) = await _startSession(
+          onCall: (call) => reply is Exception ? throw reply : reply,
+        );
+
+        await expectLater(
+          session.requestAppleAuthorization(),
+          throwsA(matcher),
+        );
+      });
+    }
+  });
+
+  test("hasAppleAccount() passes the native answer or a failure", () async {
+    Object? answer = true;
+    final (session, _) = await _startSession(
+      onCall: (call) => call.method == "hasAppleAccount" ? answer : null,
+    );
+
+    expect(await session.hasAppleAccount(), isTrue);
+    answer = null;
+    await expectLater(
+      session.hasAppleAccount(),
+      throwsA(isA<AuthUnexpectedFailure>()),
+    );
   });
 }

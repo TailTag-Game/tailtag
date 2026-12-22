@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:tailtag_mobile/core/auth/apple_authorization.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
@@ -61,6 +62,17 @@ final class FakeAuthSession implements AuthSession {
   /// The result of a successful Apple call, with the same rules as
   /// [googleResult].
   AuthAttemptResult appleResult = const AuthAttemptCompleted();
+
+  /// Whether the account has a verified Apple account, or null when the
+  /// native side cannot tell.
+  bool? appleLinked = false;
+
+  /// What each Apple confirmation does, in order: an
+  /// [AppleAuthorizationResult] to return, or an [AuthFailure] to throw.
+  /// With none left, a linked account is granted and any other is not linked.
+  final List<Object> appleAuthorizations = [];
+
+  int appleAuthorizationCalls = 0;
 
   /// What [passkeyAvailability] reports.
   PasskeyAvailability availability = PasskeyAvailability.available;
@@ -203,6 +215,26 @@ final class FakeAuthSession implements AuthSession {
     appleCalls++;
     return _provider(appleFailure, appleResult);
   });
+
+  @override
+  Future<bool> hasAppleAccount() async =>
+      appleLinked ?? (throw const AuthConnectivityFailure());
+
+  @override
+  Future<AppleAuthorizationResult> requestAppleAuthorization() =>
+      _attempt(() async {
+        appleAuthorizationCalls++;
+        if (appleAuthorizations.isNotEmpty) {
+          return switch (appleAuthorizations.removeAt(0)) {
+            final AppleAuthorizationResult result => result,
+            final AuthFailure failure => throw failure,
+            final other => throw StateError("Unexpected script item $other"),
+          };
+        }
+        return appleLinked ?? false
+            ? AppleAuthorizationGranted("code-$appleAuthorizationCalls")
+            : const AppleAuthorizationNotLinked();
+      });
 
   @override
   Future<PasskeyAvailability> passkeyAvailability() async => availability;

@@ -340,6 +340,17 @@ final class ScriptedNetwork extends http.BaseClient {
   /// queued reply, the request answers 500.
   void enqueueAccount(ConventionReply reply) => _accountReplies.add(reply);
 
+  final List<ConventionReply> _appleReplies = [];
+
+  /// The JSON body of each `POST /api/account/apple-revocation/`, in order
+  /// (#561).
+  final List<Map<String, Object?>> appleRevocations = [];
+
+  /// Queues [reply] for the next Apple revocation. With no queued reply, the
+  /// request answers 500.
+  void enqueueAppleRevocation(ConventionReply reply) =>
+      _appleReplies.add(reply);
+
   /// Queues [reply] for the next selection read.
   void enqueueSelection(ConventionReply reply) => _selections.add(reply);
 
@@ -387,6 +398,17 @@ final class ScriptedNetwork extends http.BaseClient {
     }
     if (request.url.path == "/api/profile/avatar/") {
       return await _sendAvatar(request);
+    }
+    if (request.url.path == "/api/account/apple-revocation/") {
+      final body = await request.finalize().bytesToString();
+      appleRevocations.add(jsonDecode(body) as Map<String, Object?>);
+      final reply = _appleReplies.isNotEmpty
+          ? _appleReplies.removeAt(0)
+          : const ConventionReply(status: 500);
+      if (reply.fails) {
+        throw http.ClientException("connection broke", request.url);
+      }
+      return _replyWith(reply.status, reply.body);
     }
     if (request.url.path == "/api/account/") {
       final reply = _accountReplies.isNotEmpty

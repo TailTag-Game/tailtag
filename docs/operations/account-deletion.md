@@ -2,7 +2,8 @@
 
 This runbook covers player account deletion
 ([#555](https://github.com/TailTag-Game/tailtag/issues/555),
-[#559](https://github.com/TailTag-Game/tailtag/issues/559)). It says what
+[#559](https://github.com/TailTag-Game/tailtag/issues/559),
+[#561](https://github.com/TailTag-Game/tailtag/issues/561)). It says what
 TailTag deletes, and what it keeps and for how long. It also covers deletion
 requests from the web and deletions that are still unfinished.
 
@@ -17,6 +18,8 @@ Terms used here:
   unfinished record.
 - A tombstone is a stored SHA-256 digest of a deleted Clerk user ID. Sign-in
   rejects that subject with 401 and the code `account_deleted`.
+- An Apple grant is the permission that Sign in with Apple gives TailTag. While
+  it exists, TailTag is in the player's Apple Account list.
 - A shell is a Render shell on a service. It starts outside the app folder, so
   run `cd /app` first in each new shell.
 - A blocked account is a staff user, an operator audit actor, or a user that a
@@ -25,7 +28,9 @@ Terms used here:
 ## How a player deletes an account
 
 - In the app: the account menu has a Delete account item. A confirmation step
-  sends `DELETE /api/account/`. After a 204 the app signs out.
+  sends `DELETE /api/account/`. After a 204 the app signs out. On iOS, a player
+  with a linked Apple account first
+  [confirms with Apple](#sign-in-with-apple-revocation).
 - Without the app: the public page at `/account-deletion/` on each API host
   explains the steps. The Play Store listing links to it. The player sends an
   email, and the owner runs the
@@ -63,6 +68,29 @@ Other players lose the catches of the deleted player's suits from their catch
 history. The owner approved this in #555 G4.
 
 The handle is free at once. Another player can take it.
+
+### Sign in with Apple revocation
+
+On iOS, the app removes the Apple grant before it deletes the account
+([#561](https://github.com/TailTag-Game/tailtag/issues/561)):
+
+1. The app shows the Apple sheet and gets an authorization code. The code works
+   once and expires after five minutes.
+2. The app sends the code to `POST /api/account/apple-revocation/`.
+3. The server exchanges the code for Apple tokens, and revokes the refresh
+   token. It stores no code and no token.
+4. After a 204, the app sends `DELETE /api/account/`.
+
+A failed revocation never blocks a deletion. If the player cancels the sheet or
+a step fails, the app deletes nothing yet. The player then chooses "Try again",
+"Delete anyway", or "Keep account".
+
+Android players and web requests have no Apple sheet. Those players remove
+TailTag themselves with
+[Apple's steps](https://support.apple.com/en-us/102571).
+
+Nobody can revoke the grant after the deletion. TailTag holds no Apple token,
+and only the player can get a new code.
 
 ## What TailTag keeps, and for how long
 
@@ -176,7 +204,9 @@ TailTag stores no email address, so the owner matches the sender in Clerk.
    | `unfinished: <reason>` | 4 | The game data is gone. The sweep finishes the rest. To finish it sooner, fix the reason, then run the command again. |
 
 6. Reply to the player within 30 days of the request. Reply only after the
-   command prints `deleted` or `already deleted`.
+   command prints `deleted` or `already deleted`. Include this text in the
+   reply: "If you signed in with Apple, remove TailTag from your Apple Account.
+   Apple explains how at https://support.apple.com/en-us/102571."
 
 Copy no email address, Clerk ID, handle, or name into an issue, a pull request,
 or the repository.
@@ -271,6 +301,54 @@ full admin power over its Clerk instance.
 If the key leaks, roll it in the Clerk dashboard under API keys. Then update the
 Render secret on the web service and on the cron job.
 
+### Apple key
+
+The server signs its calls to Apple with one private key. Three settings hold
+it:
+
+| Setting | Value |
+| --- | --- |
+| `APPLE_SIGN_IN_PRIVATE_KEY` | The full text of the `.p8` file, with its first and last lines |
+| `APPLE_SIGN_IN_KEY_ID` | The 10-character key ID |
+| `APPLE_SIGN_IN_TEAM_ID` | The 10-character Apple team ID |
+
+- Only `services/api/accounts/apple_tokens.py` uses the key. No log, response,
+  or error message carries it.
+- Set all three as Render secrets on the web service, or set none. A partial or
+  malformed set stops the API at startup.
+- Do not set them on a cron job. The sweep never calls Apple.
+- Without them, the revocation endpoint returns 503
+  `apple_revocation_unavailable`. Account deletion still works.
+- Development and Staging use the same key, because both use the app ID
+  `app.tailtag`. A later issue adds a Production key.
+- Never put the key, the key ID, or the team ID in the repository, an issue, or
+  a pull request.
+
+To set up the key:
+
+1. In the Apple Developer account, open Certificates, Identifiers & Profiles,
+   and then Keys. Add a key with Sign in with Apple, and choose `app.tailtag` as
+   its primary App ID.
+2. Download the `.p8` file. Apple lets you download it only once. Keep it in the
+   owner's password manager, and then delete the downloaded file.
+3. In Render, open the **Environment** page of `tailtag-api-dev`. Add
+   the three values in one save. A Blueprint sync does not add them to an
+   existing service.
+4. Make sure that the service starts. Then do the same on the Staging web
+   service, `tailtag-api-stg`.
+
+To rotate the key:
+
+1. Add a second key at Apple with the same steps.
+2. Set the new private key and key ID in one save on each web service. A
+   rotation always changes both services.
+3. Delete one test account on each environment, and make sure that
+   `tailtag.accounts.apple_revocation` records `succeeded`.
+4. Revoke the old key at Apple.
+
+If the key leaks, revoke it at Apple first, and then add and set a new one. Until
+the new key is set, revocation returns 503 and players see the choice above.
+
 ### Clerk "delete self" stays off
 
 Keep "Allow users to delete their accounts" off on every Clerk instance. With
@@ -300,6 +378,8 @@ retry then gets 401 `account_deleted`, and the sweep finishes the deletion.
 ## Monitoring
 
 `tailtag.accounts.deletion` records one outcome per request.
+`tailtag.accounts.apple_revocation` records one outcome per revocation request.
+No monitor watches it.
 `tailtag.accounts.deletion_sweep` records one outcome for each record that a
 sweep tries, and monitor M9 watches its failures. A sign-in with the
 token of a deleted account records `tailtag.authentication.verification` as
@@ -309,9 +389,12 @@ count that reason. See
 
 ## Limits
 
-- Apple Sign in with Apple tokens are not revoked through the Apple REST API.
-  The app and the page tell Apple players how to remove TailTag in their Apple
-  Account settings. A follow-up issue adds REST revocation before public App
-  Store review.
+- TailTag cannot remove the Apple grant for an Android player, for a web
+  request, or after "Delete anyway". The app and the page show Apple's steps.
+- The iPhone app reads the linked accounts from Clerk before the deletion. If
+  that read fails and the player linked Apple on another device since the last
+  read, the app does not ask Apple. TailTag then stays in the Apple Account list.
+- The server tries a failed revocation one more time only in the first 8 s, so
+  that it answers before the app gives up.
 - The player privacy policy is at `/privacy/`. See
   [Privacy policy and store answers](privacy.md).

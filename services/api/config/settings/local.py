@@ -6,6 +6,7 @@ import os
 
 from dotenv import load_dotenv
 
+from .apple import load_apple_sign_in_configuration
 from .base import *
 from .base import BASE_DIR, database_from_url
 from .clerk import load_clerk_authentication_configuration, load_clerk_secret_key
@@ -44,3 +45,4 @@ DATABASES = {
 
 CLERK_AUTHENTICATION = load_clerk_authentication_configuration(os.environ)
 CLERK_SECRET_KEY = load_clerk_secret_key(os.environ)
+APPLE_SIGN_IN = load_apple_sign_in_configuration(os.environ)

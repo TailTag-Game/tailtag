@@ -1,4 +1,5 @@
 import "package:tailtag_mobile/core/api/api_token_provider.dart";
+import "package:tailtag_mobile/core/auth/apple_authorization.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
@@ -62,6 +63,20 @@ abstract interface class AuthSession implements ApiTokenProvider {
   /// Account, [AuthUnsupportedFailure] on Android, or
   /// [AuthConnectivityFailure] or [AuthUnexpectedFailure].
   Future<AuthAttemptResult> continueWithApple();
+
+  /// Whether the signed-in player's account has a verified Apple account.
+  ///
+  /// It works on both platforms and does not count as an attempt. Throws an
+  /// [AuthFailure] when the answer is not known.
+  Future<bool> hasAppleAccount();
+
+  /// Asks Apple to confirm an account deletion with a fresh Apple sheet
+  /// (#561). Only iOS offers it. The session does not change.
+  ///
+  /// Throws an [AuthFailure], for example [AuthUnsupportedFailure] on
+  /// Android, or [AuthUnexpectedFailure] when the device uses a different
+  /// Apple Account than the linked one.
+  Future<AppleAuthorizationResult> requestAppleAuthorization();
 
   /// Whether this device and the Clerk instance allow passkeys now.
   ///

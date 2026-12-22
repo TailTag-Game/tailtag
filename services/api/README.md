@@ -228,6 +228,7 @@ configuration is available:
 | `CLERK_JWT_KEY` | Yes when enabled | Configured Clerk instance JWT public key used for verification. |
 | `CLERK_AUTHORIZED_PARTIES` | Yes when enabled | Comma-separated list of authorized parties. The `azp` rule below uses it. |
 | `CLERK_SECRET_KEY` | No | Clerk Backend API secret key (`sk_...`) for account deletion only (#555). Without it, `DELETE /api/account/` returns 503. The daily cron job also needs it, with authentication disabled, to finish account deletions (#559). |
+| `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_TEAM_ID` | No | The Apple key for Sign in with Apple revocation (#561). Set all three or none. A partial or malformed set stops startup. Without them, `POST /api/account/apple-revocation/` returns 503 and account deletion still works. |
 
 The verifier checks the `azp` claim (authorized party, the web origin that asked
 for the token) itself. In Development and Staging, the rule is:
@@ -785,6 +786,7 @@ With `task api-run` running, local development surfaces are:
 | `http://127.0.0.1:8000/health/identity` | Safe #201 runtime identity: source SHA, deployment ID, and environment. |
 | `http://127.0.0.1:8000/api/me/` | Authenticated TailTag identity proof; not a profile endpoint. |
 | `http://127.0.0.1:8000/api/feature-flags/` | Public feature flags. Needs no sign-in (#548). |
+| `http://127.0.0.1:8000/api/account/apple-revocation/` | `POST` revokes the player's Sign in with Apple grant before the deletion (#561). |
 | `http://127.0.0.1:8000/api/account/` | `DELETE` deletes the signed-in player's account, data, and Clerk user (#555). |
 | `http://127.0.0.1:8000/account-deletion/` | Public page that explains account deletion (#555). |
 | `http://127.0.0.1:8000/api/schema/` | Generated OpenAPI schema. |

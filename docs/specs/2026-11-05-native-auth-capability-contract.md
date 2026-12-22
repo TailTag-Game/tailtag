@@ -106,6 +106,8 @@ The contract extends `AuthSession`, `AuthState`, and `AuthFailure` in `lib/core/
 | `verifyEmailCode(code)` | `AuthAttemptResult` | `invalidCode`, `sessionEnded`, `rateLimited`, `connectivity`, `unexpected` |
 | `continueWithGoogle()` | `AuthAttemptResult` | `providerUnavailable`, `connectivity`, `unexpected` |
 | `continueWithApple()` (iOS only) | `AuthAttemptResult` | `providerUnavailable`, `unsupported`, `connectivity`, `unexpected` |
+| `hasAppleAccount()` (added by #561) | `true` or `false` | `sessionEnded`, `connectivity`, `unexpected` |
+| `requestAppleAuthorization()` (iOS only, added by #561) | `AppleAuthorizationResult`: granted with a code, cancelled, or not linked | `unsupported`, `providerUnavailable`, `sessionEnded`, `connectivity`, `unexpected` |
 | `passkeyAvailability()` | `PasskeyAvailability`: `available` or `unavailable` | None |
 | `signInWithPasskey()` | `AuthAttemptResult` | `passkeyUnavailable`, `accountNotFound`, `connectivity`, `unexpected` |
 | `createPasskey()` | `AuthAttemptResult` | `passkeyUnavailable`, `reverificationRequired`, `sessionEnded`, `connectivity`, `unexpected` |
@@ -189,8 +191,20 @@ The iOS plugin maps Apple outcomes as follows:
 These items stay out of #479. They belong to App Store or Production readiness:
 
 - A launch-time Apple credential-state check (`getCredentialState`) and the revoked-credential notification.
-- In-app account deletion and Apple token revocation (App Review Guideline 5.1.1(v)).
+- In-app account deletion (App Review Guideline 5.1.1(v)). #555 added it.
+- Apple token revocation. #561 added it. See [Apple revocation additions](#apple-revocation-additions).
 - Registration of Clerk's email source with Apple's Private Email Relay. Without it, Clerk email does not reach relay addresses. Apple-verified addresses need no email code, so the Development instance does not need it.
+
+### Apple revocation additions
+
+The owner approved these additions in [#561](https://github.com/TailTag-Game/tailtag/issues/561) on 12-21-2026. They add two operations and change no other one.
+
+- ClerkKit `1.6.1` sends Clerk only the Apple identity token (`Core/Auth+Apple.swift`). It drops the authorization code, so Clerk holds no Apple token to revoke. ClerkKit's own Apple helper is internal, so the plugin has its own small one.
+- `requestAppleAuthorization()` shows a second Apple sheet during account deletion. It asks for no name and no email address, and it does not change the Clerk session.
+- The request names the Apple user ID of the verified Apple account in Clerk (`ExternalAccount.providerUserId`). Apple treats that ID as a hint, so the plugin compares the returned user. For a different user, it returns no code, and the Dart session throws `unexpected`.
+- The authorization code is the one provider credential that reaches Dart. The app sends it only to the TailTag API, and never logs or stores it. Its result type hides it from `toString`.
+- `hasAppleAccount()` works on both platforms and is not an attempt. The deletion screen uses it to choose the Apple note.
+- On Android, `requestAppleAuthorization()` throws `unsupported`, and no TailTag flow calls it.
 
 ### Passkey additions
 
@@ -397,7 +411,7 @@ This table covers the Clerk Development instance only. The owner (FinnThePanther
 | Google connection | On for sign-up and sign-in, with custom credentials | Dashboard SSO connections page | #478 |
 | Google Cloud web client | Client ID and secret stored in Clerk. The Clerk redirect URI is registered. | Owner note that names the Google Cloud project, without the secret | #478 |
 | Google Cloud Android client | Package `app.tailtag` and the SHA-1 fingerprints of each registered signing key | Owner note | #478 |
-| Apple connection | On for sign-up and sign-in. Native iOS needs no Services ID or private key. | Dashboard SSO connections page | #479 |
+| Apple connection | On for sign-up and sign-in. Native iOS needs no Services ID or private key in Clerk. The TailTag API has its own Apple key for revocation (#561). | Dashboard SSO connections page | #479 |
 | iOS OAuth callback | `app.tailtag://callback`. ClerkKit derives it from the bundle ID (`Configuration/ClerkOptions.swift:56`). | Build setting review in #478 | #478 |
 | Android OAuth callbacks | `clerk://app.tailtag.callback` and `clerk://app.tailtag.oauth`. The AAR manifest declares them on `SSOReceiverActivity`. | Merged manifest review in #478 | #478 |
 | iOS entitlement: Sign in with Apple | Capability on the Runner target | Runner `.entitlements` file in #479 | #479 |

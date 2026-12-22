@@ -129,6 +129,36 @@ final class ClerkRemovalFacts {
   final bool appleEnabled;
 }
 
+/// What the native Apple confirmation returned (#561).
+enum ClerkAppleAuthorizationResult {
+  /// Apple confirmed. Only this result carries a code.
+  granted,
+
+  /// The player dismissed the Apple sheet.
+  cancelled,
+
+  /// The account has no verified Apple account. No sheet appeared.
+  notLinked,
+
+  /// The device uses a different Apple Account than the linked one.
+  accountMismatch,
+}
+
+/// The result of an Apple confirmation. Never log [code].
+final class ClerkAppleAuthorization {
+  /// Creates the value.
+  const new(this.result, [this.code]);
+
+  /// What happened.
+  final ClerkAppleAuthorizationResult result;
+
+  /// The single-use authorization code. Only `granted` carries one.
+  final String? code;
+
+  @override
+  String toString() => "ClerkAppleAuthorization(${result.name})";
+}
+
 /// A failed bridge call.
 ///
 /// It carries only a [category]. The native message and details are never
@@ -193,6 +223,38 @@ final class TailTagClerk {
   /// Apple method, so the call fails with
   /// [ClerkBridgeErrorCategory.unsupported] there.
   Future<String?> continueWithApple() => _invoke<String>("continueWithApple");
+
+  /// Whether the signed-in user has a verified Apple account.
+  Future<bool> hasAppleAccount() async =>
+      await _invoke<bool>("hasAppleAccount") ??
+      (throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected));
+
+  /// Asks the linked Apple user to confirm, and returns a fresh
+  /// authorization code. iOS only: Android fails with
+  /// [ClerkBridgeErrorCategory.unsupported].
+  ///
+  /// It does not change the Clerk session.
+  Future<ClerkAppleAuthorization> requestAppleAuthorizationCode() async {
+    final raw = await _invoke<Map<Object?, Object?>>(
+      "requestAppleAuthorizationCode",
+    );
+    return switch ((raw?["result"], raw?["code"])) {
+      ("granted", final String code) when code.isNotEmpty =>
+        ClerkAppleAuthorization(ClerkAppleAuthorizationResult.granted, code),
+      ("cancelled", _) => const ClerkAppleAuthorization(
+        ClerkAppleAuthorizationResult.cancelled,
+      ),
+      ("notLinked", _) => const ClerkAppleAuthorization(
+        ClerkAppleAuthorizationResult.notLinked,
+      ),
+      ("accountMismatch", _) => const ClerkAppleAuthorization(
+        ClerkAppleAuthorizationResult.accountMismatch,
+      ),
+      _ => throw const ClerkBridgeException(
+        ClerkBridgeErrorCategory.unexpected,
+      ),
+    };
+  }
 
   /// Whether the device and the Clerk instance allow passkeys now.
   ///

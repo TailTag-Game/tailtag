@@ -48,6 +48,7 @@ _REQUIRED_BODY_OPERATIONS = frozenset(
         "fursuits_update",
         "catch_incoming_requests_decline",
         "reports_create",
+        "account_apple_revocation_create",
     }
 )
 

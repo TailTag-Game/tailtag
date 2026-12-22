@@ -32,10 +32,33 @@ abstract final class AccountDeletionStrings {
     _deletesOthers,
   ];
 
-  /// The note for players who use Sign in with Apple.
+  /// The iOS note for a player with a linked Apple account (#561).
+  static const appleConfirm =
+      "Apple will ask you to confirm. This removes TailTag from your Apple "
+      "Account.";
+
+  /// The Android note for players who use Sign in with Apple.
   static const appleNote =
       "If you signed in with Apple, you can also remove TailTag from your "
       "Apple Account afterwards. Apple explains how at:";
+
+  /// The title of the choice after Apple did not confirm (#561).
+  static const appleFailedTitle = "TailTag may still be in your Apple Account";
+
+  /// The text of that choice. Apple's page follows it.
+  static const appleFailedBody =
+      "Apple did not confirm the removal. Your account is not deleted "
+      "yet. You can try again, or delete your account anyway and "
+      "remove TailTag yourself. Apple explains how at:";
+
+  /// The action that closes the choice.
+  static const appleKeep = "Keep account";
+
+  /// The action that asks Apple again.
+  static const appleRetry = "Try again";
+
+  /// The action that deletes without the Apple revocation.
+  static const appleDeleteAnyway = "Delete anyway";
 
   /// Apple's page for removing an app from Sign in with Apple.
   static const appleUrl = "https://support.apple.com/en-us/102571";

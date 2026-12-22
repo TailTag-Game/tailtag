@@ -227,7 +227,7 @@ def _commit_deletion(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
             return UnfinishedAccountDeletion.objects.filter(
                 clerk_user_id=clerk_user_id
             ).first()
-        if _is_blocked(user):
+        if is_deletion_blocked(user):
             raise AccountDeletionBlocked()
 
         image_keys = _delete_rows(user)
@@ -237,7 +237,8 @@ def _commit_deletion(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
         )
 
 
-def _is_blocked(user: User) -> bool:
+def is_deletion_blocked(user: User) -> bool:
+    """Whether operator or rehearsal records protect the account (#555 G6)."""
     if user.is_staff:
         return True
     if OperatorAuditEvent.objects.filter(actor=user).exists():

@@ -7,6 +7,8 @@ import sys
 from collections.abc import Mapping
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from tests.clerk_settings_contract import (
     INVALID_AUTHORIZED_PARTY_ORIGIN_IDS,
@@ -80,6 +82,7 @@ def run_settings_import(
     inspect_tracing: bool = False,
     inspect_database: bool = False,
     inspect_clerk_secret_key: bool = False,
+    inspect_apple_sign_in: bool = False,
     pre_import_patch: str = "",
     capture_improperly_configured: bool = False,
 ) -> subprocess.CompletedProcess[str]:
@@ -122,8 +125,15 @@ def run_settings_import(
         "from django.conf import settings; "
         "print(settings.CLERK_SECRET_KEY == os.environ['CLERK_SECRET_KEY'])"
     )
+    apple_inspection = (
+        "import os; "
+        "from django.conf import settings; "
+        "print(settings.APPLE_SIGN_IN.key_id == os.environ['APPLE_SIGN_IN_KEY_ID'])"
+    )
     command = pre_import_patch + (
-        inspection
+        apple_inspection
+        if inspect_apple_sign_in
+        else inspection
         if inspect_clerk_configuration
         else secret_key_inspection
         if inspect_clerk_secret_key
@@ -474,3 +484,34 @@ def test_production_settings_load_the_clerk_secret_key_for_account_deletion(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.strip() == "True"
+
+
+@pytest.mark.parametrize("complete", [True, False], ids=["whole-set", "partial-set"])
+def test_production_settings_load_the_apple_key_whole_or_stop(
+    complete: bool,
+) -> None:
+    """#561 AC16: the deployed web service reads the key from its environment."""
+    pem = (
+        ec.generate_private_key(ec.SECP256R1())
+        .private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        .decode()
+    )
+    apple = {"APPLE_SIGN_IN_PRIVATE_KEY": pem, "APPLE_SIGN_IN_KEY_ID": "KEYID00001"}
+    if complete:
+        apple["APPLE_SIGN_IN_TEAM_ID"] = "TEAMID0001"
+
+    completed = run_settings_import(
+        {**VALID_ENVIRONMENT, **apple}, inspect_apple_sign_in=True
+    )
+
+    if complete:
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.strip() == "True"
+    else:
+        assert completed.returncode != 0
+        assert "APPLE_SIGN_IN_TEAM_ID" in completed.stderr
+        assert "PRIVATE KEY" not in completed.stderr

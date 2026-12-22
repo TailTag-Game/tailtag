@@ -37,6 +37,7 @@ REPORT_REASONS: Final = (
     "other",
 )
 REPORT_NOTE_MAX_LENGTH: Final = 500
+APPLE_CODE_MAX_LENGTH: Final = 1024
 PLAYER_REQUEST_STATES: Final = (
     "pending",
     "approved",
@@ -369,5 +370,37 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
             "retry_after_seconds": {"type": "integer", "minimum": 1},
         },
         "required": ["code", "detail", "retry_after_seconds"],
+    },
+    # #561: Sign in with Apple revocation.
+    "AppleRevocationPayload": {
+        "type": "object",
+        "properties": {
+            "authorization_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": APPLE_CODE_MAX_LENGTH,
+            }
+        },
+        "required": ["authorization_code"],
+    },
+    "AppleRevocationError": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": (
+            "apple_code_invalid, account_deletion_blocked, or "
+            "apple_revocation_unavailable."
+        ),
+        "properties": {
+            "code": {
+                "type": "string",
+                "enum": [
+                    "apple_code_invalid",
+                    "account_deletion_blocked",
+                    "apple_revocation_unavailable",
+                ],
+            },
+            "detail": {"type": "string"},
+        },
+        "required": ["code", "detail"],
     },
 }

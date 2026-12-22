@@ -23,6 +23,10 @@ import Observation
 /// nonce and reads the identity token. This file never sees either one, and
 /// it asks Apple for the email address only, never the name.
 ///
+/// Account deletion shows its own Apple sheet to get a fresh authorization code
+/// (#561). That code leaves this file only as the result of
+/// `requestAppleAuthorizationCode`, and only for the linked Apple user.
+///
 /// Passkeys use ClerkKit's platform passkey requests. Passkey sign-in always
 /// allows the full system sheet, so it can offer a passkey from another
 /// device. The passkey list holds only verified passkeys: Clerk creates a
@@ -167,6 +171,32 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
                 throw error
             }
             return try await providerOutcome(result)
+        case "hasAppleAccount":
+            guard configured else { throw BridgeError.unexpected }
+            return try await Self.appleAccount() != nil
+        case "requestAppleAuthorizationCode":
+            guard configured else { throw BridgeError.unexpected }
+            guard let account = try await Self.appleAccount() else {
+                return ["result": "notLinked"]
+            }
+            let credential: ASAuthorizationAppleIDCredential
+            do {
+                credential = try await AppleAuthorizationRequest().perform(
+                    userID: account.providerUserId)
+            } catch {
+                if Self.isCancellation(error) { return ["result": "cancelled"] }
+                throw error
+            }
+            // Another Apple Account's code would revoke the wrong grant.
+            guard credential.user == account.providerUserId else {
+                return ["result": "accountMismatch"]
+            }
+            guard let data = credential.authorizationCode,
+                let code = String(data: data, encoding: .utf8), !code.isEmpty
+            else {
+                throw BridgeError.unexpected
+            }
+            return ["result": "granted", "code": code]
         case "passkeyAvailability":
             guard configured else { return false }
             // Every supported iOS version (17+) can use passkeys, so only the
@@ -353,6 +383,28 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
     private static func refreshedUser() async throws -> User {
         try await Clerk.shared.refreshClient()
         return try activeUser()
+    }
+
+    /// The verified Apple account of the signed-in user, or nil. A failed or slow
+    /// fresh read falls back to the loaded user, so a Clerk fault cannot stop a
+    /// deletion.
+    @MainActor
+    private static func appleAccount() async throws -> ExternalAccount? {
+        let (finished, signal) = AsyncStream<Void>.makeStream()
+        let refresh = Task { @MainActor in
+            _ = try? await Clerk.shared.refreshClient()
+            signal.finish()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(5))
+            signal.finish()
+        }
+        for await _ in finished {}
+        refresh.cancel()
+        limit.cancel()
+        return try activeUser().externalAccounts.first {
+            appleProviders.contains($0.provider) && $0.verification?.status == .verified
+        }
     }
 
     private static func verifiedPasskeys(_ user: User) -> [Passkey] {

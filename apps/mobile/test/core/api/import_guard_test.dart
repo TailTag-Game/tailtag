@@ -15,6 +15,7 @@ final _directive = RegExp(
 /// its state, result, failure, and passkey models, and the providers that
 /// expose them.
 const _publicAuthFiles = {
+  "apple_authorization.dart",
   "auth_attempt_result.dart",
   "auth_session.dart",
   "auth_state.dart",

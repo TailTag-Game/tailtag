@@ -202,10 +202,10 @@ by 12-15-2026, as the deletion item below says. The
   account that still exists. Deletion removes the Clerk user, the profile,
   profile photo, suits, suit photos, catches, and catch requests. The owner's
   standing Development account stays.
-- Sign in with Apple tokens are not revoked yet
-  ([#561](https://github.com/TailTag-Game/tailtag/issues/561)). The tester
-  guide tells Apple testers how to remove TailTag in their Apple Account
-  settings.
+- The iPhone app removes TailTag from the tester's Apple Account during the
+  deletion ([#561](https://github.com/TailTag-Game/tailtag/issues/561)). The
+  owner's `delete_player_account` command cannot do that. The tester guide links
+  to Apple's manual steps.
 - During the window, nobody resets or wipes Development. A backend merge to
   `main` needs the owner's approval and never lands during a scheduled play
   session.
@@ -534,6 +534,7 @@ or forward-recovery decision.
 | `CLERK_JWT_KEY` | Clerk Development instance RSA JWKS Public Key used for offline verification. It is not a Clerk secret key, but manage it on the Environment page and do not copy its contents into source, issues, reviews, logs, or chat. |
 | `CLERK_AUTHORIZED_PARTIES` | Development requires the ordered pair of the synthetic backend-tooling origin `http://localhost:3000` and its separately code-pinned hosted Clerk Account Portal origin, as defined by the [replacement amendment](../specs/2026-09-24-replacement-development-portal-auth.md). Never add the Render API destination or an unpinned origin. |
 | `CLERK_SECRET_KEY` | Clerk Development instance secret key for account deletion only (#555). It has full admin power over the instance. Set it as a secret on the Environment page of the web service and of the cron job `tailtag-cleanup-dev` (#559). Never copy it anywhere else. See [account deletion](../operations/account-deletion.md#clerk-secret-key). |
+| `APPLE_SIGN_IN_PRIVATE_KEY`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_TEAM_ID` | The Apple key for Sign in with Apple revocation (#561). Set all three or none, on the web service only. Never copy a value anywhere else. See [account deletion](../operations/account-deletion.md#apple-key). |
 | `MEDIA_STORAGE_ENDPOINT_URL` | Private R2 S3-compatible HTTPS root endpoint for the Development bucket. Set it on the Environment page and never copy its rendered value into repository artifacts. |
 | `MEDIA_STORAGE_BUCKET_NAME` | Dedicated private R2 Development bucket name. Set it on the Environment page and do not reuse a production or unrelated bucket. |
 | `MEDIA_STORAGE_REGION` | S3-compatible region for the private Development bucket. The Blueprint sets `auto`. |

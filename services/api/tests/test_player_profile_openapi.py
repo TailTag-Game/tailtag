@@ -58,6 +58,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "/api/fursuits/{id}/tag/replace/",
         "/api/me/",
         "/api/account/",
+        "/api/account/apple-revocation/",
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",

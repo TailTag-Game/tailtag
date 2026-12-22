@@ -9,18 +9,22 @@ from drf_spectacular.utils import (  # pyright: ignore[reportUnknownVariableType
     OpenApiResponse,
     extend_schema,  # pyright: ignore[reportUnknownVariableType]
 )
-from rest_framework import status
+from rest_framework import serializers, status
+from rest_framework.exceptions import ParseError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.apple_revocation import AppleRevocationUnavailable, revoke_apple_grant
+from accounts.apple_tokens import AppleCodeRejected
 from accounts.deletion import (
     AccountDeletionBlocked,
     AccountDeletionUnavailable,
     AccountNotFound,
     delete_account,
 )
+from config.openapi_components import APPLE_CODE_MAX_LENGTH, component_ref
 from profiles.terms import CURRENT_TERMS_VERSION
 
 if TYPE_CHECKING:
@@ -146,6 +150,102 @@ class AccountDeletionView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AppleRevocationSerializer(serializers.Serializer[dict[str, object]]):
+    """One authorization code from a fresh Sign in with Apple sheet."""
+
+    authorization_code = serializers.CharField(
+        max_length=APPLE_CODE_MAX_LENGTH, trim_whitespace=False
+    )
+
+
+class AppleRevocationView(APIView):
+    """Revoke the player's Sign in with Apple grant before a deletion (#561)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="account_apple_revocation_create",
+        request={"application/json": component_ref("AppleRevocationPayload")},
+        responses={
+            204: OpenApiResponse(
+                description="Apple confirmed the revocation. No TailTag data changed."
+            ),
+            400: OpenApiResponse(
+                response=component_ref("AppleRevocationError"),
+                description=(
+                    "apple_code_invalid: the code is malformed, used, or expired. "
+                    "Get a new code before another try."
+                ),
+            ),
+            401: OpenApiResponse(
+                response=AUTHENTICATION_ERROR_RESPONSE_SCHEMA,
+                description="Authentication failed.",
+            ),
+            409: OpenApiResponse(
+                response=component_ref("AppleRevocationError"),
+                description=(
+                    "account_deletion_blocked: operator records protect this "
+                    "account. Nothing was sent to Apple."
+                ),
+            ),
+            503: OpenApiResponse(
+                response=component_ref("AppleRevocationError"),
+                description=(
+                    "apple_revocation_unavailable: Apple did not confirm the "
+                    "revocation. Account deletion still works without it."
+                ),
+            ),
+        },
+        description=(
+            "Exchanges a fresh Sign in with Apple authorization code and revokes "
+            "the grant, so that TailTag leaves the player's Apple Account. The app "
+            "calls it just before DELETE /api/account/. The server stores no Apple "
+            "token."
+        ),
+    )
+    def post(self, request: Request) -> Response:
+        try:
+            data = request.data
+        except ParseError:
+            # A body that is not JSON gets the same answer as an invalid one.
+            data = None
+        serializer = AppleRevocationSerializer(data=data)
+        if not serializer.is_valid():
+            return _apple_code_invalid()
+        code = cast("str", serializer.validated_data["authorization_code"])
+        try:
+            revoke_apple_grant(cast("User", request.user), code)
+        except AppleCodeRejected:
+            return _apple_code_invalid()
+        except AccountDeletionBlocked:
+            return Response(
+                {
+                    "code": "account_deletion_blocked",
+                    "detail": "This account cannot be deleted in the app.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        except AppleRevocationUnavailable:
+            return Response(
+                {
+                    "code": "apple_revocation_unavailable",
+                    "detail": "Apple did not confirm the revocation.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _apple_code_invalid() -> Response:
+    return Response(
+        {
+            "code": "apple_code_invalid",
+            "detail": "The Apple authorization code is not valid.",
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 class AccountDeletionPageView(TemplateView):

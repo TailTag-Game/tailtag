@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:tailtag_clerk/tailtag_clerk.dart";
 import "package:tailtag_mobile/core/api/api_failure.dart";
+import "package:tailtag_mobile/core/auth/apple_authorization.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
@@ -163,6 +164,32 @@ final class ClerkAuthSession implements AuthSession {
       _ => false,
     },
   );
+
+  @override
+  Future<bool> hasAppleAccount() async {
+    try {
+      return await _bridge.hasAppleAccount();
+    } on Object catch (error) {
+      throw _failureFor(error);
+    }
+  }
+
+  @override
+  Future<AppleAuthorizationResult> requestAppleAuthorization() =>
+      _attempt(() async {
+        final authorization = await _bridge.requestAppleAuthorizationCode();
+        return switch (authorization.result) {
+          ClerkAppleAuthorizationResult.granted => AppleAuthorizationGranted(
+            authorization.code!,
+          ),
+          ClerkAppleAuthorizationResult.cancelled =>
+            const AppleAuthorizationCancelled(),
+          ClerkAppleAuthorizationResult.notLinked =>
+            const AppleAuthorizationNotLinked(),
+          ClerkAppleAuthorizationResult.accountMismatch =>
+            throw const AuthUnexpectedFailure(),
+        };
+      });
 
   @override
   Future<PasskeyAvailability> passkeyAvailability() async {
