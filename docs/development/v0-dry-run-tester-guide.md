@@ -132,12 +132,14 @@ Do this only after the owner says that the dry run has ended.
 
 1. Open the account menu and choose "Delete account".
 2. Read the list of what TailTag deletes, then tap "Delete my account".
-3. The app signs you out.
-4. If you have a second dry-run account, sign in to it and delete it too.
+3. On an iPhone, if you signed in with Apple, Apple asks you to confirm.
+   TailTag then removes itself from your Apple Account.
+4. The app signs you out.
+5. If you have a second dry-run account, sign in to it and delete it too.
 
-If you signed in with Apple, also remove TailTag from your Apple Account. The
-delete screen links to Apple's steps. TailTag does not remove the Apple link
-for you yet ([#561](https://github.com/TailTag-Game/tailtag/issues/561)).
+If the app says that TailTag may still be in your Apple Account, try again. You can
+also choose "Delete anyway" and follow
+[Apple's steps](https://support.apple.com/en-us/102571) yourself.
 
 ## Known issues
 

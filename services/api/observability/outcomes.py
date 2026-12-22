@@ -25,6 +25,7 @@ class Signal(StrEnum):
     REQUEST_DECISION = "tailtag.catches.request_decision"
     ACCOUNT_DELETION = "tailtag.accounts.deletion"
     ACCOUNT_DELETION_SWEEP = "tailtag.accounts.deletion_sweep"
+    APPLE_REVOCATION = "tailtag.accounts.apple_revocation"
     REPORT_CREATED = "tailtag.reports.created"
 
 
@@ -110,6 +111,11 @@ class Reason(StrEnum):
     CLERK_UNAVAILABLE = "clerk_unavailable"
     DEADLINE_EXCEEDED = "deadline_exceeded"
     DATABASE_UNAVAILABLE = "database_unavailable"
+    # Sign in with Apple revocation (#561). `blocked` and `other` are shared.
+    REVOCATION_NOT_CONFIGURED = "revocation_not_configured"
+    APPLE_CODE_REJECTED = "apple_code_rejected"
+    APPLE_CLIENT_REJECTED = "apple_client_rejected"
+    APPLE_UNAVAILABLE = "apple_unavailable"
     # Player reports (#567). A created or repeated report carries its report
     # reason, and a refusal carries why. `other`, `rate_limited`, and the
     # target reasons above are shared.

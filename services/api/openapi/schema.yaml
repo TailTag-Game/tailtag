@@ -68,6 +68,60 @@ paths:
           description: 'account_deletion_unavailable: the deletion did not finish.
             Nothing changed, unless the database connection broke during the commit.
             A retry is safe in both cases.'
+  /api/account/apple-revocation/:
+    post:
+      operationId: account_apple_revocation_create
+      description: Exchanges a fresh Sign in with Apple authorization code and revokes
+        the grant, so that TailTag leaves the player's Apple Account. The app calls
+        it just before DELETE /api/account/. The server stores no Apple token.
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleRevocationPayload'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Apple confirmed the revocation. No TailTag data changed.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleRevocationError'
+          description: 'apple_code_invalid: the code is malformed, used, or expired.
+            Get a new code before another try.'
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                - detail
+          description: Authentication failed.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleRevocationError'
+          description: 'account_deletion_blocked: operator records protect this account.
+            Nothing was sent to Apple.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleRevocationError'
+          description: 'apple_revocation_unavailable: Apple did not confirm the revocation.
+            Account deletion still works without it.'
   /api/catches/:
     get:
       operationId: catch_history_list
@@ -4078,6 +4132,31 @@ components:
       - code
       - detail
       - retry_after_seconds
+    AppleRevocationPayload:
+      type: object
+      properties:
+        authorization_code:
+          type: string
+          minLength: 1
+          maxLength: 1024
+      required:
+      - authorization_code
+    AppleRevocationError:
+      type: object
+      additionalProperties: false
+      description: apple_code_invalid, account_deletion_blocked, or apple_revocation_unavailable.
+      properties:
+        code:
+          type: string
+          enum:
+          - apple_code_invalid
+          - account_deletion_blocked
+          - apple_revocation_unavailable
+        detail:
+          type: string
+      required:
+      - code
+      - detail
   securitySchemes:
     BearerAuth:
       type: http

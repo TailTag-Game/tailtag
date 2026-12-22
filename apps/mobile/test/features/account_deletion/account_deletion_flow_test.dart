@@ -1,6 +1,9 @@
+import "dart:async";
+
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
+import "package:tailtag_mobile/core/auth/apple_authorization.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/features/account_deletion/account_deletion_strings.dart";
@@ -10,6 +13,10 @@ import "../../support/auth_test_support.dart";
 import "../../support/image_cache_test_support.dart";
 
 const _deleteRequest = "DELETE /api/account/";
+const _revokeRequest = "POST /api/account/apple-revocation/";
+const _noContent = ConventionReply(status: 204, body: "");
+const _unavailable = ConventionReply(status: 503, body: '{"code": "x"}');
+final _ios = TargetPlatformVariant.only(TargetPlatform.iOS);
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -52,7 +59,6 @@ void main() {
   group("account deletion", () {
     testWidgets("opens from the home and Close returns to it", (tester) async {
       final app = await _onDeletion(tester);
-      expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
 
       app.network.enqueue(200);
       await app.tap("account-deletion-close");
@@ -177,5 +183,202 @@ void main() {
         expect(app.path, AppPaths.accountDeletion);
       });
     }
+  });
+
+  group("a linked Apple account", () {
+    void linked(FakeAuthSession session) => session.appleLinked = true;
+
+    testWidgets("on iOS is revoked before the deletion", (tester) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      expect(find.text(AccountDeletionStrings.appleConfirm), findsOneWidget);
+      expect(find.text(AccountDeletionStrings.appleUrl), findsNothing);
+      app.network
+        ..enqueueAppleRevocation(_noContent)
+        ..enqueueAccount(_noContent);
+
+      await _delete(app);
+
+      expect(app.network.appleRevocations, [
+        {"authorization_code": "code-1"},
+      ]);
+      expect(app.network.log.where((item) => item.contains("/api/account/")), [
+        _revokeRequest,
+        _deleteRequest,
+      ]);
+      expect(app.path, AppPaths.access);
+    }, variant: _ios);
+
+    // AC22, AC23: whatever stops the revocation, the player decides.
+    for (final (name, authorization, reply) in <(String, Object?, Object?)>[
+      ("a cancelled sheet", const AppleAuthorizationCancelled(), null),
+      // The session maps an account mismatch to this failure too.
+      ("a failed sheet", const AuthUnexpectedFailure(), null),
+      ("a failed revocation", null, _unavailable),
+      ("a broken connection", null, ConventionReply.brokenConnection),
+    ]) {
+      testWidgets("$name deletes nothing until Delete anyway", (tester) async {
+        final app = await _onDeletion(tester, setUp: linked);
+        if (authorization != null) {
+          app.session.appleAuthorizations.add(authorization);
+        }
+        if (reply is ConventionReply) {
+          app.network.enqueueAppleRevocation(reply);
+        }
+
+        await _delete(app);
+
+        expect(find.text(AccountDeletionStrings.appleFailedBody), findsOne);
+        expect(find.text(AccountDeletionStrings.appleUrl), findsOne);
+        expect(app.network.count(_deleteRequest), 0);
+
+        app.network.enqueueAccount(_noContent);
+        await app.tap("account-deletion-apple-anyway");
+
+        expect(app.session.appleAuthorizationCalls, 1);
+        expect(app.network.count(_deleteRequest), 1);
+        expect(app.path, AppPaths.access);
+      }, variant: _ios);
+    }
+
+    testWidgets("Try again asks Apple for a new code", (tester) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      app.network
+        ..enqueueAppleRevocation(_unavailable)
+        ..enqueueAppleRevocation(_noContent)
+        ..enqueueAccount(_noContent);
+
+      await _delete(app);
+      await app.tap("account-deletion-apple-retry");
+
+      expect(app.network.appleRevocations, [
+        {"authorization_code": "code-1"},
+        {"authorization_code": "code-2"},
+      ]);
+      expect(app.path, AppPaths.access);
+    }, variant: _ios);
+
+    testWidgets("closing the choice keeps the account", (tester) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      app.session.appleAuthorizations.add(const AppleAuthorizationCancelled());
+
+      await _delete(app);
+      await app.tap("account-deletion-apple-cancel");
+
+      expect(app.network.count(_deleteRequest), 0);
+      expect(app.session.signOutCalls, 0);
+      expect(app.path, AppPaths.accountDeletion);
+      expect(_enabled(tester, "account-deletion-delete"), isTrue);
+    }, variant: _ios);
+
+    testWidgets("a retry after a failed deletion skips Apple", (tester) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      app.network
+        ..enqueueAppleRevocation(_noContent)
+        ..enqueueAccount(_unavailable)
+        ..enqueueAccount(_noContent);
+
+      await _delete(app);
+      expect(find.text(AccountDeletionStrings.retry), findsOneWidget);
+      await _delete(app);
+
+      expect(app.session.appleAuthorizationCalls, 1);
+      expect(app.network.count(_deleteRequest), 2);
+      expect(app.path, AppPaths.access);
+    }, variant: _ios);
+
+    testWidgets("a retry after Delete anyway never asks Apple again", (
+      tester,
+    ) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      app.session.appleAuthorizations.add(const AppleAuthorizationCancelled());
+      app.network
+        ..enqueueAccount(ConventionReply.brokenConnection)
+        ..enqueueAccount(_noContent);
+
+      await _delete(app);
+      await app.tap("account-deletion-apple-anyway");
+      expect(find.text(AccountDeletionStrings.retry), findsOneWidget);
+      await _delete(app);
+
+      expect(app.session.appleAuthorizationCalls, 1);
+      expect(app.network.count(_deleteRequest), 2);
+      expect(app.path, AppPaths.access);
+    }, variant: _ios);
+
+    testWidgets("a blocked account shows the blocked message", (tester) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      app.network.enqueueAppleRevocation(
+        const ConventionReply(
+          status: 409,
+          body: '{"code": "account_deletion_blocked", "detail": "x"}',
+        ),
+      );
+
+      await _delete(app);
+
+      expect(find.text(AccountDeletionStrings.blocked), findsOneWidget);
+      expect(app.network.count(_deleteRequest), 0);
+    }, variant: _ios);
+
+    testWidgets("on Android keeps the manual steps and no sheet", (
+      tester,
+    ) async {
+      final app = await _onDeletion(tester, setUp: linked);
+      expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
+      expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
+      app.network.enqueueAccount(_noContent);
+
+      await _delete(app);
+
+      expect(app.session.appleAuthorizationCalls, 0);
+      expect(app.network.count(_revokeRequest), 0);
+      expect(app.path, AppPaths.access);
+    });
+  });
+
+  testWidgets("no linked Apple account deletes with no Apple step on iOS", (
+    tester,
+  ) async {
+    final app = await _onDeletion(tester);
+    expect(find.text(AccountDeletionStrings.appleConfirm), findsNothing);
+    expect(find.text(AccountDeletionStrings.appleUrl), findsNothing);
+    app.network.enqueueAccount(_noContent);
+
+    await _delete(app);
+
+    expect(app.network.count(_revokeRequest), 0);
+    expect(app.network.count(_deleteRequest), 1);
+    expect(app.path, AppPaths.access);
+  }, variant: _ios);
+
+  for (final (name, linked, note) in [
+    ("no linked account shows no note", false, findsNothing),
+    ("an unknown answer keeps the note", null, findsOneWidget),
+  ]) {
+    testWidgets("on Android, $name", (tester) async {
+      await _onDeletion(
+        tester,
+        setUp: (session) => session.appleLinked = linked,
+      );
+
+      expect(find.text(AccountDeletionStrings.appleNote), note);
+    });
+  }
+
+  testWidgets("on Android, the note shows until the answer is no", (
+    tester,
+  ) async {
+    final lookup = Completer<void>();
+    await _onDeletion(
+      tester,
+      setUp: (session) => session.appleLookup = lookup.future,
+    );
+    expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
+    expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
+
+    lookup.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text(AccountDeletionStrings.appleNote), findsNothing);
   });
 }

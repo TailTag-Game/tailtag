@@ -40,6 +40,7 @@ session ID, and never a credential or token.
 | `tailtag.catches.request_cleanup` | Did the daily cleanup delete closed request history, and how many rows in each state? |
 | `tailtag.catches.request_decision` | How are catch requests resolved: approved, declined, undone, restored, withdrawn, or invalidated, and why? |
 | `tailtag.accounts.deletion` | Did a player account deletion finish, stay unfinished, get refused, or fail, and why? |
+| `tailtag.accounts.apple_revocation` | Did Apple confirm that a player's Sign in with Apple grant is gone, and if not, why? |
 | `tailtag.accounts.deletion_sweep` | Did the daily sweep finish each unfinished account deletion, and if not, why? |
 | `tailtag.reports.created` | Did a player report store a new report, repeat an open one, or get refused, and why? |
 
@@ -131,6 +132,24 @@ account or for an account that is already fully deleted. See the
 When more than one step is left, the reason names the first one. Each `other`
 also writes the log line `Unexpected account deletion failure.` with the error
 type.
+
+### Apple revocation
+
+`POST /api/account/apple-revocation/` records this signal once per request that
+reaches the revocation service (#561). A request with a malformed body records
+nothing. The signal never says that an account was deleted. No monitor uses it.
+See [Sign in with Apple revocation](account-deletion.md#sign-in-with-apple-revocation).
+
+| Outcome | Reason | Meaning |
+| --- | --- | --- |
+| `succeeded` | | Apple confirmed the revocation (HTTP 204). |
+| `rejected` | `blocked` | The account cannot delete itself. The server made no call to Apple (HTTP 409). |
+| `rejected` | `apple_code_rejected` | Apple refused the code: used, expired, or for another app (HTTP 400). |
+| `failed` | `revocation_not_configured` | The web service has no Apple key (HTTP 503). |
+| `failed` | `database_unavailable` | A database error before the call to Apple (HTTP 503). |
+| `failed` | `apple_client_rejected` | Apple refused the key, the key ID, or the team ID. Check the [Apple key](account-deletion.md#apple-key) (HTTP 503). |
+| `failed` | `apple_unavailable` | Apple did not answer in time, or answered in an unexpected way (HTTP 503). |
+| `failed` | `other` | An unexpected error (HTTP 503). The log line `Unexpected Apple revocation failure.` names the error type. |
 
 ### Account deletion sweep
 

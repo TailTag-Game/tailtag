@@ -83,6 +83,14 @@ projects:
               # Account deletion only (#555, #559). The cron job has it too.
               - key: CLERK_SECRET_KEY
                 sync: false
+              # Sign in with Apple revocation (#561). Set all three or none. The
+              # cron job never calls Apple, so it does not get them.
+              - key: APPLE_SIGN_IN_PRIVATE_KEY
+                sync: false
+              - key: APPLE_SIGN_IN_KEY_ID
+                sync: false
+              - key: APPLE_SIGN_IN_TEAM_ID
+                sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false
               - key: MEDIA_STORAGE_BUCKET_NAME
@@ -213,6 +221,14 @@ projects:
                 value: https://accounts.staging.tailtag.app,https://simulator.staging.tailtag.app
               # Account deletion only (#555, #559). The cron job has it too.
               - key: CLERK_SECRET_KEY
+                sync: false
+              # Sign in with Apple revocation (#561). Set all three or none. The
+              # cron job never calls Apple, so it does not get them.
+              - key: APPLE_SIGN_IN_PRIVATE_KEY
+                sync: false
+              - key: APPLE_SIGN_IN_KEY_ID
+                sync: false
+              - key: APPLE_SIGN_IN_TEAM_ID
                 sync: false
               - key: MEDIA_STORAGE_ENDPOINT_URL
                 sync: false

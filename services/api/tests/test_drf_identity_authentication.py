@@ -350,6 +350,7 @@ def test_identity_authentication_adds_only_current_user_identity_route_alongside
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
         "/api/account/",
+        "/api/account/apple-revocation/",
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",

@@ -173,6 +173,7 @@ def test_product_routes_remain_unversioned_and_do_not_add_public_user_surfaces(
         "/api/catches/incoming-requests/{id}/block/",
         "/api/me/",
         "/api/account/",
+        "/api/account/apple-revocation/",
         "/api/feature-flags/",
         "/api/profile/",
         "/api/profile/avatar/",

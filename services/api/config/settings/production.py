@@ -9,6 +9,7 @@ from config.build_identity import get_identity
 from observability.logging import build_logging_config
 from observability.sentry import init_sentry, parse_traces_sample_rate
 
+from .apple import load_apple_sign_in_configuration
 from .base import *
 from .base import database_from_url
 from .clerk import load_clerk_authentication_configuration, load_clerk_secret_key
@@ -55,6 +56,7 @@ DATABASES = {
 
 CLERK_AUTHENTICATION = load_clerk_authentication_configuration(os.environ)
 CLERK_SECRET_KEY = load_clerk_secret_key(os.environ)
+APPLE_SIGN_IN = load_apple_sign_in_configuration(os.environ)
 
 MEDIA_STORAGE_CONFIGURATION = load_s3_media_configuration(os.environ)
 STORAGES = {  # pyright: ignore[reportConstantRedefinition]

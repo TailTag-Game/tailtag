@@ -73,16 +73,24 @@ class AccountDeletionScreen extends ConsumerWidget {
                   ),
                 ),
               const SizedBox(height: TokenSpacing.lg),
-              Text(
-                AccountDeletionStrings.appleNote,
-                style: textTheme.bodyMedium,
-              ),
-              const SizedBox(height: TokenSpacing.xs),
-              SelectableText(
-                AccountDeletionStrings.appleUrl,
-                key: const Key("account-deletion-apple-url"),
-                style: textTheme.bodyMedium,
-              ),
+              ...switch (ref.watch(appleRemovalProvider).value ??
+                  appleRemovalInDoubt) {
+                AppleRemoval.automatic => [
+                  Text(
+                    AccountDeletionStrings.appleConfirm,
+                    style: textTheme.bodyMedium,
+                  ),
+                ],
+                AppleRemoval.manual => [
+                  Text(
+                    AccountDeletionStrings.appleNote,
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: TokenSpacing.xs),
+                  const _AppleUrl(),
+                ],
+                AppleRemoval.none => const <Widget>[],
+              },
               if (failure != null) ...[
                 const SizedBox(height: TokenSpacing.lg),
                 StatusBanner(
@@ -145,11 +153,70 @@ class AccountDeletionScreen extends ConsumerWidget {
     if (!(confirmed ?? false) || !context.mounted) {
       return;
     }
-    final deleted = await ref
-        .read(accountDeletionControllerProvider.notifier)
-        .delete();
-    if (deleted) {
-      await onDeleted();
+    final controller = ref.read(accountDeletionControllerProvider.notifier);
+    var deleted = await controller.delete();
+    while (!deleted) {
+      if (!context.mounted ||
+          !ref.read(accountDeletionControllerProvider).needsAppleChoice) {
+        return;
+      }
+      final withoutApple = await _askAppleChoice(context);
+      if (withoutApple == null || !context.mounted) {
+        return;
+      }
+      deleted = await controller.delete(withoutApple: withoutApple);
     }
+    await onDeleted();
   }
+
+  /// Asks what to do after Apple did not confirm (#561). Returns whether to
+  /// delete without Apple, or null when the player keeps the account.
+  Future<bool?> _askAppleChoice(BuildContext context) => showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: const Text(AccountDeletionStrings.appleFailedTitle),
+      content: const Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(AccountDeletionStrings.appleFailedBody),
+          SizedBox(height: TokenSpacing.xs),
+          _AppleUrl(),
+        ],
+      ),
+      actions: [
+        TailTagButton(
+          key: const Key("account-deletion-apple-cancel"),
+          label: AccountDeletionStrings.appleKeep,
+          variant: TailTagButtonVariant.secondaryText,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        TailTagButton(
+          key: const Key("account-deletion-apple-retry"),
+          label: AccountDeletionStrings.appleRetry,
+          variant: TailTagButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        TailTagButton(
+          key: const Key("account-deletion-apple-anyway"),
+          label: AccountDeletionStrings.appleDeleteAnyway,
+          variant: TailTagButtonVariant.destructive,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The address of Apple's manual steps, as text that the player can copy.
+class _AppleUrl extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => SelectableText(
+    AccountDeletionStrings.appleUrl,
+    key: const Key("account-deletion-apple-url"),
+    style: Theme.of(context).textTheme.bodyMedium,
+  );
 }

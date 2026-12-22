@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from accounts.views import (
     AccountDeletionPageView,
     AccountDeletionView,
+    AppleRevocationView,
     CurrentUserView,
     PrivacyPolicyPageView,
     TermsOfUsePageView,
@@ -21,6 +22,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
     path("api/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/account/", AccountDeletionView.as_view(), name="account"),
+    path(
+        "api/account/apple-revocation/",
+        AppleRevocationView.as_view(),
+        name="account-apple-revocation",
+    ),
     path(
         "account-deletion/",
         AccountDeletionPageView.as_view(),
