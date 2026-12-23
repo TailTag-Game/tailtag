@@ -266,8 +266,11 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
             let settings = Clerk.shared.environment?.userSettings
             return [
                 "otherVerifiedPasskey": passkeys.contains(where: { $0.id != passkeyId }),
-                "verifiedEmail": user.emailAddresses.contains {
+                // An Apple relay address does not count: Clerk codes can fail to
+                // reach it (#571).
+                "usableEmail": user.emailAddresses.contains {
                     $0.verification?.status == .verified
+                        && !$0.emailAddress.lowercased().hasSuffix(Self.appleRelaySuffix)
                 },
                 "emailCodeEnabled": Self.emailCodeEnabled(settings),
                 "verifiedGoogle": Self.hasVerifiedAccount(user, providers: Self.googleProviders),
@@ -488,6 +491,7 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
     /// documents `google`, so both spellings stay.
     private static let googleProviders: Set<String> = ["google", "oauth_google"]
     private static let appleProviders: Set<String> = ["apple", "oauth_apple"]
+    private static let appleRelaySuffix = "@privaterelay.appleid.com"
 
     /// The signed-in user, or `sessionEnded` when no session is active.
     @MainActor

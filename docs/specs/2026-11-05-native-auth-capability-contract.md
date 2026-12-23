@@ -442,7 +442,7 @@ When Clerk resolves two methods to the same Clerk user, the backend resolves the
 
 The app removes a passkey only when one of these remains:
 
-1. A verified email address, while email codes are an enabled first factor on the instance.
+1. A verified email address, while email codes are an enabled first factor on the instance. An Apple relay address does not count, as in the [sign-in method rule](#sign-in-method-additions). The owner added this limit for #571.
 2. A verified Google external account, while Google sign-in is enabled.
 3. On iOS, a verified Apple external account, while Apple sign-in is enabled.
 
@@ -458,6 +458,7 @@ The rule reads these SDK values:
 | --- | --- | --- |
 | Current user | `Clerk.shared.user` (`Core/Clerk.swift:92`) | `Clerk.getUser()` |
 | Verified email address | `user.emailAddresses[].verification?.status` (`User.swift:42`, `EmailAddress.swift:27`, `Verification.swift:10`) | `User.emailAddresses` (nullable, null means none), `EmailAddress.verification?.status` |
+| Apple relay address | `emailAddress` ends with `@privaterelay.appleid.com`. The plugin sends only the boolean result. | As iOS |
 | Email codes enabled | `environment.userSettings.attributes["email_address"].firstFactors` contains `email_code` (`Clerk.swift:137`, `Domains/Environment/UserSettings.swift:10`, `:21`) | `Clerk.getEnabledFirstFactorAttributes()` contains `email_address`. Android exposes the attribute only, not the strategy. |
 | Verified external account | `user.externalAccounts[].provider` and `.verification?.status` (`User.swift:48`, `ExternalAccount.swift:18`, `:48`) | `User.externalAccounts` (nullable, null means none), `ExternalAccount.provider`, `verification?.status` |
 | Provider enabled | `environment.userSettings.social["oauth_google"]` or `["oauth_apple"]`, `enabled` and `authenticatable` (`UserSettings.swift:12`, `:36`, `:38`) | `Clerk.isGoogleOneTapEnabled()`. It is true when the instance has a Google One Tap client ID. |

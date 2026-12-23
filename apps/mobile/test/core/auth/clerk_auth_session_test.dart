@@ -668,7 +668,7 @@ void main() {
     final secondCreated = DateTime(2026, 11, 6, 7).millisecondsSinceEpoch;
     const allowingFacts = {
       "otherVerifiedPasskey": false,
-      "verifiedEmail": true,
+      "usableEmail": true,
       "emailCodeEnabled": true,
       "verifiedGoogle": false,
       "googleEnabled": true,
@@ -904,17 +904,17 @@ void main() {
         allowed: true,
       ),
       (
-        label: "verified email with email codes on",
-        facts: {"verifiedEmail": true, "emailCodeEnabled": true},
+        label: "a usable email with email codes on",
+        facts: {"usableEmail": true, "emailCodeEnabled": true},
         allowed: true,
       ),
       (
-        label: "verified email with email codes off",
-        facts: {"verifiedEmail": true},
+        label: "a usable email with email codes off",
+        facts: {"usableEmail": true},
         allowed: false,
       ),
       (
-        label: "email codes on without a verified email",
+        label: "email codes on with no email, or only an Apple relay address",
         facts: {"emailCodeEnabled": true},
         allowed: false,
       ),
@@ -968,7 +968,9 @@ void main() {
       for (final facts in <Object?>[
         null,
         {...allowingFacts}..remove("verifiedGoogle"),
-        {...allowingFacts, "verifiedEmail": "true"},
+        {...allowingFacts, "usableEmail": "true"},
+        // The name before #571, which also counted Apple relay addresses.
+        {...allowingFacts, "verifiedEmail": true}..remove("usableEmail"),
       ]) {
         final (session, native) = await _startSession(
           onCall: (call) => call.method == "passkeyRemovalFacts" ? facts : null,

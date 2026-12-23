@@ -106,7 +106,7 @@ final class ClerkRemovalFacts {
   /// Creates the facts.
   const new({
     required this.otherVerifiedPasskey,
-    required this.verifiedEmail,
+    required this.usableEmail,
     required this.emailCodeEnabled,
     required this.verifiedGoogle,
     required this.googleEnabled,
@@ -117,8 +117,9 @@ final class ClerkRemovalFacts {
   /// Another verified passkey stays.
   final bool otherVerifiedPasskey;
 
-  /// The account has a verified email address.
-  final bool verifiedEmail;
+  /// The account has a verified email address that is not an Apple relay
+  /// address. Clerk codes can fail to reach a relay address.
+  final bool usableEmail;
 
   /// The instance allows email codes as a first factor.
   final bool emailCodeEnabled;
@@ -380,7 +381,7 @@ final class TailTagClerk {
     };
     return ClerkRemovalFacts(
       otherVerifiedPasskey: fact("otherVerifiedPasskey"),
-      verifiedEmail: fact("verifiedEmail"),
+      usableEmail: fact("usableEmail"),
       emailCodeEnabled: fact("emailCodeEnabled"),
       verifiedGoogle: fact("verifiedGoogle"),
       googleEnabled: fact("googleEnabled"),

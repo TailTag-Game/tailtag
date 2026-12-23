@@ -321,8 +321,12 @@ class TailTagClerkPlugin :
                 // Facts only: the Dart session applies the last-method rule. Android has no Apple.
                 return mapOf(
                     "otherVerifiedPasskey" to passkeys.any { it.id != passkeyId },
-                    "verifiedEmail" to
-                        user.emailAddresses.orEmpty().any { it.verification.isVerified() },
+                    // An Apple relay address does not count: Clerk codes can fail to reach it (#571).
+                    "usableEmail" to
+                        user.emailAddresses.orEmpty().any {
+                            it.verification.isVerified() &&
+                                !it.emailAddress.endsWith(APPLE_RELAY_SUFFIX, ignoreCase = true)
+                        },
                     // Android exposes the attribute, not the strategy. The Development instance
                     // allows email codes as the only email first factor (#476).
                     "emailCodeEnabled" to Clerk.enabledFirstFactorAttributes.contains(EMAIL_ADDRESS),
@@ -782,6 +786,7 @@ class TailTagClerkPlugin :
         const val ACCESS_DENIED = "oauth_access_denied"
         const val EMAIL_CODE = "email_code"
         const val EMAIL_ADDRESS = "email_address"
+        const val APPLE_RELAY_SUFFIX = "@privaterelay.appleid.com"
         const val CONNECTIVITY = "connectivity"
         const val INVALID_CODE = "invalidCode"
         const val SESSION_ENDED = "sessionEnded"

@@ -275,7 +275,7 @@ final class ClerkAuthSession implements AuthSession {
   /// sign in. Clerk does not enforce it on the server.
   static bool _removalAllowed(ClerkRemovalFacts facts) =>
       facts.otherVerifiedPasskey ||
-      (facts.verifiedEmail && facts.emailCodeEnabled) ||
+      (facts.usableEmail && facts.emailCodeEnabled) ||
       (facts.verifiedGoogle && facts.googleEnabled) ||
       (facts.verifiedApple && facts.appleEnabled);
 

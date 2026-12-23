@@ -734,8 +734,8 @@ with it later. Adding one is optional.
   copy after a removal.
 - The app removes a passkey only when another way to sign in remains: another
   verified passkey, or a verified email, Google, or Apple method that the
-  instance allows. The Dart session applies this rule to facts that the
-  plugin reads from fresh Clerk state.
+  instance allows. A private Apple address does not count. The Dart session
+  applies this rule to facts that the plugin reads from fresh Clerk state.
 - If a change ends in a connectivity or unexpected failure, the outcome is not
   known. The screen reads the list again and allows no other change until a
   read succeeds.
