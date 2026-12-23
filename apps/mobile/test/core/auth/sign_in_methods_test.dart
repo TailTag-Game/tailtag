@@ -86,6 +86,22 @@ void main() {
         apple: false,
       ),
       id: "e1",
+      can: false,
+    ),
+    (
+      label: "Google, with a relay address and Apple left on Android",
+      methods: _methods(
+        emails: [_relay],
+        accounts: [_google, _apple],
+        apple: false,
+      ),
+      id: "g",
+      can: false,
+    ),
+    (
+      label: "Google, with a relay address and Apple left on iOS",
+      methods: _methods(emails: [_relay], accounts: [_google, _apple]),
+      id: "g",
       can: true,
     ),
     (

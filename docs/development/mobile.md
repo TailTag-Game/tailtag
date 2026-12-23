@@ -575,8 +575,9 @@ button.
 - Account deletion shows a second Apple sheet and does read an authorization
   code. See [Account deletion](#account-deletion).
 - One action creates an account or signs in, as for Google. Clerk links
-  accounts. A private relay address gets no extra TailTag rule, and TailTag
-  never asks for another email address.
+  accounts. A private relay address never counts as a fallback when the player
+  removes a [sign-in method](#sign-in-methods). TailTag never asks for another
+  email address at sign-in.
 - A dismissed Apple sheet returns to the account choices with no banner.
 - If the device has no usable Apple Account, the sheet reports `unknown`. The
   banner then says to sign in to an Apple Account in Settings, or to use email.
@@ -676,8 +677,8 @@ in `lib/features/sign_in_methods/`.
 - iOS links Google in the same browser session as Google sign-in. Android links
   it in a browser tab that Clerk opens. Only iOS can add Apple.
 - A removal needs another verified email address, a Google account, or, on iOS,
-  an Apple account. A passkey never counts. A private Apple address counts only
-  while the Apple account stays linked.
+  an Apple account. A passkey never counts. A private Apple address never
+  counts, because Clerk codes do not reach it yet.
 - After an unknown outcome, the screen reads the list again and allows no other
   change until a read succeeds.
 - Email addresses show on these screens only. No log, error, or diagnostic event

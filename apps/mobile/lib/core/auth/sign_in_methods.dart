@@ -37,7 +37,8 @@ final class EmailMethod {
   final bool isLinked;
 
   /// Whether Apple made this address to hide the real one. It can stop
-  /// working when the player disconnects Apple.
+  /// working when the player disconnects Apple, and Clerk's codes reach it only
+  /// after the owner registers the sender with Apple.
   bool get isAppleRelay =>
       address.toLowerCase().endsWith("@privaterelay.appleid.com");
 
@@ -103,16 +104,13 @@ final class SignInMethods {
   /// the method [id] goes away.
   ///
   /// A passkey never counts, because the server flag can hide passkeys. An
-  /// Apple relay address counts only while an Apple account stays linked.
-  bool canRemove(String id) {
-    final appleStays = _has(LinkedProvider.apple, except: id);
-    return (emailCodeEnabled &&
-            emails.any(
-              (email) => email.id != id && (!email.isAppleRelay || appleStays),
-            )) ||
-        (googleEnabled && _has(LinkedProvider.google, except: id)) ||
-        (appleEnabled && appleStays);
-  }
+  /// Apple relay address never counts, because Clerk codes can fail to reach
+  /// it.
+  bool canRemove(String id) =>
+      (emailCodeEnabled &&
+          emails.any((email) => email.id != id && !email.isAppleRelay)) ||
+      (googleEnabled && _has(LinkedProvider.google, except: id)) ||
+      (appleEnabled && _has(LinkedProvider.apple, except: id));
 
   bool _has(LinkedProvider provider, {String? except}) => accounts.any(
     (account) => account.provider == provider && account.id != except,
