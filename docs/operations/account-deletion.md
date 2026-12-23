@@ -85,9 +85,11 @@ A failed revocation never blocks a deletion. If the player cancels the sheet or
 a step fails, the app deletes nothing yet. The player then chooses "Try again",
 "Delete anyway", or "Keep account".
 
-Android players and web requests have no Apple sheet. Those players remove
-TailTag themselves with
-[Apple's steps](https://support.apple.com/en-us/102571).
+Android players, web requests, and iPhone players with no linked Apple account
+have no Apple sheet. Those players remove TailTag themselves with
+[Apple's steps](https://support.apple.com/en-us/102571). The app shows the steps
+before the deletion, also to a player who never used Apple. TailTag does not
+record whether a player who removed Apple still has the grant.
 
 Nobody can revoke the grant after the deletion. TailTag holds no Apple token,
 and only the player can get a new code.
@@ -392,7 +394,8 @@ count that reason. See
 ## Limits
 
 - TailTag cannot remove the Apple grant for an Android player, for a web
-  request, or after "Delete anyway". The app and the page show Apple's steps.
+  request, for a player who removed Apple from the sign-in methods, or after
+  "Delete anyway". The app and the page show Apple's steps.
 - The iPhone app reads the linked accounts from Clerk before the deletion. If
   that read fails and the player linked Apple on another device since the last
   read, the app does not ask Apple. TailTag then stays in the Apple Account list.

@@ -211,7 +211,7 @@ The owner approved these additions in [#561](https://github.com/TailTag-Game/tai
 - `requestAppleAuthorization()` shows a second Apple sheet during account deletion. It asks for no name and no email address, and it does not change the Clerk session.
 - The request names the Apple user ID of the verified Apple account in Clerk (`ExternalAccount.providerUserId`). Apple treats that ID as a hint, so the plugin compares the returned user. For a different user, it returns no code, and the Dart session throws `unexpected`.
 - The authorization code is the one provider credential that reaches Dart. The app sends it only to the TailTag API, and never logs or stores it. Its result type hides it from `toString`.
-- `hasAppleAccount()` works on both platforms and is not an attempt. The deletion screen uses it to choose the Apple note.
+- `hasAppleAccount()` works on both platforms and is not an attempt. The deletion screen uses it on iOS to choose the Apple note. With no linked account, and always on Android, the screen shows Apple's manual steps. The owner approved this for #571, because a player who removed Apple can still have the grant.
 - On Android, `requestAppleAuthorization()` throws `unsupported`, and no TailTag flow calls it.
 
 ### Passkey additions
@@ -257,7 +257,7 @@ The owner approved these additions in [#571](https://github.com/TailTag-Game/tai
 - iOS links Google with `createExternalAccount(provider: .google)` and then `reauthorize(prefersEphemeralWebBrowserSession: true)`. It links Apple with `connectAppleAccount(requestedScopes: [.email])`.
 - Android links Google with `User.createExternalAccount`. The pinned SDK has no Credential Manager call for a link, and the SDK source of 12-20-2026 has none either. So this is browser OAuth, and the player does not see the native Google sheet of the sign-in flow. See [Android browser link](#android-browser-link).
 - After a linked account is removed, its address can stay as an email address. Clerk then links the same provider account again at its next sign-in. The removal dialog says so.
-- A removed Apple account leaves the Apple grant in place. The app shows Apple's steps. #561 still removes the grant during an iOS account deletion.
+- A removed Apple account leaves the Apple grant in place. The app shows Apple's steps then, and again on the account deletion screen. #561 removes the grant during an iOS account deletion only while the Apple account is linked.
 - If Clerk demands reverification, the screen warns the player not to sign out unless another method still works. It offers no sign-out action, because a sign-out can lock out a player who lost the only other method. The passkey screen keeps its #480 behavior.
 
 | Clerk signal | TailTag result |

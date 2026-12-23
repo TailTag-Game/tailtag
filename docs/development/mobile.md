@@ -854,7 +854,9 @@ The server then removes TailTag from the player's Apple Account.
 - If the sheet is cancelled or the revocation fails, nothing is deleted yet. A
   dialog offers "Try again", "Delete anyway", and "Keep account".
 - After the first delete request, a retry repeats only the deletion.
-- Android has no native Apple flow. It shows Apple's manual steps.
+- Android has no native Apple flow, so it always shows Apple's manual steps. An
+  iPhone shows them when no Apple account is linked, because a player who removed
+  Apple can still have TailTag in the Apple Account list.
 
 These rules cover the delete request:
 

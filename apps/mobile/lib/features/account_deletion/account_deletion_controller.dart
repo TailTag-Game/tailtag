@@ -39,36 +39,28 @@ final class AccountDeletionState {
 
 /// What this device can do about the player's Apple grant (#561).
 enum AppleRemoval {
-  /// The account has no Apple account, or iOS could not tell.
-  none,
-
   /// iOS asks Apple to confirm and removes TailTag from the Apple Account.
   automatic,
 
-  /// Android has no native Apple flow, so the player follows Apple's steps.
+  /// The player follows Apple's steps. TailTag cannot tell whether a grant
+  /// stays: Android has no native Apple flow, and a player who removed Apple
+  /// from the sign-in methods can still have one (#571).
   manual,
 }
-
-/// The note while the answer is not known. The manual note starts with "If",
-/// so Android can show it in doubt.
-AppleRemoval get appleRemovalInDoubt =>
-    defaultTargetPlatform == TargetPlatform.iOS
-    ? AppleRemoval.none
-    : AppleRemoval.manual;
 
 /// Decides which Apple note the screen shows. It never fails.
 final FutureProvider<AppleRemoval> appleRemovalProvider =
     FutureProvider.autoDispose<AppleRemoval>((ref) async {
-      final session = ref.watch(authSessionProvider);
-      final onIos = defaultTargetPlatform == TargetPlatform.iOS;
-      try {
-        if (!await session.hasAppleAccount()) {
-          return AppleRemoval.none;
-        }
-      } on AuthFailure {
-        return appleRemovalInDoubt;
+      if (defaultTargetPlatform != TargetPlatform.iOS) {
+        return AppleRemoval.manual;
       }
-      return onIos ? AppleRemoval.automatic : AppleRemoval.manual;
+      try {
+        return await ref.watch(authSessionProvider).hasAppleAccount()
+            ? AppleRemoval.automatic
+            : AppleRemoval.manual;
+      } on AuthFailure {
+        return AppleRemoval.manual;
+      }
     });
 
 /// Runs one account deletion at a time (#555).
