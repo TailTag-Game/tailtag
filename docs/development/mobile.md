@@ -698,12 +698,12 @@ Development. Use a test Google account and a test Apple Account.
 3. Change the first address. Make sure that the old address no longer signs in.
 4. Add Google with an account that has a different email address. Note whether a
    new email address appears. Sign out, and sign in with Google.
-5. Remove Google. Note whether its email address stays in the list. Then start
+5. On another TailTag account, add the same Google account. The app refuses.
+6. On the first account, try to remove an email address that Google uses. The app
+   asks for the removal of Google first.
+7. Remove Google. Note whether its email address stays in the list. Then start
    another Google link and close the browser. The list does not change, and no
    failure shows. On Android, make sure that TailTag comes back to the front.
-6. On another TailTag account, add the same Google account. The app refuses.
-7. Try to remove an email address that Google uses. The app asks for the removal
-   of Google first.
 8. On the iPhone, add Apple, sign in with it, and then remove it. The app shows
    Apple's steps.
 9. On Android, open an account with Apple. The screen shows Apple and no Add.

@@ -1,10 +1,12 @@
 import "dart:async";
 
+import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
+import "package:tailtag_mobile/core/auth/auth_providers.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/sign_in_methods.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
@@ -239,6 +241,22 @@ void main() {
       });
     }
 
+    testWidgets("adding another address keeps the offer", (tester) async {
+      final app = await _open(
+        tester,
+        setUp: (session) =>
+            session.oldAddressFailure = const AuthConnectivityFailure(),
+      );
+      await _startChange(app);
+      await _send(app, "new@example.com");
+      await _verify(app);
+      await app.tap("sign-in-methods-add-email");
+      await _send(app, "third@example.com");
+      await _verify(app);
+      expect(find.text("third@example.com"), findsOneWidget);
+      expect(_key("sign-in-methods-old-address"), findsOneWidget);
+    });
+
     testWidgets("a failed retry keeps the offer", (tester) async {
       final app = await _open(
         tester,
@@ -396,6 +414,22 @@ void main() {
       expect(find.text("g@example.com"), findsOneWidget);
     });
 
+    testWidgets("a return to the app reads again after a failed read", (
+      tester,
+    ) async {
+      final app = await _open(
+        tester,
+        setUp: (session) => session.linkResult = const AuthAttemptCancelled(),
+      );
+      app.session.methodReadFailures.add(const AuthConnectivityFailure());
+      await app.tap("sign-in-methods-add-google");
+      expect(find.text("g@example.com"), findsNothing);
+      app.session.accounts.add(_google);
+      app.container.read(foregroundSignalProvider.notifier).fire();
+      await app.settle();
+      expect(find.text("g@example.com"), findsOneWidget);
+    });
+
     testWidgets("a return to the app keeps the code entry", (tester) async {
       final app = await _open(tester);
       await app.tap("sign-in-methods-add-email");
@@ -523,6 +557,28 @@ void main() {
       await app.tap("sign-in-methods-remove-confirm");
       expect(_key("sign-in-methods-unconfirmed"), findsOneWidget);
       expect(app.session.methodReads, 2);
+    });
+
+    test("a removal that ends after the screen left does not throw", () async {
+      final session = FakeAuthSession(initial: const AuthSignedIn())
+        ..accounts.add(_google);
+      final container = ProviderContainer(
+        overrides: [authSessionProvider.overrideWithValue(session)],
+      );
+      final screen = container.listen(
+        signInMethodsControllerProvider,
+        (_, _) {},
+      );
+      await pumpEventQueue();
+      expect(screen.read().canChange, isTrue);
+      final gate = session.gate = Completer<void>();
+      final removal = container
+          .read(signInMethodsControllerProvider.notifier)
+          .remove("google_1");
+      container.dispose();
+      gate.complete();
+      await expectLater(removal, completes);
+      expect(session.accounts, isEmpty);
     });
 
     testWidgets("removing Apple shows Apple's steps", (tester) async {

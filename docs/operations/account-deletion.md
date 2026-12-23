@@ -178,8 +178,10 @@ The sweep repeats its steps with no harm.
 TailTag stores no email address, so the owner matches the sender in Clerk.
 
 1. Open the Clerk dashboard for the environment that the player uses. Find the
-   user by the sender's email address. Copy the user ID. If no user matches,
-   reply that TailTag has no account for that address.
+   user by the sender's email address. Make sure that Clerk shows the address as
+   verified on that user. An unverified address can belong to another person, so
+   it is not a match. Copy the user ID. If no user matches, reply that TailTag
+   has no account for that address.
 2. If the sender address does not match the Clerk user, do not delete. Ask the
    player to write from the address that they use with TailTag.
 3. A sender address can be forged, so prove control of the address first.

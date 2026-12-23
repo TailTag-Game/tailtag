@@ -160,9 +160,15 @@ final class SignInMethodsController extends Notifier<SignInMethodsState> {
     scheduleMicrotask(() => unawaited(_read()));
     // Clerk finishes a link before the browser returns. So a player who left
     // the browser and finished there later has a new method (#571).
+    // The read after that cancel can also have failed.
     ref.listen(foregroundSignalProvider, (_, _) {
-      if (state.canChange && state.draft == null) {
+      if (state.draft != null) {
+        return;
+      }
+      if (state.canChange) {
         unawaited(_read(unfinished: state.unfinished));
+      } else {
+        unawaited(retryRead());
       }
     });
     return const SignInMethodsState(reading: true);
@@ -407,6 +413,9 @@ final class SignInMethodsController extends Notifier<SignInMethodsState> {
       }
       return;
     }
+    if (!ref.mounted) {
+      return;
+    }
     await _read(
       change: change,
       unfinished: state.unfinished,
@@ -461,7 +470,8 @@ final class SignInMethodsController extends Notifier<SignInMethodsState> {
   );
 
   /// Reads the list after an email addition or change. The old address
-  /// decides whether a change finished, also after a lost response.
+  /// decides whether a change finished, also after a lost response. An
+  /// addition keeps an earlier unfinished change.
   Future<void> _readAfterEmail(
     SignInMethodsChange change, {
     required EmailMethod? old,
@@ -470,7 +480,7 @@ final class SignInMethodsController extends Notifier<SignInMethodsState> {
   }) => _read(
     change: change,
     unfinished: old == null
-        ? null
+        ? (ref.mounted ? state.unfinished : null)
         : UnfinishedEmailChange(
             old: old,
             newEmailId: newEmailId,

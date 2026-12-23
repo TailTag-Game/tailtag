@@ -1172,6 +1172,26 @@ void main() {
       },
     );
 
+    test(
+      "a change of a linked main address moves the main address only",
+      () async {
+        final (session, native) = await _startSession(
+          onCall: (call) => switch (call.method) {
+            "verifyNewEmail" => "e2",
+            "listSignInMethods" => methods(
+              emails: [email("e1", primary: true, linked: true), email("e2")],
+              accounts: [google],
+            ),
+            _ => null,
+          },
+        );
+        final result = await session.verifyNewEmail("000000", replacing: "e1");
+        expect(result.oldAddressFailure, isA<AuthEmailLinkedFailure>());
+        expect(native.callsTo("makeEmailPrimary"), hasLength(1));
+        expect(native.callsTo("removeEmail"), isEmpty);
+      },
+    );
+
     test("a change to a relay address keeps the last real address", () async {
       final (session, native) = await _startSession(
         onCall: (call) => switch (call.method) {
