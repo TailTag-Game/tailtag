@@ -37,7 +37,8 @@ abstract final class AccountDeletionStrings {
       "Apple will ask you to confirm. This removes TailTag from your Apple "
       "Account.";
 
-  /// The Android note for players who use Sign in with Apple.
+  /// The note while TailTag cannot remove the Apple grant itself: on Android,
+  /// and on iOS with no linked Apple account (#571).
   static const appleNote =
       "If you signed in with Apple, you can also remove TailTag from your "
       "Apple Account afterwards. Apple explains how at:";

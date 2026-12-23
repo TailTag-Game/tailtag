@@ -326,7 +326,7 @@ void main() {
       expect(app.network.profilePuts, isEmpty);
 
       await app.tap("account-menu");
-      expect(find.byKey(const Key("entry-manage-passkeys")), findsOneWidget);
+      expect(find.byKey(const Key("entry-sign-in-methods")), findsOneWidget);
       expect(find.byKey(const Key("entry-sign-out")), findsOneWidget);
     });
 
@@ -362,18 +362,18 @@ void main() {
       });
     }
 
-    testWidgets("keeps auth-only passkey controls, and closing derives the "
+    testWidgets("keeps auth-only sign-in methods, and closing derives the "
         "stage again", (tester) async {
       final app = await disabled(tester);
 
       await app.tap("account-menu");
-      await app.tap("entry-manage-passkeys");
-      expect(app.path, AppPaths.passkeys);
+      await app.tap("entry-sign-in-methods");
+      expect(app.path, AppPaths.signInMethods);
 
       app.network
         ..enqueue(200)
         ..enqueueProfile(ProfileReply.disabledIncomplete);
-      await app.tap("passkeys-close");
+      await app.tap("sign-in-methods-close");
 
       expect(app.path, AppPaths.accountUnavailable);
       expect(app.network.profilePuts, isEmpty);
@@ -538,6 +538,13 @@ void main() {
       (stage: ready, from: AppPaths.access, sent: false, to: "/"),
       (stage: ready, from: AppPaths.authProof, sent: false, to: null),
       (stage: ready, from: AppPaths.passkeys, sent: false, to: "/"),
+      (stage: ready, from: AppPaths.signInMethods, sent: false, to: "/"),
+      (
+        stage: const EntrySignInMethods(),
+        from: AppPaths.passkeys,
+        sent: false,
+        to: AppPaths.signInMethods,
+      ),
       (
         stage: const EntryPasskeys(),
         from: AppPaths.home,

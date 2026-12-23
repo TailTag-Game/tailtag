@@ -57,7 +57,7 @@ than a day.
 
 | System | Deleted |
 | --- | --- |
-| Clerk | The Clerk user: email address, Google and Apple links, passkeys, and sessions |
+| Clerk | The Clerk user: email addresses, Google and Apple links, passkeys, and sessions |
 | TailTag database | The user row, profile, convention enrollments, suits, tags, activations, catch sessions, and catch credentials |
 | TailTag database | The player's catches, catch requests, and blocks |
 | TailTag database | Catches, catch requests, and blocks that other players made of the player's suits |
@@ -85,9 +85,11 @@ A failed revocation never blocks a deletion. If the player cancels the sheet or
 a step fails, the app deletes nothing yet. The player then chooses "Try again",
 "Delete anyway", or "Keep account".
 
-Android players and web requests have no Apple sheet. Those players remove
-TailTag themselves with
-[Apple's steps](https://support.apple.com/en-us/102571).
+Android players, web requests, and iPhone players with no linked Apple account
+have no Apple sheet. Those players remove TailTag themselves with
+[Apple's steps](https://support.apple.com/en-us/102571). The app shows the steps
+before the deletion, also to a player who never used Apple. TailTag does not
+record whether a player who removed Apple still has the grant.
 
 Nobody can revoke the grant after the deletion. TailTag holds no Apple token,
 and only the player can get a new code.
@@ -178,8 +180,10 @@ The sweep repeats its steps with no harm.
 TailTag stores no email address, so the owner matches the sender in Clerk.
 
 1. Open the Clerk dashboard for the environment that the player uses. Find the
-   user by the sender's email address. Copy the user ID. If no user matches,
-   reply that TailTag has no account for that address.
+   user by the sender's email address. Make sure that Clerk shows the address as
+   verified on that user. An unverified address can belong to another person, so
+   it is not a match. Copy the user ID. If no user matches, reply that TailTag
+   has no account for that address.
 2. If the sender address does not match the Clerk user, do not delete. Ask the
    player to write from the address that they use with TailTag.
 3. A sender address can be forged, so prove control of the address first.
@@ -390,7 +394,8 @@ count that reason. See
 ## Limits
 
 - TailTag cannot remove the Apple grant for an Android player, for a web
-  request, or after "Delete anyway". The app and the page show Apple's steps.
+  request, for a player who removed Apple from the sign-in methods, or after
+  "Delete anyway". The app and the page show Apple's steps.
 - The iPhone app reads the linked accounts from Clerk before the deletion. If
   that read fails and the player linked Apple on another device since the last
   read, the app does not ask Apple. TailTag then stays in the Apple Account list.

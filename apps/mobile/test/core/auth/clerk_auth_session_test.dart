@@ -10,6 +10,7 @@ import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/clerk_auth_session.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/auth/sign_in_methods.dart";
 
 const _methodChannel = MethodChannel(clerkMethodChannelName);
 const _stateChannel = EventChannel(clerkStateChannelName);
@@ -667,7 +668,7 @@ void main() {
     final secondCreated = DateTime(2026, 11, 6, 7).millisecondsSinceEpoch;
     const allowingFacts = {
       "otherVerifiedPasskey": false,
-      "verifiedEmail": true,
+      "usableEmail": true,
       "emailCodeEnabled": true,
       "verifiedGoogle": false,
       "googleEnabled": true,
@@ -903,17 +904,17 @@ void main() {
         allowed: true,
       ),
       (
-        label: "verified email with email codes on",
-        facts: {"verifiedEmail": true, "emailCodeEnabled": true},
+        label: "a usable email with email codes on",
+        facts: {"usableEmail": true, "emailCodeEnabled": true},
         allowed: true,
       ),
       (
-        label: "verified email with email codes off",
-        facts: {"verifiedEmail": true},
+        label: "a usable email with email codes off",
+        facts: {"usableEmail": true},
         allowed: false,
       ),
       (
-        label: "email codes on without a verified email",
+        label: "email codes on with no email, or only an Apple relay address",
         facts: {"emailCodeEnabled": true},
         allowed: false,
       ),
@@ -967,7 +968,9 @@ void main() {
       for (final facts in <Object?>[
         null,
         {...allowingFacts}..remove("verifiedGoogle"),
-        {...allowingFacts, "verifiedEmail": "true"},
+        {...allowingFacts, "usableEmail": "true"},
+        // The name before #571, which also counted Apple relay addresses.
+        {...allowingFacts, "verifiedEmail": true}..remove("usableEmail"),
       ]) {
         final (session, native) = await _startSession(
           onCall: (call) => call.method == "passkeyRemovalFacts" ? facts : null,
@@ -1003,6 +1006,412 @@ void main() {
       expect(native.callsTo("listPasskeys"), isEmpty);
       expect(native.callsTo("passkeyRemovalFacts"), isEmpty);
     });
+  });
+
+  group("sign-in methods", () {
+    Map<String, Object?> email(
+      String id, {
+      bool primary = false,
+      bool linked = false,
+      String address = "me@example.invalid",
+    }) => {"id": id, "address": address, "primary": primary, "linked": linked};
+    const google = {"id": "g1", "provider": "google", "address": null};
+    Map<String, Object?> methods({
+      List<Object?> emails = const [],
+      List<Object?> accounts = const [],
+    }) => {
+      "emails": emails,
+      "accounts": accounts,
+      "emailCodeEnabled": true,
+      "googleEnabled": true,
+      "appleEnabled": false,
+    };
+
+    /// The calls after `configure`, without the reads.
+    List<List<Object?>> writes(_NativeBridge native) => [
+      for (final call in native.calls.skip(1))
+        if (call.method != "listSignInMethods") [call.method, call.arguments],
+    ];
+
+    test("reads the verified methods", () async {
+      final (session, _) = await _startSession(
+        onCall: (call) => methods(
+          emails: [email("e1", primary: true, linked: true)],
+          accounts: [
+            google,
+            {"id": "a1", "provider": "apple", "address": "a@example.invalid"},
+          ],
+        ),
+      );
+      final read = await session.signInMethods();
+
+      expect(read.emails.single.id, "e1");
+      expect(read.emails.single.address, "me@example.invalid");
+      expect(read.emails.single.isPrimary, isTrue);
+      expect(read.emails.single.isLinked, isTrue);
+      expect(read.accounts.map((account) => account.provider), [
+        LinkedProvider.google,
+        LinkedProvider.apple,
+      ]);
+      expect(read.accounts.map((account) => account.address), [
+        null,
+        "a@example.invalid",
+      ]);
+      expect(read.emailCodeEnabled && read.googleEnabled, isTrue);
+      expect(read.appleEnabled, isFalse);
+    });
+
+    test("a malformed list is an unexpected failure", () async {
+      for (final raw in <Object?>[
+        null,
+        <String, Object?>{},
+        methods(
+          emails: [
+            {"id": "e1"},
+          ],
+        ),
+        methods(
+          accounts: [
+            {"id": "x1", "provider": "other"},
+          ],
+        ),
+      ]) {
+        final (session, _) = await _startSession(
+          onCall: (call) => call.method == "listSignInMethods" ? raw : null,
+        );
+        await expectLater(
+          session.signInMethods(),
+          throwsA(isA<AuthUnexpectedFailure>()),
+        );
+      }
+    });
+
+    test("an addition verifies and changes nothing else", () async {
+      final (session, native) = await _startSession(
+        onCall: (call) => call.method == "verifyNewEmail" ? "e2" : null,
+      );
+      await session.startNewEmail("new@example.invalid");
+      await session.resendNewEmailCode();
+      final result = await session.verifyNewEmail("000000");
+
+      expect(result.emailId, "e2");
+      expect(result.oldAddressFailure, isNull);
+      expect(writes(native).map((call) => call.first), [
+        "startNewEmail",
+        "resendNewEmailCode",
+        "verifyNewEmail",
+      ]);
+    });
+
+    for (final primary in [true, false]) {
+      test("a change of a ${primary ? "primary" : "second"} address "
+          "removes the old one last", () async {
+        final (session, native) = await _startSession(
+          onCall: (call) => switch (call.method) {
+            "verifyNewEmail" => "e2",
+            "listSignInMethods" => methods(
+              emails: [
+                email("e1", primary: primary),
+                email("e2"),
+              ],
+            ),
+            _ => null,
+          },
+        );
+        final result = await session.verifyNewEmail("000000", replacing: "e1");
+
+        expect(result.oldAddressFailure, isNull);
+        expect(writes(native), [
+          [
+            "verifyNewEmail",
+            {"code": "000000"},
+          ],
+          if (primary)
+            [
+              "makeEmailPrimary",
+              {"id": "e2"},
+            ],
+          [
+            "removeEmail",
+            {"id": "e1"},
+          ],
+        ]);
+      });
+    }
+
+    test("a wrong code removes nothing", () async {
+      final (session, native) = await _startSession(
+        onCall: (call) => call.method == "verifyNewEmail"
+            ? throw _nativeError("invalidCode")
+            : null,
+      );
+      await expectLater(
+        session.verifyNewEmail("000000", replacing: "e1"),
+        throwsA(isA<AuthInvalidCodeFailure>()),
+      );
+      expect(writes(native), hasLength(1));
+    });
+
+    test(
+      "a change reports why the old address stays, and a retry throws it",
+      () async {
+        final (session, native) = await _startSession(
+          onCall: (call) => switch (call.method) {
+            "verifyNewEmail" => "e2",
+            "listSignInMethods" => methods(emails: [email("e1"), email("e2")]),
+            "removeEmail" => throw _nativeError("emailLinked"),
+            _ => null,
+          },
+        );
+        final result = await session.verifyNewEmail("000000", replacing: "e1");
+        expect(result.oldAddressFailure, isA<AuthEmailLinkedFailure>());
+
+        await expectLater(
+          session.finishEmailChange(oldEmailId: "e1", newEmailId: "e2"),
+          throwsA(isA<AuthEmailLinkedFailure>()),
+        );
+        expect(native.callsTo("removeEmail"), hasLength(2));
+      },
+    );
+
+    test(
+      "a change of a linked main address moves the main address only",
+      () async {
+        final (session, native) = await _startSession(
+          onCall: (call) => switch (call.method) {
+            "verifyNewEmail" => "e2",
+            "listSignInMethods" => methods(
+              emails: [email("e1", primary: true, linked: true), email("e2")],
+              accounts: [google],
+            ),
+            _ => null,
+          },
+        );
+        final result = await session.verifyNewEmail("000000", replacing: "e1");
+        expect(result.oldAddressFailure, isA<AuthEmailLinkedFailure>());
+        expect(native.callsTo("makeEmailPrimary"), hasLength(1));
+        expect(native.callsTo("removeEmail"), isEmpty);
+      },
+    );
+
+    test("a change to a relay address keeps the last real address", () async {
+      final (session, native) = await _startSession(
+        onCall: (call) => switch (call.method) {
+          "verifyNewEmail" => "e2",
+          "listSignInMethods" => methods(
+            emails: [
+              email("e1", primary: true),
+              email("e2", address: "x@privaterelay.appleid.com"),
+            ],
+          ),
+          _ => null,
+        },
+      );
+      final result = await session.verifyNewEmail("000000", replacing: "e1");
+      expect(result.oldAddressFailure, isA<AuthLastMethodRequiredFailure>());
+      expect(writes(native), hasLength(1));
+    });
+
+    test("a retry keeps the old address when the new one is gone", () async {
+      final (session, native) = await _startSession(
+        onCall: (call) => call.method == "listSignInMethods"
+            ? methods(emails: [email("e1")])
+            : null,
+      );
+      await expectLater(
+        session.finishEmailChange(oldEmailId: "e1", newEmailId: "e2"),
+        throwsA(isA<AuthUnexpectedFailure>()),
+      );
+      expect(writes(native), isEmpty);
+    });
+
+    final removals =
+        <
+          ({
+            String label,
+            Map<String, Object?> state,
+            String id,
+            List<List<Object?>> calls,
+            Matcher? failure,
+          })
+        >[
+          (
+            label: "the last method is refused",
+            state: methods(emails: [email("e1", primary: true)]),
+            id: "e1",
+            calls: [],
+            failure: isA<AuthLastMethodRequiredFailure>(),
+          ),
+          (
+            label: "an unknown method is refused",
+            state: methods(emails: [email("e1"), email("e2")]),
+            id: "e9",
+            calls: [],
+            failure: isA<AuthUnexpectedFailure>(),
+          ),
+          (
+            label: "a linked address changes nothing",
+            state: methods(
+              emails: [email("e1", primary: true, linked: true), email("e2")],
+              accounts: [google],
+            ),
+            id: "e1",
+            calls: [],
+            failure: isA<AuthEmailLinkedFailure>(),
+          ),
+          (
+            label: "a primary address first hands over to a real address",
+            state: methods(
+              emails: [
+                email("e1", primary: true),
+                email("e2", address: "x@privaterelay.appleid.com"),
+                email("e3"),
+              ],
+            ),
+            id: "e1",
+            calls: [
+              [
+                "makeEmailPrimary",
+                {"id": "e3"},
+              ],
+              [
+                "removeEmail",
+                {"id": "e1"},
+              ],
+            ],
+            failure: null,
+          ),
+          (
+            label: "a linked account goes",
+            state: methods(emails: [email("e1")], accounts: [google]),
+            id: "g1",
+            calls: [
+              [
+                "removeLinkedAccount",
+                {"id": "g1"},
+              ],
+            ],
+            failure: null,
+          ),
+        ];
+    for (final c in removals) {
+      test("removal: ${c.label}", () async {
+        final (session, native) = await _startSession(
+          onCall: (call) => call.method == "listSignInMethods" ? c.state : null,
+        );
+        final removal = session.removeSignInMethod(c.id);
+        if (c.failure == null) {
+          await removal;
+        } else {
+          await expectLater(removal, throwsA(c.failure));
+        }
+        expect(writes(native), c.calls);
+      });
+    }
+
+    test("links map completed and cancelled only", () async {
+      for (final (method, link) in [
+        ("linkGoogle", (ClerkAuthSession session) => session.linkGoogle()),
+        ("linkApple", (ClerkAuthSession session) => session.linkApple()),
+      ]) {
+        Object? answer = "completed";
+        final (session, native) = await _startSession(
+          onCall: (call) => call.method == method ? answer : null,
+        );
+        expect(await link(session), isA<AuthAttemptCompleted>());
+        answer = "cancelled";
+        expect(await link(session), isA<AuthAttemptCancelled>());
+        answer = "needsEmailCode";
+        await expectLater(link(session), throwsA(isA<AuthUnexpectedFailure>()));
+        expect(native.callsTo(method), hasLength(3));
+      }
+    });
+
+    const shared = {
+      "reverificationRequired",
+      "rateLimited",
+      "sessionEnded",
+      "connectivity",
+    };
+    final operations =
+        <
+          ({
+            String label,
+            Future<Object?> Function(ClerkAuthSession session) call,
+            Set<String> allowed,
+          })
+        >[
+          (
+            label: "signInMethods",
+            call: (session) => session.signInMethods(),
+            allowed: shared,
+          ),
+          (
+            label: "startNewEmail",
+            call: (session) => session.startNewEmail("a@example.invalid"),
+            allowed: {...shared, "accountExists"},
+          ),
+          (
+            label: "resendNewEmailCode",
+            call: (session) => session.resendNewEmailCode(),
+            allowed: shared,
+          ),
+          (
+            label: "verifyNewEmail",
+            call: (session) => session.verifyNewEmail("000000"),
+            allowed: {...shared, "invalidCode"},
+          ),
+          (
+            label: "linkGoogle",
+            call: (session) => session.linkGoogle(),
+            allowed: {
+              ...shared,
+              "accountExists",
+              "providerUnavailable",
+              "unsupported",
+            },
+          ),
+          (
+            label: "linkApple",
+            call: (session) => session.linkApple(),
+            allowed: {
+              ...shared,
+              "accountExists",
+              "providerUnavailable",
+              "unsupported",
+            },
+          ),
+          (
+            label: "removeSignInMethod",
+            call: (session) => session.removeSignInMethod("e1"),
+            allowed: {...shared, "lastMethodRequired", "emailLinked"},
+          ),
+        ];
+    for (final operation in operations) {
+      test("${operation.label}() keeps only its allowed failures, without "
+          "native text", () async {
+        for (final category in ClerkBridgeErrorCategory.values) {
+          final (session, _) = await _startSession(
+            onCall: (call) => call.method == "configure"
+                ? null
+                : throw _nativeError(category.name),
+          );
+          Object? thrown;
+          try {
+            await operation.call(session);
+          } on AuthFailure catch (failure) {
+            thrown = failure;
+          }
+          expect(
+            (thrown! as AuthFailure).name,
+            operation.allowed.contains(category.name)
+                ? category.name
+                : "unexpected",
+          );
+          expect("$thrown", isNot(contains("leak")));
+        }
+      });
+    }
   });
 
   group("requestAppleAuthorization()", () {

@@ -360,7 +360,7 @@ def test_admin_displays_readonly_fursuit_bio_and_report_bio_snapshot(
 def test_privacy_and_terms_pages_cover_suit_bios_and_version_two() -> None:
     client = Client()
     privacy = client.get("/privacy/").content.decode()
-    assert "Last updated: 12-20-2026" in privacy
+    assert "Last updated: 12-22-2026" in privacy
     assert "Your suits: their names, bios, photos, and tags" in privacy
     assert "a copy of the reported suit name and bio" in privacy
     assert "the suit name, the suit bio, the suit photo, and the convention." in privacy

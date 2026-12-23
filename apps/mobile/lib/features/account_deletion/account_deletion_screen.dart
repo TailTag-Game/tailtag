@@ -73,8 +73,7 @@ class AccountDeletionScreen extends ConsumerWidget {
                   ),
                 ),
               const SizedBox(height: TokenSpacing.lg),
-              ...switch (ref.watch(appleRemovalProvider).value ??
-                  appleRemovalInDoubt) {
+              ...switch (ref.watch(appleRemovalProvider).value) {
                 AppleRemoval.automatic => [
                   Text(
                     AccountDeletionStrings.appleConfirm,
@@ -89,7 +88,7 @@ class AccountDeletionScreen extends ConsumerWidget {
                   const SizedBox(height: TokenSpacing.xs),
                   const _AppleUrl(),
                 ],
-                AppleRemoval.none => const <Widget>[],
+                null => const <Widget>[],
               },
               if (failure != null) ...[
                 const SizedBox(height: TokenSpacing.lg),

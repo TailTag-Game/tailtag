@@ -1,9 +1,11 @@
 /// A thin bridge to the native Clerk SDKs (email code access, Google access,
-/// Apple access on iOS, passkeys, session reload, and tokens).
+/// Apple access on iOS, passkeys, sign-in methods, session reload, and
+/// tokens).
 ///
 /// The native side only forwards calls and maps errors. No token, email
 /// address, or Clerk identifier crosses the bridge except the values the
-/// caller asks for ([TailTagClerk.getToken] returns a token).
+/// caller asks for ([TailTagClerk.getToken] returns a token, and
+/// [TailTagClerk.listSignInMethods] returns the player's own addresses).
 library;
 
 import "dart:async";
@@ -45,7 +47,7 @@ enum ClerkBridgeErrorCategory {
   /// Clerk refused the request because of its rate limits.
   rateLimited,
 
-  /// Email account creation found an existing account.
+  /// An account already uses the email address or the linked account.
   accountExists,
 
   /// Email sign-in found no account.
@@ -57,8 +59,14 @@ enum ClerkBridgeErrorCategory {
   /// The device or OS cannot use a passkey now.
   passkeyUnavailable,
 
-  /// Clerk needs a fresh sign-in before a passkey change.
+  /// Clerk needs a fresh sign-in before an account change.
   reverificationRequired,
+
+  /// Clerk refused to remove the last way to identify the account.
+  lastMethodRequired,
+
+  /// A linked account uses the email address, so Clerk keeps it.
+  emailLinked,
 
   /// Anything else.
   unexpected,
@@ -98,7 +106,7 @@ final class ClerkRemovalFacts {
   /// Creates the facts.
   const new({
     required this.otherVerifiedPasskey,
-    required this.verifiedEmail,
+    required this.usableEmail,
     required this.emailCodeEnabled,
     required this.verifiedGoogle,
     required this.googleEnabled,
@@ -109,8 +117,9 @@ final class ClerkRemovalFacts {
   /// Another verified passkey stays.
   final bool otherVerifiedPasskey;
 
-  /// The account has a verified email address.
-  final bool verifiedEmail;
+  /// The account has a verified email address that is not an Apple relay
+  /// address. Clerk codes can fail to reach a relay address.
+  final bool usableEmail;
 
   /// The instance allows email codes as a first factor.
   final bool emailCodeEnabled;
@@ -124,6 +133,77 @@ final class ClerkRemovalFacts {
   /// The account has a verified Apple external account. Always false on
   /// Android.
   final bool verifiedApple;
+
+  /// The instance allows Apple sign-in. Always false on Android.
+  final bool appleEnabled;
+}
+
+/// One verified email address. Never log it.
+final class ClerkEmail {
+  /// Creates the item.
+  const new({
+    required this.id,
+    required this.address,
+    required this.primary,
+    required this.linked,
+  });
+
+  /// The opaque Clerk identifier.
+  final String id;
+
+  /// The full address.
+  final String address;
+
+  /// Whether it is the primary address.
+  final bool primary;
+
+  /// Whether a linked account uses it.
+  final bool linked;
+
+  @override
+  String toString() => "ClerkEmail";
+}
+
+/// One verified Google or Apple account. Never log it.
+final class ClerkLinkedAccount {
+  /// Creates the item.
+  const new({required this.id, required this.isApple, this.address});
+
+  /// The opaque Clerk identifier.
+  final String id;
+
+  /// Apple when true, and Google when false.
+  final bool isApple;
+
+  /// The email address of the linked account, or null.
+  final String? address;
+
+  @override
+  String toString() => "ClerkLinkedAccount";
+}
+
+/// The verified methods of the signed-in user and the instance settings.
+final class ClerkSignInMethods {
+  /// Creates the value.
+  const new({
+    required this.emails,
+    required this.accounts,
+    required this.emailCodeEnabled,
+    required this.googleEnabled,
+    required this.appleEnabled,
+  });
+
+  /// The verified email addresses.
+  final List<ClerkEmail> emails;
+
+  /// The verified Google and Apple accounts.
+  final List<ClerkLinkedAccount> accounts;
+
+  /// The instance allows email codes as a first factor.
+  final bool emailCodeEnabled;
+
+  /// The instance allows Google sign-in.
+  final bool googleEnabled;
 
   /// The instance allows Apple sign-in. Always false on Android.
   final bool appleEnabled;
@@ -301,7 +381,7 @@ final class TailTagClerk {
     };
     return ClerkRemovalFacts(
       otherVerifiedPasskey: fact("otherVerifiedPasskey"),
-      verifiedEmail: fact("verifiedEmail"),
+      usableEmail: fact("usableEmail"),
       emailCodeEnabled: fact("emailCodeEnabled"),
       verifiedGoogle: fact("verifiedGoogle"),
       googleEnabled: fact("googleEnabled"),
@@ -315,6 +395,66 @@ final class TailTagClerk {
   /// and deletes nothing.
   Future<void> removePasskey(String passkeyId) =>
       _invoke<void>("removePasskey", {"passkeyId": passkeyId});
+
+  /// The signed-in user's verified email addresses and linked accounts,
+  /// after a fresh client read. A malformed item fails the whole call as
+  /// [ClerkBridgeErrorCategory.unexpected].
+  Future<ClerkSignInMethods> listSignInMethods() async {
+    final raw = await _invoke<Map<Object?, Object?>>("listSignInMethods");
+    if (raw case {
+      "emails": final List<Object?> emails,
+      "accounts": final List<Object?> accounts,
+      "emailCodeEnabled": final bool emailCodeEnabled,
+      "googleEnabled": final bool googleEnabled,
+      "appleEnabled": final bool appleEnabled,
+    }) {
+      return ClerkSignInMethods(
+        emails: [for (final item in emails) _emailFrom(item)],
+        accounts: [for (final item in accounts) _accountFrom(item)],
+        emailCodeEnabled: emailCodeEnabled,
+        googleEnabled: googleEnabled,
+        appleEnabled: appleEnabled,
+      );
+    }
+    throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected);
+  }
+
+  /// Sends a code to [emailAddress] for the signed-in user, and binds to it.
+  /// An unverified entry for the same address is used again.
+  Future<void> startNewEmail(String emailAddress) =>
+      _invoke<void>("startNewEmail", {"emailAddress": emailAddress});
+
+  /// Sends another code to the bound new address.
+  Future<void> resendNewEmailCode() => _invoke<void>("resendNewEmailCode");
+
+  /// Verifies [code] for the bound new address and returns its identifier.
+  Future<String> verifyNewEmail(String code) async {
+    final id = await _invoke<String>("verifyNewEmail", {"code": code});
+    if (id == null || id.isEmpty) {
+      throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected);
+    }
+    return id;
+  }
+
+  /// Makes the verified address [id] the primary one.
+  Future<void> makeEmailPrimary(String id) =>
+      _invoke<void>("makeEmailPrimary", {"id": id});
+
+  /// Deletes the email address [id] of the signed-in user.
+  Future<void> removeEmail(String id) =>
+      _invoke<void>("removeEmail", {"id": id});
+
+  /// Links Google in the SDK browser session. Returns `completed` only for a
+  /// verified account, or `cancelled`.
+  Future<String?> linkGoogle() => _invoke<String>("linkGoogle");
+
+  /// Links Apple through the Apple sheet, on iOS only. The results are the
+  /// same as for [linkGoogle].
+  Future<String?> linkApple() => _invoke<String>("linkApple");
+
+  /// Deletes the linked account [id] of the signed-in user.
+  Future<void> removeLinkedAccount(String id) =>
+      _invoke<void>("removeLinkedAccount", {"id": id});
 
   /// Loads the native session state again without clearing storage.
   Future<void> reload() => _invoke<void>("reload");
@@ -386,6 +526,31 @@ final class TailTagClerk {
     throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected);
   }
 
+  static ClerkEmail _emailFrom(Object? item) => switch (item) {
+    {
+      "id": final String id,
+      "address": final String address,
+      "primary": final bool primary,
+      "linked": final bool linked,
+    }
+        when id.isNotEmpty && address.isNotEmpty =>
+      ClerkEmail(id: id, address: address, primary: primary, linked: linked),
+    _ => throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected),
+  };
+
+  static ClerkLinkedAccount _accountFrom(Object? item) {
+    if (item case {"id": final String id, "provider": final String provider}
+        when id.isNotEmpty && (provider == "google" || provider == "apple")) {
+      final address = item["address"];
+      return ClerkLinkedAccount(
+        id: id,
+        isApple: provider == "apple",
+        address: address is String && address.isNotEmpty ? address : null,
+      );
+    }
+    throw const ClerkBridgeException(ClerkBridgeErrorCategory.unexpected);
+  }
+
   static ClerkBridgeException _exceptionFor(Object error) {
     final category = switch (error) {
       MissingPluginException() => ClerkBridgeErrorCategory.unsupported,
@@ -401,6 +566,8 @@ final class TailTagClerk {
         "passkeyUnavailable" => ClerkBridgeErrorCategory.passkeyUnavailable,
         "reverificationRequired" =>
           ClerkBridgeErrorCategory.reverificationRequired,
+        "lastMethodRequired" => ClerkBridgeErrorCategory.lastMethodRequired,
+        "emailLinked" => ClerkBridgeErrorCategory.emailLinked,
         _ => ClerkBridgeErrorCategory.unexpected,
       },
       _ => ClerkBridgeErrorCategory.unexpected,

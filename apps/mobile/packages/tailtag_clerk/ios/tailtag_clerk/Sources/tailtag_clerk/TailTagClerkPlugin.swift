@@ -27,6 +27,12 @@ import Observation
 /// (#561). That code leaves this file only as the result of
 /// `requestAppleAuthorizationCode`, and only for the linked Apple user.
 ///
+/// Linking adds Google or Apple to the signed-in user (#571). It uses the same
+/// ephemeral browser session and the same Apple sheet as sign-in. The sign-in
+/// method list holds only verified entries. An email address and an entry ID
+/// leave this file only in that list and as the result of a verified new
+/// address.
+///
 /// Passkeys use ClerkKit's platform passkey requests. Passkey sign-in always
 /// allows the full system sheet, so it can offer a passkey from another
 /// device. The passkey list holds only verified passkeys: Clerk creates a
@@ -45,6 +51,8 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
     private var startupWatch: Task<Void, Never>?
     private var boundSignIn: SignIn?
     private var boundSignUp: SignUp?
+    /// The unverified address that the last `startNewEmail` sent a code to.
+    private var boundNewEmail: EmailAddress?
 
     public static func register(with registrar: FlutterPluginRegistrar) {
         let instance = TailTagClerkPlugin()
@@ -258,12 +266,13 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
             let settings = Clerk.shared.environment?.userSettings
             return [
                 "otherVerifiedPasskey": passkeys.contains(where: { $0.id != passkeyId }),
-                "verifiedEmail": user.emailAddresses.contains {
+                // An Apple relay address does not count: Clerk codes can fail to
+                // reach it (#571).
+                "usableEmail": user.emailAddresses.contains {
                     $0.verification?.status == .verified
+                        && !$0.emailAddress.lowercased().hasSuffix(Self.appleRelaySuffix)
                 },
-                "emailCodeEnabled":
-                    settings?.attributes["email_address"]?.firstFactors?.contains("email_code")
-                    == true,
+                "emailCodeEnabled": Self.emailCodeEnabled(settings),
                 "verifiedGoogle": Self.hasVerifiedAccount(user, providers: Self.googleProviders),
                 "googleEnabled": Self.socialEnabled(settings, "oauth_google"),
                 "verifiedApple": Self.hasVerifiedAccount(user, providers: Self.appleProviders),
@@ -281,6 +290,120 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
                 throw BridgeError.unexpected
             }
             try await passkey.delete()
+            return nil
+        case "listSignInMethods":
+            guard configured else { throw BridgeError.unexpected }
+            let user = try await Self.refreshedUser()
+            let settings = Clerk.shared.environment?.userSettings
+            let emails = user.emailAddresses
+                .filter { $0.verification?.status == .verified }
+                .map { email -> [String: Any] in
+                    [
+                        "id": email.id,
+                        "address": email.emailAddress,
+                        "primary": email.id == user.primaryEmailAddressId,
+                        "linked": email.linkedTo?.isEmpty == false,
+                    ]
+                }
+            let accounts = user.externalAccounts
+                .filter { $0.verification?.status == .verified }
+                .compactMap { account -> [String: Any]? in
+                    let provider: String
+                    if Self.googleProviders.contains(account.provider) {
+                        provider = "google"
+                    } else if Self.appleProviders.contains(account.provider) {
+                        provider = "apple"
+                    } else {
+                        return nil
+                    }
+                    return [
+                        "id": account.id, "provider": provider, "address": account.emailAddress,
+                    ]
+                }
+            return [
+                "emails": emails,
+                "accounts": accounts,
+                "emailCodeEnabled": Self.emailCodeEnabled(settings),
+                "googleEnabled": Self.socialEnabled(settings, "oauth_google"),
+                "appleEnabled": Self.socialEnabled(settings, "oauth_apple"),
+            ]
+        case "startNewEmail":
+            guard let address = arguments?["emailAddress"] as? String, configured else {
+                throw BridgeError.unexpected
+            }
+            boundNewEmail = nil
+            let user = try await Self.refreshedUser()
+            // Clerk refuses to create an address that the user already has, also
+            // when an abandoned attempt left it unverified. So use that entry
+            // again.
+            let existing = user.emailAddresses.first {
+                $0.emailAddress.caseInsensitiveCompare(address) == .orderedSame
+            }
+            if existing?.verification?.status == .verified { throw BridgeError.accountExists }
+            let entry: EmailAddress
+            if let existing {
+                entry = existing
+            } else {
+                entry = try await user.createEmailAddress(address)
+            }
+            boundNewEmail = try await entry.sendCode()
+            return nil
+        case "resendNewEmailCode":
+            guard configured else { throw BridgeError.unexpected }
+            guard let entry = boundNewEmail else { throw BridgeError.sessionEnded }
+            boundNewEmail = try await entry.sendCode()
+            return nil
+        case "verifyNewEmail":
+            guard let code = arguments?["code"] as? String, configured else {
+                throw BridgeError.unexpected
+            }
+            guard let entry = boundNewEmail else { throw BridgeError.sessionEnded }
+            let verified = try await entry.verifyCode(code)
+            guard verified.verification?.status == .verified else { throw BridgeError.unexpected }
+            boundNewEmail = nil
+            return verified.id
+        case "makeEmailPrimary":
+            guard let id = arguments?["id"] as? String, configured else {
+                throw BridgeError.unexpected
+            }
+            try await Self.activeUser().update(.init(primaryEmailAddressId: id))
+            return nil
+        case "removeEmail":
+            guard let id = arguments?["id"] as? String, configured,
+                let entry = try Self.activeUser().emailAddresses.first(where: { $0.id == id })
+            else {
+                throw BridgeError.unexpected
+            }
+            try await entry.destroy()
+            return nil
+        case "linkGoogle":
+            guard configured else { throw BridgeError.unexpected }
+            let user = try Self.activeUser()
+            do {
+                return try Self.linkOutcome(
+                    try await user.createExternalAccount(provider: .google)
+                        .reauthorize(prefersEphemeralWebBrowserSession: true))
+            } catch {
+                if Self.isCancellation(error) { return "cancelled" }
+                throw error
+            }
+        case "linkApple":
+            guard configured else { throw BridgeError.unexpected }
+            let user = try Self.activeUser()
+            do {
+                return try Self.linkOutcome(
+                    try await user.connectAppleAccount(requestedScopes: [.email]))
+            } catch {
+                if Self.isCancellation(error) { return "cancelled" }
+                throw error
+            }
+        case "removeLinkedAccount":
+            guard let id = arguments?["id"] as? String, configured,
+                let account = try Self.activeUser().externalAccounts.first(where: { $0.id == id })
+            else {
+                throw BridgeError.unexpected
+            }
+            try await account.destroy()
             return nil
         case "reload":
             guard configured else { throw BridgeError.unexpected }
@@ -368,6 +491,7 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
     /// documents `google`, so both spellings stay.
     private static let googleProviders: Set<String> = ["google", "oauth_google"]
     private static let appleProviders: Set<String> = ["apple", "oauth_apple"]
+    private static let appleRelaySuffix = "@privaterelay.appleid.com"
 
     /// The signed-in user, or `sessionEnded` when no session is active.
     @MainActor
@@ -424,6 +548,21 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
         return social.enabled && social.authenticatable
     }
 
+    private static func emailCodeEnabled(_ settings: Clerk.Environment.UserSettings?) -> Bool {
+        settings?.attributes["email_address"]?.firstFactors?.contains("email_code") == true
+    }
+
+    /// `completed` for a verified linked account, and `cancelled` when the player
+    /// tapped Cancel on the provider page. Otherwise it throws the reason that
+    /// Clerk recorded, if any.
+    private static func linkOutcome(_ account: ExternalAccount) throws -> String {
+        guard account.verification?.status == .verified else {
+            if account.verification?.error?.code == "oauth_access_denied" { return "cancelled" }
+            throw account.verification?.error ?? BridgeError.unexpected
+        }
+        return "completed"
+    }
+
     private static func milliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
@@ -460,6 +599,7 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
     private func clearBinding() {
         boundSignIn = nil
         boundSignUp = nil
+        boundNewEmail = nil
     }
 
     // MARK: Startup and reload
@@ -577,6 +717,7 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
         case unexpected
         case sessionEnded
         case passkeyUnavailable
+        case accountExists
         case notImplemented
     }
 
@@ -591,6 +732,9 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
         }
         if case BridgeError.passkeyUnavailable = error {
             return "passkeyUnavailable"
+        }
+        if case BridgeError.accountExists = error {
+            return "accountExists"
         }
         if let urlError = error as? URLError {
             return connectivityCodes.contains(urlError.code) ? "connectivity" : "unexpected"
@@ -607,8 +751,16 @@ public final class TailTagClerkPlugin: NSObject, FlutterPlugin, FlutterStreamHan
                 return "invalidCode"
             case "too_many_requests":
                 return "rateLimited"
-            case "form_identifier_exists":
+            // All but the first are Clerk's documented codes for a linked account
+            // that another user has (#571). Not yet seen live.
+            case "form_identifier_exists", "external_account_exists",
+                "identification_claimed", "oauth_identification_claimed":
                 return "accountExists"
+            // #571 saw the first code for the only email address of a user.
+            case "identification_deletion_failed", "last_required_identification_deletion_failed":
+                return "lastMethodRequired"
+            case "delete_linked_identification_disallowed":
+                return "emailLinked"
             case "form_identifier_not_found", "passkey_not_registered":
                 return "accountNotFound"
             case "session_reverification_required":

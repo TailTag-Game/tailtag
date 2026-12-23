@@ -38,7 +38,7 @@ class ConventionPickerScreen extends ConsumerStatefulWidget {
   /// Returns to the home, or null when the player has no selection.
   final void Function({required bool writesLocked})? onClose;
 
-  /// Builds the top app bar account menu, gating passkeys on `canLeave`.
+  /// Builds the top app bar account menu, gating sign-in methods on `canLeave`.
   final Widget Function({required bool canLeave}) accountMenuBuilder;
 
   @override

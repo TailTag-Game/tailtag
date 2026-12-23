@@ -53,8 +53,8 @@ abstract final class EntryStrings {
   /// The account sheet item that opens account deletion (#555).
   static const deleteAccount = "Delete account";
 
-  /// The action that opens the passkey screen.
-  static const managePasskeys = "Manage passkeys";
+  /// The action that opens the sign-in methods screen (#571).
+  static const signInMethods = "Sign-in methods";
 
   /// The disabled-profile text.
   static const accountUnavailable =
@@ -221,7 +221,7 @@ class IdentityFailedScreen extends ConsumerWidget {
       message: message,
       appBarActions: [
         AccountMenuButton(
-          onManagePasskeys: controller.openPasskeys,
+          onOpenSignInMethods: controller.openSignInMethods,
           onDeleteAccount: controller.openAccountDeletion,
           onSignOut: controller.signOut,
         ),
@@ -260,7 +260,7 @@ class AccountUnavailableScreen extends ConsumerWidget {
       tone: apiAccess ? StatusTone.error : StatusTone.warning,
       appBarActions: [
         AccountMenuButton(
-          onManagePasskeys: controller.openPasskeys,
+          onOpenSignInMethods: controller.openSignInMethods,
           onDeleteAccount: controller.openAccountDeletion,
           onSignOut: controller.signOut,
         ),

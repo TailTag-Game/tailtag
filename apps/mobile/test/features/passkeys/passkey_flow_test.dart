@@ -33,6 +33,9 @@ Future<AppHarness> _signedIn(
   void Function(FakeAuthSession session)? setUp,
   List<int> statuses = const [200],
 }) async {
+  // The passkey row is the last one of the sign-in methods screen.
+  tester.view.physicalSize = const Size(1200, 5400);
+  addTearDown(tester.view.resetPhysicalSize);
   final session = FakeAuthSession(initial: const AuthSignedIn());
   setUp?.call(session);
   final app = await pumpApp(
@@ -51,7 +54,8 @@ Future<AppHarness> _onPasskeys(
 }) async {
   final app = await _signedIn(tester, setUp: setUp);
   await app.tap("account-menu");
-  await app.tap("entry-manage-passkeys");
+  await app.tap("entry-sign-in-methods");
+  await app.tap("sign-in-methods-passkeys");
   expect(app.path, AppPaths.passkeys);
   return app;
 }
@@ -64,19 +68,24 @@ Future<void> _tapRemove(AppHarness app, String name) async {
 
 void main() {
   group("the passkey stage", () {
-    testWidgets("opens from the landing, and Close runs a fresh identity "
-        "bootstrap", (tester) async {
+    testWidgets("opens from the landing, and closing both screens runs a "
+        "fresh identity bootstrap", (tester) async {
       final app = await _signedIn(tester);
       final epoch = app.container.read(playerScopeProvider).epoch;
 
       await app.tap("account-menu");
-      await app.tap("entry-manage-passkeys");
+      await app.tap("entry-sign-in-methods");
+      await app.tap("sign-in-methods-passkeys");
       expect(app.path, AppPaths.passkeys);
       expect(app.container.read(playerScopeProvider).epoch, epoch + 1);
       expect(find.byKey(const Key("convention-home")), findsNothing);
 
-      app.network.enqueue(200);
       await app.tap("passkeys-close");
+      expect(app.path, AppPaths.signInMethods);
+      expect(app.network.requests, 1);
+
+      app.network.enqueue(200);
+      await app.tap("sign-in-methods-close");
 
       expect(app.network.requests, 2);
       expect(app.path, AppPaths.home);
@@ -84,18 +93,19 @@ void main() {
 
     testWidgets("system Back closes it like Close", (tester) async {
       final app = await _onPasskeys(tester);
-      app.network.enqueue(200);
 
       await tester.binding.handlePopRoute();
       await app.settle();
 
-      expect(app.network.requests, 2);
-      expect(app.path, AppPaths.home);
+      expect(app.network.requests, 1);
+      expect(app.path, AppPaths.signInMethods);
     });
 
     testWidgets("opens from a failed identity read without a profile", (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(1200, 5400);
+      addTearDown(tester.view.resetPhysicalSize);
       final app = await pumpApp(
         tester,
         session: FakeAuthSession(initial: const AuthSignedIn()),
@@ -104,11 +114,13 @@ void main() {
       expect(app.path, AppPaths.identityFailed);
 
       await app.tap("account-menu");
-      await app.tap("entry-manage-passkeys");
+      await app.tap("entry-sign-in-methods");
+      await app.tap("sign-in-methods-passkeys");
       expect(app.path, AppPaths.passkeys);
 
-      app.network.enqueue(500);
       await app.tap("passkeys-close");
+      app.network.enqueue(500);
+      await app.tap("sign-in-methods-close");
       expect(app.network.requests, 2);
       expect(app.path, AppPaths.identityFailed);
     });

@@ -12,8 +12,8 @@ final _directive = RegExp(
 );
 
 /// The only `core/auth/` files a feature may import: the session interface,
-/// its state, result, failure, and passkey models, and the providers that
-/// expose them.
+/// its state, result, failure, passkey, and sign-in method models, and the
+/// providers that expose them.
 const _publicAuthFiles = {
   "apple_authorization.dart",
   "auth_attempt_result.dart",
@@ -22,6 +22,7 @@ const _publicAuthFiles = {
   "auth_failure.dart",
   "auth_providers.dart",
   "passkey.dart",
+  "sign_in_methods.dart",
 };
 
 /// [target] as a path inside `lib/`, or null when it points elsewhere.

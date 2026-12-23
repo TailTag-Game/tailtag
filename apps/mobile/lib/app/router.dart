@@ -37,6 +37,7 @@ import "package:tailtag_mobile/features/profile/edit_profile_screen.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_screen.dart";
+import "package:tailtag_mobile/features/sign_in_methods/sign_in_methods_screen.dart";
 import "package:tailtag_mobile/features/terms/terms_acceptance_screen.dart";
 
 /// The route paths of the entry stages and the account-access flow.
@@ -72,6 +73,9 @@ abstract final class AppPaths {
   /// The identity read failed. It is not a child of [identity], so Back
   /// cannot show the loading screen.
   static const identityFailed = "/identity-error";
+
+  /// The sign-in methods screen (#571).
+  static const signInMethods = "/sign-in-methods";
 
   /// The passkey screen.
   static const passkeys = "/passkeys";
@@ -167,6 +171,7 @@ String pathForStage(EntryStage stage) => switch (stage) {
   EntrySignOutFailed() => AppPaths.signOutFailed,
   EntryIdentityLoading() => AppPaths.identity,
   EntryIdentityFailed() => AppPaths.identityFailed,
+  EntrySignInMethods() => AppPaths.signInMethods,
   EntryPasskeys() => AppPaths.passkeys,
   EntryAccountDeletion() => AppPaths.accountDeletion,
   EntryOnboarding() => AppPaths.onboarding,
@@ -309,6 +314,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const IdentityFailedScreen(),
       ),
       GoRoute(
+        path: AppPaths.signInMethods,
+        builder: (context, state) {
+          final entry = ref.read(entryControllerProvider.notifier);
+          return SignInMethodsScreen(
+            onClose: entry.closeSignInMethods,
+            onOpenPasskeys: entry.openPasskeys,
+          );
+        },
+      ),
+      GoRoute(
         path: AppPaths.passkeys,
         builder: (context, state) {
           final entry = ref.read(entryControllerProvider.notifier);
@@ -343,7 +358,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 avatarControllerProvider.select((state) => state.busy),
               ),
               accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
-                onManagePasskeys: canLeave ? entry.openPasskeys : null,
+                onOpenSignInMethods: canLeave ? entry.openSignInMethods : null,
                 onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
                 onSignOut: entry.signOut,
               ),
@@ -363,7 +378,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             return TermsAcceptanceScreen(
               onResolved: entry.acceptProfile,
               accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
-                onManagePasskeys: canLeave ? entry.openPasskeys : null,
+                onOpenSignInMethods: canLeave ? entry.openSignInMethods : null,
                 onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
                 onSignOut: entry.signOut,
               ),
@@ -388,7 +403,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               profile: profile,
               onOpenEditProfile: () => context.push(AppPaths.editProfile),
               onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
-              onManagePasskeys: canLeave ? entry.openPasskeys : null,
+              onOpenSignInMethods: canLeave ? entry.openSignInMethods : null,
               onDeleteAccount: canLeave ? entry.openAccountDeletion : null,
               onSignOut: entry.signOut,
               onOpenAuthProof: kDebugMode
@@ -764,7 +779,7 @@ class _ConventionHomeRoute extends ConsumerWidget {
         profile: stage.profile,
         onOpenEditProfile: () => context.push(AppPaths.editProfile),
         onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
-        onManagePasskeys: entry.openPasskeys,
+        onOpenSignInMethods: entry.openSignInMethods,
         onDeleteAccount: entry.openAccountDeletion,
         onSignOut: entry.signOut,
         onOpenAuthProof: onOpenAuthProof,

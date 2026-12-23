@@ -18,7 +18,7 @@ const _handle = "onboarding-handle";
 const _name = "onboarding-display-name";
 const _continue = "onboarding-continue";
 const _terms = "onboarding-terms";
-const _passkeys = "entry-manage-passkeys";
+const _signInMethods = "entry-sign-in-methods";
 const _signOut = "entry-sign-out";
 
 bool _buttonEnabled(WidgetTester tester, String key) =>
@@ -502,7 +502,7 @@ void main() {
     }
   });
 
-  group("Manage passkeys on the form", () {
+  group("Sign-in methods on the form", () {
     testWidgets("is disabled during a save, and Sign out is not", (
       tester,
     ) async {
@@ -515,7 +515,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.widget<ListTile>(_key(_passkeys)).enabled, isFalse);
+      expect(tester.widget<ListTile>(_key(_signInMethods)).enabled, isFalse);
       expect(tester.widget<ListTile>(_key(_signOut)).enabled, isTrue);
       app.network.releaseProfile(0, ProfileReply.complete);
       await app.settle();
@@ -531,7 +531,7 @@ void main() {
       );
       await _submit(app);
       await app.tap("account-menu");
-      expect(tester.widget<ListTile>(_key(_passkeys)).enabled, isTrue);
+      expect(tester.widget<ListTile>(_key(_signInMethods)).enabled, isTrue);
       await tester.binding.handlePopRoute();
       await app.settle();
 
@@ -541,26 +541,26 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.widget<ListTile>(_key(_passkeys)).enabled, isFalse);
+      expect(tester.widget<ListTile>(_key(_signInMethods)).enabled, isFalse);
       expect(_field(tester, _handle).enabled, isFalse);
       app.network.releaseProfile(0, ProfileReply.incomplete);
       await app.settle();
     });
 
-    testWidgets("opens the passkey screen, and closing derives a fresh form", (
+    testWidgets("opens the screen, and closing derives a fresh form", (
       tester,
     ) async {
       final app = await _onForm(tester);
       await _fill(tester);
 
       await app.tap("account-menu");
-      await app.tap(_passkeys);
-      expect(app.path, AppPaths.passkeys);
+      await app.tap(_signInMethods);
+      expect(app.path, AppPaths.signInMethods);
 
       app.network
         ..enqueue(200)
         ..enqueueProfile(ProfileReply.incomplete);
-      await app.tap("passkeys-close");
+      await app.tap("sign-in-methods-close");
 
       expect(app.path, AppPaths.onboarding);
       expect(_value(tester, _handle), isEmpty);

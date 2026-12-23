@@ -17,6 +17,10 @@ const _revokeRequest = "POST /api/account/apple-revocation/";
 const _noContent = ConventionReply(status: 204, body: "");
 const _unavailable = ConventionReply(status: 503, body: '{"code": "x"}');
 final _ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+const _bothPlatforms = TargetPlatformVariant({
+  TargetPlatform.android,
+  TargetPlatform.iOS,
+});
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -336,12 +340,14 @@ void main() {
     });
   });
 
-  testWidgets("no linked Apple account deletes with no Apple step on iOS", (
+  // A player who removed Apple can still have the grant (#571).
+  testWidgets("no linked Apple account shows Apple's steps and no sheet", (
     tester,
   ) async {
     final app = await _onDeletion(tester);
     expect(find.text(AccountDeletionStrings.appleConfirm), findsNothing);
-    expect(find.text(AccountDeletionStrings.appleUrl), findsNothing);
+    expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
+    expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
     app.network.enqueueAccount(_noContent);
 
     await _delete(app);
@@ -349,36 +355,32 @@ void main() {
     expect(app.network.count(_revokeRequest), 0);
     expect(app.network.count(_deleteRequest), 1);
     expect(app.path, AppPaths.access);
-  }, variant: _ios);
+  }, variant: _bothPlatforms);
 
-  for (final (name, linked, note) in [
-    ("no linked account shows no note", false, findsNothing),
-    ("an unknown answer keeps the note", null, findsOneWidget),
-  ]) {
-    testWidgets("on Android, $name", (tester) async {
-      await _onDeletion(
-        tester,
-        setUp: (session) => session.appleLinked = linked,
-      );
+  testWidgets("an unknown answer shows Apple's steps", (tester) async {
+    await _onDeletion(tester, setUp: (session) => session.appleLinked = null);
 
-      expect(find.text(AccountDeletionStrings.appleNote), note);
-    });
-  }
+    expect(find.text(AccountDeletionStrings.appleConfirm), findsNothing);
+    expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
+  }, variant: _bothPlatforms);
 
-  testWidgets("on Android, the note shows until the answer is no", (
+  testWidgets("on iOS, no note shows until the answer is known", (
     tester,
   ) async {
     final lookup = Completer<void>();
     await _onDeletion(
       tester,
-      setUp: (session) => session.appleLookup = lookup.future,
+      setUp: (session) => session
+        ..appleLinked = true
+        ..appleLookup = lookup.future,
     );
-    expect(find.text(AccountDeletionStrings.appleNote), findsOneWidget);
-    expect(find.text(AccountDeletionStrings.appleUrl), findsOneWidget);
+    expect(find.text(AccountDeletionStrings.appleNote), findsNothing);
+    expect(find.text(AccountDeletionStrings.appleConfirm), findsNothing);
 
     lookup.complete();
     await tester.pumpAndSettle();
 
+    expect(find.text(AccountDeletionStrings.appleConfirm), findsOneWidget);
     expect(find.text(AccountDeletionStrings.appleNote), findsNothing);
-  });
+  }, variant: _ios);
 }

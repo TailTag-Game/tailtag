@@ -21,7 +21,7 @@ const _getEnrollments = "GET /api/conventions/enrollments/";
 const _post = "POST /api/conventions/enrollments/";
 const _put = "PUT /api/conventions/active/";
 
-const _passkeys = "entry-manage-passkeys";
+const _signInMethods = "entry-sign-in-methods";
 const _signOut = "entry-sign-out";
 const _change = "convention-change";
 const _closeKey = "conventions-close";
@@ -214,7 +214,7 @@ void main() {
       expect(app.path, AppPaths.identityFailed);
       expect(_key("account-menu"), findsOneWidget);
       await app.tap("account-menu");
-      expect(_key(_passkeys), findsOneWidget);
+      expect(_key(_signInMethods), findsOneWidget);
       await tester.binding.handlePopRoute();
       await app.settle();
 
@@ -392,7 +392,7 @@ void main() {
       expect(_text(ConventionStrings.emptyTitle), findsOneWidget);
       expect(_tryAgain, findsNothing);
       await app.tap("account-menu");
-      expect(_key(_passkeys), findsOneWidget);
+      expect(_key(_signInMethods), findsOneWidget);
       expect(_key(_signOut), findsOneWidget);
       await tester.binding.handlePopRoute();
       await app.settle();
@@ -535,7 +535,7 @@ void main() {
     await tester.tap(_key("account-menu"));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.widget<ListTile>(_key(_passkeys)).enabled, isFalse);
+    expect(tester.widget<ListTile>(_key(_signInMethods)).enabled, isFalse);
     expect(tester.widget<ListTile>(_key(_signOut)).enabled, isTrue);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -1126,16 +1126,16 @@ void main() {
       expect(app.network.logWithoutReview.length, before);
     });
 
-    testWidgets("does nothing on the passkey screen", (tester) async {
+    testWidgets("does nothing on the sign-in methods screen", (tester) async {
       final app = await _onHome(tester);
       await app.tap("account-menu");
-      await app.tap(_passkeys);
+      await app.tap(_signInMethods);
       final before = app.network.logWithoutReview.length;
 
       await _foreground(app);
 
       expect(app.network.logWithoutReview.length, before);
-      expect(app.path, AppPaths.passkeys);
+      expect(app.path, AppPaths.signInMethods);
     });
 
     final results =
@@ -1533,20 +1533,20 @@ void main() {
     });
   });
 
-  group("Manage passkeys", () {
+  group("Sign-in methods", () {
     testWidgets("opens from the picker and derives the stage on close", (
       tester,
     ) async {
       final app = await _onFirstPicker(tester);
       await app.tap("account-menu");
-      expect(_text(EntryStrings.managePasskeys), findsOneWidget);
-      await app.tap(_passkeys);
-      expect(app.path, AppPaths.passkeys);
+      expect(_text(EntryStrings.signInMethods), findsOneWidget);
+      await app.tap(_signInMethods);
+      expect(app.path, AppPaths.signInMethods);
       app.network
         ..enqueue(200)
         ..enqueueSelection(ConventionReply.selection(null));
 
-      await app.tap("passkeys-close");
+      await app.tap("sign-in-methods-close");
 
       expect(app.path, AppPaths.conventionPicker);
       expect(app.network.count(_getMe), 2);
@@ -1557,11 +1557,11 @@ void main() {
     ) async {
       final app = await _onHome(tester);
       await app.tap("account-menu");
-      expect(_text(EntryStrings.managePasskeys), findsOneWidget);
-      await app.tap(_passkeys);
+      expect(_text(EntryStrings.signInMethods), findsOneWidget);
+      await app.tap(_signInMethods);
       app.network.enqueue(200);
 
-      await app.tap("passkeys-close");
+      await app.tap("sign-in-methods-close");
 
       expect(app.path, AppPaths.home);
       expect(app.network.count(_getMe), 2);

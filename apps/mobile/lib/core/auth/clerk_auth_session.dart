@@ -8,6 +8,7 @@ import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/auth/sign_in_methods.dart";
 import "package:tailtag_mobile/core/auth/token_fetch_categories.dart";
 
 /// The [AuthSession] backed by the native Clerk SDKs.
@@ -274,9 +275,170 @@ final class ClerkAuthSession implements AuthSession {
   /// sign in. Clerk does not enforce it on the server.
   static bool _removalAllowed(ClerkRemovalFacts facts) =>
       facts.otherVerifiedPasskey ||
-      (facts.verifiedEmail && facts.emailCodeEnabled) ||
+      (facts.usableEmail && facts.emailCodeEnabled) ||
       (facts.verifiedGoogle && facts.googleEnabled) ||
       (facts.verifiedApple && facts.appleEnabled);
+
+  @override
+  Future<SignInMethods> signInMethods() =>
+      _narrowed(() => _attempt(_readMethods), _methodFailure);
+
+  Future<SignInMethods> _readMethods() async {
+    final raw = await _bridge.listSignInMethods();
+    return SignInMethods(
+      emails: [
+        for (final email in raw.emails)
+          EmailMethod(
+            id: email.id,
+            address: email.address,
+            isPrimary: email.primary,
+            isLinked: email.linked,
+          ),
+      ],
+      accounts: [
+        for (final account in raw.accounts)
+          LinkedAccount(
+            id: account.id,
+            provider: account.isApple
+                ? LinkedProvider.apple
+                : LinkedProvider.google,
+            address: account.address,
+          ),
+      ],
+      emailCodeEnabled: raw.emailCodeEnabled,
+      googleEnabled: raw.googleEnabled,
+      appleEnabled: raw.appleEnabled,
+    );
+  }
+
+  @override
+  Future<void> startNewEmail(String emailAddress) => _narrowed(
+    () => _attempt(() => _bridge.startNewEmail(emailAddress)),
+    (failure) => failure is AuthAccountExistsFailure || _methodFailure(failure),
+  );
+
+  @override
+  Future<void> resendNewEmailCode() =>
+      _narrowed(() => _attempt(_bridge.resendNewEmailCode), _methodFailure);
+
+  /// A failure after the code was accepted never hides the verified address:
+  /// the result then says why the old address stays.
+  @override
+  Future<EmailAdditionResult> verifyNewEmail(
+    String code, {
+    String? replacing,
+  }) => _narrowed(
+    () => _attempt(() async {
+      final emailId = await _bridge.verifyNewEmail(code);
+      if (replacing == null) {
+        return EmailAdditionResult(emailId: emailId);
+      }
+      try {
+        await _replaceEmail(replacing, emailId);
+      } on Object catch (error) {
+        return EmailAdditionResult(
+          emailId: emailId,
+          oldAddressFailure: error is AuthFailure ? error : _failureFor(error),
+        );
+      }
+      return EmailAdditionResult(emailId: emailId);
+    }),
+    (failure) => failure is AuthInvalidCodeFailure || _methodFailure(failure),
+  );
+
+  @override
+  Future<void> finishEmailChange({
+    required String oldEmailId,
+    required String newEmailId,
+  }) => _narrowed(
+    () => _attempt(() => _replaceEmail(oldEmailId, newEmailId)),
+    _removalFailure,
+  );
+
+  /// Removes the old address only while the new one is verified and the
+  /// removal rule allows it.
+  Future<void> _replaceEmail(String oldEmailId, String newEmailId) async {
+    final methods = await _readMethods();
+    if (!methods.emails.any((email) => email.id == newEmailId)) {
+      throw const AuthUnexpectedFailure();
+    }
+    for (final old in methods.emails.where((email) => email.id == oldEmailId)) {
+      if (!methods.canRemove(old.id)) {
+        throw const AuthLastMethodRequiredFailure();
+      }
+      if (old.isPrimary) {
+        await _bridge.makeEmailPrimary(newEmailId);
+      }
+      if (old.isLinked) {
+        throw const AuthEmailLinkedFailure();
+      }
+      await _bridge.removeEmail(old.id);
+    }
+  }
+
+  @override
+  Future<AuthAttemptResult> linkGoogle() => _link(_bridge.linkGoogle);
+
+  @override
+  Future<AuthAttemptResult> linkApple() => _link(_bridge.linkApple);
+
+  /// A link never needs an email code, so it shares the passkey results.
+  Future<AuthAttemptResult> _link(Future<String?> Function() call) => _narrowed(
+    () => _attempt(() async => _passkeyResultFor(await call())),
+    (failure) => switch (failure) {
+      AuthAccountExistsFailure() ||
+      AuthProviderUnavailableFailure() ||
+      AuthUnsupportedFailure() => true,
+      _ => _methodFailure(failure),
+    },
+  );
+
+  @override
+  Future<void> removeSignInMethod(String id) => _narrowed(
+    () => _attempt(() async {
+      final methods = await _readMethods();
+      final emails = methods.emails.where((email) => email.id == id);
+      if (emails.isEmpty &&
+          !methods.accounts.any((account) => account.id == id)) {
+        throw const AuthUnexpectedFailure();
+      }
+      if (!methods.canRemove(id)) {
+        throw const AuthLastMethodRequiredFailure();
+      }
+      if (emails.isEmpty) {
+        await _bridge.removeLinkedAccount(id);
+        return;
+      }
+      if (emails.first.isLinked) {
+        throw const AuthEmailLinkedFailure();
+      }
+      // Clerk needs another primary address first, if one stays.
+      final others = methods.emails.where((email) => email.id != id).toList()
+        ..sort(
+          (a, b) =>
+              a.isAppleRelay == b.isAppleRelay ? 0 : (a.isAppleRelay ? 1 : -1),
+        );
+      if (emails.first.isPrimary && others.isNotEmpty) {
+        await _bridge.makeEmailPrimary(others.first.id);
+      }
+      await _bridge.removeEmail(id);
+    }),
+    _removalFailure,
+  );
+
+  /// The failures that every sign-in method operation keeps.
+  static bool _methodFailure(AuthFailure failure) => switch (failure) {
+    AuthReverificationRequiredFailure() ||
+    AuthRateLimitedFailure() ||
+    AuthSessionEndedFailure() ||
+    AuthConnectivityFailure() => true,
+    _ => false,
+  };
+
+  static bool _removalFailure(AuthFailure failure) =>
+      failure is AuthLastMethodRequiredFailure ||
+      failure is AuthEmailLinkedFailure ||
+      _methodFailure(failure);
 
   /// Runs [call] and keeps only the failures that [allowed] accepts. Every
   /// other failure becomes [AuthUnexpectedFailure].
@@ -413,6 +575,9 @@ final class ClerkAuthSession implements AuthSession {
         const AuthPasskeyUnavailableFailure(),
       ClerkBridgeErrorCategory.reverificationRequired =>
         const AuthReverificationRequiredFailure(),
+      ClerkBridgeErrorCategory.lastMethodRequired =>
+        const AuthLastMethodRequiredFailure(),
+      ClerkBridgeErrorCategory.emailLinked => const AuthEmailLinkedFailure(),
       ClerkBridgeErrorCategory.unexpected => const AuthUnexpectedFailure(),
     };
   }

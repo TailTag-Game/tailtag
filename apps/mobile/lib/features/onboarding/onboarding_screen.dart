@@ -27,7 +27,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   /// Reports a server profile that decides the next stage.
   final void Function(PlayerScope scope, PlayerProfile profile) onResolved;
 
-  /// Builds the top app bar account menu, gating passkeys on `canLeave`.
+  /// Builds the top app bar account menu, gating sign-in methods on `canLeave`.
   final Widget Function({required bool canLeave}) accountMenuBuilder;
 
   /// Builds the optional avatar control above the handle field (#560). It

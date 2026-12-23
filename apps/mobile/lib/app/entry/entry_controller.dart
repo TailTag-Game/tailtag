@@ -181,16 +181,14 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
-  /// Opens the passkey screen from a settled signed-in stage, while the
-  /// server passkey flag is on (#548).
+  /// Opens the sign-in methods screen from a settled signed-in stage (#571).
   ///
   /// Opening closes the current player scope, so a read that started
   /// earlier cannot move the stage while the screen is open.
-  void openPasskeys() {
+  void openSignInMethods() {
     final current = state;
     if (!_signedIn ||
         _signingOut ||
-        !ref.read(passkeysEnabledProvider) ||
         (current is! EntryConventionHome &&
             current is! EntryConventionPicker &&
             current is! EntryIdentityFailed &&
@@ -200,17 +198,35 @@ final class EntryController extends Notifier<EntryStage> {
       return;
     }
     _advanceScope();
-    state = const EntryPasskeys();
+    state = const EntrySignInMethods();
   }
 
-  /// Closes the passkey screen with a fresh bootstrap of the session, so
-  /// the coordinator derives the stage again.
-  void closePasskeys() {
-    if (state is! EntryPasskeys) {
+  /// Closes the sign-in methods screen with a fresh bootstrap of the
+  /// session, so the coordinator derives the stage again.
+  void closeSignInMethods() {
+    if (state is! EntrySignInMethods) {
       return;
     }
     _advanceScope();
     unawaited(_bootstrap());
+  }
+
+  /// Opens the passkey screen from the sign-in methods screen, while the
+  /// server passkey flag is on (#548).
+  void openPasskeys() {
+    if (state is EntrySignInMethods &&
+        _signedIn &&
+        !_signingOut &&
+        ref.read(passkeysEnabledProvider)) {
+      state = const EntryPasskeys();
+    }
+  }
+
+  /// Closes the passkey screen and shows the sign-in methods again.
+  void closePasskeys() {
+    if (state is EntryPasskeys) {
+      state = const EntrySignInMethods();
+    }
   }
 
   /// Opens the account deletion screen from a settled signed-in stage
