@@ -14,6 +14,12 @@ import com.clerk.api.ClerkConfigurationOptions
 import com.clerk.api.auth.types.VerificationType
 import com.clerk.api.credentials.shouldSuppressAutomaticCredentialFlowError
 import com.clerk.api.credentials.shouldSuppressCredentialFlowError
+import com.clerk.api.emailaddress.EmailAddress
+import com.clerk.api.emailaddress.delete
+import com.clerk.api.emailaddress.sendCode
+import com.clerk.api.emailaddress.verifyCode
+import com.clerk.api.externalaccount.ExternalAccount
+import com.clerk.api.externalaccount.delete
 import com.clerk.api.network.model.verification.Verification
 import com.clerk.api.network.model.error.ClerkErrorResponse
 import com.clerk.api.network.serialization.ClerkResult
@@ -27,9 +33,14 @@ import com.clerk.api.signin.verifyCode
 import com.clerk.api.signup.SignUp
 import com.clerk.api.signup.sendEmailCode
 import com.clerk.api.signup.verifyCode
+import com.clerk.api.sso.OAuthProvider
 import com.clerk.api.sso.OAuthResult
+import com.clerk.api.sso.SSOCancellationException
 import com.clerk.api.user.User
+import com.clerk.api.user.createEmailAddress
+import com.clerk.api.user.createExternalAccount
 import com.clerk.api.user.createPasskey
+import com.clerk.api.user.update
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -65,7 +76,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Google uses Clerk's Credential Manager flow, which needs the current Activity. The plugin hands
  * the Activity to Clerk, because Clerk starts after the Activity has resumed and so misses the
- * lifecycle callback that would tell it. Google never falls back to browser OAuth here.
+ * lifecycle callback that would tell it. Google sign-in never falls back to browser OAuth here.
+ *
+ * Linking Google to a signed-in account is the one browser flow (#571). Clerk has no Credential
+ * Manager call for it. Clerk owns the browser, the `clerk://` callback, and its one-time state
+ * value. It then reads the result from its own API, so the callback carries no result that this
+ * plugin trusts.
+ *
+ * The sign-in method list holds only verified entries. An email address and an entry ID leave this
+ * file only in that list and as the result of a verified new address.
  *
  * Passkeys use the same Credential Manager flow and need Android 9 (API 28). Passkey sign-in always
  * allows the full system sheet, so it can offer a passkey from another device. The passkey list holds
@@ -90,6 +109,9 @@ class TailTagClerkPlugin :
     private val startupTimedOut = MutableStateFlow(false)
     private var boundSignIn: SignIn? = null
     private var boundSignUp: SignUp? = null
+
+    /** The unverified address that the last `startNewEmail` sent a code to. */
+    private var boundNewEmail: EmailAddress? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -322,6 +344,125 @@ class TailTagClerkPlugin :
                 unwrap(passkey.delete())
                 return null
             }
+            "listSignInMethods" -> {
+                requireConfigured()
+                val user = refreshedUser()
+                return mapOf(
+                    "emails" to
+                        user.emailAddresses.orEmpty().filter { it.verification.isVerified() }.map {
+                            mapOf(
+                                "id" to it.id,
+                                "address" to it.emailAddress,
+                                "primary" to (it.id == user.primaryEmailAddressId),
+                                "linked" to !it.linkedTo.isNullOrEmpty(),
+                            )
+                        },
+                    "accounts" to
+                        user.externalAccounts.orEmpty().filter { it.verification.isVerified() }
+                            .mapNotNull { account ->
+                                val provider =
+                                    when (account.provider) {
+                                        in GOOGLE_PROVIDERS -> "google"
+                                        in APPLE_PROVIDERS -> "apple"
+                                        else -> return@mapNotNull null
+                                    }
+                                mapOf(
+                                    "id" to account.id,
+                                    "provider" to provider,
+                                    "address" to account.emailAddress,
+                                )
+                            },
+                    "emailCodeEnabled" to Clerk.enabledFirstFactorAttributes.contains(EMAIL_ADDRESS),
+                    "googleEnabled" to
+                        Clerk.socialProviders.values.any {
+                            it.strategy == GOOGLE_STRATEGY && it.enabled && it.authenticatable
+                        },
+                    // Android has no Apple flow.
+                    "appleEnabled" to false,
+                )
+            }
+            "startNewEmail" -> {
+                val address = call.argument<String>("emailAddress") ?: throw Failure(UNEXPECTED)
+                requireConfigured()
+                boundNewEmail = null
+                val user = refreshedUser()
+                // Clerk refuses to create an address that the user already has, also when an
+                // abandoned attempt left it unverified. So use that entry again.
+                val existing =
+                    user.emailAddresses.orEmpty().firstOrNull {
+                        it.emailAddress.equals(address, ignoreCase = true)
+                    }
+                if (existing != null && existing.verification.isVerified()) {
+                    throw Failure(ACCOUNT_EXISTS)
+                }
+                val entry = existing ?: unwrap(user.createEmailAddress(address))
+                boundNewEmail = unwrap(entry.sendCode())
+                return null
+            }
+            "resendNewEmailCode" -> {
+                requireConfigured()
+                val entry = boundNewEmail ?: throw Failure(SESSION_ENDED)
+                boundNewEmail = unwrap(entry.sendCode())
+                return null
+            }
+            "verifyNewEmail" -> {
+                val code = call.argument<String>("code") ?: throw Failure(UNEXPECTED)
+                requireConfigured()
+                val entry = boundNewEmail ?: throw Failure(SESSION_ENDED)
+                val verified = unwrap(entry.verifyCode(code))
+                if (!verified.verification.isVerified()) throw Failure(UNEXPECTED)
+                boundNewEmail = null
+                return verified.id
+            }
+            "makeEmailPrimary" -> {
+                val id = call.argument<String>("id") ?: throw Failure(UNEXPECTED)
+                requireConfigured()
+                unwrap(activeUser().update(User.UpdateParams(primaryEmailAddressId = id)))
+                return null
+            }
+            "removeEmail" -> {
+                val id = call.argument<String>("id") ?: throw Failure(UNEXPECTED)
+                requireConfigured()
+                val entry =
+                    activeUser().emailAddresses.orEmpty().firstOrNull { it.id == id }
+                        ?: throw Failure(UNEXPECTED)
+                unwrap(entry.delete())
+                return null
+            }
+            "linkGoogle" -> {
+                requireConfigured()
+                val params = User.CreateExternalAccountParams(provider = OAuthProvider.GOOGLE)
+                val user = activeUser()
+                val earlier = unfinishedGoogleLinks(user).map { it.id }.toSet()
+                return when (val result = user.createExternalAccount(params)) {
+                    is ClerkResult.Success ->
+                        if (result.value.verification.isVerified()) COMPLETED
+                        else throw Failure(UNEXPECTED)
+                    is ClerkResult.Failure -> {
+                        if (result.throwable is SSOCancellationException) return CANCELLED
+                        val code = failureCode(result)
+                        if (code != UNEXPECTED) throw Failure(code)
+                        // Clerk hides the reason of a refused link in the unverified account.
+                        val reason =
+                            unfinishedGoogleLinks(refreshedUser())
+                                .firstOrNull { it.id !in earlier }
+                                ?.verification
+                                ?.error
+                                ?.code
+                        if (reason == ACCESS_DENIED) return CANCELLED
+                        throw Failure(clerkErrorCode(reason))
+                    }
+                }
+            }
+            "removeLinkedAccount" -> {
+                val id = call.argument<String>("id") ?: throw Failure(UNEXPECTED)
+                requireConfigured()
+                val account =
+                    activeUser().externalAccounts.orEmpty().firstOrNull { it.id == id }
+                        ?: throw Failure(UNEXPECTED)
+                unwrap(account.delete())
+                return null
+            }
             "reload" -> {
                 requireConfigured()
                 reload()
@@ -419,6 +560,12 @@ class TailTagClerkPlugin :
         return activeUser()
     }
 
+    /** The Google links that did not finish. Clerk records the reason of a refusal in them. */
+    private fun unfinishedGoogleLinks(user: User): List<ExternalAccount> =
+        user.externalAccounts.orEmpty().filter {
+            it.provider in GOOGLE_PROVIDERS && !it.verification.isVerified()
+        }
+
     private fun verifiedPasskeys(user: User): List<Passkey> =
         user.passkeys.orEmpty().filter { it.isVerified() }
 
@@ -491,6 +638,7 @@ class TailTagClerkPlugin :
     private fun clearBinding() {
         boundSignIn = null
         boundSignUp = null
+        boundNewEmail = null
     }
 
     // State channel
@@ -543,12 +691,25 @@ class TailTagClerkPlugin :
     private fun failureCode(failure: ClerkResult.Failure<ClerkErrorResponse>): String {
         if (failure.throwable is IOException) return CONNECTIVITY
         if (failure.code == HTTP_TOO_MANY_REQUESTS) return RATE_LIMITED
-        return when (failure.error?.errors?.firstOrNull()?.code) {
+        return clerkErrorCode(failure.error?.errors?.firstOrNull()?.code)
+    }
+
+    private fun clerkErrorCode(code: String?): String =
+        when (code) {
             "form_code_incorrect",
             "verification_expired",
             "verification_failed" -> INVALID_CODE
             "too_many_requests" -> RATE_LIMITED
-            "form_identifier_exists" -> ACCOUNT_EXISTS
+            "form_identifier_exists",
+            // Clerk's documented codes for a linked account that another user has (#571). Not yet
+            // seen live.
+            "external_account_exists",
+            "identification_claimed",
+            "oauth_identification_claimed" -> ACCOUNT_EXISTS
+            // #571 saw the first code for the only email address of a user.
+            "identification_deletion_failed",
+            "last_required_identification_deletion_failed" -> LAST_METHOD_REQUIRED
+            "delete_linked_identification_disallowed" -> EMAIL_LINKED
             "form_identifier_not_found",
             "passkey_not_registered" -> ACCOUNT_NOT_FOUND
             "session_reverification_required" -> REVERIFICATION_REQUIRED
@@ -558,7 +719,6 @@ class TailTagClerkPlugin :
             "session_token_request_superseded" -> SESSION_ENDED
             else -> UNEXPECTED
         }
-    }
 
     /**
      * Credential Manager outcomes first, then the shared Clerk table. Never browser OAuth.
@@ -614,6 +774,12 @@ class TailTagClerkPlugin :
         const val PROVIDER_UNAVAILABLE = "providerUnavailable"
         const val PASSKEY_UNAVAILABLE = "passkeyUnavailable"
         const val REVERIFICATION_REQUIRED = "reverificationRequired"
+        const val LAST_METHOD_REQUIRED = "lastMethodRequired"
+        const val EMAIL_LINKED = "emailLinked"
+        const val GOOGLE_STRATEGY = "oauth_google"
+
+        /** Clerk's code when the player taps Cancel on the Google page. */
+        const val ACCESS_DENIED = "oauth_access_denied"
         const val EMAIL_CODE = "email_code"
         const val EMAIL_ADDRESS = "email_address"
         const val CONNECTIVITY = "connectivity"

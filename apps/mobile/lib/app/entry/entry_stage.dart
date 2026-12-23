@@ -96,11 +96,22 @@ final class EntryIdentityFailed extends EntryStage {
       "EntryIdentityFailed(${failure?.category.name ?? "apiAccess"})";
 }
 
-/// The signed-in player is on the passkey screen.
+/// The signed-in player is on the sign-in methods screen (#571).
 ///
 /// It needs an active session but no profile and no convention. It shows no
 /// protected product content, and no bootstrap result changes it. Only
-/// closing it, sign-out, or a session end leaves it.
+/// closing it, the passkey screen, sign-out, or a session end leaves it.
+final class EntrySignInMethods extends EntryStage {
+  /// Creates the stage.
+  const new() : super();
+
+  @override
+  String toString() => "EntrySignInMethods";
+}
+
+/// The signed-in player is on the passkey screen.
+///
+/// It opens from [EntrySignInMethods], has the same rules, and closes to it.
 final class EntryPasskeys extends EntryStage {
   /// Creates the stage.
   const new() : super();
@@ -111,7 +122,7 @@ final class EntryPasskeys extends EntryStage {
 
 /// The signed-in player is on the account deletion screen (#555).
 ///
-/// Like [EntryPasskeys], it needs an active session but no profile and no
+/// Like [EntrySignInMethods], it needs an active session but no profile and no
 /// convention, and no bootstrap result changes it. Only closing it, a
 /// finished deletion, sign-out, or a session end leaves it.
 final class EntryAccountDeletion extends EntryStage {
@@ -134,7 +145,7 @@ final class EntryOnboarding extends EntryStage {
 /// The onboarded player has not accepted the current terms of use (#567).
 ///
 /// It blocks every other signed-in screen until the player accepts, signs
-/// out, or opens the passkey or account deletion screen.
+/// out, or opens the sign-in methods or account deletion screen.
 final class EntryTermsAcceptance extends EntryStage {
   /// Creates the stage.
   const new() : super();

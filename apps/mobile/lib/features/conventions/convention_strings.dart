@@ -45,9 +45,6 @@ abstract final class ConventionStrings {
   /// The action that leaves the picker.
   static const close = "Close";
 
-  /// The action that opens the passkey screen.
-  static const managePasskeys = "Manage passkeys";
-
   /// The sign-out action.
   static const signOut = "Sign out";
 

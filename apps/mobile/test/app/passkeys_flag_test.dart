@@ -18,7 +18,7 @@ const _on = ConventionReply(
 
 final Finder _button = find.byKey(const Key("access-passkey"));
 final Finder _note = find.byKey(const Key("access-passkeys-unavailable"));
-final Finder _manage = find.byKey(const Key("entry-manage-passkeys"));
+final Finder _manage = find.byKey(const Key("sign-in-methods-passkeys"));
 
 Future<void> _foreground(AppHarness app) async {
   app.tester.binding
@@ -105,7 +105,7 @@ void main() {
     expect(_note, findsOneWidget);
   });
 
-  testWidgets("with the flag off, the account menu has no passkey item and "
+  testWidgets("with the flag off, the sign-in methods show no passkey text and "
       "the passkey screen cannot open, but an open screen stays open", (
     tester,
   ) async {
@@ -123,7 +123,8 @@ void main() {
     );
     expect(app.path, AppPaths.conventionPicker);
     await app.tap("account-menu");
-    await app.tap("entry-manage-passkeys");
+    await app.tap("entry-sign-in-methods");
+    await app.tap("sign-in-methods-passkeys");
     expect(app.path, AppPaths.passkeys);
 
     network.flags = const ConventionReply(
@@ -133,17 +134,14 @@ void main() {
     expect(network.flagReads, 2);
     expect(app.path, AppPaths.passkeys);
 
-    network
-      ..enqueue(200)
-      ..enqueueSelection(ConventionReply.selection(null));
     await app.tap("passkeys-close");
-    expect(app.path, AppPaths.conventionPicker);
-    await app.tap("account-menu");
+    expect(app.path, AppPaths.signInMethods);
     expect(_manage, findsNothing);
-    expect(find.byKey(const Key("entry-sign-out")), findsOneWidget);
+    expect(find.textContaining("asskey"), findsNothing);
+    expect(find.byKey(const Key("sign-in-methods-add-email")), findsOneWidget);
 
     app.container.read(entryControllerProvider.notifier).openPasskeys();
     await app.settle();
-    expect(app.path, AppPaths.conventionPicker);
+    expect(app.path, AppPaths.signInMethods);
   });
 }

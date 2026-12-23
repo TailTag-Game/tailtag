@@ -4,6 +4,7 @@ import "package:tailtag_mobile/core/auth/auth_attempt_result.dart";
 import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/auth/sign_in_methods.dart";
 
 /// The player's authentication session.
 ///
@@ -121,6 +122,73 @@ abstract interface class AuthSession implements ApiTokenProvider {
   /// connectivity or unexpected failure, the outcome is not known: read the
   /// list before another change.
   Future<void> removePasskey(String passkeyId);
+
+  /// The signed-in player's verified email addresses and linked accounts,
+  /// read fresh from Clerk.
+  ///
+  /// Throws [AuthSessionEndedFailure], [AuthConnectivityFailure], or
+  /// [AuthUnexpectedFailure].
+  Future<SignInMethods> signInMethods();
+
+  /// Sends a code to [emailAddress], to add it to the account.
+  ///
+  /// No sign-in method changes before [verifyNewEmail]. An abandoned entry
+  /// for the same address gets a new code. Throws
+  /// [AuthAccountExistsFailure] when this or another account already uses
+  /// the address. It can also throw [AuthRateLimitedFailure],
+  /// [AuthReverificationRequiredFailure], [AuthSessionEndedFailure],
+  /// [AuthConnectivityFailure], or [AuthUnexpectedFailure].
+  Future<void> startNewEmail(String emailAddress);
+
+  /// Sends another code to the address of the last [startNewEmail].
+  ///
+  /// Throws the same failures, except [AuthAccountExistsFailure].
+  Future<void> resendNewEmailCode();
+
+  /// Verifies [code] and adds the address of the last [startNewEmail].
+  ///
+  /// With [replacing], the new address then takes over from that email
+  /// method, and the old address goes away. If that second part fails, the
+  /// result says so, and [finishEmailChange] tries it again. Throws
+  /// [AuthInvalidCodeFailure], or the failures of [resendNewEmailCode].
+  /// After a connectivity or unexpected failure, the outcome is not known.
+  Future<EmailAdditionResult> verifyNewEmail(String code, {String? replacing});
+
+  /// Removes the email method [oldEmailId] after [newEmailId] replaced it.
+  ///
+  /// Throws the failures of [removeSignInMethod].
+  Future<void> finishEmailChange({
+    required String oldEmailId,
+    required String newEmailId,
+  });
+
+  /// Links a Google account to the signed-in player's account.
+  ///
+  /// [AuthAttemptCompleted] means that Clerk reports the verified account.
+  /// [AuthAttemptCancelled] means that the player closed the browser. Throws
+  /// [AuthAccountExistsFailure] when another player's account uses it,
+  /// [AuthReverificationRequiredFailure], [AuthSessionEndedFailure],
+  /// [AuthRateLimitedFailure], [AuthConnectivityFailure], or
+  /// [AuthUnexpectedFailure]. After the last two, the outcome is not known.
+  Future<AuthAttemptResult> linkGoogle();
+
+  /// Links an Apple account, like [linkGoogle]. Only iOS offers it.
+  ///
+  /// It asks Apple for the email address only, never the name. It can also
+  /// throw [AuthProviderUnavailableFailure], or [AuthUnsupportedFailure] on
+  /// Android.
+  Future<AuthAttemptResult> linkApple();
+
+  /// Removes the email address or linked account [id].
+  ///
+  /// It first reads fresh Clerk state and applies [SignInMethods.canRemove].
+  /// If no usable method would stay, it throws
+  /// [AuthLastMethodRequiredFailure] and removes nothing. If a linked account
+  /// uses the email address, it throws [AuthEmailLinkedFailure]. It can also
+  /// throw [AuthReverificationRequiredFailure], [AuthRateLimitedFailure],
+  /// [AuthSessionEndedFailure], [AuthConnectivityFailure], or
+  /// [AuthUnexpectedFailure]. After the last two, the outcome is not known.
+  Future<void> removeSignInMethod(String id);
 
   /// Ends the session. On success, the state becomes [AuthSignedOut].
   ///

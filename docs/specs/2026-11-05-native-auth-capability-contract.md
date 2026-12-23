@@ -113,6 +113,14 @@ The contract extends `AuthSession`, `AuthState`, and `AuthFailure` in `lib/core/
 | `createPasskey()` | `AuthAttemptResult` | `passkeyUnavailable`, `reverificationRequired`, `sessionEnded`, `connectivity`, `unexpected` |
 | `listPasskeys()` | A list of `PasskeyInfo` | `sessionEnded`, `connectivity`, `unexpected` |
 | `removePasskey(passkeyId)` | Nothing. | `lastMethodRequired`, `reverificationRequired`, `sessionEnded`, `connectivity`, `unexpected` |
+| `signInMethods()` (added by #571) | `SignInMethods`: verified email addresses, linked accounts, and three instance settings | `reverificationRequired`, `rateLimited`, `sessionEnded`, `connectivity`, `unexpected` |
+| `startNewEmail(emailAddress)` (added by #571) | Nothing. A code is sent. | `accountExists`, `reverificationRequired`, `rateLimited`, `sessionEnded`, `connectivity`, `unexpected` |
+| `resendNewEmailCode()` (added by #571) | Nothing. | As `startNewEmail`, without `accountExists` |
+| `verifyNewEmail(code, replacing)` (added by #571) | `EmailAdditionResult`: the new entry, and why an old address stays, if it does | `invalidCode`, and as `resendNewEmailCode` |
+| `finishEmailChange(oldEmailId, newEmailId)` (added by #571) | Nothing. | `emailLinked`, and as `resendNewEmailCode` |
+| `linkGoogle()` (added by #571) | `AuthAttemptResult`: `completed` or `cancelled` | `accountExists`, and as `resendNewEmailCode` |
+| `linkApple()` (iOS only, added by #571) | As `linkGoogle` | `providerUnavailable`, `unsupported`, and as `linkGoogle` |
+| `removeSignInMethod(id)` (added by #571) | Nothing. | `lastMethodRequired`, `emailLinked`, and as `resendNewEmailCode` |
 | `reloadSession()` | Nothing. The state becomes `AuthRestoring` and then follows the SDK. | None. A failed reload sets `AuthFailed` again. |
 
 These members stay unchanged: `state`, `states`, `token`, `signOut`, and `recheckSession`. #477 replaces `startEmailCode` with the two explicit email start operations.
@@ -237,6 +245,71 @@ The plugins map passkey outcomes as follows:
 | Both | `ClerkAPIError` or a Clerk error response | The shared email table, then the Dart narrowing for each operation |
 | Both | Anything else | `unexpected` |
 
+### Sign-in method additions
+
+The owner approved these additions in [#571](https://github.com/TailTag-Game/tailtag/issues/571) on 12-22-2026. They add operations and one failure category, and change no other operation.
+
+- The list holds verified entries only. Email addresses and entry identifiers cross the bridge in that list and in the result of a verified address. The Dart types hide them from `toString`. The app shows addresses on the sign-in methods screens only. This rule covers TailTag code. The Clerk SDKs write their own error logs, as [Passkey additions](#passkey-additions) says.
+- Clerk refuses to create an address that the user already has. So `startNewEmail` looks for an entry with the same address first, and sends a new code to an unverified one.
+- An email change verifies the new address, makes it primary if the old one was, and then removes the old one. A failure after the correct code never hides the new address. The result then names the reason, and `finishEmailChange` tries only the last part again.
+- Clerk refuses to remove an address that a linked account uses. The documented code is `delete_linked_identification_disallowed`. Both SDKs show such a link in `linkedTo`, so the Dart session refuses before it changes anything. The failure is `emailLinked`.
+- The removal rule is in `SignInMethods.canRemove`. One of these must stay: a verified email address while email codes are on, a Google account while Google is on, or an Apple account on iOS while Apple is on. A passkey never counts. A relay address counts only while an Apple account stays linked. [Removal and the last-method rule](#removal-and-the-last-method-rule) still covers passkey removal. Both rules run in the app only.
+- iOS links Google with `createExternalAccount(provider: .google)` and then `reauthorize(prefersEphemeralWebBrowserSession: true)`. It links Apple with `connectAppleAccount(requestedScopes: [.email])`.
+- Android links Google with `User.createExternalAccount`. The pinned SDK has no Credential Manager call for a link, and the SDK source of 12-20-2026 has none either. So this is browser OAuth, and the player does not see the native Google sheet of the sign-in flow. See [Android browser link](#android-browser-link).
+- After a linked account is removed, its address can stay as an email address. Clerk then links the same provider account again at its next sign-in. The removal dialog says so.
+- A removed Apple account leaves the Apple grant in place. The app shows Apple's steps. #561 still removes the grant during an iOS account deletion.
+- If Clerk demands reverification, the screen warns the player not to sign out unless another method still works. It offers no sign-out action, because a sign-out can lock out a player who lost the only other method. The passkey screen keeps its #480 behavior.
+
+| Clerk signal | TailTag result |
+| --- | --- |
+| `form_identifier_exists`, `external_account_exists`, `identification_claimed`, `oauth_identification_claimed` | `accountExists` |
+| `identification_deletion_failed`, `last_required_identification_deletion_failed` | `lastMethodRequired` |
+| `delete_linked_identification_disallowed` | `emailLinked` |
+| `oauth_access_denied`, a closed browser, or a dismissed Apple sheet | `cancelled` |
+
+The live check below saw `form_identifier_exists` and `identification_deletion_failed`. The other codes come from [Clerk's error list](https://github.com/clerk/clerk-docs/blob/main/data/api_errors.json) and the Clerk JavaScript source. No live check saw them.
+
+### Android browser link
+
+This is the only TailTag flow that uses the `clerk://app.tailtag.callback` redirect. Another app on the phone can register the same scheme and receive the redirect.
+
+- The SDK adds a random one-time state value to the redirect URL. It ignores a callback without the expected value.
+- After a valid callback, the SDK reads the linked account from the Clerk API with the player's session. The plugin reports `completed` only for a verified account that this flow created.
+- The callback carries no TailTag token, and TailTag reads nothing from it. Clerk can add its own `rotating_token_nonce` value to a redirect. The link flow ignores that value. An app that takes the redirect can see it. Clerk does not document what the value does without the client token of the phone.
+- Clerk finishes the link before the redirect. An app that takes the redirect, or a player who leaves the browser early, stops only the answer to TailTag. So the screen reads the list again after a cancel and on each return to the app.
+
+An independent security review of the pinned 1.2.1 code passed on 12-22-2026, with findings that this change fixes. It found no way for another app to gain a session or to choose the linked account. The review was static. The [device proof](#sign-in-method-checks) then showed that TailTag comes back to the front after the player closes the browser. The review did not find whether Clerk ties a link URL to the player who started it. Any signed-in Clerk client can already create such a URL.
+
+### Sign-in method checks
+
+[#571](https://github.com/TailTag-Game/tailtag/issues/571) adds email changes and linked accounts. Before the screen work, a live check ran on 12-22-2026 against the Clerk Development instance. A temporary macOS program called ClerkKit `1.6.1` at the pinned commit, with synthetic test users only. No Android device ran this first check.
+
+| Question | Result |
+| --- | --- |
+| Does Clerk demand reverification to add, verify, make primary, or remove an email address? | No. The sign-in was 11 minutes old, and the instance has reverification on. The configured window was not read. Clerk allows at most 10 minutes. |
+| Does Clerk demand reverification to start a Google link? | No, with the same sign-in. The browser step did not run. |
+| Does the Clerk user stay the same after an email change? | Yes |
+| Can a removed address still sign in? | No. The error is `form_identifier_not_found`. The address is free, and a new account can use it. |
+| Can a player remove the only email address? | No. With no other method on the account, Clerk returns `identification_deletion_failed`. |
+| What happens when an address belongs to another Clerk user? | `form_identifier_exists` |
+| What happens when the player adds an address that is already on the account? | `form_identifier_exists`, for a verified and for an unverified entry. The app must look for its own entry first. A new code for an unverified entry works. |
+| Can one account hold two verified addresses? | Yes. The added address signs in to the account. |
+| What happens after a wrong code? | `form_code_incorrect`. The correct code then still works. |
+
+The owner then ran the [live sign-in method proof](../development/mobile.md#live-sign-in-method-proof) on 12-22-2026, on a Pixel 11 with Android 17 and an iPhone 17 Pro with iOS 27.2.1. Both phones used Development. The owner reported that all checks passed:
+
+- Google links and unlinks on both phones, and Apple on the iPhone. No reverification message appeared.
+- The app refuses a Google account that another TailTag account uses.
+- A closed browser on Android brings TailTag back to the front and adds nothing.
+- The TailTag account stays the same.
+
+The app does not show Clerk error codes, so this proof records none. These facts are still open:
+
+- whether Clerk returns `delete_linked_identification_disallowed` for an address that a linked account uses
+- whether a linked account with a different email adds that address (Clerk documents this as the default), and whether the address stays after the account is removed
+- which documented error code Clerk returns when a Google or Apple account belongs to another Clerk user
+- whether the "primary email changed" message is on, and which address receives it
+
 ### Attempt result
 
 `AuthAttemptResult` is sealed. It has three values:
@@ -307,8 +380,9 @@ The five current categories stay: `connectivity`, `invalidCode`, `sessionEnded`,
 | `accountNotFound` | Email sign-in finds no account, or passkey sign-in finds no saved TailTag passkey. | `form_identifier_not_found` (used in `ClerkKitUI/Components/Auth/AuthStartView.swift:575`), or a platform no-credential error recorded by #480 |
 | `providerUnavailable` | The provider service cannot run, for example no Google account provider on the device. | The Credential Manager failures that the Google outcome table maps to `providerUnavailable` on Android (#478) |
 | `passkeyUnavailable` | The device or OS refuses passkeys, or Android is below API 28. | App gate or platform error, recorded by #480 |
-| `reverificationRequired` | Clerk requires a fresh verification before a passkey change. | `session_reverification_required` (unproved) |
-| `lastMethodRequired` | The player tries to remove the last passkey without another usable method. | TailTag rule (see [Passkey rules](#passkey-rules)) |
+| `reverificationRequired` | Clerk requires a fresh verification before a passkey or sign-in method change. | `session_reverification_required` (unproved) |
+| `lastMethodRequired` | The player tries to remove the last passkey or sign-in method without another usable method. | TailTag rules (see [Passkey rules](#passkey-rules) and [Sign-in method additions](#sign-in-method-additions)) |
+| `emailLinked` (added by #571) | The player tries to remove an address that a linked account uses. | `linkedTo`, or `delete_linked_identification_disallowed` (unproved) |
 
 A wrong or expired code stays `invalidCode`. Clerk's `form_code_incorrect` appears in `ClerkKitUI/Common/OTPSubmissionDisposition.swift:22`.
 
@@ -341,7 +415,7 @@ Email keeps separate sign-in and create choices.
 
 ### Linking
 
-Clerk owns account linking under its [published rules](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/account-linking). TailTag never links accounts from matching email text and never merges accounts.
+Clerk owns account linking during sign-in under its [published rules](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/account-linking). TailTag never links accounts from matching email text and never merges accounts. A signed-in player can link Google or Apple on the sign-in methods screen (#571).
 
 | Case | Clerk behavior |
 | --- | --- |
@@ -418,9 +492,9 @@ This table covers the Clerk Development instance only. The owner (FinnThePanther
 | iOS entitlement: Associated Domains | `webcredentials:$(TAILTAG_WEBCREDENTIALS_HOST)`. The untracked `Signing.local.xcconfig` sets the Development Frontend API host. | Runner `.entitlements` file in #480 | #480 |
 | Association files | Clerk serves both files on the Development Frontend API host. TailTag hosts nothing. Both files were empty at the first check on 2026-11-06. [Association file check](#association-file-check) records later checks. | Expected after the owner registers the native apps: `/.well-known/apple-app-site-association` lists `<App ID Prefix>.app.tailtag` for `webcredentials`, and `/.well-known/assetlinks.json` lists `app.tailtag` with each registered SHA-256 fingerprint. See [Association file check](#association-file-check). | #480 |
 
-The Android OAuth callbacks exist in every build today, because the AAR manifest merges `SSOReceiverActivity` into the app. TailTag uses Credential Manager for Google on Android, so no TailTag flow uses those callbacks in this milestone. #478 must make sure that TailTag adds no other OAuth callback on Android.
+The Android OAuth callbacks exist in every build today, because the AAR manifest merges `SSOReceiverActivity` into the app. TailTag uses Credential Manager for Google sign-in on Android. Only the #571 Google link uses the first callback. #478 must make sure that TailTag adds no other OAuth callback on Android.
 
-`clerk://` is a custom scheme with no app-link verification, so another app on the device can register it. This is acceptable only while no TailTag flow uses browser OAuth on Android. An issue that adds Android browser OAuth later needs a new SECURITY review. On iOS, `ASWebAuthenticationSession` consumes `app.tailtag://callback` inside the session, and the Runner `Info.plist` registers no URL scheme.
+`clerk://` is a custom scheme with no app-link verification, so another app on the device can register it. Sign-in never uses browser OAuth on Android. #571 added one browser flow, which links Google to a signed-in account (see [Android browser link](#android-browser-link)). Any other Android browser flow needs a new SECURITY review. On iOS, `ASWebAuthenticationSession` consumes `app.tailtag://callback` inside the session, and the Runner `Info.plist` registers no URL scheme.
 
 The AAR also merges `SharedSessionSyncProvider`, which is exported but disabled. The #478 merged-manifest review also makes sure that this provider stays disabled and that TailTag does not turn on Clerk shared-session sync.
 
@@ -480,12 +554,14 @@ stateDiagram-v2
     ConventionLoading --> Home: selection
     Picker --> Home: Join and enter, or Enter convention
     Home --> Picker: change convention
-    Onboarding --> PasskeyControls
-    Picker --> PasskeyControls
-    Home --> PasskeyControls
-    ReadError --> PasskeyControls
-    Unavailable --> PasskeyControls
-    PasskeyControls --> ProductLoading: close
+    Onboarding --> SignInMethods
+    Picker --> SignInMethods
+    Home --> SignInMethods
+    ReadError --> SignInMethods
+    Unavailable --> SignInMethods
+    SignInMethods --> PasskeyControls: passkey flag on
+    PasskeyControls --> SignInMethods: close
+    SignInMethods --> ProductLoading: close
     ProductLoading --> AccountAccess: signed out
 ```
 
@@ -494,14 +570,15 @@ stateDiagram-v2
 | Account access (Android) | Email, Google, and passkey choices | Sign in with email, create an account with email, continue with Google, sign in with a passkey | Connectivity, rate limit, provider unavailable, passkey unavailable (explains and keeps the other choices) |
 | Account access (iOS) | Email, Apple, Google, and passkey choices. Apple comes before Google. | As Android, plus continue with Apple | As Android |
 | Email code | The entered email address and a code field | Submit, resend, change email | Invalid code, rate limit, connectivity |
+| Sign-in methods (#571) | Verified email addresses, Google and Apple accounts, and a passkey row | Add, change, or remove an email address, add or remove Google, add Apple (iOS), remove Apple, passkey controls, close | Used by another account, last method required, address in use by a linked account, reverification required, connectivity |
 | Passkey controls | The player's passkeys by name and date | Add passkey, remove passkey, close | Passkey unavailable, reverification required, last method required, connectivity |
-| Onboarding | Handle and Display name | Continue, sign out, passkey controls | Field errors, read failure, unknown outcome (#475) |
-| Picker | New, joined, and selected conventions | "Join and enter", "Enter convention", refresh, sign out, passkey controls | Empty, failed, entry failed (#475) |
-| Home | Convention name, dates, and status | Refresh, change convention, passkey controls, sign out | Unavailable status, read failure (#475) |
-| Unavailable | Account-unavailable message | Refresh, sign out, passkey controls | Read failure |
+| Onboarding | Handle and Display name | Continue, sign out, sign-in methods | Field errors, read failure, unknown outcome (#475) |
+| Picker | New, joined, and selected conventions | "Join and enter", "Enter convention", refresh, sign out, sign-in methods | Empty, failed, entry failed (#475) |
+| Home | Convention name, dates, and status | Refresh, change convention, sign-in methods, sign out | Unavailable status, read failure (#475) |
+| Unavailable | Account-unavailable message | Refresh, sign out, sign-in methods | Read failure |
 | Auth recovery | Auth-recovery message | Retry | Unsupported platform (no endless retry) |
 
-The owner changed this rule for #480 on 2026-11-06 (G6). The passkey screen is reachable on every device. When `passkeyAvailability()` returns `unavailable`, the screen explains the limitation and hides Add, but it still lists and removes passkeys. The account screen hides the passkey button and shows a note instead. Screens use the existing shared component set.
+The owner changed this rule for #480 on 2026-11-06 (G6). The passkey screen is reachable on every device while the passkey flag is on. When `passkeyAvailability()` returns `unavailable`, the screen explains the limitation and hides Add, but it still lists and removes passkeys. The account screen hides the passkey button and shows a note instead. Screens use the existing shared component set.
 
 ## Approvals
 

@@ -74,7 +74,7 @@ a second account with the same address is not new.
 
 If the owner asks you to test passkeys:
 
-1. Open the account menu and choose "Manage passkeys".
+1. Open the account menu, choose "Sign-in methods", and then "Manage passkeys".
 2. Tap "Add a passkey" and follow the system sheet.
 3. Sign out, then tap "Sign in with a passkey".
 4. Make sure that the app shows the same display name and handle.

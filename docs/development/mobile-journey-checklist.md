@@ -128,10 +128,10 @@ Every row in this section is live evidence. [Reused and automated evidence](#reu
 
 | Row | Platform | Account | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- | --- |
-| P-01 | Both | E1 | From the home, open Manage passkeys. Add a passkey through the system sheet. | The list shows the new passkey. | AC13 |
-| P-02 | Both | E1 | Open window W5. Start another addition. Dismiss the sheet. Close the passkey screen, which reloads the home. Close W5. | The list showed no new row. No failure banner showed. W5 shows reads and no write. | AC15 |
+| P-01 | Both | E1 | From the home, open Sign-in methods, and then Manage passkeys. Add a passkey through the system sheet. | The list shows the new passkey. | AC13 |
+| P-02 | Both | E1 | Open window W5. Start another addition. Dismiss the sheet. Close the passkey screen and the sign-in methods screen, which reloads the home. Close W5. | The list showed no new row. No failure banner showed. W5 shows reads and no write. | AC15 |
 | P-03 | Both | E1 | Sign out. Open window W6. Sign in with the passkey. Close W6. | The C1 home opens. W6 shows no write. | AC11, AC13 |
-| P-04 | Both | E1 | Open Manage passkeys. Remove the passkey and confirm. | The list no longer shows it. | AC13 |
+| P-04 | Both | E1 | Open Sign-in methods, and then Manage passkeys. Remove the passkey and confirm. | The list no longer shows it. | AC13 |
 
 ### Session isolation
 
@@ -172,8 +172,8 @@ Before G-01 on each platform, the owner deletes the Clerk Development user for G
 | G-01 | Both | G | Tap "Continue with Google". Choose G. | The onboarding form opens. | AC9 |
 | G-02 | Both | G | Complete the form with a new handle. | The picker opens with no selected convention. | AC9 |
 | G-03 | Android | G | From the picker, add a passkey. Sign out. Sign in with the passkey. | The picker opens with no selected convention. | #475 AC3 |
-| G-04 | Android | G | Open Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
-| G-05 | Both | G | Close any open passkey screen. Tap "Join and enter" on C2. | The C2 home opens. | AC11 |
+| G-04 | Android | G | Open Sign-in methods, and then Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
+| G-05 | Both | G | Close any open passkey screen and sign-in methods screen. Tap "Join and enter" on C2. | The C2 home opens. | AC11 |
 | G-06 | Both | G | Sign out. Open window W8. Tap "Continue with Google". Choose G. Close W8. | The C2 home opens with no onboarding. W8 shows no write. | AC11 |
 | G-07 | Both | G | Sign out. Open window W9. Tap "Continue with Google". Dismiss the sheet. Tap "Continue with Google" again and choose G. Close W9. | After the dismissal, the account screen stayed usable with no failure banner. The C2 home opens. W9 shows reads and no write. | AC15 |
 
@@ -186,7 +186,7 @@ Before A-02, the owner deletes the Clerk Development user for A, if one exists. 
 | A-01 | Android | None | Sign out. Open the account screen. | No Apple control shows. | AC10 |
 | A-02 | iOS | A | Sign out. Tap the Apple button. Choose Hide My Email. | The onboarding form opens. Apple asks for no name. TailTag asks for no other email address. | AC10 |
 | A-03 | iOS | A | Complete the form with a new handle. From the picker, add a passkey. Sign out. Sign in with the passkey. | The picker opens with no selected convention. | #475 AC3 |
-| A-04 | iOS | A | Open Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
+| A-04 | iOS | A | Open Sign-in methods, and then Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
 | A-05 | iOS | A | Tap "Join and enter" on C3. | The C3 home opens. | AC11 |
 | A-06 | iOS | A | Sign out. Open window W10. Tap the Apple button. Close W10. | The C3 home opens with no onboarding. W10 shows no write. | AC11 |
 | A-07 | iOS | A | Sign out. Open window W11. Tap the Apple button. Dismiss the sheet. Tap the Apple button again and continue. Close W11. | After the dismissal, the account screen stayed usable with no failure banner. The C3 home opens. W11 shows reads and no write. | AC15 |

@@ -656,6 +656,65 @@ Development and a physical iPhone.
 Never write the Apple Account, a relay address, a token, or a Clerk identifier
 in the repository, in a log, or in a pull request.
 
+### Sign-in methods
+
+"Sign-in methods" in the account menu lists the verified email addresses and the
+linked Google and Apple accounts of the player
+([#571](https://github.com/TailTag-Game/tailtag/issues/571)). A linked account is
+a Google or Apple account that Clerk connects to the TailTag account. The code is
+in `lib/features/sign_in_methods/`.
+
+- The screen opens from the convention picker and home, the identity-failed
+  screen, the onboarding form, the terms screen, and the account-unavailable
+  screen. It is its own entry stage and needs no profile. Close runs a fresh
+  bootstrap.
+- A new address needs a code. A change then makes the new address the main one,
+  if the old one was, and removes the old address. If the old address stays, a
+  banner says so and offers to remove it again.
+- Clerk keeps an address that a linked account uses. The player removes that
+  account first.
+- iOS links Google in the same browser session as Google sign-in. Android links
+  it in a browser tab that Clerk opens. Only iOS can add Apple.
+- A removal needs another verified email address, a Google account, or, on iOS,
+  an Apple account. A passkey never counts. A private Apple address counts only
+  while the Apple account stays linked.
+- After an unknown outcome, the screen reads the list again and allows no other
+  change until a read succeeds.
+- Email addresses show on these screens only. No log, error, or diagnostic event
+  holds one.
+
+The [auth contract](../specs/2026-11-05-native-auth-capability-contract.md#sign-in-method-additions)
+holds the operations and the Clerk behavior. The
+[account recovery runbook](../operations/account-recovery.md) covers a player who
+lost every method.
+
+#### Live sign-in method proof
+
+Run these checks on a physical iPhone and a physical Android phone against
+Development. Use a test Google account and a test Apple Account.
+
+1. Create an account with email. Note the handle.
+2. Add a second email address. Sign out, and sign in with it.
+3. Change the first address. Make sure that the old address no longer signs in.
+4. Add Google with an account that has a different email address. Note whether a
+   new email address appears. Sign out, and sign in with Google.
+5. Remove Google. Note whether its email address stays in the list. Then start
+   another Google link and close the browser. The list does not change, and no
+   failure shows. On Android, make sure that TailTag comes back to the front.
+6. On another TailTag account, add the same Google account. The app refuses.
+7. Try to remove an email address that Google uses. The app asks for the removal
+   of Google first.
+8. On the iPhone, add Apple, sign in with it, and then remove it. The app shows
+   Apple's steps.
+9. On Android, open an account with Apple. The screen shows Apple and no Add.
+10. Remove methods until one is left. The app refuses the last removal.
+11. After each step, make sure that the handle and the suits are the same.
+12. Wait more than 10 minutes after a sign-in, and then add and remove Google. No
+    reverification message shows.
+
+Never write an address, a code, or a Clerk identifier in the repository, in a
+log, or in a pull request.
+
 ### Passkeys
 
 A passkey is an account credential that the device password manager stores.
@@ -664,10 +723,9 @@ with it later. Adding one is optional.
 
 - "Sign in with a passkey" ends the provider section of the account screen.
   The system sheet can also offer a passkey from another device.
-- "Manage passkeys" opens the passkey screen from the convention picker and
-  home, the identity-failed screen, the onboarding form, and the
-  account-unavailable screen. The screen is its own entry stage. It needs no
-  profile and no convention. Close runs a fresh bootstrap.
+- "Manage passkeys" on the [sign-in methods](#sign-in-methods) screen opens the
+  passkey screen. The screen is its own entry stage. It needs no profile and no
+  convention. Close returns to the sign-in methods.
 - The passkey screen lists verified passkeys only. Clerk creates a passkey
   before the sheet opens and keeps it unverified after a cancel, so an
   unverified passkey never shows or counts.
@@ -705,7 +763,7 @@ is a display control only. Clerk still decides whether it accepts a passkey.
   timeout, or a body without the value also counts as off. The app saves no
   flag value on the phone.
 - When the flag is off, the account screen shows no passkey button and no
-  note. The account menu has no "Manage passkeys" item on any screen.
+  note. The sign-in methods screen has no passkey section.
 - If the passkey screen is open when a read returns off, the screen stays
   open. After the player closes it, no passkey option shows.
 - The flag starts off in a local database. To see passkey options in a local
@@ -1114,7 +1172,8 @@ the owner's phones. R8 shrinks only release builds, so these checks cover each
 feature that a store build has not run before. On each phone, the owner:
 
 - signs in with email and with Google
-- opens the passkey screen
+- opens the sign-in methods screen, and adds and removes a Google account
+- opens the passkey screen, if the passkey flag is on
 - adds a profile photo
 - scans one tag
 - closes and reopens the app, then makes sure that the images show at once from

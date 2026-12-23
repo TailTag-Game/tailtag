@@ -59,7 +59,7 @@ final class AuthRateLimitedFailure extends AuthFailure {
   String get name => "rateLimited";
 }
 
-/// Email account creation found an existing account.
+/// An account already uses the email address, or the Google or Apple account.
 final class AuthAccountExistsFailure extends AuthFailure {
   /// Creates the failure.
   const new() : super();
@@ -96,7 +96,7 @@ final class AuthPasskeyUnavailableFailure extends AuthFailure {
   String get name => "passkeyUnavailable";
 }
 
-/// Clerk needs a fresh sign-in before it changes the player's passkeys.
+/// Clerk needs a fresh sign-in before it changes the player's methods.
 final class AuthReverificationRequiredFailure extends AuthFailure {
   /// Creates the failure.
   const new() : super();
@@ -105,13 +105,23 @@ final class AuthReverificationRequiredFailure extends AuthFailure {
   String get name => "reverificationRequired";
 }
 
-/// Removing this passkey would leave the player no other way to sign in.
+/// Removing this method would leave the player no other way to sign in.
 final class AuthLastMethodRequiredFailure extends AuthFailure {
   /// Creates the failure.
   const new() : super();
 
   @override
   String get name => "lastMethodRequired";
+}
+
+/// A linked Google or Apple account uses this email address, so Clerk keeps
+/// the address until the player removes that account.
+final class AuthEmailLinkedFailure extends AuthFailure {
+  /// Creates the failure.
+  const new() : super();
+
+  @override
+  String get name => "emailLinked";
 }
 
 /// Anything else.

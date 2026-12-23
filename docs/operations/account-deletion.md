@@ -57,7 +57,7 @@ than a day.
 
 | System | Deleted |
 | --- | --- |
-| Clerk | The Clerk user: email address, Google and Apple links, passkeys, and sessions |
+| Clerk | The Clerk user: email addresses, Google and Apple links, passkeys, and sessions |
 | TailTag database | The user row, profile, convention enrollments, suits, tags, activations, catch sessions, and catch credentials |
 | TailTag database | The player's catches, catch requests, and blocks |
 | TailTag database | Catches, catch requests, and blocks that other players made of the player's suits |

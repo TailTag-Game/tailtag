@@ -5,7 +5,6 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/core/diagnostics/diagnostics_setup.dart";
 import "package:tailtag_mobile/core/diagnostics/report_code.dart";
-import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
@@ -21,7 +20,7 @@ import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
 class AccountMenuButton extends StatelessWidget {
   /// Creates the button.
   const new({
-    required this.onManagePasskeys,
+    required this.onOpenSignInMethods,
     required this.onSignOut,
     this.onDeleteAccount,
     this.onOpenEditProfile,
@@ -34,8 +33,9 @@ class AccountMenuButton extends StatelessWidget {
   /// The player's loaded profile, or null when unavailable.
   final PlayerProfile? profile;
 
-  /// Opens passkey management, or null when leaving the screen is disabled.
-  final VoidCallback? onManagePasskeys;
+  /// Opens the sign-in methods screen, or null when leaving the screen is
+  /// disabled (#571).
+  final VoidCallback? onOpenSignInMethods;
 
   /// Signs out.
   final VoidCallback onSignOut;
@@ -84,11 +84,11 @@ class AccountMenuButton extends StatelessWidget {
                 Navigator.of(sheetContext).pop();
                 onOpenProfilePhoto!();
               },
-        onManagePasskeys: onManagePasskeys == null
+        onOpenSignInMethods: onOpenSignInMethods == null
             ? null
             : () {
                 Navigator.of(sheetContext).pop();
-                onManagePasskeys!();
+                onOpenSignInMethods!();
               },
         onSignOut: () {
           Navigator.of(sheetContext).pop();
@@ -144,7 +144,7 @@ class _AccountSheet extends ConsumerWidget {
     required this.profile,
     required this.onOpenEditProfile,
     required this.onOpenProfilePhoto,
-    required this.onManagePasskeys,
+    required this.onOpenSignInMethods,
     required this.onSignOut,
     required this.onDeleteAccount,
     required this.onOpenAuthProof,
@@ -153,15 +153,13 @@ class _AccountSheet extends ConsumerWidget {
   final PlayerProfile? profile;
   final VoidCallback? onOpenEditProfile;
   final VoidCallback? onOpenProfilePhoto;
-  final VoidCallback? onManagePasskeys;
+  final VoidCallback? onOpenSignInMethods;
   final VoidCallback onSignOut;
   final VoidCallback? onDeleteAccount;
   final VoidCallback? onOpenAuthProof;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // With the server passkey flag off, the sheet has no passkey item (#548).
-    final passkeysEnabled = ref.watch(passkeysEnabledProvider);
     final current = profile;
     final displayName = current?.displayName?.trim();
     final handle = current?.handle?.trim();
@@ -217,14 +215,13 @@ class _AccountSheet extends ConsumerWidget {
                 title: const Text(AvatarStrings.profilePhoto),
                 onTap: onOpenProfilePhoto,
               ),
-            if (passkeysEnabled)
-              ListTile(
-                key: const Key("entry-manage-passkeys"),
-                leading: const Icon(Icons.key_outlined),
-                title: const Text(EntryStrings.managePasskeys),
-                enabled: onManagePasskeys != null,
-                onTap: onManagePasskeys,
-              ),
+            ListTile(
+              key: const Key("entry-sign-in-methods"),
+              leading: const Icon(Icons.key_outlined),
+              title: const Text(EntryStrings.signInMethods),
+              enabled: onOpenSignInMethods != null,
+              onTap: onOpenSignInMethods,
+            ),
             ListTile(
               key: const Key("entry-privacy-policy"),
               leading: const Icon(Icons.privacy_tip_outlined),

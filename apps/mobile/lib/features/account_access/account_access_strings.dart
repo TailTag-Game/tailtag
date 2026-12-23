@@ -120,6 +120,7 @@ abstract final class AccountAccessStrings {
       "This device cannot use a passkey right now. Sign in another way.",
     AuthReverificationRequiredFailure() ||
     AuthLastMethodRequiredFailure() ||
+    AuthEmailLinkedFailure() ||
     AuthUnexpectedFailure() => UiStrings.unknownError,
   };
 }

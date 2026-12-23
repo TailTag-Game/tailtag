@@ -27,7 +27,7 @@ Use the official native Clerk SDKs through a TailTag-owned bridge:
 
 The iOS minimum version becomes 17.0. Android `minSdk` stays 26.
 
-Note (2026-11-05, issue #476): a headless SDK function can open an SDK-owned browser OAuth session. The SDK owns the browser session, the callback, and the session storage. TailTag handles no provider token. This is not Clerk prebuilt UI. iOS Google sign-in uses this path through `signInWithOAuth`. The [native account-access capability contract](../specs/2026-11-05-native-auth-capability-contract.md) records the details.
+Note (2026-11-05, issue #476): a headless SDK function can open an SDK-owned browser OAuth session. The SDK owns the browser session, the callback, and the session storage. TailTag handles no provider token. This is not Clerk prebuilt UI. iOS Google sign-in uses this path through `signInWithOAuth`. Since #571, the Google link of a signed-in player uses it on both platforms. The [native account-access capability contract](../specs/2026-11-05-native-auth-capability-contract.md) records the details.
 
 ## Alternatives considered
 

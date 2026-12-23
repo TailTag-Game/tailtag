@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/auth/auth_failure.dart";
 import "package:tailtag_mobile/core/auth/auth_session.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/auth/passkey.dart";
+import "package:tailtag_mobile/core/auth/sign_in_methods.dart";
 
 /// An [AuthSession] for tests that need neither Clerk nor a device.
 ///
@@ -123,6 +124,39 @@ final class FakeAuthSession implements AuthSession {
   int listCalls = 0;
   final List<String> removeCalls = [];
   int _created = 0;
+
+  /// The player's verified email addresses and linked accounts, as Clerk
+  /// holds them.
+  final List<EmailMethod> emails = [
+    const EmailMethod(id: "em_1", address: "old@example.com", isPrimary: true),
+  ];
+  final List<LinkedAccount> accounts = [];
+
+  /// Whether this device can sign in with Apple.
+  bool appleEnabled = true;
+
+  /// The failures of the next method reads, in order. Each read takes one.
+  final List<AuthFailure> methodReadFailures = [];
+
+  /// The failure of the next sign-in method change of any kind, or null. It
+  /// clears after use.
+  AuthFailure? methodFailure;
+
+  /// Whether that failed change still takes effect, as a lost response does.
+  bool methodAppliesDespiteFailure = false;
+
+  /// Why a change cannot remove the old address, or null.
+  AuthFailure? oldAddressFailure;
+
+  /// The result of a link that does not fail.
+  AuthAttemptResult linkResult = const AuthAttemptCompleted();
+
+  int methodReads = 0;
+
+  /// The sign-in method changes that reached this session, in order.
+  final List<String> methodCalls = [];
+  String? _newEmail;
+  int _methodIds = 1;
 
   /// The failure of the next sign-out, or null.
   AuthFailure? signOutFailure;
@@ -307,6 +341,95 @@ final class FakeAuthSession implements AuthSession {
       ),
     );
   }
+
+  @override
+  Future<SignInMethods> signInMethods() => _attempt(() async {
+    methodReads++;
+    if (methodReadFailures.isNotEmpty) {
+      throw methodReadFailures.removeAt(0);
+    }
+    return SignInMethods(
+      emails: List.unmodifiable(emails),
+      accounts: List.unmodifiable(accounts),
+      emailCodeEnabled: true,
+      googleEnabled: true,
+      appleEnabled: appleEnabled,
+    );
+  });
+
+  /// Records [call], then runs [apply] unless a failure is set.
+  Future<void> _change(String call, void Function() apply) async {
+    methodCalls.add(call);
+    final failure = methodFailure;
+    methodFailure = null;
+    if (failure == null || methodAppliesDespiteFailure) {
+      apply();
+    }
+    _throwIfSet(failure);
+  }
+
+  @override
+  Future<void> startNewEmail(String emailAddress) => _attempt(
+    () => _change("start $emailAddress", () => _newEmail = emailAddress),
+  );
+
+  @override
+  Future<void> resendNewEmailCode() => _attempt(() => _change("resend", () {}));
+
+  @override
+  Future<EmailAdditionResult> verifyNewEmail(
+    String code, {
+    String? replacing,
+  }) => _attempt(() async {
+    final id = "em_${++_methodIds}";
+    await _change("verify $code $replacing", () {
+      emails.add(EmailMethod(id: id, address: _newEmail!));
+      if (replacing != null && oldAddressFailure == null) {
+        emails.removeWhere((email) => email.id == replacing);
+      }
+    });
+    return EmailAdditionResult(
+      emailId: id,
+      oldAddressFailure: replacing == null ? null : oldAddressFailure,
+    );
+  });
+
+  @override
+  Future<void> finishEmailChange({
+    required String oldEmailId,
+    required String newEmailId,
+  }) => _attempt(
+    () => _change(
+      "finish $oldEmailId $newEmailId",
+      () => emails.removeWhere((email) => email.id == oldEmailId),
+    ),
+  );
+
+  @override
+  Future<AuthAttemptResult> linkGoogle() => _link(LinkedProvider.google);
+
+  @override
+  Future<AuthAttemptResult> linkApple() => _link(LinkedProvider.apple);
+
+  Future<AuthAttemptResult> _link(LinkedProvider provider) =>
+      _attempt(() async {
+        await _change("link ${provider.name}", () {
+          if (linkResult is AuthAttemptCompleted) {
+            accounts.add(
+              LinkedAccount(id: "${provider.name}_1", provider: provider),
+            );
+          }
+        });
+        return linkResult;
+      });
+
+  @override
+  Future<void> removeSignInMethod(String id) => _attempt(
+    () => _change("remove $id", () {
+      emails.removeWhere((email) => email.id == id);
+      accounts.removeWhere((account) => account.id == id);
+    }),
+  );
 
   /// Ends any bound attempt, then fails with [failure] or returns [result],
   /// as the native provider flows do.

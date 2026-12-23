@@ -25,9 +25,6 @@ abstract final class OnboardingStrings {
   /// The submit action.
   static const submit = "Continue";
 
-  /// The action that opens the passkey screen.
-  static const managePasskeys = "Manage passkeys";
-
   /// The sign-out action.
   static const signOut = "Sign out";
 
