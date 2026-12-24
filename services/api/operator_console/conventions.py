@@ -54,13 +54,18 @@ from profiles.models import PlayerProfile
 from .pages import (
     CONVENTIONS,
     Confirmation,
+    ListFilter,
     audit_history,
+    bounded_id,
     can_view,
     console_view,
     has_permission,
     paginate,
+    read_choice,
+    read_search,
     render_confirmation,
     render_page,
+    return_url,
     run_console_action,
 )
 
@@ -70,7 +75,10 @@ REMOVE_ENROLLMENT: Final = "conventions.remove_convention_enrollment"
 DEACTIVATE_ACTIVATION: Final = "conventions.deactivate_fursuit_activation"
 PREVIEW_SIZE: Final = 5
 
-_ENDS_SESSIONS: Final = "Every live catch session at this convention ends now."
+_ENDS_SESSIONS: Final = (
+    "Every live catch session at this convention ends now, and its old catch codes "
+    "are revoked."
+)
 
 
 class _StatusChangedError(Exception):
@@ -279,10 +287,8 @@ class ConventionPages:
     def list_page(self, request: HttpRequest) -> HttpResponse:
         """List conventions, newest start date first."""
         self._require_view(request)
-        status = request.GET.get("status", "")
-        if status not in ConventionStatus.values:
-            status = ""
-        search = request.GET.get("q", "").replace("\x00", "").strip()
+        status = read_choice(request, "status", ConventionStatus.values)
+        search = read_search(request)
         rows = Convention.objects.order_by("-start_date", "name", "pk")
         if status:
             rows = rows.filter(status=status)
@@ -302,9 +308,17 @@ class ConventionPages:
             context={
                 "page": page,
                 "query": query,
-                "search": search,
-                "status": status,
-                "statuses": ConventionStatus.choices,
+                "filter": ListFilter(
+                    search_label="Find a convention",
+                    placeholder="Name or ID",
+                    search=search,
+                    legend="Status",
+                    param="status",
+                    value=status,
+                    choices=tuple(
+                        (item.value, str(item.label)) for item in ConventionStatus
+                    ),
+                ),
                 "can_add": self.model_admin.has_add_permission(request),
             },
         )
@@ -462,7 +476,7 @@ class ConventionPages:
     ) -> HttpResponse:
         """Confirm a status change, and then apply it."""
         action = _STATUS_ACTIONS.get(status)
-        target_id = _bounded_id(convention_id)
+        target_id = bounded_id(convention_id)
         if action is None:
             raise Http404
         convention = Convention.objects.filter(pk=target_id).first()
@@ -477,7 +491,6 @@ class ConventionPages:
             or crosses_playability_boundary(convention.status, status)
             or crosses_playability_boundary(seen, status)
         )
-        url = self._return_url(request, None if convention is None else target_id)
         name = "The convention" if convention is None else convention.name
         success = action.result.format(name=name)
 
@@ -502,7 +515,7 @@ class ConventionPages:
                 ),
                 explain=explain,
                 success=success,
-                redirect_to=url,
+                redirect_to=lambda: self._return_url(request, target_id),
             )
         if not has_permission(request, CHANGE):
             raise PermissionDenied
@@ -514,22 +527,19 @@ class ConventionPages:
             ConventionPlayabilityBoundaryError,
         ) as error:
             messages.error(request, explain(error))
-            if isinstance(error, Convention.DoesNotExist):
-                url = self._return_url(request, None)
         else:
             if changed:
                 messages.success(request, success)
             else:
                 messages.error(request, explain(None))
-        return HttpResponseRedirect(url)
+        return HttpResponseRedirect(self._return_url(request, target_id))
 
     def remove_enrollment(
         self, request: HttpRequest, convention_id: int, enrollment_id: int
     ) -> HttpResponse:
         """Confirm the removal of one enrollment, and then remove it."""
-        convention_id = _bounded_id(convention_id)
-        enrollment_id = _bounded_id(enrollment_id)
-        url = self._return_url(request, convention_id)
+        convention_id = bounded_id(convention_id)
+        enrollment_id = bounded_id(enrollment_id)
         rows = ConventionEnrollment.objects.filter(
             pk=enrollment_id, convention_id=convention_id
         )
@@ -547,7 +557,10 @@ class ConventionPages:
                     title=f"Remove TailTag user {enrollment.user_id}?",
                     consequences=(
                         "The player leaves this convention.",
-                        "Live catch sessions of the player's suits here end now.",
+                        (
+                            "Live catch sessions of the player's suits here end now, "
+                            "and their old catch codes are revoked."
+                        ),
                         (
                             "While the review window is open, the player's pending and "
                             "declined requests here become invalid, as a player and as "
@@ -556,7 +569,7 @@ class ConventionPages:
                     ),
                     confirm_label="Remove enrollment",
                     cancel_label="Keep enrollment",
-                    cancel_url=url,
+                    cancel_url=self._return_url(request, convention_id),
                 ),
             )
 
@@ -574,16 +587,15 @@ class ConventionPages:
             operation=operation,
             explain=lambda _: "That enrollment is already gone. Nothing changed.",
             success="The enrollment is removed.",
-            redirect_to=url,
+            redirect_to=lambda: self._return_url(request, convention_id),
         )
 
     def deactivate_activation(
         self, request: HttpRequest, convention_id: int, activation_id: int
     ) -> HttpResponse:
         """Confirm the end of one suit activation, and then deactivate it."""
-        convention_id = _bounded_id(convention_id)
-        activation_id = _bounded_id(activation_id)
-        url = self._return_url(request, convention_id)
+        convention_id = bounded_id(convention_id)
+        activation_id = bounded_id(activation_id)
         rows = FursuitActivation.objects.filter(
             pk=activation_id, convention_id=convention_id
         )
@@ -600,7 +612,10 @@ class ConventionPages:
                 confirmation=Confirmation(
                     title=f"Deactivate suit {activation.fursuit_id} here?",
                     consequences=(
-                        "The suit's live catch session at this convention ends now.",
+                        (
+                            "The suit's live catch session at this convention ends "
+                            "now, and its old catch code is revoked."
+                        ),
                         (
                             "While the review window is open, pending and declined "
                             "requests for this suit here become invalid. You cannot "
@@ -610,7 +625,7 @@ class ConventionPages:
                     ),
                     confirm_label="Deactivate suit",
                     cancel_label="Keep it active",
-                    cancel_url=url,
+                    cancel_url=self._return_url(request, convention_id),
                 ),
             )
 
@@ -630,7 +645,7 @@ class ConventionPages:
             operation=operation,
             explain=lambda _: "That suit is not active here. Nothing changed.",
             success="The suit is no longer active at this convention.",
-            redirect_to=url,
+            redirect_to=lambda: self._return_url(request, convention_id),
         )
 
     # Helpers
@@ -649,15 +664,10 @@ class ConventionPages:
 
     def _convention(self, request: HttpRequest, convention_id: int) -> Convention:
         self._require_view(request)
-        return get_object_or_404(Convention, pk=_bounded_id(convention_id))
+        return get_object_or_404(Convention, pk=bounded_id(convention_id))
 
-    def _return_url(self, request: HttpRequest, convention_id: int | None) -> str:
-        """Return a page that the user can open, so the result always shows."""
-        if not self.model_admin.has_view_permission(request):
-            return reverse("admin:index")
-        if convention_id is None:
-            return reverse("admin:console_conventions")
-        return _convention_url(convention_id)
+    def _return_url(self, request: HttpRequest, convention_id: int) -> str:
+        return return_url(self.site, request, Convention, convention_id)
 
     def _form_page(
         self, request: HttpRequest, form: forms.BaseForm, title: str, cancel_url: str
@@ -805,9 +815,7 @@ class ConventionPages:
                     handle=None if profile is None else profile.handle,
                     player_url=None
                     if profile is None
-                    else reverse(
-                        "admin:profiles_playerprofile_change", args=(profile.pk,)
-                    ),
+                    else reverse("admin:console_player", args=(profile.pk,)),
                     selected=enrollment.is_active,
                     created_at=enrollment.created_at,
                     remove_url=reverse(
@@ -842,7 +850,7 @@ class ConventionPages:
                     owner_id=None if suit is None else suit.owner_id,
                     suit_url=None
                     if suit is None
-                    else reverse("admin:fursuits_fursuit_change", args=(suit.pk,)),
+                    else reverse("admin:console_suit", args=(suit.pk,)),
                     is_active=activation.is_active,
                     activated_at=activation.activated_at,
                     deactivate_url=reverse(
@@ -854,14 +862,6 @@ class ConventionPages:
                 )
             )
         return result
-
-
-def _bounded_id(object_id: int) -> int:
-    """Refuse an ID that no database row and no audit row can hold."""
-    parsed = parse_admin_object_id(str(object_id))
-    if parsed is None:
-        raise Http404
-    return parsed
 
 
 def _convention_url(convention_id: int) -> str:

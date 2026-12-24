@@ -1,0 +1,32 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div>
+  <a class="back" href="{% url 'admin:console_players' %}">{% icon "previous" %}Players</a>
+  <div class="bar">
+    <div class="title"><h1>{{ title }}</h1>{% include "operator_console/state_chip.html" with enabled=player.is_enabled %}</div>
+    {% include "operator_console/as_of.html" %}
+  </div>
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="facts numbers">
+        <div><dt>Display name</dt><dd>{{ player.display_name|default:"Not set" }}</dd></div>
+        <div><dt>Handle</dt><dd>{% if player.handle %}@{{ player.handle }}{% else %}Not set{% endif %}</dd></div>
+        <div><dt>TailTag user ID</dt><dd>{{ player.pk }}</dd></div>
+        <div><dt>Onboarding</dt><dd>{{ player.onboarding_complete|yesno:"Complete,Not complete" }}</dd></div>
+        <div><dt>Profile photo</dt><dd>{{ player.avatar_present|yesno:"Has one,None" }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  {% if can_switch or history is not None %}
+    <div class="stack side">
+      {% url 'admin:console_player_disable' player.pk as disable_url %}{% url 'admin:console_player_enable' player.pk as enable_url %}
+      {% include "operator_console/switch_card.html" with enabled=player.is_enabled %}
+      {% include "operator_console/history.html" %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

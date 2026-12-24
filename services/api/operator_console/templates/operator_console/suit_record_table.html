@@ -1,0 +1,20 @@
+{% load console %}<div class="card card--flush">
+  {% if table.rows %}
+    <table aria-label="{{ table.kind.title }}">
+      <thead><tr><th scope="col">{{ table.kind.first_label }}</th><th scope="col">State</th><th scope="col">{{ table.kind.start_label }}</th><th scope="col">{{ table.kind.end_label }}</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        {% for row in table.rows %}
+          <tr>
+            <th scope="row">{% if row.url %}<a class="record" href="{{ row.url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th>
+            <td data-label="State"><div>{% toned_chip row.tone row.icon row.state %}{% if row.note %}<div class="muted">{{ row.note }}</div>{% endif %}</div></td>
+            <td data-label="{{ table.kind.start_label }}" class="numbers"><div><div class="nowrap">{{ row.started_at|utc }}</div>{% if row.time_zone %}<div class="muted nowrap">{{ row.started_at|local:row.time_zone }}</div>{% endif %}</div></td>
+            <td data-label="{{ table.kind.end_label }}" class="numbers"><div>{% if row.ended_at %}<div class="nowrap">{{ row.ended_at|utc }}</div>{% if row.time_zone %}<div class="muted nowrap">{{ row.ended_at|local:row.time_zone }}</div>{% endif %}{% elif row.expires_at %}<div>{% if row.state == "Expired" %}Expired{% else %}Expires{% endif %} <span class="nowrap">{{ row.expires_at|utc }}</span></div>{% if row.time_zone %}<div class="muted nowrap">{{ row.expires_at|local:row.time_zone }}</div>{% endif %}{% else %}Not yet{% endif %}</div></td>
+            <td class="action">{% if row.control_url %}<a class="button button--danger-text" href="{{ row.control_url }}" data-confirm aria-label="{{ table.kind.confirm_label }} {{ row.record_id }}">{{ table.kind.control }}</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">{{ table.kind.empty }}</p>
+  {% endif %}
+</div>

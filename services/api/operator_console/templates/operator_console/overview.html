@@ -14,7 +14,7 @@
               <strong>Open reports: <span data-testid="open-reports">{{ overview.open_reports }}</span></strong>
               <p class="muted">{% if overview.open_reports %}Review each report within 24 hours.{% else %}No report waits for a review.{% endif %}</p>
             </div>
-            <a class="button" href="{% url 'admin:reports_report_changelist' %}">Review reports</a>
+            <a class="button" href="{% url 'admin:console_reports' %}">Review reports</a>
           </div>
         {% endif %}
         {% for convention in overview.without_time_zone %}

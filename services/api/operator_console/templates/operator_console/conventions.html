@@ -5,25 +5,7 @@
   <h1>Conventions</h1>
   {% if can_add %}<a class="button button--primary button--wide" href="{% url 'admin:console_convention_add' %}">New convention</a>{% endif %}
 </div>
-<div class="filters">
-  <form class="search" method="get" role="search">
-    <label class="label" for="q">Find a convention</label>
-    <div>
-      <input id="q" type="search" name="q" value="{{ search }}" placeholder="Name or ID" autocomplete="off">
-      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-      <button class="button">Search</button>
-    </div>
-  </form>
-  <div role="group" aria-labelledby="status-label">
-    <span class="label" id="status-label">Status</span>
-    <div class="choices">
-      <a href="?{% if search %}q={{ search|urlencode }}{% endif %}"{% if not status %} aria-current="true"{% endif %}>All</a>
-      {% for value, label in statuses %}
-        <a href="?{% if search %}q={{ search|urlencode }}&amp;{% endif %}status={{ value }}"{% if status == value %} aria-current="true"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </div>
-  </div>
-</div>
+{% include "operator_console/list_filter.html" %}
 <div class="card card--flush">
   {% if page.object_list %}
     <table aria-label="Conventions">

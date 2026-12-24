@@ -23,18 +23,6 @@
         <div class="wide"><dt>Updated</dt><dd>{{ convention.updated_at|utc }}{% if convention.time_zone %}<br>{{ convention.updated_at|local:convention.time_zone }}{% endif %}</dd></div>
       </dl>
     </section>
-    {% if enrollments is not None %}
-      <section class="section">
-        <div class="bar"><div><h2>Enrollments</h2><p class="muted">{{ enrollment_count }} player{{ enrollment_count|pluralize }}</p></div><a class="more" href="{% url 'admin:console_enrollments' convention.pk %}">All enrollments{% icon "next" %}</a></div>
-        {% include "operator_console/enrollment_table.html" %}
-      </section>
-    {% endif %}
-    {% if activations is not None %}
-      <section class="section">
-        <div class="bar"><div><h2>Suit activations</h2><p class="muted">{{ active_count }} active</p></div><a class="more" href="{% url 'admin:console_activations' convention.pk %}">All activations{% icon "next" %}</a></div>
-        {% include "operator_console/activation_table.html" %}
-      </section>
-    {% endif %}
   </div>
   {% if status_links or history is not None %}
     <div class="stack side">
@@ -54,25 +42,22 @@
           {% endfor %}
         </section>
       {% endif %}
-      {% if history is not None %}
-        <section class="card" data-testid="audit-history">
-          <h2>Audit history</h2>
-          {% if history %}
-            <ul class="history">
-              {% for event in history %}
-                <li>
-                  <div class="bar"><strong>{{ event.get_action_display }}</strong>{% chip event.outcome event.get_outcome_display %}</div>
-                  <span class="muted numbers">{{ event.occurred_at|utc }}</span>
-                  <span class="muted">TailTag user {{ event.actor_id }}, {{ event.get_actor_class_display }}</span>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="muted">No audited action yet.</p>
-          {% endif %}
-        </section>
-      {% endif %}
+      {% include "operator_console/history.html" %}
     </div>
   {% endif %}
+  <div class="stack rest">
+    {% if enrollments is not None %}
+      <section class="section">
+        <div class="bar"><div><h2>Enrollments</h2><p class="muted">{{ enrollment_count }} player{{ enrollment_count|pluralize }}</p></div><a class="more" href="{% url 'admin:console_enrollments' convention.pk %}">All enrollments{% icon "next" %}</a></div>
+        {% include "operator_console/enrollment_table.html" %}
+      </section>
+    {% endif %}
+    {% if activations is not None %}
+      <section class="section">
+        <div class="bar"><div><h2>Suit activations</h2><p class="muted">{{ active_count }} active</p></div><a class="more" href="{% url 'admin:console_activations' convention.pk %}">All activations{% icon "next" %}</a></div>
+        {% include "operator_console/activation_table.html" %}
+      </section>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

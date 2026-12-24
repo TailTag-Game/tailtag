@@ -1,0 +1,19 @@
+<div class="filters">
+  <form class="search" method="get" role="search">
+    <label class="label" for="q">{{ filter.search_label }}</label>
+    <div>
+      <input id="q" type="search" name="q" value="{{ filter.search }}" placeholder="{{ filter.placeholder }}" autocomplete="off">
+      {% if filter.value %}<input type="hidden" name="{{ filter.param }}" value="{{ filter.value }}">{% endif %}
+      <button class="button">Search</button>
+    </div>
+  </form>
+  <div role="group" aria-labelledby="choice-label">
+    <span class="label" id="choice-label">{{ filter.legend }}</span>
+    <div class="choices">
+      <a href="?{% if filter.search %}q={{ filter.search|urlencode }}{% endif %}"{% if not filter.value %} aria-current="true"{% endif %}>All</a>
+      {% for value, label in filter.choices %}
+        <a href="?{% if filter.search %}q={{ filter.search|urlencode }}&amp;{% endif %}{{ filter.param }}={{ value }}"{% if filter.value == value %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>

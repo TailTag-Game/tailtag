@@ -1,0 +1,26 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<h1>Players</h1>
+{% include "operator_console/list_filter.html" %}
+<div class="card card--flush">
+  {% if page.object_list %}
+    <table aria-label="Players">
+      <thead><tr><th scope="col">Player</th><th scope="col">User ID</th><th scope="col">Onboarding</th><th scope="col">State</th></tr></thead>
+      <tbody>
+        {% for player in page.object_list %}
+          <tr>
+            <th scope="row"><a class="record" href="{% url 'admin:console_player' player.pk %}">{{ player.display_name|default:"No display name" }}</a>{% if player.handle %}<div class="muted">@{{ player.handle }}</div>{% endif %}</th>
+            <td data-label="User ID"><div>{{ player.pk }}</div></td>
+            <td data-label="Onboarding"><div>{{ player.onboarding_complete|yesno:"Complete,Not complete" }}</div></td>
+            <td data-label="State"><div>{% include "operator_console/state_chip.html" with enabled=player.is_enabled %}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No player matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

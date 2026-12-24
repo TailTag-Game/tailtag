@@ -31,11 +31,17 @@ class TailTagAdminSite(admin.AdminSite):
         # The convention pages import ``conventions.admin``, which registers
         # with this site. Importing them here breaks that cycle.
         from .conventions import ConventionPages
+        from .players import PlayerPages
+        from .reports import ReportPages
+        from .suits import SuitPages
 
         return [
             path("", console_view(self, self.index), name="index"),
             path("records/", console_view(self, self.records), name="records"),
             *ConventionPages(self).get_urls(),
+            *PlayerPages(self).get_urls(),
+            *ReportPages(self).get_urls(),
+            *SuitPages(self).get_urls(),
             *super().get_urls(),
         ]
 

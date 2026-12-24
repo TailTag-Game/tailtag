@@ -1,0 +1,8 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<a class="back" href="{% url 'admin:console_suit' suit.pk %}">{% icon "previous" %}{{ suit.name }}</a>
+<h1>{{ table.kind.title }}</h1>
+{% include "operator_console/suit_record_table.html" %}
+{% include "operator_console/pagination.html" %}
+{% endblock %}

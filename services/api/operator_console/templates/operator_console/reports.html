@@ -1,0 +1,38 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<h1>Reports</h1>
+<form class="filters" method="get">
+  {% for param, label, value, choices in filters %}
+    <div class="filter">
+      <label class="label" for="filter-{{ param }}">{{ label }}</label>
+      <select id="filter-{{ param }}" name="{{ param }}">
+        <option value="">All</option>
+        {% for choice, text in choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+  {% endfor %}
+  <button class="button">Apply</button>
+</form>
+<div class="card card--flush">
+  {% if page.object_list %}
+    <table aria-label="Reports">
+      <thead><tr><th scope="col">Reported</th><th scope="col">Status</th><th scope="col">Reason and note</th><th scope="col">Reporter</th><th scope="col">Received</th></tr></thead>
+      <tbody>
+        {% for report in page.object_list %}
+          <tr>
+            <th scope="row"><a class="record" href="{% url 'admin:console_report' report.pk %}">{{ report.snapshot }}</a><div class="muted">{{ report.get_target_type_display }}</div></th>
+            <td data-label="Status"><div>{% include "operator_console/report_chip.html" %}</div></td>
+            <td data-label="Reason"><div>{{ report.get_reason_display }}{% if report.note %}<div class="muted text">{{ report.note|truncatechars:80 }}</div>{% endif %}</div></td>
+            <td data-label="Reporter"><div>{% with handle=report.reporter.player_profile.handle %}{% if handle %}@{{ handle }}{% else %}No handle{% endif %}{% endwith %}<div class="muted">User {{ report.reporter_id }}</div></div></td>
+            <td data-label="Received" class="numbers"><div class="nowrap">{{ report.created_at|utc }}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No report matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

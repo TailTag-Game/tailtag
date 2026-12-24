@@ -211,7 +211,7 @@ main, .stack { display: flex; flex-direction: column; gap: 1.25rem; }
 .chip--neutral { background: var(--surface-container-highest); color: var(--on-surface); }
 
 .card { padding: 1.25rem; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
-.card--flush { padding: 0; overflow: hidden; }
+.card--flush { padding: 0; overflow: auto hidden; container-type: inline-size; }
 .cards { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
 .cards > .card { flex: 1 1 18.75rem; min-width: 0; }
 
@@ -244,6 +244,7 @@ main, .stack { display: flex; flex-direction: column; gap: 1.25rem; }
 .search { flex: 1 1 17.5rem; max-width: 26.25rem; }
 .search > div { display: flex; gap: 0.5rem; }
 .label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 600; }
+.filter { flex: 0 1 13rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .choices a { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 1rem; border: 1px solid var(--outline); border-radius: 999px; background: var(--card); color: var(--on-surface); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
 .choices a:hover { text-decoration: underline; }
@@ -261,12 +262,21 @@ td.dates { white-space: nowrap; }
 
 /* Detail */
 
-.columns { display: flex; align-items: flex-start; gap: 1.25rem; }
-.columns > :first-child { flex: 1 1 0; min-width: 0; }
-.columns > .side { flex: 0 0 18.5rem; }
+.columns { display: grid; grid-template-rows: auto 1fr; align-items: start; gap: 1.25rem; }
+.columns > * { min-width: 0; }
+.columns:has(> .side) { grid-template-columns: minmax(0, 1fr) 18.5rem; }
+.columns > .side { grid-row: 1 / span 2; grid-column: 2; }
+.columns > .rest { grid-column: 1; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.875rem 1.25rem; margin-top: 0.75rem; }
+.facts .full { grid-column: 1 / -1; }
+.facts a { display: inline-block; margin: -0.1875rem 0; padding: 0.1875rem 0; }
 .facts dt { color: var(--on-surface-variant); font-size: 0.8125rem; }
 .facts dd { margin-top: 0.125rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.text { white-space: pre-line; overflow-wrap: anywhere; }
+.with-photo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; }
+.with-photo > .facts { flex: 999 1 20rem; min-width: 0; }
+.photo { flex: 1 1 12.5rem; max-width: 20rem; margin: 0.75rem 0 0; }
+.photo img { display: block; max-width: 100%; max-height: 22rem; margin-top: 0.375rem; border-radius: 12px; }
 .step { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--outline-variant); }
 .history { margin-top: 0.625rem; padding: 0; list-style: none; }
 .history li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.625rem 0; border-top: 1px solid var(--outline-variant); font-size: 0.875rem; }
@@ -304,8 +314,7 @@ dialog { width: calc(100% - 2rem); max-width: 28.75rem; padding: 0; border: 0; b
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 
 @media (max-width: 64rem) {
-  .columns { flex-direction: column; align-items: stretch; }
-  .columns > .side { flex-basis: auto; }
+  .columns, .columns:has(> .side) { display: flex; flex-direction: column; align-items: stretch; }
 }
 
 @media (max-width: 48rem) {
@@ -327,14 +336,17 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
   .attention { padding: 0.875rem 1rem; }
   .attention .button { flex: 1 1 100%; }
   .search { max-width: none; }
+  .filter, .filters > .button { flex: 1 1 100%; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts .wide { grid-column: 1 / -1; }
   .stats dd { font-size: 1.5rem; }
   .back, .more { min-height: 3rem; }
   .record { padding: 0.75rem 0; margin: -0.5rem 0; }
   .button--wide { width: 100%; }
+}
 
-  /* A table row becomes a block, and each cell shows its column name. */
+/* A narrow table shows each row as a block, whatever the window width is. */
+@container (max-width: 42rem) {
   thead { display: none; }
   table, tbody, tr, th, td { display: block; }
   tr { padding: 0.75rem 1rem; }

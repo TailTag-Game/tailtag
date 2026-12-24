@@ -7,7 +7,7 @@ The [operator authorization and audit runbook](operator-authorization-audit.md) 
 ## Terms
 
 - The console is the Django admin site. The class is `operator_console.site.TailTagAdminSite`.
-- A console page is a custom page from #576. The overview and the convention pages are console pages.
+- A console page is a custom page from #576.
 - An old admin page is a page that Django admin builds for one record type.
 - The managed operator is the normal Staging operator. It holds an exact permission set.
 - A flag is one stored on or off switch. Each environment database holds its own flags.
@@ -21,8 +21,8 @@ The navigation shows only the areas that you can view.
 
 | Area | Page today |
 | --- | --- |
-| Overview, Conventions | Console pages |
-| Reports, Players, Suits, Catches, Catch requests, Audit log, Feature flags | Old admin pages, until #576 replaces them |
+| Overview, Reports, Conventions, Players, Suits | Console pages |
+| Catches, Catch requests, Audit log, Feature flags | Old admin pages, until #576 replaces them |
 | All records | The full list of old admin pages, at `/admin/records/` |
 
 Every old admin page keeps its URL, permissions, actions, and audit behavior. If a console page fails, open the same record from "All records". Users and their Clerk identity links are on the old admin pages only.
@@ -149,40 +149,78 @@ The viewer keeps the audit redaction rules:
 - The record ID is plain text with no link. Cleanup can delete the record that an older row names.
 - The list has no search box and no export.
 
-The page of a convention also shows the 10 newest audit rows of that convention, with the same redaction.
+The page of a convention, a report, a player, or a suit shows an audit history too. It lists the 10 newest audit rows of that record, with the same redaction.
 
 The viewer is read-only for every user, superusers included. No path adds, changes, or deletes an audit row.
 
 ## Report queue
 
-Players report a suit or a player from the app ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). The console lists reports under "Reports". Opening the list needs `reports.view_report`, `reports.close_report`, or a superuser.
+Players report a suit or a player from the app ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). "Reports" lists them. Opening the list needs `reports.view_report`, `reports.close_report`, or a superuser.
 
-Open reports come first, and newest reports come first within each status. Each row shows:
+Open reports come first, and newest reports come first within each status. You can filter by status, by suit or player, and by reason. Each row shows:
 
-- the time, the target type, and the snapshot. The snapshot is the suit name, or the handle and display name, at the time of the report. The detail page of a suit report also shows the bio snapshot (`bio_snapshot`), which is the suit bio at the time of the report.
-- a link to the reported suit or player profile
-- the reason, the note, and the status
-- the reporter's TailTag user ID and handle
+- the snapshot, which is the suit name, or the handle and display name, at the time of the report
+- the status, the reason, and the start of the note
+- the reporter's handle and TailTag user ID
+- the time that the server received the report
 
-You can filter by status, target type, and reason. Every field is read-only. No path adds or deletes a report.
+The page of one report shows the full note and the snapshot. For a suit report, it also shows the bio at the time of the report (`bio_snapshot`). Next to that, it shows the suit or the player as it is now.
 
-To act on a report:
+A suit report shows the photo that the suit has now. The owner can change the photo after the report, so read "Current photo" with care. The target details need `fursuits.view_fursuit` or `profiles.view_playerprofile`.
 
-1. Open the target link.
-2. If the content breaks the terms of use, turn off "Is enabled" on the suit or the profile and save. The audit log records `set_fursuit_enabled` or `set_profile_enabled`. Other players then see "Unavailable suit" or "Unavailable player".
-3. Open the report. In "Close this report as", pick "Action taken" or "No action", and save.
+No path edits or adds a report. To act on a report:
 
-Closing needs `reports.close_report`. The server saves the close time and the operator. The audit log records `close_report` on `reports.report`:
+1. Open the report.
+2. If the content breaks the terms of use, select "Disable suit" or "Disable player". Read the consequences and confirm.
+3. The console returns to the report, which stays open.
+4. Select "Close: action taken" or "Close: no action".
+
+The disable step records `set_fursuit_enabled` or `set_profile_enabled` in the audit log. Other players then see "Unavailable suit" or "Unavailable player".
+
+Closing needs `reports.close_report` and has no confirmation step. You cannot open a closed report again. The server saves the close time and the operator. The audit log records `close_report` on `reports.report`:
 
 | Case | Audit outcome |
 | --- | --- |
 | The report was open | `succeeded` |
-| The report was already closed, or the save picked no resolution | `rejected` |
+| The report was already closed, or the request named no resolution | `rejected` |
 | The user lacks `reports.close_report` | `denied` |
 
 A player can report the same target again only after an operator closes the open report. The first daily [catch request cleanup](catch-request-cleanup.md) that runs more than 30 days after a report closes deletes it. Account deletion deletes the reports that the player sent and the reports about the player.
 
 The owner reviews open reports within 24 hours. See [field beta operations](field-beta-operations.md) for monitor M10.
+
+## Players
+
+"Players" lists every player profile, newest first. You can filter by state. You can search for a part of the handle or display name, or for an exact TailTag user ID.
+
+The page of one player shows the handle, the display name, the user ID, the onboarding state, and the enabled state. It says whether a profile photo exists, and it never shows that photo.
+
+"Disable player" needs `profiles.set_profile_enabled` and asks you to confirm. It ends the live catch sessions of the player's suits and revokes their catch credentials. The player then cannot join conventions, catch suits, or change their profile and suits. "Enable player" needs the same permission and no confirmation. It does not restart a catch session.
+
+## Suits
+
+"Suits" lists every suit, newest first. You can filter by state. You can search for a part of the name, or for an exact suit ID, owner ID, or TailTag ID.
+
+The page of one suit shows its details, its bio, and its current photo. The photo link is new on each load and stops working after 10 minutes. If the photo cannot load, the rest of the page still works.
+
+Below the details, the page lists three kinds of records, with the current ones first:
+
+| Records | View permission | Action | Action permission | Audit action |
+| --- | --- | --- | --- | --- |
+| Tags | `fursuits.view_fursuittag` | Revoke | `fursuits.revoke_fursuit_tag` | `revoke_fursuit_tag` |
+| Catch sessions | `conventions.view_fursuitcatchsession` | End | `conventions.terminate_catch_session` | `terminate_catch_session` |
+| Catch credentials | `conventions.view_fursuitcatchcredential` | Revoke | `conventions.revoke_catch_credential` | `revoke_catch_credential` |
+
+Each action asks you to confirm. No page shows a tag token or a catch credential.
+
+- After you revoke a tag, every printed copy stops working for good. The owner can create a new tag in the app.
+- After you end a catch session, the owner can start a new one at any time. To stop that, disable the suit.
+
+- A catch credential is the old kind of catch code. While `CATCH_REQUESTS_ENABLED` is on, players cannot use it, and the app creates no new one. To stop catches, end the catch session, revoke the tag, or disable the suit.
+
+"Disable suit" and "Enable suit" need `fursuits.set_fursuit_enabled`. Only the disable step asks you to confirm. It ends the live catch sessions of the suit and revokes its catch credentials.
+
+A suit is also unavailable while its owner is disabled. The suit page then shows "Owner disabled".
 
 ## Feature flags
 

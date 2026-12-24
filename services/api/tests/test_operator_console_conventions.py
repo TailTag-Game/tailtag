@@ -10,15 +10,12 @@ import datetime
 import json
 import re
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 from django.contrib.admin.models import LogEntry
-from django.contrib.auth.models import Permission
-from django.contrib.messages import get_messages
 from django.db import connection
-from django.http import HttpResponse
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -52,6 +49,15 @@ from tests.fursuit_tag_test_support import (
     create_preview_scenario,
     create_suit,
 )
+from tests.operator_console_test_support import (
+    audit_events,
+    console_url,
+    html_of,
+    managed_client,
+    messages_of,
+    staff_client,
+    superuser_client,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -73,44 +79,6 @@ def gate_on(settings: Any) -> None:
     settings.CATCH_REQUESTS_ENABLED = True
 
 
-class _PermissionManager(Protocol):
-    def add(self, *permissions: Permission) -> None: ...
-
-
-class _UserWithPermissions(Protocol):
-    user_permissions: _PermissionManager
-
-
-def _staff(*permissions: str) -> Client:
-    user, _ = create_player(f"console_staff_{User.objects.count()}")
-    user.is_staff = True
-    user.save(update_fields=["is_staff"])
-    cast(_UserWithPermissions, user).user_permissions.add(
-        *[
-            Permission.objects.get(
-                content_type__app_label=name.split(".")[0],
-                codename=name.split(".")[1],
-            )
-            for name in permissions
-        ]
-    )
-    client = Client()
-    client.force_login(User.objects.get(pk=user.pk))
-    return client
-
-
-def _managed() -> Client:
-    return _staff(*sorted(EXPECTED_PERMISSION_NAMES))
-
-
-def _superuser() -> Client:
-    client = Client()
-    client.force_login(
-        User.objects.create_superuser("console_owner", password="safe-local-pw-1")
-    )
-    return client
-
-
 def _convention(
     status: str = ConventionStatus.ACTIVE,
     *,
@@ -126,32 +94,8 @@ def _convention(
     return convention
 
 
-def _url(name: str, *args: object) -> str:
-    return reverse(f"admin:console_{name}", args=args)
-
-
 def _status_url(convention: Convention, status: str) -> str:
-    return _url("convention_status", convention.pk, status)
-
-
-def _html(response: Any) -> str:
-    return cast(HttpResponse, response).content.decode()
-
-
-def _messages(response: Any) -> list[str]:
-    return [str(message) for message in get_messages(response.wsgi_request)]
-
-
-def _events() -> list[tuple[str, str, str, str, int]]:
-    return list(
-        OperatorAuditEvent.objects.order_by("occurred_at", "id").values_list(
-            "action",
-            "actor_class",
-            "outcome",
-            "affected_record_type",
-            "affected_record_id",
-        )
-    )
+    return console_url("convention_status", convention.pk, status)
 
 
 def _status_event(
@@ -181,15 +125,15 @@ def _details(convention: Convention, **changes: str) -> dict[str, str]:
 def _console_urls(scenario: PreviewScenario) -> list[str]:
     convention = scenario.convention
     return [
-        _url("conventions"),
-        _url("convention_add"),
-        _url("convention", convention.pk),
-        _url("convention_edit", convention.pk),
+        console_url("conventions"),
+        console_url("convention_add"),
+        console_url("convention", convention.pk),
+        console_url("convention_edit", convention.pk),
         _status_url(convention, "paused"),
-        _url("enrollments", convention.pk),
-        _url("enrollment_remove", convention.pk, scenario.catcher_enrollment.pk),
-        _url("activations", convention.pk),
-        _url("activation_deactivate", convention.pk, scenario.activation.pk),
+        console_url("enrollments", convention.pk),
+        console_url("enrollment_remove", convention.pk, scenario.catcher_enrollment.pk),
+        console_url("activations", convention.pk),
+        console_url("activation_deactivate", convention.pk, scenario.activation.pk),
     ]
 
 
@@ -201,7 +145,7 @@ def test_console_pages_need_a_staff_session_and_the_page_permission() -> None:
     scenario = create_preview_scenario("console_access")
     player = Client()
     player.force_login(User.objects.get(pk=scenario.owner.pk))
-    staff = _staff()
+    staff = staff_client()
     records = reverse("admin:records")
 
     for url in (reverse("admin:index"), records, *_console_urls(scenario)):
@@ -241,19 +185,19 @@ def test_navigation_links_only_the_areas_that_the_user_can_view(
     permissions: tuple[str, ...], areas: list[str]
 ) -> None:
     """AC5, AC6: every link opens, and All records is always there."""
-    client = _staff(*permissions)
+    client = staff_client(*permissions)
 
     page = client.get(reverse("admin:index"))
 
     navigation = page.context["navigation"]
     assert [item.label for item in navigation] == areas
     assert all(client.get(item.url).status_code == 200 for item in navigation)
-    assert reverse("admin:records") in _html(page)
+    assert reverse("admin:records") in html_of(page)
 
 
 def test_all_records_shows_the_django_admin_app_list() -> None:
     """AC6, AC7: every registered record type stays reachable."""
-    html = _html(_superuser().get(reverse("admin:records")))
+    html = html_of(superuser_client().get(reverse("admin:records")))
 
     assert "app-conventions module" in html
     for name in ("accounts_user", "conventions_convention", "fursuits_fursuittag"):
@@ -273,7 +217,7 @@ def test_a_query_with_a_token_shape_redirects_without_it(
     query: dict[str, str], location: str
 ) -> None:
     """AC36: also before sign-in, so the login address never holds the value."""
-    for client in (_superuser(), Client()):
+    for client in (superuser_client(), Client()):
         for name in ("admin:console_conventions", "admin:index", "admin:records"):
             url = reverse(name)
             response = client.get(url, query)
@@ -316,10 +260,10 @@ def test_console_colors_match_the_design_tokens() -> None:
 def test_console_pages_load_first_party_assets_and_hold_no_clerk_id() -> None:
     """AC36, AC39."""
     scenario = create_preview_scenario("console_assets")
-    client = _superuser()
+    client = superuser_client()
 
     for url in (reverse("admin:index"), *_console_urls(scenario)):
-        html = _html(client.get(url))
+        html = html_of(client.get(url))
         assets = re.findall(r'(?:src|<link[^>]*href)="([^"]+)"', html)
         assert assets and all(asset.startswith("/static/") for asset in assets), url
         for private in (
@@ -338,10 +282,10 @@ def test_the_list_filters_searches_and_sorts() -> None:
     """AC10, AC35, AC37."""
     older = _convention(name="Harbor Howl", end_date=datetime.date(2030, 1, 5))
     newer = _convention(ConventionStatus.DRAFT, name="Pinecone PAWS", time_zone=None)
-    client = _staff(VIEW)
+    client = staff_client(VIEW)
 
     def names(**query: str) -> list[str]:
-        response = client.get(_url("conventions"), query)
+        response = client.get(console_url("conventions"), query)
         assert response.status_code == 200
         return [row.name for row in response.context["page"].object_list]
 
@@ -352,7 +296,7 @@ def test_the_list_filters_searches_and_sorts() -> None:
     assert names(q=str(older.pk)) == [older.name]
     assert names(q="paws", status="active") == []
     assert names(q="\x00") == [newer.name, older.name]
-    html = _html(client.get(_url("conventions")))
+    html = html_of(client.get(console_url("conventions")))
     assert "Refresh" in html
     assert "01-02-2030 to " in html and "01-05-2030" in html
     assert "Not set" in html
@@ -363,29 +307,29 @@ def test_lists_show_fifty_rows_and_keep_the_filters_between_pages() -> None:
     """AC37."""
     for number in range(51):
         _convention(ConventionStatus.DRAFT, name=f"Fluff {number}")
-    client = _staff(VIEW)
+    client = staff_client(VIEW)
 
-    first = client.get(_url("conventions"), {"q": "fluff", "status": "draft"})
+    first = client.get(console_url("conventions"), {"q": "fluff", "status": "draft"})
     second = client.get(
-        _url("conventions"), {"q": "fluff", "status": "draft", "page": "2"}
+        console_url("conventions"), {"q": "fluff", "status": "draft", "page": "2"}
     )
 
     assert len(first.context["page"].object_list) == 50
     assert len(second.context["page"].object_list) == 1
-    assert "?q=fluff&amp;status=draft&amp;page=2" in _html(first)
+    assert "?q=fluff&amp;status=draft&amp;page=2" in html_of(first)
 
 
 def test_query_counts_do_not_grow_with_rows() -> None:
     """AC37: names and links add no query for each row."""
     scenario = create_preview_scenario("console_queries")
     convention = scenario.convention
-    client = _managed()
+    client = managed_client()
     urls = [
         reverse("admin:index"),
-        _url("conventions"),
-        _url("convention", convention.pk),
-        _url("enrollments", convention.pk),
-        _url("activations", convention.pk),
+        console_url("conventions"),
+        console_url("convention", convention.pk),
+        console_url("enrollments", convention.pk),
+        console_url("activations", convention.pk),
     ]
 
     def counts() -> list[int]:
@@ -421,8 +365,8 @@ def test_the_detail_page_shows_the_convention_and_its_participants() -> None:
         review_deadline_at=datetime.datetime(2036, 6, 8, 4, 0, tzinfo=datetime.UTC)
     )
 
-    response = _managed().get(_url("convention", convention.pk))
-    html = _html(response)
+    response = managed_client().get(console_url("convention", convention.pk))
+    html = html_of(response)
 
     assert "07-02-2026 to 07-05-2026" in html
     assert "America/New_York" in html
@@ -439,20 +383,24 @@ def test_the_detail_page_shows_the_convention_and_its_participants() -> None:
     assert f"@{scenario.catcher_profile.handle}" in html
     assert scenario.fursuit.name in html
     assert (
-        _url("enrollment_remove", convention.pk, scenario.catcher_enrollment.pk) in html
+        console_url("enrollment_remove", convention.pk, scenario.catcher_enrollment.pk)
+        in html
     )
-    assert _url("activation_deactivate", convention.pk, scenario.activation.pk) in html
+    assert (
+        console_url("activation_deactivate", convention.pk, scenario.activation.pk)
+        in html
+    )
 
 
 def test_the_detail_page_hides_what_the_user_cannot_view_or_do() -> None:
     """AC29, AC33: names, sections, controls, and history need their permission."""
     scenario = create_preview_scenario("console_hidden")
     convention = scenario.convention
-    url = _url("convention", convention.pk)
+    url = console_url("convention", convention.pk)
 
-    bare = _html(_staff(VIEW).get(url))
-    viewer = _html(
-        _staff(
+    bare = html_of(staff_client(VIEW).get(url))
+    viewer = html_of(
+        staff_client(
             VIEW,
             "conventions.view_conventionenrollment",
             "conventions.view_fursuitactivation",
@@ -476,11 +424,14 @@ def test_the_detail_page_hides_what_the_user_cannot_view_or_do() -> None:
 def test_the_managed_staging_operator_cannot_create_or_edit() -> None:
     """AC13, AC17: the controls are hidden, and the server refuses the request."""
     convention = _convention()
-    client = _managed()
-    add, edit = _url("convention_add"), _url("convention_edit", convention.pk)
+    client = managed_client()
+    add, edit = (
+        console_url("convention_add"),
+        console_url("convention_edit", convention.pk),
+    )
 
-    listing = _html(client.get(_url("conventions")))
-    detail = _html(client.get(_url("convention", convention.pk)))
+    listing = html_of(client.get(console_url("conventions")))
+    detail = html_of(client.get(console_url("convention", convention.pk)))
 
     assert add not in listing
     assert edit not in detail
@@ -518,14 +469,14 @@ def test_the_history_panel_shows_only_this_record_newest_first() -> None:
             occurred_at=now + datetime.timedelta(minutes=index)
         )
 
-    response = _staff(VIEW, HISTORY).get(_url("convention", convention.pk))
+    response = staff_client(VIEW, HISTORY).get(console_url("convention", convention.pk))
 
     history = response.context["history"]
     assert [event.occurred_at for event in history] == [
         now + datetime.timedelta(minutes=index) for index in range(10, 0, -1)
     ]
-    assert f"TailTag user {actor.pk}, Operator" in _html(response)
-    assert actor.clerk_user_id not in _html(response)
+    assert f"TailTag user {actor.pk}, Operator" in html_of(response)
+    assert actor.clerk_user_id not in html_of(response)
 
 
 # Forms
@@ -533,7 +484,7 @@ def test_the_history_panel_shows_only_this_record_newest_first() -> None:
 
 def test_a_new_convention_is_always_a_draft_with_a_log_entry() -> None:
     """AC14, AC16: a submitted status is ignored."""
-    client = _staff(VIEW, ADD)
+    client = staff_client(VIEW, ADD)
     details = {
         "name": "Pinecone Paws",
         "start_date": "06-02-2036",
@@ -541,13 +492,17 @@ def test_a_new_convention_is_always_a_draft_with_a_log_entry() -> None:
         "time_zone": "America/Denver",
     }
 
-    invalid = client.post(_url("convention_add"), {**details, "end_date": "06-01-2036"})
-    response = client.post(_url("convention_add"), {**details, "status": "active"})
+    invalid = client.post(
+        console_url("convention_add"), {**details, "end_date": "06-01-2036"}
+    )
+    response = client.post(
+        console_url("convention_add"), {**details, "status": "active"}
+    )
 
     assert invalid.status_code == 200
-    assert "End date must be on or after start date." in _html(invalid)
+    assert "End date must be on or after start date." in html_of(invalid)
     convention = Convention.objects.get()
-    assert response.headers["Location"] == _url("convention", convention.pk)
+    assert response.headers["Location"] == console_url("convention", convention.pk)
     assert (convention.status, convention.end_date) == ("draft", FUTURE)
     # The deadline is the third local midnight after the end date.
     assert convention.review_deadline_at == datetime.datetime(
@@ -562,10 +517,10 @@ def test_a_new_convention_is_always_a_draft_with_a_log_entry() -> None:
 def test_an_edit_saves_the_details_and_never_the_status() -> None:
     """AC14, AC16: the edit keeps the status and logs once, with no audit row."""
     convention = _convention()
-    client = _staff(CHANGE)
-    url = _url("convention_edit", convention.pk)
+    client = staff_client(CHANGE)
+    url = console_url("convention_edit", convention.pk)
 
-    page = _html(client.get(url))
+    page = html_of(client.get(url))
     unchanged = client.post(url, _details(convention))
     no_zone = client.post(url, _details(convention, time_zone=""))
     saved = client.post(
@@ -574,10 +529,10 @@ def test_an_edit_saves_the_details_and_never_the_status() -> None:
 
     convention.refresh_from_db()
     assert 'value="06-05-2036"' in page
-    assert _messages(unchanged) == ["Nothing changed."]
+    assert messages_of(unchanged) == ["Nothing changed."]
     assert no_zone.status_code == 200
-    assert "A set time zone cannot be removed." in _html(no_zone)
-    assert saved.headers["Location"] == _url("convention", convention.pk)
+    assert "A set time zone cannot be removed." in html_of(no_zone)
+    assert saved.headers["Location"] == console_url("convention", convention.pk)
     assert (convention.name, convention.status, convention.time_zone) == (
         "Frostfur Week",
         "active",
@@ -606,11 +561,11 @@ def test_a_playability_change_is_confirmed_applied_and_audited_once(
 ) -> None:
     """AC15, AC16, AC30, AC34: the operator needs only the playability permission."""
     convention = _convention(current)
-    client = _staff(CONTROL)
+    client = staff_client(CONTROL)
     url = _status_url(convention, status)
 
-    detail = _html(client.get(_url("convention", convention.pk)))
-    confirmation = _html(client.get(url))
+    detail = html_of(client.get(console_url("convention", convention.pk)))
+    confirmation = html_of(client.get(url))
     convention.refresh_from_db()
     before = convention.status
     response = client.post(url, {"from": current})
@@ -620,9 +575,9 @@ def test_a_playability_change_is_confirmed_applied_and_audited_once(
     assert f'name="from" value="{current}"' in confirmation
     assert ("Every live catch session" in confirmation) == (current == "active")
     assert before == current
-    assert response.headers["Location"] == _url("convention", convention.pk)
+    assert response.headers["Location"] == console_url("convention", convention.pk)
     assert convention.status == status
-    assert _events() == [_status_event(convention.pk, "succeeded")]
+    assert audit_events() == [_status_event(convention.pk, "succeeded")]
     assert LogEntry.objects.get().get_change_message() == "Changed Status."
 
 
@@ -654,17 +609,17 @@ def test_a_refused_status_change_returns_to_the_page_with_the_reason(
 ) -> None:
     """AC14, AC31: nothing changes, and one rejected row records the attempt."""
     convention = _convention(current, time_zone=time_zone, end_date=end_date)
-    client = _staff(CONTROL)
+    client = staff_client(CONTROL)
 
     response = client.post(_status_url(convention, status), {"from": seen})
-    page = _html(client.get(response.headers["Location"]))
+    page = html_of(client.get(response.headers["Location"]))
 
     convention.refresh_from_db()
-    assert response.headers["Location"] == _url("convention", convention.pk)
+    assert response.headers["Location"] == console_url("convention", convention.pk)
     assert 'role="alert"' in page
     assert reason in page
     assert convention.status == current
-    assert _events() == [_status_event(convention.pk, "rejected")]
+    assert audit_events() == [_status_event(convention.pk, "rejected")]
     assert not LogEntry.objects.exists()
 
 
@@ -674,7 +629,7 @@ def test_a_status_change_without_the_permission_is_denied_and_audited(
 ) -> None:
     """AC32: a forged ``from`` value cannot turn it into an ordinary edit."""
     convention = _convention()
-    client = _staff(CHANGE)
+    client = staff_client(CHANGE)
     url = _status_url(convention, "completed")
 
     page = client.get(url)
@@ -683,7 +638,7 @@ def test_a_status_change_without_the_permission_is_denied_and_audited(
     convention.refresh_from_db()
     assert (page.status_code, response.status_code) == (403, 403)
     assert convention.status == "active"
-    assert _events() == [
+    assert audit_events() == [
         _status_event(
             convention.pk, "denied", actor=OperatorActorClass.UNAUTHORIZED_ACTOR
         )
@@ -694,7 +649,7 @@ def test_paused_to_completed_is_an_ordinary_edit() -> None:
     """AC16, AC29: it needs change_convention and writes no audit row."""
     convention = _convention("paused")
     url = _status_url(convention, "completed")
-    control, editor = _staff(CONTROL), _staff(CHANGE)
+    control, editor = staff_client(CONTROL), staff_client(CHANGE)
 
     refused = control.post(url, {"from": "paused"})
     stale = editor.post(url, {"from": "draft"})
@@ -704,9 +659,9 @@ def test_paused_to_completed_is_an_ordinary_edit() -> None:
 
     convention.refresh_from_db()
     assert refused.status_code == 403
-    assert "is Paused now" in _messages(stale)[0]
+    assert "is Paused now" in messages_of(stale)[0]
     assert before == "paused"
-    assert _messages(done)[-1] == "Frostfur Weekend is now Completed."
+    assert messages_of(done)[-1] == "Frostfur Weekend is now Completed."
     assert convention.status == "completed"
     assert LogEntry.objects.count() == 1
     assert not OperatorAuditEvent.objects.exists()
@@ -714,22 +669,24 @@ def test_paused_to_completed_is_an_ordinary_edit() -> None:
 
 def test_a_status_change_on_a_missing_or_impossible_record() -> None:
     """AC30, AC31: a missing record is audited, and an invalid request is not."""
-    client = _staff(CONTROL)
+    client = staff_client(CONTROL)
     convention = _convention()
 
     missing = client.post(
-        _url("convention_status", MISSING_ID, "paused"), {"from": "active"}
+        console_url("convention_status", MISSING_ID, "paused"), {"from": "active"}
     )
     invalid = [
-        client.post(_url("convention_status", 2**63, "paused"), {"from": "active"}),
+        client.post(
+            console_url("convention_status", 2**63, "paused"), {"from": "active"}
+        ),
         client.post(_status_url(convention, "draft"), {"from": "active"}),
-        client.get(_url("convention_status", MISSING_ID, "paused")),
+        client.get(console_url("convention_status", MISSING_ID, "paused")),
     ]
 
-    assert missing.headers["Location"] == _url("conventions")
-    assert "no longer exists" in _messages(missing)[0]
+    assert missing.headers["Location"] == console_url("conventions")
+    assert "no longer exists" in messages_of(missing)[0]
     assert [response.status_code for response in invalid] == [404, 404, 404]
-    assert _events() == [_status_event(MISSING_ID, "rejected")]
+    assert audit_events() == [_status_event(MISSING_ID, "rejected")]
 
 
 def test_a_change_between_the_check_and_the_lock_keeps_the_permission_rule() -> None:
@@ -747,21 +704,21 @@ def test_a_change_between_the_check_and_the_lock_keeps_the_permission_rule() -> 
         return apply_change(self, *args)
 
     with patch.object(ConventionPages, "_set_status", pause_first):
-        response = _staff(CONTROL).post(
+        response = staff_client(CONTROL).post(
             _status_url(convention, "completed"), {"from": "paused"}
         )
 
     convention.refresh_from_db()
-    assert "Nothing changed." in _messages(response)[0]
+    assert "Nothing changed." in messages_of(response)[0]
     # The refused attempt rolls back everything inside its transaction.
     assert convention.status != "completed"
-    assert _events() == [_status_event(convention.pk, "rejected")]
+    assert audit_events() == [_status_event(convention.pk, "rejected")]
 
 
 def test_an_unexpected_error_rolls_back_and_records_failed() -> None:
     """AC30, AC40: no log entry or success message survives a failed attempt."""
     convention = _convention()
-    client = _staff(CONTROL)
+    client = staff_client(CONTROL)
     client.raise_request_exception = False
     write = audit_services._write_audit_event  # pyright: ignore[reportPrivateUsage]
 
@@ -772,34 +729,34 @@ def test_an_unexpected_error_rolls_back_and_records_failed() -> None:
 
     with patch.object(audit_services, "_write_audit_event", fail_on_success):
         response = client.post(_status_url(convention, "paused"), {"from": "active"})
-    page = _html(client.get(_url("convention", convention.pk)))
+    page = html_of(client.get(console_url("convention", convention.pk)))
 
     convention.refresh_from_db()
     assert response.status_code == 500
     assert convention.status == "active"
     assert "is now Paused" not in page
-    assert _events() == [_status_event(convention.pk, "failed")]
+    assert audit_events() == [_status_event(convention.pk, "failed")]
     assert not LogEntry.objects.exists()
 
 
 def test_an_action_never_returns_to_a_page_that_the_user_cannot_open() -> None:
     """AC31: the result shows on the overview without the convention permission."""
     scenario = create_preview_scenario("console_return")
-    creator, remover = _staff(ADD), _staff(REMOVE)
+    creator, remover = staff_client(ADD), staff_client(REMOVE)
 
     created = creator.post(
-        _url("convention_add"),
+        console_url("convention_add"),
         {"name": "New", "start_date": "06-02-2036", "end_date": "06-05-2036"},
     )
     removed = remover.post(
-        _url(
+        console_url(
             "enrollment_remove", scenario.convention.pk, scenario.catcher_enrollment.pk
         )
     )
 
     for client, response in ((creator, created), (remover, removed)):
         assert response.headers["Location"] == reverse("admin:index")
-        assert 'role="status"' in _html(client.get(reverse("admin:index")))
+        assert 'role="status"' in html_of(client.get(reverse("admin:index")))
 
 
 def test_console_actions_need_a_csrf_token() -> None:
@@ -836,8 +793,8 @@ def test_removing_a_participant_is_confirmed_applied_and_audited(kind: str) -> N
         name, view = "activation_deactivate", "conventions.view_fursuitactivation"
         action = OperatorAction.DEACTIVATE_FURSUIT_ACTIVATION
         target = OperatorTargetType.FURSUIT_ACTIVATION
-    url = _url(name, scenario.convention.pk, record_id)
-    operator = _staff(VIEW, permission)
+    url = console_url(name, scenario.convention.pk, record_id)
+    operator = staff_client(VIEW, permission)
 
     def present() -> bool:
         if kind == "enrollment":
@@ -845,24 +802,26 @@ def test_removing_a_participant_is_confirmed_applied_and_audited(kind: str) -> N
         return FursuitActivation.objects.get(pk=record_id).is_active
 
     confirmation = operator.get(url)
-    denied = _staff(VIEW, view).post(url)
-    wrong = operator.post(_url(name, other.pk, record_id))
+    denied = staff_client(VIEW, view).post(url)
+    wrong = operator.post(console_url(name, other.pk, record_id))
     still_present = present()
     removed = operator.post(url)
     repeated = operator.post(url)
 
     assert confirmation.status_code == 200
-    assert re.search(r"catch sessions? .* ends? now", _html(confirmation))
+    assert re.search(r"catch sessions? .* ends? now", html_of(confirmation))
     assert denied.status_code == 403
-    assert "Nothing changed." in _messages(wrong)[0]
+    assert "Nothing changed." in messages_of(wrong)[0]
     assert still_present
-    assert removed.headers["Location"] == _url("convention", scenario.convention.pk)
+    assert removed.headers["Location"] == console_url(
+        "convention", scenario.convention.pk
+    )
     assert not present()
-    assert "Nothing changed." in _messages(repeated)[-1]
+    assert "Nothing changed." in messages_of(repeated)[-1]
     scenario.session.refresh_from_db()
     assert scenario.session.ended_at is not None
     row = (target, record_id)
-    assert _events() == [
+    assert audit_events() == [
         (action, "unauthorized_actor", "denied", *row),
         (action, "operator", "rejected", *row),
         (action, "operator", "succeeded", *row),
