@@ -32,6 +32,7 @@ from conventions.models import (
     FursuitActivation,
 )
 from conventions.review_deadline import apply_review_schedule
+from conventions.services import set_convention_admin_state
 from operator_audit import services as audit_services
 from operator_audit.models import (
     OperatorAction,
@@ -92,6 +93,20 @@ def _convention(
     apply_review_schedule(convention, end_date=end_date, time_zone=time_zone)
     convention.save()
     return convention
+
+
+def _seen(convention: Convention, status: str | None = None) -> dict[str, str]:
+    """Return the form fields of a confirmation that the operator opened now."""
+    return {
+        "from": convention.status if status is None else status,
+        "revision": convention.updated_at.isoformat(),
+    }
+
+
+def _hidden_fields(html: str) -> dict[str, str]:
+    """Read what the confirmation page itself would submit."""
+    fields = re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">', html)
+    return {name: value for name, value in fields if name != "csrfmiddlewaretoken"}
 
 
 def _status_url(convention: Convention, status: str) -> str:
@@ -568,7 +583,7 @@ def test_a_playability_change_is_confirmed_applied_and_audited_once(
     confirmation = html_of(client.get(url))
     convention.refresh_from_db()
     before = convention.status
-    response = client.post(url, {"from": current})
+    response = client.post(url, _hidden_fields(confirmation))
 
     convention.refresh_from_db()
     assert url in detail
@@ -611,7 +626,7 @@ def test_a_refused_status_change_returns_to_the_page_with_the_reason(
     convention = _convention(current, time_zone=time_zone, end_date=end_date)
     client = staff_client(CONTROL)
 
-    response = client.post(_status_url(convention, status), {"from": seen})
+    response = client.post(_status_url(convention, status), _seen(convention, seen))
     page = html_of(client.get(response.headers["Location"]))
 
     convention.refresh_from_db()
@@ -633,7 +648,7 @@ def test_a_status_change_without_the_permission_is_denied_and_audited(
     url = _status_url(convention, "completed")
 
     page = client.get(url)
-    response = client.post(url, {"from": seen})
+    response = client.post(url, _seen(convention, seen))
 
     convention.refresh_from_db()
     assert (page.status_code, response.status_code) == (403, 403)
@@ -651,11 +666,11 @@ def test_paused_to_completed_is_an_ordinary_edit() -> None:
     url = _status_url(convention, "completed")
     control, editor = staff_client(CONTROL), staff_client(CHANGE)
 
-    refused = control.post(url, {"from": "paused"})
-    stale = editor.post(url, {"from": "draft"})
+    refused = control.post(url, _seen(convention))
+    stale = editor.post(url, _seen(convention, "draft"))
     convention.refresh_from_db()
     before = convention.status
-    done = editor.post(url, {"from": "paused"})
+    done = editor.post(url, _seen(convention))
 
     convention.refresh_from_db()
     assert refused.status_code == 403
@@ -679,7 +694,7 @@ def test_a_status_change_on_a_missing_or_impossible_record() -> None:
         client.post(
             console_url("convention_status", 2**63, "paused"), {"from": "active"}
         ),
-        client.post(_status_url(convention, "draft"), {"from": "active"}),
+        client.post(_status_url(convention, "draft"), _seen(convention)),
         client.get(console_url("convention_status", MISSING_ID, "paused")),
     ]
 
@@ -705,7 +720,7 @@ def test_a_change_between_the_check_and_the_lock_keeps_the_permission_rule() -> 
 
     with patch.object(ConventionPages, "_set_status", pause_first):
         response = staff_client(CONTROL).post(
-            _status_url(convention, "completed"), {"from": "paused"}
+            _status_url(convention, "completed"), _seen(convention, "paused")
         )
 
     convention.refresh_from_db()
@@ -713,6 +728,45 @@ def test_a_change_between_the_check_and_the_lock_keeps_the_permission_rule() -> 
     # The refused attempt rolls back everything inside its transaction.
     assert convention.status != "completed"
     assert audit_events() == [_status_event(convention.pk, "rejected")]
+
+
+@pytest.mark.parametrize("change", ["status", "details", "none", "missing"])
+def test_a_confirmation_is_bound_to_the_convention_that_it_showed(change: str) -> None:
+    """AC31: a status that leaves and returns still makes the old form stale.
+
+    Players can send requests in between, and a cancellation would end them.
+    """
+    convention = _convention()
+    client = staff_client(CONTROL)
+    url = _status_url(convention, "cancelled")
+    fields = _hidden_fields(html_of(client.get(url)))
+
+    def save(status: str, name: str) -> None:
+        set_convention_admin_state(
+            convention_id=convention.pk,
+            name=name,
+            status=status,
+            start_date=convention.start_date,
+            end_date=convention.end_date,
+            time_zone=convention.time_zone,
+        )
+
+    if change == "status":
+        save("paused", convention.name)
+        save("active", convention.name)
+    elif change == "details":
+        save("active", "Renamed")
+    elif change == "missing":
+        del fields["revision"]
+    response = client.post(url, fields)
+
+    convention.refresh_from_db()
+    stale = change != "none"
+    assert convention.status == ("active" if stale else "cancelled")
+    assert ("Nothing changed." in messages_of(response)[-1]) == stale
+    assert audit_events() == [
+        _status_event(convention.pk, "rejected" if stale else "succeeded")
+    ]
 
 
 def test_an_unexpected_error_rolls_back_and_records_failed() -> None:
@@ -728,7 +782,7 @@ def test_an_unexpected_error_rolls_back_and_records_failed() -> None:
         return write(**fields)
 
     with patch.object(audit_services, "_write_audit_event", fail_on_success):
-        response = client.post(_status_url(convention, "paused"), {"from": "active"})
+        response = client.post(_status_url(convention, "paused"), _seen(convention))
     page = html_of(client.get(console_url("convention", convention.pk)))
 
     convention.refresh_from_db()
@@ -767,7 +821,7 @@ def test_console_actions_need_a_csrf_token() -> None:
         User.objects.create_superuser("csrf_owner", password="pw-1-safe")
     )
 
-    response = client.post(_status_url(convention, "paused"), {"from": "active"})
+    response = client.post(_status_url(convention, "paused"), _seen(convention))
 
     convention.refresh_from_db()
     assert response.status_code == 403

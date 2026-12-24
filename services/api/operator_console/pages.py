@@ -334,16 +334,18 @@ def run_console_action[T](
     """Run one sensitive action and return to the page with its result.
 
     The coordinator raises ``PermissionDenied`` for a missing permission and
-    for a refused action. Only a refused action returns to the page, so the
-    permission is read before the attempt. ``explain`` gets the domain error,
-    or None when the action changed nothing. ``redirect_to`` runs after the
-    attempt, so it sees the final state.
+    for a refused action. Only a refused action returns to the page. The
+    coordinator calls the handler only after it authorized the actor, so the
+    handler call tells the two apart. ``explain`` gets the domain error, or None
+    when the action changed nothing. ``redirect_to`` runs after the attempt, so
+    it sees the final state.
     """
-    allowed = has_permission(request, permission)
+    authorized = False
     cause: Exception | None = None
 
     def handler() -> HttpResponse:
-        nonlocal cause
+        nonlocal authorized, cause
+        authorized = True
         try:
             execute_bound_operator_transition(request, operation)
         except (ObjectDoesNotExist, *refusals) as error:
@@ -362,7 +364,7 @@ def run_console_action[T](
             rejected_exceptions=refusals,
         )
     except PermissionDenied:
-        if not allowed:
+        if not authorized:
             raise
         messages.error(request, explain(cause))
         return HttpResponseRedirect(redirect_to())

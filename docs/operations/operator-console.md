@@ -118,7 +118,7 @@ A new convention is always a Draft. A create, a detail edit, and a status change
 
 The page does not offer every status change. To move a convention back to Draft, or from Completed or Cancelled to Paused, use the old admin page.
 
-If the server refuses a change, the page returns with the reason and nothing changes. A refused audited change records `rejected`. This also happens when someone changed the status after you opened the page. If you do not hold the permission, the response is HTTP 403 and the audit row records `denied`.
+If the server refuses a change, the page returns with the reason and nothing changes. A refused audited change records `rejected`. This also happens when someone changed the convention after you opened the confirmation, also if its status is the same again. Open the confirmation again and read it. If you do not hold the permission, the response is HTTP 403 and the audit row records `denied`.
 
 ## Activation readiness
 

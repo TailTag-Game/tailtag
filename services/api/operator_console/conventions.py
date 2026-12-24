@@ -82,7 +82,7 @@ _ENDS_SESSIONS: Final = (
 
 
 class _StatusChangedError(Exception):
-    """The convention left the status that the operator saw."""
+    """The convention changed after the operator saw it."""
 
 
 @dataclass(frozen=True)
@@ -484,6 +484,7 @@ class ConventionPages:
             return self._confirm_status(request, convention, status, action)
 
         seen = request.POST.get("from", "")
+        revision = request.POST.get("revision", "")
         # A stale page can submit a change that no longer crosses the boundary.
         # It stays a sensitive attempt, so the audit log still records it.
         sensitive = (
@@ -495,7 +496,9 @@ class ConventionPages:
         success = action.result.format(name=name)
 
         def operation() -> OperatorTransition[Convention]:
-            return self._set_status(request, target_id, seen, status, sensitive)
+            return self._set_status(
+                request, target_id, seen, revision, status, sensitive
+            )
 
         def explain(cause: Exception | None) -> str:
             return _explain_status(target_id, cause)
@@ -737,7 +740,10 @@ class ConventionPages:
                 confirm_label=action.confirm_label,
                 cancel_label=f"Keep it {ConventionStatus(convention.status).label}",
                 cancel_url=url,
-                fields=(("from", convention.status),),
+                fields=(
+                    ("from", convention.status),
+                    ("revision", _revision(convention)),
+                ),
                 destructive=status != ConventionStatus.ACTIVE.value,
             ),
         )
@@ -747,13 +753,15 @@ class ConventionPages:
         request: HttpRequest,
         convention_id: int,
         seen: str,
+        revision: str,
         status: str,
         crosses: bool,
     ) -> OperatorTransition[Convention]:
-        """Change only the status, if the operator saw the current one."""
+        """Change only the status, if the operator saw this exact convention."""
         with transaction.atomic():
             convention = Convention.objects.select_for_update().get(pk=convention_id)
-            if convention.status != seen:
+            # The status can leave and return, so the status alone proves nothing.
+            if convention.status != seen or _revision(convention) != revision:
                 raise _StatusChangedError
             # The caller chose the permission before this lock. If the status
             # changed since then, that choice can be wrong.
@@ -863,6 +871,11 @@ class ConventionPages:
                 )
             )
         return result
+
+
+def _revision(convention: Convention) -> str:
+    """Identify the saved version of a convention. Every save changes it."""
+    return convention.updated_at.isoformat()
 
 
 def _convention_url(convention_id: int) -> str:

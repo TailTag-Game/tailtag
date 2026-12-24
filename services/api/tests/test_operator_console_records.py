@@ -6,6 +6,7 @@ import datetime
 import re
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -18,6 +19,7 @@ from accounts.models import User
 from catches.models import Catch, CatchBlock, CatchRequest
 from conventions.models import Convention
 from feature_flags.models import FeatureFlag
+from operator_audit.admin_actions import run_sensitive_admin_attempt
 from operator_audit.models import (
     OperatorAction,
     OperatorActorClass,
@@ -312,6 +314,35 @@ def test_removing_a_catch_is_confirmed_applied_and_audited(
         (OperatorAction.REMOVE_CATCH, "unauthorized_actor", "denied", *row),
         (OperatorAction.REMOVE_CATCH, "operator", "succeeded", *row),
         (OperatorAction.REMOVE_CATCH, "operator", "rejected", *row),
+    ]
+
+
+def test_a_permission_lost_during_the_request_is_a_denial(
+    scenario: PreviewScenario,
+) -> None:
+    """AC32: the coordinator decides, so the page never calls it a refusal."""
+    catch = _catch(scenario)
+    client = staff_client(REMOVE_CATCH)
+
+    def lose_permission_first(request: Any, **fields: Any) -> Any:
+        request.user.user_permissions.clear()
+        return run_sensitive_admin_attempt(request, **fields)
+
+    with patch(
+        "operator_console.pages.run_sensitive_admin_attempt", lose_permission_first
+    ):
+        response = client.post(console_url("catch_remove", catch.pk))
+
+    assert response.status_code == 403
+    assert Catch.objects.filter(pk=catch.pk).exists()
+    assert audit_events() == [
+        (
+            OperatorAction.REMOVE_CATCH,
+            "unauthorized_actor",
+            "denied",
+            OperatorTargetType.CATCH,
+            catch.pk,
+        )
     ]
 
 
