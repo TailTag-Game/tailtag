@@ -256,7 +256,7 @@ The owner approved these additions in [#571](https://github.com/TailTag-Game/tai
 - The removal rule is in `SignInMethods.canRemove`. One of these must stay: a verified email address while email codes are on, a Google account while Google is on, or an Apple account on iOS while Apple is on. A passkey never counts. A relay address never counts, because Clerk codes do not reach it until the owner registers the sender with Apple. So an Android player with only Apple and a relay address left must add another method first. The owner changed this rule on 12-22-2026, after the review of the pull request. [Removal and the last-method rule](#removal-and-the-last-method-rule) still covers passkey removal. Both rules run in the app only. So they cannot stop two phones that each remove a different method at the same moment.
 - iOS links Google with `createExternalAccount(provider: .google)` and then `reauthorize(prefersEphemeralWebBrowserSession: true)`. It links Apple with `connectAppleAccount(requestedScopes: [.email])`.
 - Android links Google with `User.createExternalAccount`. The pinned SDK has no Credential Manager call for a link, and the SDK source of 12-20-2026 has none either. So this is browser OAuth, and the player does not see the native Google sheet of the sign-in flow. See [Android browser link](#android-browser-link).
-- After a linked account is removed, its address can stay as an email address. Clerk then links the same provider account again at its next sign-in. The removal dialog says so.
+- After a linked account is removed, its address stays as an email address. Clerk then links the same provider account again at its next sign-in. The removal dialog says so.
 - A removed Apple account leaves the Apple grant in place. The app shows Apple's steps then, and again on the account deletion screen. #561 removes the grant during an iOS account deletion only while the Apple account is linked.
 - If Clerk demands reverification, the screen warns the player not to sign out unless another method still works. It offers no sign-out action, because a sign-out can lock out a player who lost the only other method. The passkey screen keeps its #480 behavior.
 
@@ -296,19 +296,29 @@ An independent security review of the pinned 1.2.1 code passed on 12-22-2026, wi
 | Can one account hold two verified addresses? | Yes. The added address signs in to the account. |
 | What happens after a wrong code? | `form_code_incorrect`. The correct code then still works. |
 
-The owner then ran the [live sign-in method proof](../development/mobile.md#live-sign-in-method-proof) on 12-22-2026, on a Pixel 11 with Android 17 and an iPhone 17 Pro with iOS 27.2.1. Both phones used Development. The owner reported that all checks passed:
+The owner then ran the [live sign-in method proof](../development/mobile.md#live-sign-in-method-proof) on 12-22-2026, on a Pixel 11 with Android 17 and an iPhone 17 Pro with iOS 27.2.1. Both phones used Development. The owner reported that the checks passed. Two facts about Clerk came from a later test, which follows the second list:
 
 - Google links and unlinks on both phones, and Apple on the iPhone. No reverification message appeared.
 - The app refuses a Google account that another TailTag account uses.
 - A closed browser on Android brings TailTag back to the front and adds nothing.
 - The TailTag account stays the same.
 
-The app does not show Clerk error codes, so this proof records none. These facts are still open:
+On 12-23-2026, the owner tested builds of `main` at `4c47524` on the same two phones, against Development. The owner reported that all checks passed:
+
+- With only Apple and its relay address left, the Pixel refuses to remove the last other method. It also refuses to remove the last passkey.
+- On the same account, the iPhone allows the removal of Google, because Apple sign-in works there.
+- The Pixel stays signed in after the iPhone changes the sign-in methods.
+- The account deletion screen shows Apple's steps on the Pixel, and on the iPhone when no Apple account is linked. With a linked Apple account, the iPhone says that Apple asks the player to confirm.
+
+The owner then tested two more facts against Development, and reported these results:
+
+- A linked Google account with a different email adds its address to the account. The address stays after the player removes Google. It can still sign in until the player removes it too.
+- After a change of the main address, Clerk sends a message about the change to the old address. TailTag sends none.
+
+The app does not show Clerk error codes, so these proofs record none. These facts are still open:
 
 - whether Clerk returns `delete_linked_identification_disallowed` for an address that a linked account uses
-- whether a linked account with a different email adds that address (Clerk documents this as the default), and whether the address stays after the account is removed
 - which documented error code Clerk returns when a Google or Apple account belongs to another Clerk user
-- whether the "primary email changed" message is on, and which address receives it
 
 ### Attempt result
 
