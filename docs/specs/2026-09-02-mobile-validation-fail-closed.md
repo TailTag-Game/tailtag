@@ -2,6 +2,11 @@
 
 Issue: [#160](https://github.com/TailTag-Game/tailtag/issues/160)
 
+> Amended on 12-24-2026: a push to `main` now follows the same path rules as a
+> pull request. Only a manual dispatch always runs both platform jobs. This
+> replaces the push part of acceptance item 4. See
+> [Delivery](../development/backend-delivery-operations.md#delivery).
+
 ## Outcome
 
 Make the always-reported `Mobile validation` GitHub Actions check safe to

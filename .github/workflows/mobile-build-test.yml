@@ -23,7 +23,10 @@ on:
       - 'docs/development/staging-recovery/2026-09-22-issue-206-no-go.json'
       - 'docs/design/tokens.json'
       - 'docs/design/components.md'
-  push: # Post-merge compile test. The paths list skips documentation-only pushes.
+  # Post-merge compile test. The paths list skips documentation-only pushes. The
+  # `changes` job then applies the pull request rules, so a backend-only push
+  # needs no macOS runner before Render Development deploys.
+  push:
     branches:
       - main
     paths:
@@ -58,9 +61,14 @@ jobs:
     outputs:
       mobile: ${{ steps.filter.outputs.mobile == 'true' || steps.filter.outputs.schema == 'true' || steps.filter.outputs.tokens == 'true' || steps.filter.outputs.components == 'true' || steps.skip-filter.outputs.mobile }}
     steps:
+      # A pull request reads its changed files from the API. A push compares
+      # its commit with the previous commit on main, which needs a checkout.
+      - name: Clone repository
+        if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Detect mobile app changes
         id: filter
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'workflow_dispatch'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           # Deny-list, so an unknown or new path fails safe by running mobile
@@ -98,7 +106,7 @@ jobs:
               - 'docs/design/components.md'
       - name: Skip mobile app change detection
         id: skip-filter
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         run: echo "mobile=true" >> "$GITHUB_OUTPUT"
 
   android:

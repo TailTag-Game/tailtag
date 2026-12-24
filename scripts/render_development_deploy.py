@@ -91,6 +91,14 @@ class DeployFailure(Exception):
     """A fixed, sanitized failure that never carries the hook or a response."""
 
 
+class CiBlocked(DeployFailure):
+    """CI failed for the commit. It keeps only names from ``_PUSH_WORKFLOWS``."""
+
+    def __init__(self, workflows: tuple[str, ...]) -> None:
+        super().__init__()
+        self.workflows = workflows
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *_args: object, **_kwargs: object) -> None:
         return None
@@ -139,6 +147,18 @@ def ci_state(runs: list[object], expected: frozenset[str]) -> CiState:
     if all(run.get("conclusion") in _PASSING for run in relevant):
         return "passed"
     return "failed"
+
+
+def _blocking_workflows(runs: list[object]) -> tuple[str, ...]:
+    """Name each known workflow whose push run did not pass."""
+    blocking = {
+        cast(dict[str, object], run).get("name")
+        for run in runs
+        if isinstance(run, dict)
+        and cast(dict[str, object], run).get("event") == "push"
+        and cast(dict[str, object], run).get("conclusion") not in _PASSING
+    }
+    return tuple(name for name in _PUSH_WORKFLOWS if name in blocking)
 
 
 def _request(url: str, *, token: str | None = None, method: str = "GET") -> object:
@@ -248,7 +268,10 @@ def wait_for_ci(
     monotonic: Callable[[], float] | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> CiState:
-    """Wait until every other workflow on the commit finishes, or the deadline."""
+    """Wait until every other workflow on the commit passes, or the deadline.
+
+    A failed workflow raises ``CiBlocked``.
+    """
     monotonic = monotonic or time.monotonic
     sleep = sleep or time.sleep
     deadline = monotonic() + _CI_DEADLINE_SECONDS
@@ -256,15 +279,19 @@ def wait_for_ci(
     failures = 0
     while True:
         state: CiState = "pending"
+        runs: list[object] = []
         try:
             if expected is None:
                 expected = expected_workflows(github.changed_files(sha))
-            state = ci_state(github.workflow_runs(sha), expected)
+            runs = github.workflow_runs(sha)
+            state = ci_state(runs, expected)
             failures = 0
         except DeployFailure:
             failures += 1
             if failures > _MAX_POLL_FAILURES:
                 raise
+        if state == "failed":
+            raise CiBlocked(_blocking_workflows(runs))
         remaining = deadline - monotonic()
         if state != "pending" or remaining <= 0:
             return state
@@ -286,9 +313,6 @@ def run(environment: Mapping[str, str], github: GitHub) -> bool:
     if state == "pending":
         # CI may still pass later, so a timeout must not look like a decision.
         raise DeployFailure
-    if state == "failed":
-        print("::notice::CI did not pass for this commit; not deploying.")
-        return False
     if github.latest_backend_sha() != sha:
         print("::notice::A newer backend commit exists on main; not deploying.")
         return False
@@ -306,6 +330,17 @@ def main() -> int:
             os.environ["GITHUB_TOKEN"],
         )
         deployed = run(os.environ, github)
+    except CiBlocked as blocked:
+        # A skipped deploy must be easy to notice, so the run turns red. The SHA
+        # passed the pattern check in run(), and the names are fixed.
+        print(
+            "::error title=Render Development not deployed::"
+            f"CI did not pass for {os.environ['TAILTAG_DEPLOY_SHA']}. "
+            f"Blocked by: {', '.join(blocked.workflows) or 'an unknown workflow'}. "
+            "Rerun or fix it, then run this workflow with the latest backend SHA. "
+            "See Delivery in docs/development/backend-delivery-operations.md."
+        )
+        return 1
     except (DeployFailure, KeyError):
         print("FAIL Render Development deploy unavailable", file=sys.stderr)
         return 1

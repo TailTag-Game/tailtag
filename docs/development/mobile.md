@@ -76,12 +76,12 @@ tests run once, in the Linux job. CI builds stay unsigned and CI holds no
 signing material. The owner makes signed store builds on a local machine. See
 [Store test builds](#store-test-builds).
 
-`Detect mobile changes` skips both platform jobs for a pull request that
-changes only files that cannot affect the mobile app: `services/api/`,
+`Detect mobile changes` skips both platform jobs for a pull request or a push to
+`main` that changes only files that cannot affect the mobile app: `services/api/`,
 `tools/simulator/`, `.semgrep/`, `docs/`, root `*.md` files, `scripts/api_*`,
 `scripts/staging_*`, and the api and simulator workflows.
 Any other path, including a new or unknown one, runs them, so the filter fails
-safe. Every push to `main` and every manual dispatch runs both jobs. The one
+safe. Every manual dispatch runs both jobs. The one
 exception inside `services/api/` is `services/api/openapi/`, the OpenAPI
 contract snapshot (see [API contract and generated client](#api-contract-and-generated-client)):
 a change to it runs mobile CI, because it can change the generated client.

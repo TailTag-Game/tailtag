@@ -235,24 +235,54 @@ def test_passed_ci_deploys_exactly_the_commit_through_the_hook(
     assert "SyntheticHookKey" not in captured.out + captured.err
 
 
-@pytest.mark.parametrize(
-    ("runs", "latest"),
-    (
-        ([[*CI_PASSED[:2], workflow("Windows parity", conclusion="failure")]], SHA),
-        ([CI_PASSED], NEWER_SHA),
-    ),
-    ids=("ci-failed", "superseded"),
-)
-def test_failed_or_superseded_commit_is_not_deployed(
-    requests: list[tuple[str, str]], runs: list[list[object]], latest: str
-) -> None:
-    """D5: a CI failure or a newer backend commit never calls the hook."""
+def test_superseded_commit_is_not_deployed(requests: list[tuple[str, str]]) -> None:
+    """D5: a newer backend commit deploys itself, so the older run stays green."""
     environment = {
         "TAILTAG_DEPLOY_SHA": SHA,
         "RENDER_DEVELOPMENT_DEPLOY_HOOK_URL": HOOK,
     }
 
-    assert deploy.run(environment, FakeGitHub(runs, latest)) is False
+    assert deploy.run(environment, FakeGitHub([CI_PASSED], NEWER_SHA)) is False
+    assert requests == []
+
+
+@pytest.mark.parametrize(
+    ("runs", "blocking"),
+    (
+        (
+            [
+                CI_PASSED[0],
+                workflow("Mobile App Build Test", conclusion="failure"),
+                workflow("Windows parity", conclusion="cancelled"),
+            ],
+            ("Mobile App Build Test", "Windows parity"),
+        ),
+        (
+            [
+                *CI_PASSED[:2],
+                workflow("Windows parity", conclusion="failure"),
+                workflow("TailTag API", conclusion="failure", event="dynamic"),
+            ],
+            ("Windows parity",),
+        ),
+        ([*CI_PASSED, workflow("::error::x", conclusion="failure")], ()),
+        ([*CI_PASSED, "not-a-run"], ()),
+    ),
+    ids=("failed-and-cancelled", "push-runs-only", "unknown-name", "malformed-run"),
+)
+def test_failed_ci_blocks_the_deploy_and_names_the_known_workflows(
+    requests: list[tuple[str, str]], runs: list[object], blocking: tuple[str, ...]
+) -> None:
+    """D5: failed CI never calls the hook. Only names from the gate table are kept."""
+    environment = {
+        "TAILTAG_DEPLOY_SHA": SHA,
+        "RENDER_DEVELOPMENT_DEPLOY_HOOK_URL": HOOK,
+    }
+
+    with pytest.raises(deploy.CiBlocked) as caught:
+        deploy.run(environment, FakeGitHub([runs]))
+
+    assert caught.value.workflows == blocking
     assert requests == []
 
 
@@ -369,6 +399,54 @@ def test_main_writes_only_the_decision_and_hides_failure_details(
     assert output.read_text() == "deployed=true\n"
 
 
+@pytest.mark.parametrize(
+    ("mobile", "named"),
+    (
+        (workflow("Mobile App Build Test", conclusion="failure"), True),
+        ("not-a-run", False),
+    ),
+    ids=("known-workflow", "unnamed-failure"),
+)
+def test_main_turns_a_blocked_deploy_red_with_the_next_step(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    requests: list[tuple[str, str]],
+    mobile: object,
+    named: bool,
+) -> None:
+    """D5: a skipped deploy fails its run and says what blocked it and what to do."""
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_API_URL", "https://api.github.com")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "TailTag-Game/tailtag")
+    monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("TAILTAG_DEPLOY_SHA", SHA)
+    monkeypatch.setenv("RENDER_DEVELOPMENT_DEPLOY_HOOK_URL", HOOK)
+
+    def blocked_runs(_self: deploy.GitHub, _sha: str) -> list[object]:
+        return [CI_PASSED[0], mobile, CI_PASSED[2], CI_PASSED[1]]
+
+    def changed(_self: deploy.GitHub, _sha: str) -> list[str]:
+        return BACKEND_CHANGE
+
+    monkeypatch.setattr(deploy.GitHub, "workflow_runs", blocked_runs)
+    monkeypatch.setattr(deploy.GitHub, "changed_files", changed)
+
+    assert deploy.main() == 1
+
+    captured = capsys.readouterr()
+    assert captured.out.startswith("::error title=Render Development not deployed::")
+    assert captured.out.count("\n") == 1  # An annotation is one line.
+    assert ("Mobile App Build Test" in captured.out) is named
+    assert SHA in captured.out
+    assert "docs/development/backend-delivery-operations.md" in captured.out
+    assert TOKEN not in captured.out + captured.err
+    assert "SyntheticHookKey" not in captured.out + captured.err
+    assert requests == []
+    assert not output.exists()
+
+
 def _workflow(name: str) -> dict[Any, Any]:
     return cast(dict[Any, Any], yaml.safe_load((WORKFLOWS / name).read_text()))
 
@@ -419,6 +497,62 @@ def test_every_quantifier_path_filters_can_match_and_are_read() -> None:
                     assert read in outputs, f"{path.name}: no output reads {name}"
                     checked += 1
     assert checked >= 3
+
+
+def _runs_mobile_jobs(changed: str) -> bool:
+    """Apply the mobile filters to one changed file, as `every` does: a filter
+    matches a file only when all of its patterns match."""
+    path = deploy.PurePosixPath(changed)
+    steps = _workflow("mobile-build-test.yml")["jobs"]["changes"]["steps"]
+    step = next(step for step in steps if step.get("id") == "filter")
+    filters = cast(dict[str, list[str]], yaml.safe_load(step["with"]["filters"]))
+    return any(
+        all(
+            not path.full_match(pattern[1:])
+            if pattern.startswith("!")
+            else path.full_match(pattern)
+            for pattern in patterns
+        )
+        for patterns in filters.values()
+    )
+
+
+@pytest.mark.parametrize(
+    ("changed", "runs"),
+    (
+        ("services/api/operator_console/pages.py", False),
+        ("services/api/uv.lock", False),
+        ("docs/development/backend-delivery-operations.md", False),
+        ("services/api/openapi/schema.yaml", True),
+        ("apps/mobile/lib/main.dart", True),
+        ("docs/design/tokens.json", True),
+        ("a-new-directory/file.txt", True),
+    ),
+)
+def test_only_mobile_relevant_changes_start_the_mobile_jobs(
+    changed: str, runs: bool
+) -> None:
+    """A backend-only commit needs no macOS runner. Unknown paths fail safe."""
+    assert _runs_mobile_jobs(changed) is runs
+
+
+def test_mobile_change_detection_covers_a_push_to_main() -> None:
+    """A push to main uses the pull request path rules. Only a manual run skips
+    detection and always starts both platform jobs."""
+    jobs = _workflow("mobile-build-test.yml")["jobs"]
+    steps = jobs["changes"]["steps"]
+    checkout, detect, force = steps
+
+    # On a push, the filter compares Git commits, so it needs a checkout first.
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["if"] == "github.event_name == 'push'"
+    assert detect["uses"].startswith("dorny/paths-filter@")
+    assert detect["if"] == "github.event_name != 'workflow_dispatch'"
+    # The default base compares a push with the commit that was there before it.
+    assert not {"base", "ref"} & set(detect["with"])
+    assert force["if"] == "github.event_name == 'workflow_dispatch'"
+    for job in ("android", "ios"):
+        assert jobs[job]["if"] == "needs.changes.outputs.mobile == 'true'"
 
 
 def test_gate_tables_match_the_real_workflows() -> None:
