@@ -1,0 +1,44 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div>
+  <a class="back" href="{% url 'admin:console_requests' %}">{% icon "previous" %}Catch requests</a>
+  <div class="bar">
+    <div class="title"><h1>{{ title }}</h1>{% chip catch_request.state catch_request.get_state_display %}</div>
+    {% include "operator_console/as_of.html" %}
+  </div>
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="facts numbers">
+        <div><dt>Player</dt><dd>{% include "operator_console/party.html" with party=row.player %}{% if row.player.url %}<div class="muted">User {{ row.player_id }}</div>{% endif %}</dd></div>
+        <div><dt>Suit</dt><dd>{% include "operator_console/party.html" with party=row.suit %}</dd></div>
+        <div><dt>Convention</dt><dd>{% include "operator_console/party.html" with party=row.convention %}</dd></div>
+        <div><dt>Review window</dt><dd>{% if window_open %}{% toned_chip "success" "check" "Open" %}{% else %}{% toned_chip "neutral" "cross" "Closed" %}{% endif %}</dd></div>
+        <div><dt>Decline added a block</dt><dd>{{ catch_request.decline_blocked|yesno:"Yes,No" }}</dd></div>
+        <div><dt>Activation ID</dt><dd>{{ catch_request.activation_id }}</dd></div>
+        <div><dt>Catch session ID</dt><dd>{{ catch_request.catch_session_id }}</dd></div>
+        {% for label, value in times %}
+          <div class="wide"><dt>{{ label }}</dt><dd>{% include "operator_console/moment.html" with time_zone=row.time_zone %}</dd></div>
+        {% endfor %}
+      </dl>
+    </section>
+  </div>
+  {% if invalidate_url or history is not None %}
+    <div class="stack side">
+      {% if invalidate_url %}
+        <section class="card">
+          <h2>End this request</h2>
+          <div class="step">
+            <p class="muted">Nobody can approve or restore an invalidated request.</p>
+            <a class="button button--danger-outline" href="{{ invalidate_url }}" data-confirm>Invalidate request</a>
+          </div>
+        </section>
+      {% endif %}
+      {% include "operator_console/history.html" %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

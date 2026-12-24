@@ -1,0 +1,20 @@
+{% load console %}<div class="card card--flush">
+  {% if enrollments %}
+    <table aria-label="Enrollments">
+      <thead><tr><th scope="col">Player</th><th scope="col">User ID</th><th scope="col">Selected now</th><th scope="col">Enrolled</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        {% for row in enrollments %}
+          <tr>
+            <th scope="row">{% if row.player_url %}<a class="record" href="{{ row.player_url }}">{{ row.name|default:"No display name" }}</a>{% if row.handle %}<div class="muted">@{{ row.handle }}</div>{% endif %}{% else %}TailTag user {{ row.user_id }}{% endif %}</th>
+            <td data-label="User ID"><div>{{ row.user_id }}</div></td>
+            <td data-label="Selected now"><div>{{ row.selected|yesno:"Yes,No" }}</div></td>
+            <td data-label="Enrolled" class="numbers"><div><div class="nowrap">{{ row.created_at|utc }}</div>{% if convention.time_zone %}<div class="muted nowrap">{{ row.created_at|local:convention.time_zone }}</div>{% endif %}</div></td>
+            <td class="action">{% if row.remove_url %}<a class="button button--danger-text" href="{{ row.remove_url }}" data-confirm aria-label="Remove TailTag user {{ row.user_id }}">Remove</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No player is enrolled.</p>
+  {% endif %}
+</div>

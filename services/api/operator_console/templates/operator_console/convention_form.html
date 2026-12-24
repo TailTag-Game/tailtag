@@ -1,0 +1,15 @@
+{% extends "operator_console/base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<section class="card form">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field">{{ field.as_field_group }}</div>{% endfor %}
+    <div class="actions">
+      <a class="button button--text" href="{{ cancel_url }}">Go back</a>
+      <button class="button button--primary">Save</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

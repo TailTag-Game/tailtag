@@ -1,0 +1,11 @@
+{% load console %}<div class="bar">
+  <p class="muted">{% if page.paginator.count %}Showing {{ page.start_index }} to {{ page.end_index }} of {{ page.paginator.count }}{% endif %}</p>
+  {% if page.has_other_pages %}
+    <nav class="bar" aria-label="Pages">
+      {% if page.has_previous %}<a class="button" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">{% icon "previous" %}Previous</a>{% endif %}
+      <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="button" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Next{% icon "next" %}</a>{% endif %}
+    </nav>
+  {% endif %}
+  {% include "operator_console/as_of.html" %}
+</div>

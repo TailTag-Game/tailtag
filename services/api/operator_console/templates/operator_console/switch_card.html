@@ -1,0 +1,14 @@
+{% if can_switch %}
+  <section class="card">
+    <h2>Change state</h2>
+    <div class="step">
+      {% if enabled %}
+        <p class="muted">{{ switch.summary }}</p>
+        <a class="button button--danger-outline" href="{{ disable_url }}" data-confirm>Disable {{ switch.noun }}</a>
+      {% else %}
+        <p class="muted">{{ switch.enable_summary }} Ended catch sessions stay ended.</p>
+        <form method="post" action="{{ enable_url }}">{% csrf_token %}<button class="button button--wide">Enable {{ switch.noun }}</button></form>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}

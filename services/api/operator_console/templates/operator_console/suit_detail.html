@@ -1,0 +1,44 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div>
+  <a class="back" href="{% url 'admin:console_suits' %}">{% icon "previous" %}Suits</a>
+  <div class="bar">
+    <div class="title"><h1>{{ suit.name }}</h1>{% include "operator_console/state_chip.html" with enabled=suit.is_enabled %}</div>
+    {% include "operator_console/as_of.html" %}
+  </div>
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>Details</h2>
+      <div class="with-photo">
+        <dl class="facts numbers">
+          <div class="full"><dt>Bio</dt><dd class="text">{{ suit.bio|default:"No bio" }}</dd></div>
+          <div><dt>Suit ID</dt><dd>{{ suit.pk }}</dd></div>
+          <div><dt>Owner</dt><dd>{% if can_view_players %}<a href="{% url 'admin:console_player' suit.owner_id %}">TailTag user {{ suit.owner_id }}</a>{% else %}TailTag user {{ suit.owner_id }}{% endif %}{% if owner_disabled %}<br>{% toned_chip "error" "cross" "Owner disabled" %}{% endif %}</dd></div>
+          <div class="wide"><dt>TailTag ID</dt><dd>{{ suit.tailtag_id }}</dd></div>
+          <div><dt>Created</dt><dd>{{ suit.created_at|utc }}</dd></div>
+          <div><dt>Updated</dt><dd>{{ suit.updated_at|utc }}</dd></div>
+        </dl>
+        {% include "operator_console/suit_photo.html" %}
+      </div>
+    </section>
+  </div>
+  {% if can_switch or history is not None %}
+    <div class="stack side">
+      {% url 'admin:console_suit_disable' suit.pk as disable_url %}{% url 'admin:console_suit_enable' suit.pk as enable_url %}
+      {% include "operator_console/switch_card.html" with enabled=suit.is_enabled %}
+      {% include "operator_console/history.html" %}
+    </div>
+  {% endif %}
+  <div class="stack rest">
+    {% for table in tables %}
+      <section class="section">
+        <div class="bar"><div><h2>{{ table.kind.title }}</h2><p class="muted">{{ table.count }} in total</p></div>{% if table.count > table.rows|length %}<a class="more" href="{{ table.url }}">All {{ table.kind.title|lower }}{% icon "next" %}</a>{% endif %}</div>
+        {% include "operator_console/suit_record_table.html" %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

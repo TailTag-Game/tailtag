@@ -1,0 +1,27 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<h1>Suits</h1>
+{% include "operator_console/list_filter.html" %}
+<div class="card card--flush">
+  {% if page.object_list %}
+    <table aria-label="Suits">
+      <thead><tr><th scope="col">Suit</th><th scope="col">Suit ID</th><th scope="col">Owner ID</th><th scope="col">State</th><th scope="col">Created</th></tr></thead>
+      <tbody>
+        {% for suit in page.object_list %}
+          <tr>
+            <th scope="row"><a class="record" href="{% url 'admin:console_suit' suit.pk %}">{{ suit.name }}</a></th>
+            <td data-label="Suit ID"><div>{{ suit.pk }}</div></td>
+            <td data-label="Owner ID"><div>{{ suit.owner_id }}</div></td>
+            <td data-label="State"><div>{% include "operator_console/state_chip.html" with enabled=suit.is_enabled %}</div></td>
+            <td data-label="Created" class="numbers"><div class="nowrap">{{ suit.created_at|utc }}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No suit matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

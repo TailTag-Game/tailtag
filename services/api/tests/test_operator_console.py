@@ -142,7 +142,7 @@ def test_every_page_and_the_login_page_show_the_header_and_environment_badge(
     tone: str,
     commit: str,
 ) -> None:
-    """AC3 to AC7: the badge follows the build identity and never breaks a page."""
+    """AC3 to AC7, #576 AC4: the badge follows the build identity on every page."""
     target = "config.build_identity.get_identity"
     patcher = (
         patch(target, side_effect=identity)
@@ -151,11 +151,11 @@ def test_every_page_and_the_login_page_show_the_header_and_environment_badge(
     )
     with patcher:
         login = Client().get(LOGIN)
-        page = _client(_superuser()).get(
-            reverse("admin:conventions_convention_changelist")
-        )
+        client = _client(_superuser())
+        page = client.get(reverse("admin:conventions_convention_changelist"))
+        console = client.get(INDEX)
 
-    for response in (login, page):
+    for response in (login, page, console):
         html = response.content.decode()
         assert response.status_code == 200
         assert "TailTag Operator Console" in html
@@ -222,7 +222,7 @@ def test_overview_counts_active_conventions_open_window_requests_and_enabled_tot
     assert rows[no_zone.name].time_zone is None
     assert html.count('data-testid="missing-time-zone"') == 1
     assert (overview.enabled_profiles, overview.enabled_fursuits) == (3, 1)
-    assert html.index('id="tailtag-overview"') < html.index("app-conventions module")
+    assert 'id="tailtag-overview"' in html
     after = {row.name: row for row in after_deadline.conventions}
     assert after[scenario.convention.name].pending_requests == 0
     for private in (
@@ -258,7 +258,8 @@ def test_overview_shows_the_latest_cleanup_run_or_says_none_is_recorded() -> Non
     assert empty.cleanup.run is None
     assert "No cleanup run recorded" in empty_html
     assert overview.cleanup.run == latest
-    assert 'data-testid="cleanup-outcome">Succeeded</td>' in html
+    outcome = html.split('data-testid="cleanup-outcome">')[1].split("</dd>")[0]
+    assert "Succeeded" in outcome
 
 
 VALUE_LABELS = (

@@ -22,7 +22,27 @@ Access to the Catch administration interface is restricted to authorized deletio
 - **Proportional inspection:** Catch inspection requires `catches.view_catch` or `catches.delete_catch`. The latter is not a generic substitution for another sensitive action; a read-only viewer cannot remove a Catch.
 - **Player access barred:** Non-staff player accounts and unauthenticated requests are denied access and redirected to login.
 
+## Console pages (#576)
+
+The [operator console](operator-console.md) has its own pages for catches, catch requests, and owner blocks. They use the same permissions, services, and audit actions as the Django admin pages that this runbook describes. The Django admin pages stay available under "All records".
+
+| Task | Console page | Action permission |
+| --- | --- | --- |
+| Remove a catch | Catches, then the catch, then "Remove catch" | `catches.delete_catch` |
+| Invalidate a request | Catch requests, then the request, then "Invalidate request" | `catches.invalidate_catch_request` |
+| Read owner blocks | Catch requests, then "Owner blocks" | None. The list is read-only. |
+
+- The search matches a part of a player, suit, or convention name. It also matches an exact record ID, player user ID, or TailTag ID.
+- You can filter each list by convention, and requests also by state.
+- Names show only if you can view that player, suit, or convention. Otherwise the pages show the ID, and the search does not match the name.
+- The console never searches by Clerk ID. Use the Django admin page for that.
+- "Invalidate request" shows only for a pending or declined request in an open review window.
+- After you remove a catch, the player can catch the same suit at that convention again, if the normal rules allow it.
+
 ## Safe search and inspection workflows
+
+This section describes the Django admin page for catches. The console pages have the same browser guard and server redirect.
+
 
 Operators locate catch records using safe, non-sensitive search identifiers:
 

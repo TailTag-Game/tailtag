@@ -1,0 +1,8 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<a class="back" href="{% url 'admin:console_convention' convention.pk %}">{% icon "previous" %}{{ convention.name }}</a>
+<h1>Enrollments</h1>
+{% include "operator_console/enrollment_table.html" %}
+{% include "operator_console/pagination.html" %}
+{% endblock %}

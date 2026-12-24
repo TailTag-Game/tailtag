@@ -1,0 +1,27 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<h1>Audit log</h1>
+{% include "operator_console/filter_form.html" %}
+<div class="card card--flush">
+  {% if page.object_list %}
+    <table aria-label="Audit log">
+      <thead><tr><th scope="col">Time</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">Actor</th><th scope="col">Record</th></tr></thead>
+      <tbody>
+        {% for event in page.object_list %}
+          <tr>
+            <th scope="row" class="numbers nowrap">{{ event.occurred_at|utc }}</th>
+            <td data-label="Action"><div>{{ event.get_action_display }}</div></td>
+            <td data-label="Outcome"><div>{% chip event.outcome event.get_outcome_display %}</div></td>
+            <td data-label="Actor"><div>TailTag user {{ event.actor_id }}<div class="muted">{{ event.get_actor_class_display }}</div></div></td>
+            <td data-label="Record"><div>{{ event.get_affected_record_type_display }}<div class="muted">ID {{ event.affected_record_id }}</div></div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No audit row matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

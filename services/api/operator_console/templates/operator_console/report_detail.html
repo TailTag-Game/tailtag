@@ -1,0 +1,78 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div>
+  <a class="back" href="{% url 'admin:console_reports' %}">{% icon "previous" %}Reports</a>
+  <div class="bar">
+    <div class="title"><h1>{{ report.get_reason_display }}: {{ report.snapshot }}</h1>{% include "operator_console/report_chip.html" %}</div>
+    {% include "operator_console/as_of.html" %}
+  </div>
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>What the player reported</h2>
+      <dl class="facts numbers">
+        <div class="full"><dt>Note</dt><dd class="text">{{ report.note|default:"No note" }}</dd></div>
+        <div><dt>Reason</dt><dd>{{ report.get_reason_display }}</dd></div>
+        <div><dt>Received</dt><dd>{{ report.created_at|utc }}</dd></div>
+        <div><dt>Reporter</dt><dd>{% with handle=report.reporter.player_profile.handle %}{% if can_view_players and handle %}<a href="{% url 'admin:console_player' report.reporter_id %}">@{{ handle }}</a>{% elif handle %}@{{ handle }}{% else %}No handle{% endif %}{% endwith %}, user {{ report.reporter_id }}</dd></div>
+        <div><dt>Report ID</dt><dd>{{ report.pk }}</dd></div>
+        <div class="wide"><dt>{% if report.target_type == "suit" %}Suit name at that time{% else %}Player at that time{% endif %}</dt><dd>{{ report.snapshot }}</dd></div>
+        {% if report.target_type == "suit" %}<div class="full"><dt>Bio at that time</dt><dd class="text">{{ report.bio_snapshot|default:"No bio" }}</dd></div>{% endif %}
+        {% if report.status == "closed" %}
+          <div><dt>Closed as</dt><dd>{{ report.get_resolution_display }}</dd></div>
+          <div><dt>Closed</dt><dd>{{ report.closed_at|utc }}</dd></div>
+          <div><dt>Closed by</dt><dd>TailTag user {{ report.closed_by_id }}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+    {% if suit %}
+      <section class="card">
+        <div class="bar"><div class="title"><h2>The suit now</h2>{% include "operator_console/state_chip.html" with enabled=suit.is_enabled %}</div><a class="more" href="{% url 'admin:console_suit' suit.pk %}">Open suit{% icon "next" %}</a></div>
+        <div class="with-photo">
+          <dl class="facts numbers">
+            <div class="wide"><dt>Name</dt><dd>{{ suit.name }}</dd></div>
+            <div class="full"><dt>Bio</dt><dd class="text">{{ suit.bio|default:"No bio" }}</dd></div>
+            <div><dt>Suit ID</dt><dd>{{ suit.pk }}</dd></div>
+            <div><dt>Owner ID</dt><dd>{{ suit.owner_id }}</dd></div>
+          </dl>
+          {% include "operator_console/suit_photo.html" %}
+        </div>
+      </section>
+    {% elif player %}
+      <section class="card">
+        <div class="bar"><div class="title"><h2>The player now</h2>{% include "operator_console/state_chip.html" with enabled=player.is_enabled %}</div><a class="more" href="{% url 'admin:console_player' player.pk %}">Open player{% icon "next" %}</a></div>
+        <dl class="facts numbers">
+          <div><dt>Display name</dt><dd>{{ player.display_name|default:"Not set" }}</dd></div>
+          <div><dt>Handle</dt><dd>{% if player.handle %}@{{ player.handle }}{% else %}Not set{% endif %}</dd></div>
+          <div><dt>TailTag user ID</dt><dd>{{ player.pk }}</dd></div>
+        </dl>
+      </section>
+    {% endif %}
+  </div>
+  {% if disable_url or resolutions or history is not None %}
+    <div class="stack side">
+      {% if disable_url or resolutions %}
+        <section class="card">
+          <h2>Act on this report</h2>
+          {% if disable_url %}
+            <div class="step">
+              <p class="muted">{{ switch.summary }} The report stays open.</p>
+              <a class="button button--danger-outline" href="{{ disable_url }}" data-confirm>Disable {{ switch.noun }}</a>
+            </div>
+          {% endif %}
+          {% if resolutions %}
+            <form class="step" method="post" action="{% url 'admin:console_report_close' report.pk %}">
+              {% csrf_token %}
+              <p class="muted">Close the report when you are done. You cannot open it again.</p>
+              {% for value, label in resolutions %}<button class="button" name="resolution" value="{{ value }}">Close: {{ label|lower }}</button>{% endfor %}
+            </form>
+          {% endif %}
+        </section>
+      {% endif %}
+      {% include "operator_console/history.html" %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,10 +1,12 @@
 # Field-beta operator authorization and audit
 
-This runbook covers the eleven sensitive Django-admin actions for
+This runbook covers the 12 sensitive Django-admin actions for
 field-beta operations. It is not an operator-management UI or a product API.
 The [operator console](operator-console.md) page covers the audit viewer and
-the other console pages from #549. Do not run the Staging procedure or mutate
-Staging without separate explicit authorization.
+the other console pages. A console page from #576 and the matching Django admin
+page use the same permission, service, and audit row for each action.
+Do not run the Staging procedure or mutate Staging without separate explicit
+authorization.
 The [replacement #243 live-evidence record](../development/staging-operator-validation-243-execution-attempts.md)
 records the current bounded Staging validation result and its four Case 9 live
 limitations. The [#205 handoff](../development/staging-operator-validation-205.md)

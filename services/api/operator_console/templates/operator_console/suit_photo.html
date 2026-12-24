@@ -1,0 +1,4 @@
+<figure class="photo">
+  <figcaption class="muted">Current photo</figcaption>
+  {% if photo_url %}<img src="{{ photo_url }}" alt="Photo of {{ suit.name }}" referrerpolicy="no-referrer">{% else %}<p>The photo cannot load now.</p>{% endif %}
+</figure>

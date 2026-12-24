@@ -1,0 +1,18 @@
+{% load console %}{% if history is not None %}
+  <section class="card" data-testid="audit-history">
+    <h2>Audit history</h2>
+    {% if history %}
+      <ul class="history">
+        {% for event in history %}
+          <li>
+            <div class="bar"><strong>{{ event.get_action_display }}</strong>{% chip event.outcome event.get_outcome_display %}</div>
+            <span class="muted numbers">{{ event.occurred_at|utc }}</span>
+            <span class="muted">TailTag user {{ event.actor_id }}, {{ event.get_actor_class_display }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No audited action yet.</p>
+    {% endif %}
+  </section>
+{% endif %}

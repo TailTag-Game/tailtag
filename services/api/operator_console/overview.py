@@ -1,4 +1,4 @@
-"""The operator console overview on the admin home page (#549 G8, G9).
+"""The operator console overview on the admin home page (#549 G8, G9, #576).
 
 Each value appears only when the user holds its view permission. The overview
 holds counts and convention fields only. It never holds a player, suit,
@@ -40,6 +40,7 @@ VIEW_REPORT: Final = "reports.view_report"
 class ConventionSummary:
     """One Active convention. A count is None when the user cannot see it."""
 
+    id: int
     name: str
     start_date: datetime.date
     end_date: datetime.date
@@ -68,6 +69,16 @@ class Overview:
     enabled_fursuits: int | None
     cleanup: CleanupSummary | None
     open_reports: int | None
+
+    @property
+    def without_time_zone(self) -> list[ConventionSummary]:
+        """Return the Active conventions that need a time zone."""
+        return [row for row in self.conventions or [] if not row.time_zone]
+
+    @property
+    def needs_attention(self) -> bool:
+        """Return whether an operator has something to act on."""
+        return bool(self.open_reports or self.without_time_zone)
 
 
 def build_overview(user: User) -> Overview:
@@ -135,6 +146,7 @@ def _active_conventions(user: User) -> list[ConventionSummary]:
         )
     return [
         ConventionSummary(
+            id=convention.pk,
             name=convention.name,
             start_date=convention.start_date,
             end_date=convention.end_date,
