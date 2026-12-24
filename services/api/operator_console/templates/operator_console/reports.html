@@ -2,18 +2,7 @@
 {% load console %}
 {% block content %}
 <h1>Reports</h1>
-<form class="filters" method="get">
-  {% for param, label, value, choices in filters %}
-    <div class="filter">
-      <label class="label" for="filter-{{ param }}">{{ label }}</label>
-      <select id="filter-{{ param }}" name="{{ param }}">
-        <option value="">All</option>
-        {% for choice, text in choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
-      </select>
-    </div>
-  {% endfor %}
-  <button class="button">Apply</button>
-</form>
+{% include "operator_console/filter_form.html" %}
 <div class="card card--flush">
   {% if page.object_list %}
     <table aria-label="Reports">

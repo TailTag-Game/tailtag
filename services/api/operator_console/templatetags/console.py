@@ -11,6 +11,7 @@ from django.templatetags.static import static
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
+from catches.models import CatchRequestState
 from conventions.models import ConventionStatus
 from operator_audit.models import OperatorAuditOutcome
 
@@ -24,6 +25,11 @@ _CHIPS: Final[dict[str, tuple[str, str]]] = {
     ConventionStatus.PAUSED: ("warning", "pause"),
     ConventionStatus.COMPLETED: ("neutral", "done"),
     ConventionStatus.CANCELLED: ("error", "cross"),
+    CatchRequestState.PENDING: ("warning", "inbox"),
+    CatchRequestState.APPROVED: ("success", "check"),
+    CatchRequestState.DECLINED: ("error", "cross"),
+    CatchRequestState.WITHDRAWN: ("neutral", "previous"),
+    CatchRequestState.INVALIDATED: ("neutral", "cross"),
     OperatorAuditOutcome.SUCCEEDED: ("success", "check"),
     OperatorAuditOutcome.REJECTED: ("warning", "cross"),
     OperatorAuditOutcome.DENIED: ("error", "cross"),

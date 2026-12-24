@@ -1,0 +1,27 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+{% if can_view_requests %}<a class="back" href="{% url 'admin:console_requests' %}">{% icon "previous" %}Catch requests</a>{% endif %}
+<div><h1>Owner blocks</h1><p class="muted">A suit owner refuses new requests from one player for one suit at one convention. Only the owner can remove a block, in the app.</p></div>
+{% include "operator_console/filter_form.html" %}
+<div class="card card--flush">
+  {% if rows %}
+    <table aria-label="Owner blocks">
+      <thead><tr><th scope="col">Player</th><th scope="col">Suit</th><th scope="col">Convention</th><th scope="col">Blocked</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row">{% include "operator_console/party.html" with party=row.player %}{% if row.player.url %}<div class="muted">User {{ row.player_id }}</div>{% endif %}</th>
+            <td data-label="Suit"><div>{% include "operator_console/party.html" with party=row.suit %}</div></td>
+            <td data-label="Convention"><div>{% include "operator_console/party.html" with party=row.convention %}</div></td>
+            <td data-label="Blocked" class="numbers"><div>{% include "operator_console/moment.html" with value=row.record.created_at time_zone=row.time_zone %}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No block matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

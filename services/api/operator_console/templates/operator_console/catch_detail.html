@@ -1,0 +1,38 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div>
+  <a class="back" href="{% url 'admin:console_catches' %}">{% icon "previous" %}Catches</a>
+  <div class="bar"><h1>{{ title }}</h1>{% include "operator_console/as_of.html" %}</div>
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="facts numbers">
+        <div><dt>Player</dt><dd>{% include "operator_console/party.html" with party=row.player %}{% if row.player.url %}<div class="muted">User {{ row.player_id }}</div>{% endif %}</dd></div>
+        <div><dt>Suit</dt><dd>{% include "operator_console/party.html" with party=row.suit %}</dd></div>
+        <div><dt>Convention</dt><dd>{% include "operator_console/party.html" with party=row.convention %}</dd></div>
+        <div class="wide"><dt>Caught</dt><dd>{% include "operator_console/moment.html" with value=catch.caught_at time_zone=row.time_zone %}</dd></div>
+        <div class="wide"><dt>Approved</dt><dd>{% include "operator_console/moment.html" with value=catch.approved_at time_zone=row.time_zone %}</dd></div>
+        <div><dt>Activation ID</dt><dd>{{ catch.activation_id }}</dd></div>
+        <div><dt>Catch session ID</dt><dd>{{ catch.catch_session_id }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  {% if remove_url or history is not None %}
+    <div class="stack side">
+      {% if remove_url %}
+        <section class="card">
+          <h2>Correct a mistake</h2>
+          <div class="step">
+            <p class="muted">Removes this catch for good. Nobody can edit a catch.</p>
+            <a class="button button--danger-outline" href="{{ remove_url }}" data-confirm>Remove catch</a>
+          </div>
+        </section>
+      {% endif %}
+      {% include "operator_console/history.html" %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

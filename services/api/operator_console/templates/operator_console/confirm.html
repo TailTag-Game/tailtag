@@ -9,7 +9,7 @@
     {% for name, value in confirmation.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <div class="actions">
       <a class="button button--text" href="{{ confirmation.cancel_url }}" data-cancel>{{ confirmation.cancel_label }}</a>
-      <button class="button button--danger">{{ confirmation.confirm_label }}</button>
+      <button class="button button--{% if confirmation.destructive %}danger{% else %}primary{% endif %}">{{ confirmation.confirm_label }}</button>
     </div>
   </form>
 </section>

@@ -298,7 +298,7 @@ def test_the_list_filters_searches_and_sorts() -> None:
     assert names(q="\x00") == [newer.name, older.name]
     html = html_of(client.get(console_url("conventions")))
     assert "Refresh" in html
-    assert "01-02-2030 to " in html and "01-05-2030" in html
+    assert "01-02-2030" in html and "01-05-2030" in html
     assert "Not set" in html
     assert "As of " in html
 

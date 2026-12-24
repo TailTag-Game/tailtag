@@ -70,7 +70,9 @@ class PlayerPages:
             rows = rows.filter(is_enabled=state == "enabled")
         if search:
             text = search.removeprefix("@")
-            match = Q(handle__icontains=text) | Q(display_name__icontains=text)
+            match = Q(pk__in=())
+            if text:
+                match = Q(handle__icontains=text) | Q(display_name__icontains=text)
             user_id = parse_admin_object_id(search)
             if user_id is not None:
                 match |= Q(user_id=user_id)

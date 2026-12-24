@@ -19,11 +19,7 @@ The [operator authorization and audit runbook](operator-authorization-audit.md) 
 
 The navigation shows only the areas that you can view.
 
-| Area | Page today |
-| --- | --- |
-| Overview, Reports, Conventions, Players, Suits | Console pages |
-| Catches, Catch requests, Audit log, Feature flags | Old admin pages, until #576 replaces them |
-| All records | The full list of old admin pages, at `/admin/records/` |
+Overview, Reports, Conventions, Players, Suits, Catches, Catch requests, Audit log, and Feature flags are console pages. "All records" opens the full list of old admin pages at `/admin/records/`.
 
 Every old admin page keeps its URL, permissions, actions, and audit behavior. If a console page fails, open the same record from "All records". Users and their Clerk identity links are on the old admin pages only.
 
@@ -31,7 +27,7 @@ Each console page uses the permission checks of the matching old admin page. The
 
 A console page does not refresh itself. It shows an "As of" time and a "Refresh" link. Lists show 50 rows on each page.
 
-If an address contains a value that looks like a tag token or a catch credential, the console removes that value and reloads the page.
+Never search for a tag or a catch code. If you paste one into a search field, the page stops the search and clears the field. If an address contains a value that looks like one, the console removes that value and reloads the page.
 
 ## Environment badge
 
@@ -139,9 +135,9 @@ A convention that was already Active without a time zone stays Active. An edit t
 
 ## Audit viewer
 
-The console lists `OperatorAuditEvent` rows under "Operator audit events". Opening the list needs `operator_audit.view_operatorauditevent`, or a superuser.
+"Audit log" lists the `OperatorAuditEvent` rows. Opening it needs `operator_audit.view_operatorauditevent`, or a superuser.
 
-The list shows time, action, outcome, actor class, actor, record type, and record ID. Newest rows come first. You can filter by action, outcome, and actor class, and drill down by date.
+The list shows the time, action, outcome, actor, actor class, record type, and record ID. Newest rows come first. You can filter by action, outcome, actor class, and date. "From" and "To" are UTC days, and both days count.
 
 The viewer keeps the audit redaction rules:
 
@@ -149,7 +145,7 @@ The viewer keeps the audit redaction rules:
 - The record ID is plain text with no link. Cleanup can delete the record that an older row names.
 - The list has no search box and no export.
 
-The page of a convention, a report, a player, or a suit shows an audit history too. It lists the 10 newest audit rows of that record, with the same redaction.
+The page of a convention, a report, a player, a suit, a catch, or a catch request shows an audit history too. It lists the 10 newest audit rows of that record, with the same redaction.
 
 The viewer is read-only for every user, superusers included. No path adds, changes, or deletes an audit row.
 
@@ -222,9 +218,13 @@ Each action asks you to confirm. No page shows a tag token or a catch credential
 
 A suit is also unavailable while its owner is disabled. The suit page then shows "Owner disabled".
 
+## Catches and catch requests
+
+[Catch administration](catch-administration.md) describes these pages and their actions.
+
 ## Feature flags
 
-The console lists flags under "Feature flags". A migration seeds each flag. No console path adds, renames, or deletes a flag.
+"Feature flags" lists the flags of this environment. A migration seeds each flag. No console path adds, renames, or deletes a flag.
 
 | Flag | Seeded value | Meaning |
 | --- | --- | --- |
@@ -233,13 +233,16 @@ The console lists flags under "Feature flags". A migration seeds each flag. No c
 
 To change a flag:
 
-1. Open the flag in "Feature flags".
-2. Change "Enabled".
-3. Select "Save".
+1. Open "Feature flags".
+2. Select "Turn on" or "Turn off" next to the flag.
+3. Read the consequences and the environment name.
+4. Confirm the change.
+
+The console describes each flag. If a migration adds a flag, add its text to `FLAG_TEXTS` in `operator_console/flags.py`. A test fails without it.
 
 Anyone can read a public flag at `GET /api/feature-flags/` without sign-in. The app reads it at start and each time it returns to the foreground. A change shows in the app after its next return to the foreground.
 
-Each change is a sensitive action with the audit action `set_feature_flag`. A change needs `feature_flags.set_feature_flag`. Inspecting a flag needs `feature_flags.view_featureflag` or `feature_flags.set_feature_flag`. A save that keeps the same value records `rejected`. A staff user without the permission records `denied`. The audit row never holds the flag value.
+Each change is a sensitive action with the audit action `set_feature_flag`. A change needs `feature_flags.set_feature_flag`. Inspecting a flag needs `feature_flags.view_featureflag` or `feature_flags.set_feature_flag`. A change to the value that the flag already has records `rejected`. A staff user without the permission records `denied`. The audit row never holds the flag value.
 
 ### Development step after #548
 

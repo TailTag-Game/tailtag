@@ -738,6 +738,7 @@ class ConventionPages:
                 cancel_label=f"Keep it {ConventionStatus(convention.status).label}",
                 cancel_url=url,
                 fields=(("from", convention.status),),
+                destructive=status != ConventionStatus.ACTIVE.value,
             ),
         )
 

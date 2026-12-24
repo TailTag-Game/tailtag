@@ -909,8 +909,8 @@ sign in at `http://127.0.0.1:8000/admin/` with that ID and the local admin
 password.
 
 Feature flags start off in a local database. If you want passkey options in a
-local app build, open "Feature flags", open `passkeys_enabled`, turn on
-"Enabled", and select "Save".
+local app build, open "Feature flags", select "Turn on" next to
+`passkeys_enabled`, and confirm the change.
 
 ### Render Development operator
 

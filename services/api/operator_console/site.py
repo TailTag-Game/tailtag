@@ -30,7 +30,10 @@ class TailTagAdminSite(admin.AdminSite):
         """Add the console pages before the Django admin URLs."""
         # The convention pages import ``conventions.admin``, which registers
         # with this site. Importing them here breaks that cycle.
+        from .audit import AuditPages
+        from .catches import CatchPages
         from .conventions import ConventionPages
+        from .flags import FlagPages
         from .players import PlayerPages
         from .reports import ReportPages
         from .suits import SuitPages
@@ -42,6 +45,9 @@ class TailTagAdminSite(admin.AdminSite):
             *PlayerPages(self).get_urls(),
             *ReportPages(self).get_urls(),
             *SuitPages(self).get_urls(),
+            *CatchPages(self).get_urls(),
+            *AuditPages(self).get_urls(),
+            *FlagPages(self).get_urls(),
             *super().get_urls(),
         ]
 

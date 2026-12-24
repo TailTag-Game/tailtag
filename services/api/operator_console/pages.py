@@ -30,7 +30,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from catches.models import Catch, CatchRequest
+from catches.models import Catch, CatchBlock, CatchRequest
 from conventions.catch_credential_protocol import CATCH_CREDENTIAL_TOKEN_PATTERN
 from conventions.models import Convention
 from feature_flags.models import FeatureFlag
@@ -59,38 +59,34 @@ REPORTS: Final = "Reports"
 CONVENTIONS: Final = "Conventions"
 PLAYERS: Final = "Players"
 SUITS: Final = "Suits"
+CATCHES: Final = "Catches"
+REQUESTS: Final = "Catch requests"
+AUDIT_LOG: Final = "Audit log"
+FLAGS: Final = "Feature flags"
 
 _SECRET_PATTERN: Final = re.compile(
     f"{TAG_TOKEN_PATTERN}|{CATCH_CREDENTIAL_TOKEN_PATTERN}", re.ASCII
 )
 # Label, icon, URL name, and the model whose view permission opens the area.
-# An area without console pages links to its Django admin page for now.
 _AREAS: Final[tuple[tuple[str, str, str, type[Model]], ...]] = (
     (REPORTS, "flag", "admin:console_reports", Report),
     (CONVENTIONS, "calendar", "admin:console_conventions", Convention),
     (PLAYERS, "player", "admin:console_players", PlayerProfile),
     (SUITS, "suit", "admin:console_suits", Fursuit),
-    ("Catches", "check", "admin:catches_catch_changelist", Catch),
-    ("Catch requests", "inbox", "admin:catches_catchrequest_changelist", CatchRequest),
-    (
-        "Audit log",
-        "log",
-        "admin:operator_audit_operatorauditevent_changelist",
-        OperatorAuditEvent,
-    ),
-    (
-        "Feature flags",
-        "toggle",
-        "admin:feature_flags_featureflag_changelist",
-        FeatureFlag,
-    ),
+    (CATCHES, "check", "admin:console_catches", Catch),
+    (REQUESTS, "inbox", "admin:console_requests", CatchRequest),
+    (AUDIT_LOG, "log", "admin:console_audit", OperatorAuditEvent),
+    (FLAGS, "toggle", "admin:console_flags", FeatureFlag),
 )
-# The list page and the detail page of each record type with console pages.
-_RECORD_PAGES: Final[dict[type[Model], tuple[str, str]]] = {
+# The list page and the detail page of each record type. A flag has no detail page.
+_RECORD_PAGES: Final[dict[type[Model], tuple[str, str | None]]] = {
     Report: ("admin:console_reports", "admin:console_report"),
     Convention: ("admin:console_conventions", "admin:console_convention"),
     PlayerProfile: ("admin:console_players", "admin:console_player"),
     Fursuit: ("admin:console_suits", "admin:console_suit"),
+    Catch: ("admin:console_catches", "admin:console_catch"),
+    CatchRequest: ("admin:console_requests", "admin:console_request"),
+    FeatureFlag: ("admin:console_flags", None),
 }
 
 
@@ -114,6 +110,7 @@ class Confirmation:
     cancel_label: str
     cancel_url: str
     fields: tuple[tuple[str, str], ...] = ()
+    destructive: bool = True
 
 
 @dataclass(frozen=True)
@@ -127,6 +124,24 @@ class ListFilter:
     param: str
     value: str
     choices: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class SelectFilter:
+    """One drop-down filter of a list page."""
+
+    param: str
+    label: str
+    value: str
+    choices: tuple[tuple[str, str], ...]
+
+
+def select_filter(
+    request: HttpRequest, param: str, label: str, choices: Iterable[tuple[str, Any]]
+) -> SelectFilter:
+    """Read one drop-down filter. An unknown value counts as no filter."""
+    known = tuple((value, str(text)) for value, text in choices)
+    return SelectFilter(param, label, read_choice(request, param, dict(known)), known)
 
 
 def has_permission(request: HttpRequest, permission: str) -> bool:
@@ -169,18 +184,27 @@ def return_url(
     if not can_view(site, request, model):
         return reverse("admin:index")
     list_name, detail_name = _RECORD_PAGES[model]
-    if model._default_manager.filter(pk=record_id).exists():
+    if detail_name and model._default_manager.filter(pk=record_id).exists():
         return reverse(detail_name, args=(record_id,))
     return reverse(list_name)
 
 
 def _navigation(site: AdminSite, request: HttpRequest, area: str) -> list[NavItem]:
+    areas = [
+        (label, icon, url_name)
+        for label, icon, url_name, model in _AREAS
+        if can_view(site, request, model)
+    ]
+    # A user who can view only the blocks still reaches them.
+    if not can_view(site, request, CatchRequest) and can_view(
+        site, request, CatchBlock
+    ):
+        areas.append((REQUESTS, "inbox", "admin:console_blocks"))
     return [
         NavItem(OVERVIEW, "home", reverse("admin:index"), area == OVERVIEW),
         *(
             NavItem(label, icon, reverse(url_name), area == label)
-            for label, icon, url_name, model in _AREAS
-            if can_view(site, request, model)
+            for label, icon, url_name in areas
         ),
     ]
 

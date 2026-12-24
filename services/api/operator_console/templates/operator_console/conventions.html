@@ -15,7 +15,7 @@
           <tr>
             <th scope="row"><a class="record" href="{% url 'admin:console_convention' convention.pk %}">{{ convention.name }}</a><div class="muted">ID {{ convention.pk }}</div></th>
             <td data-label="Status"><div>{% chip convention.status convention.get_status_display %}</div></td>
-            <td data-label="Dates" class="dates numbers"><div>{{ convention.start_date|date:"m-d-Y" }} to <span class="nowrap">{{ convention.end_date|date:"m-d-Y" }}</span></div></td>
+            <td data-label="Dates" class="dates numbers"><div><span class="nowrap">{{ convention.start_date|date:"m-d-Y" }}</span> to <span class="nowrap">{{ convention.end_date|date:"m-d-Y" }}</span></div></td>
             <td data-label="Time zone"><div>{% if convention.time_zone %}{{ convention.time_zone }}{% else %}{% toned_chip "warning" "warning" "Not set" %}{% endif %}</div></td>
             <td data-label="Review ends" class="numbers"><div>{% if convention.time_zone %}<div class="nowrap">{{ convention.review_deadline_at|utc }}</div><div class="muted nowrap">{{ convention.review_deadline_at|local:convention.time_zone }}</div>{% else %}<span class="muted">Set a time zone first</span>{% endif %}</div></td>
           </tr>

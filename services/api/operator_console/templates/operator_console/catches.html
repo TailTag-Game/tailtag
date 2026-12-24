@@ -1,0 +1,27 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<h1>Catches</h1>
+{% include "operator_console/filter_form.html" %}
+<div class="card card--flush">
+  {% if rows %}
+    <table aria-label="Catches">
+      <thead><tr><th scope="col">Catch</th><th scope="col">Player</th><th scope="col">Suit</th><th scope="col">Convention</th><th scope="col">Caught</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row" class="nowrap"><a class="record" href="{% url 'admin:console_catch' row.record.pk %}">Catch {{ row.record.pk }}</a></th>
+            <td data-label="Player"><div>{% include "operator_console/party.html" with party=row.player %}{% if row.player.url %}<div class="muted">User {{ row.player_id }}</div>{% endif %}</div></td>
+            <td data-label="Suit"><div>{% include "operator_console/party.html" with party=row.suit %}</div></td>
+            <td data-label="Convention"><div>{% include "operator_console/party.html" with party=row.convention %}</div></td>
+            <td data-label="Caught" class="numbers"><div>{% include "operator_console/moment.html" with value=row.record.caught_at time_zone=row.time_zone %}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No catch matches.</p>
+  {% endif %}
+</div>
+{% include "operator_console/pagination.html" %}
+{% endblock %}

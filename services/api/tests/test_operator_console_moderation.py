@@ -315,6 +315,7 @@ def test_players_are_found_by_a_part_of_a_name_or_an_exact_id() -> None:
     assert ids(q="SHFO") == {fox.pk}
     assert ids(q="@ashfox") == {fox.pk}
     assert ids(q="grey") == {wolf.pk}
+    assert ids(q="@") == set()
     assert ids(q=str(fox.pk)) == {fox.pk}
     assert ids(q=fox.clerk_user_id) == set()
     assert ids(state="disabled") == {wolf.pk}

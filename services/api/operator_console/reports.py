@@ -32,10 +32,10 @@ from .pages import (
     console_view,
     has_permission,
     paginate,
-    read_choice,
     render_page,
     return_url,
     run_console_action,
+    select_filter,
 )
 from .suits import suit_photo_url
 
@@ -69,19 +69,19 @@ class ReportPages:
     def list_page(self, request: HttpRequest) -> HttpResponse:
         """List reports, open ones first and newest first."""
         self._require_view(request)
-        status = read_choice(request, "status", ReportStatus.values)
-        target = read_choice(request, "target", ReportTarget.values)
-        reason = read_choice(request, "reason", ReportReason.values)
+        status = select_filter(request, "status", "Status", ReportStatus.choices)
+        target = select_filter(request, "target", "Reported", ReportTarget.choices)
+        reason = select_filter(request, "reason", "Reason", ReportReason.choices)
         # "open" sorts after "closed", so the descending order puts it first.
         rows = Report.objects.select_related("reporter__player_profile").order_by(
             "-status", "-created_at", "-pk"
         )
-        if status:
-            rows = rows.filter(status=status)
-        if target:
-            rows = rows.filter(target_type=target)
-        if reason:
-            rows = rows.filter(reason=reason)
+        if status.value:
+            rows = rows.filter(status=status.value)
+        if target.value:
+            rows = rows.filter(target_type=target.value)
+        if reason.value:
+            rows = rows.filter(reason=reason.value)
         page, query = paginate(request, rows)
         return render_page(
             self.site,
@@ -92,11 +92,7 @@ class ReportPages:
             context={
                 "page": page,
                 "query": query,
-                "filters": (
-                    ("status", "Status", status, ReportStatus.choices),
-                    ("target", "Reported", target, ReportTarget.choices),
-                    ("reason", "Reason", reason, ReportReason.choices),
-                ),
+                "filters": (status, target, reason),
             },
         )
 

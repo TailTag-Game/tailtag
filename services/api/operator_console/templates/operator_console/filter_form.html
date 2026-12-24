@@ -1,0 +1,25 @@
+<form class="filters" method="get">
+  {% if search_label %}
+    <div class="filter filter--wide">
+      <label class="label" for="q">{{ search_label }}</label>
+      <input id="q" type="search" name="q" value="{{ search }}" placeholder="Name or ID" autocomplete="off">
+    </div>
+  {% endif %}
+  {% for item in filters %}
+    <div class="filter">
+      <label class="label" for="filter-{{ item.param }}">{{ item.label }}</label>
+      <select id="filter-{{ item.param }}" name="{{ item.param }}">
+        <option value="">All</option>
+        {% for value, text in item.choices %}<option value="{{ value }}"{% if value == item.value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+  {% endfor %}
+  {% for item in dates %}
+    <div class="filter">
+      <label class="label" for="filter-{{ item.param }}">{{ item.label }}</label>
+      <input id="filter-{{ item.param }}" name="{{ item.param }}" value="{{ item.text }}" placeholder="MM-DD-YYYY" autocomplete="off"{% if item.error %} aria-invalid="true" aria-describedby="error-{{ item.param }}"{% endif %}>
+      {% if item.error %}<p class="errorlist" id="error-{{ item.param }}">{{ item.error }}</p>{% endif %}
+    </div>
+  {% endfor %}
+  <button class="button">Apply</button>
+</form>

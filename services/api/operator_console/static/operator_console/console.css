@@ -240,11 +240,15 @@ main, .stack { display: flex; flex-direction: column; gap: 1.25rem; }
 
 /* Lists */
 
-.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.5rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.5rem; }
+/* The button lines up with the fields, which have a label above them. */
+.filters > .button { margin-top: 1.65rem; }
+.filters > .errorlist { flex-basis: 100%; }
 .search { flex: 1 1 17.5rem; max-width: 26.25rem; }
 .search > div { display: flex; gap: 0.5rem; }
 .label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 600; }
 .filter { flex: 0 1 13rem; }
+.filter--wide { flex: 1 1 17.5rem; max-width: 26.25rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .choices a { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 1rem; border: 1px solid var(--outline); border-radius: 999px; background: var(--card); color: var(--on-surface); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
 .choices a:hover { text-decoration: underline; }
@@ -257,7 +261,6 @@ th:last-child, td:last-child { padding-right: 1.25rem; }
 thead th { border-top: 0; background: var(--table-head); color: var(--on-surface-variant); font-size: 0.8125rem; font-weight: 600; }
 tbody th { font-weight: 400; }
 td.action { text-align: right; }
-td.dates { white-space: nowrap; }
 .empty { padding: 1.25rem; }
 
 /* Detail */
@@ -336,13 +339,17 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
   .attention { padding: 0.875rem 1rem; }
   .attention .button { flex: 1 1 100%; }
   .search { max-width: none; }
-  .filter, .filters > .button { flex: 1 1 100%; }
+  .filter, .filter--wide, .filters > .button { flex: 1 1 100%; max-width: none; margin-top: 0; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts .wide { grid-column: 1 / -1; }
   .stats dd { font-size: 1.5rem; }
   .back, .more { min-height: 3rem; }
   .record { padding: 0.75rem 0; margin: -0.5rem 0; }
   .button--wide { width: 100%; }
+}
+
+@container (min-width: 56rem) {
+  td.dates { white-space: nowrap; }
 }
 
 /* A narrow table shows each row as a block, whatever the window width is. */
@@ -356,7 +363,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
   tbody td[data-label]::before { content: attr(data-label); color: var(--on-surface-variant); }
   tbody td.action:empty { display: none; }
   tr { position: relative; }
-  tbody td.dates { white-space: normal; }
   tbody td.action { position: absolute; top: 0.375rem; right: 0.25rem; }
   tr:has(td.action a) th { padding-right: 7rem; }
+  td .record { display: block; width: fit-content; }
 }

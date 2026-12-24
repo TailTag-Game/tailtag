@@ -1,0 +1,21 @@
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div class="bar"><h1>Feature flags</h1>{% include "operator_console/as_of.html" %}</div>
+<p class="muted">Each environment has its own flags. You are on <strong>{{ console_environment.label }}</strong>.</p>
+<div class="card card--flush">
+  <table aria-label="Feature flags">
+    <thead><tr><th scope="col">Flag</th><th scope="col">State</th><th scope="col">Last change</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+      {% for flag in flags %}
+        <tr>
+          <th scope="row"><strong>{{ flag.key }}</strong><div class="muted">{{ flag.description }}</div></th>
+          <td data-label="State"><div>{% if flag.enabled %}{% toned_chip "success" "check" "On" %}{% else %}{% toned_chip "neutral" "cross" "Off" %}{% endif %}</div></td>
+          <td data-label="Last change" class="numbers"><div class="nowrap">{{ flag.updated_at|utc }}</div></td>
+          <td class="action">{% if flag.change_url %}<a class="button button--text" href="{{ flag.change_url }}" data-confirm aria-label="Turn {{ flag.enabled|yesno:'off,on' }} {{ flag.key }}">Turn {{ flag.enabled|yesno:"off,on" }}</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
