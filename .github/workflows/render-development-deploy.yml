@@ -2,7 +2,8 @@ name: Render Development deploy
 
 # Render auto-deploy is off for Development. This workflow deploys a backend
 # commit on main only after every CI workflow on that commit passes, then
-# proves that Render serves the commit (#408).
+# proves that Render serves the commit (#408). It does not wait for the iOS
+# build, which cannot affect the backend and needs a scarce macOS runner.
 
 on:
   push:

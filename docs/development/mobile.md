@@ -70,6 +70,10 @@ commands you run locally:
 On failure, each job writes a summary and an annotation naming the local command
 to reproduce it.
 
+On a push to `main`, `Mobile validation` covers only the Android job. The iOS job
+runs in its own workflow, `iOS App Build Test`, because the backend deploy does
+not wait for it. See [Delivery](backend-delivery-operations.md#delivery).
+
 The iOS build is an unsigned release device build. It proves that the app
 compiles and links only: it does no signing, launch, or simulator tests. Widget
 tests run once, in the Linux job. CI builds stay unsigned and CI holds no

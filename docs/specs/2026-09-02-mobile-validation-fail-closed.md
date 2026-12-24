@@ -3,8 +3,9 @@
 Issue: [#160](https://github.com/TailTag-Game/tailtag/issues/160)
 
 > Amended on 12-24-2026: a push to `main` now follows the same path rules as a
-> pull request. Only a manual dispatch always runs both platform jobs. This
-> replaces the push part of acceptance item 4. See
+> pull request. Only a manual dispatch always runs both platform jobs. On a
+> push, the iOS build runs in its own workflow, outside `Mobile validation`. This
+> replaces the push part of acceptance items 4 and 6. See
 > [Delivery](../development/backend-delivery-operations.md#delivery).
 
 ## Outcome

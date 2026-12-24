@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -110,6 +112,8 @@ def requests(monkeypatch: MonkeyPatch) -> list[tuple[str, str]]:
             ],
             "passed",
         ),
+        ([*CI_PASSED, workflow("iOS App Build Test", "queued", None)], "passed"),
+        ([*CI_PASSED, workflow("iOS App Build Test", conclusion="failure")], "passed"),
         ([*CI_PASSED, "not-a-run"], "failed"),
         (
             [
@@ -136,6 +140,8 @@ def requests(monkeypatch: MonkeyPatch) -> list[tuple[str, str]]:
         "failure-blocks",
         "cancel-blocks",
         "excluded-workflow-ignored",
+        "ios-without-a-runner-ignored",
+        "ios-failure-ignored",
         "malformed-run",
         "non-push-runs-ignored",
         "only-a-push-run-counts",
@@ -499,13 +505,16 @@ def test_every_quantifier_path_filters_can_match_and_are_read() -> None:
     assert checked >= 3
 
 
+def _mobile_filters() -> dict[str, list[str]]:
+    steps = _workflow("mobile-build-test.yml")["jobs"]["changes"]["steps"]
+    step = next(step for step in steps if step.get("id") == "filter")
+    return cast(dict[str, list[str]], yaml.safe_load(step["with"]["filters"]))
+
+
 def _runs_mobile_jobs(changed: str) -> bool:
     """Apply the mobile filters to one changed file, as `every` does: a filter
     matches a file only when all of its patterns match."""
     path = deploy.PurePosixPath(changed)
-    steps = _workflow("mobile-build-test.yml")["jobs"]["changes"]["steps"]
-    step = next(step for step in steps if step.get("id") == "filter")
-    filters = cast(dict[str, list[str]], yaml.safe_load(step["with"]["filters"]))
     return any(
         all(
             not path.full_match(pattern[1:])
@@ -513,7 +522,7 @@ def _runs_mobile_jobs(changed: str) -> bool:
             else path.full_match(pattern)
             for pattern in patterns
         )
-        for patterns in filters.values()
+        for patterns in _mobile_filters().values()
     )
 
 
@@ -532,13 +541,13 @@ def _runs_mobile_jobs(changed: str) -> bool:
 def test_only_mobile_relevant_changes_start_the_mobile_jobs(
     changed: str, runs: bool
 ) -> None:
-    """A backend-only commit needs no macOS runner. Unknown paths fail safe."""
+    """A backend-only commit builds no mobile app. Unknown paths fail safe."""
     assert _runs_mobile_jobs(changed) is runs
 
 
 def test_mobile_change_detection_covers_a_push_to_main() -> None:
     """A push to main uses the pull request path rules. Only a manual run skips
-    detection and always starts both platform jobs."""
+    detection and always starts both platform jobs. A push never starts iOS here."""
     jobs = _workflow("mobile-build-test.yml")["jobs"]
     steps = jobs["changes"]["steps"]
     checkout, detect, force = steps
@@ -551,8 +560,109 @@ def test_mobile_change_detection_covers_a_push_to_main() -> None:
     # The default base compares a push with the commit that was there before it.
     assert not {"base", "ref"} & set(detect["with"])
     assert force["if"] == "github.event_name == 'workflow_dispatch'"
-    for job in ("android", "ios"):
-        assert jobs[job]["if"] == "needs.changes.outputs.mobile == 'true'"
+    changed = "needs.changes.outputs.mobile == 'true'"
+    assert jobs["android"]["if"] == changed
+    assert jobs["ios"]["if"] == f"{changed} && github.event_name != 'push'"
+    assert jobs["ios"]["uses"] == "./.github/workflows/ios-build-test.yml"
+
+
+def test_the_deploy_gate_needs_no_macos_runner() -> None:
+    """GitHub does not always have a free macOS runner. Only the iOS build needs
+    one, and it is the only CI workflow outside the gate."""
+    assert deploy._EXCLUDED_WORKFLOWS == {  # pyright: ignore[reportPrivateUsage]
+        "Render Development deploy",
+        "iOS App Build Test",
+    }
+    macos: list[tuple[str, str]] = []
+    for path in WORKFLOWS.glob("*.yml"):
+        for name, job in _workflow(path.name)["jobs"].items():
+            if "macos" in str(job.get("runs-on", "")):
+                macos.append((path.name, name))
+            # A gated workflow can reach macOS only through a call, never on a push.
+            if "uses" in job:
+                assert "github.event_name != 'push'" in job["if"]
+    assert macos == [("ios-build-test.yml", "ios")]
+
+
+def test_ios_build_runs_on_its_own_for_the_same_pushes() -> None:
+    """The iOS workflow starts for each push to main that the mobile path rules
+    match. Its native path list must stay equal to those rules."""
+    workflow = _workflow("ios-build-test.yml")
+    triggers = workflow[True]  # YAML 1.1 reads the "on" key as True.
+
+    assert workflow["name"] == "iOS App Build Test"
+    assert set(triggers) == {"workflow_call", "push"}
+    assert triggers["push"]["branches"] == ["main"]
+    # The mobile workflow's own trigger already drops every Markdown file.
+    assert triggers["push"]["paths"] == [
+        "!**/*.md" if pattern == "!*.md" else pattern
+        for patterns in _mobile_filters().values()
+        for pattern in patterns
+    ]
+    assert workflow["permissions"] == {"contents": "read"}
+    # The gate never sees this workflow, so no other job can live in it.
+    assert set(workflow["jobs"]) == {"ios"}
+
+
+def test_mobile_validation_reads_every_real_job_result() -> None:
+    """GitHub counts a skipped required check as passed, so the job always runs.
+    It reads each job's own result, and no job can hide a failure."""
+    job = _workflow("mobile-build-test.yml")["jobs"]["mobile-validation"]
+    (step,) = job["steps"]
+
+    assert job["if"] == "always()"
+    assert set(job["needs"]) == {"changes", "android", "ios"}
+    assert step["env"] == {
+        "EVENT_NAME": "${{ github.event_name }}",
+        "CHANGES_RESULT": "${{ needs.changes.result }}",
+        "MOBILE_CHANGED": "${{ needs.changes.outputs.mobile }}",
+        "ANDROID_RESULT": "${{ needs.android.result }}",
+        "IOS_RESULT": "${{ needs.ios.result }}",
+    }
+    for name in ("mobile-build-test.yml", "ios-build-test.yml"):
+        assert "continue-on-error" not in (WORKFLOWS / name).read_text()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the check runs in Linux Bash")
+@pytest.mark.parametrize(
+    ("event", "changes", "mobile", "android", "ios", "passes"),
+    (
+        ("pull_request", "success", "true", "success", "success", True),
+        ("pull_request", "success", "true", "success", "cancelled", False),
+        ("pull_request", "success", "true", "success", "skipped", False),
+        ("pull_request", "success", "true", "failure", "success", False),
+        ("pull_request", "success", "", "skipped", "skipped", True),
+        ("pull_request", "failure", "", "skipped", "skipped", False),
+        ("workflow_dispatch", "success", "true", "success", "skipped", False),
+        ("push", "success", "true", "success", "skipped", True),
+        ("push", "success", "true", "failure", "skipped", False),
+        ("push", "success", "true", "cancelled", "skipped", False),
+        ("push", "success", "", "skipped", "skipped", True),
+        ("push", "failure", "", "skipped", "skipped", False),
+    ),
+)
+def test_mobile_validation_requires_ios_except_on_a_push(
+    event: str, changes: str, mobile: str, android: str, ios: str, passes: bool
+) -> None:
+    """The required pull request check still fails closed on every iOS result."""
+    job = _workflow("mobile-build-test.yml")["jobs"]["mobile-validation"]
+    (step,) = job["steps"]
+    results = {
+        "EVENT_NAME": event,
+        "CHANGES_RESULT": changes,
+        "MOBILE_CHANGED": mobile,
+        "ANDROID_RESULT": android,
+        "IOS_RESULT": ios,
+    }
+    assert set(step["env"]) == set(results)
+
+    bash = shutil.which("bash")
+    assert bash is not None
+    completed = subprocess.run(
+        [bash, "-e", "-c", step["run"]], env=results, capture_output=True, check=False
+    )
+
+    assert (completed.returncode == 0) is passes
 
 
 def test_gate_tables_match_the_real_workflows() -> None:
@@ -585,9 +695,4 @@ def test_required_pr_workflows_admit_static_site_changes() -> None:
         pr_paths = tuple(_workflow(filename)[True]["pull_request"]["paths"])
         assert deploy._starts_workflow(site_file, pr_paths)  # pyright: ignore[reportPrivateUsage]
 
-    mobile_steps = _workflow("mobile-build-test.yml")["jobs"]["changes"]["steps"]
-    filter_step = next(
-        step for step in mobile_steps if "dorny/paths-filter" in step.get("uses", "")
-    )
-    filters = cast(dict[str, list[str]], yaml.safe_load(filter_step["with"]["filters"]))
-    assert "!apps/site/**" in filters["mobile"]
+    assert "!apps/site/**" in _mobile_filters()["mobile"]
