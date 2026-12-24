@@ -25,7 +25,7 @@ on:
       - 'docs/design/components.md'
   # Post-merge compile test. The paths list skips documentation-only pushes. The
   # `changes` job then applies the pull request rules, so a backend-only push
-  # needs no macOS runner before Render Development deploys.
+  # skips the Android build. ios-build-test.yml builds iOS for a push.
   push:
     branches:
       - main
@@ -188,63 +188,12 @@ jobs:
             echo "Reproduce locally with: \`${cmd}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A push to main runs this build as its own workflow, outside the deploy gate.
   ios:
     name: iOS Build Test
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - name: Clone repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install locked uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
-        with:
-          version: "0.9.17"
-      - name: Install pinned go-task
-        uses: ./.github/actions/install-go-task
-      # Provides Dart for installing FVM. FVM then installs its own copy of the
-      # same pinned SDK, which is what the task guards require.
-      - name: Set up Flutter (provides Dart)
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version-file: apps/mobile/.fvmrc
-          cache: true
-      - name: Install pinned FVM and the pinned Flutter SDK
-        working-directory: apps/mobile
-        run: |
-          set -euo pipefail
-          dart pub global activate fvm 4.3.1
-          echo "${PUB_CACHE:-$HOME/.pub-cache}/bin" >> "$GITHUB_PATH"
-          export PATH="${PUB_CACHE:-$HOME/.pub-cache}/bin:$PATH"
-          fvm --version
-          fvm install --skip-pub-get
-      - name: Install dependencies
-        id: setup
-        run: task mobile-setup
-      - name: Build App
-        id: build
-        working-directory: apps/mobile
-        run: fvm flutter build ios --release --no-codesign
-      - name: Point to the local command
-        if: failure()
-        env:
-          SETUP_OUTCOME: ${{ steps.setup.outcome }}
-          BUILD_OUTCOME: ${{ steps.build.outcome }}
-        run: |
-          if [ "$SETUP_OUTCOME" = "failure" ]; then
-            cmd="task mobile-setup (repository root)"
-          elif [ "$BUILD_OUTCOME" = "failure" ]; then
-            cmd="fvm flutter build ios --release --no-codesign (in apps/mobile, on macOS)"
-          else
-            cmd="task mobile-doctor (repository root); see docs/development/mobile.md"
-          fi
-          echo "::error title=iOS Build Test failed::Reproduce locally with: ${cmd}"
-          {
-            echo "### iOS Build Test failed"
-            echo
-            echo "Reproduce locally with: \`${cmd}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+    if: needs.changes.outputs.mobile == 'true' && github.event_name != 'push'
+    uses: ./.github/workflows/ios-build-test.yml
 
   mobile-validation:
     name: Mobile validation
@@ -258,6 +207,7 @@ jobs:
     steps:
       - name: Validate build status
         env:
+          EVENT_NAME: ${{ github.event_name }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           MOBILE_CHANGED: ${{ needs.changes.outputs.mobile }}
           ANDROID_RESULT: ${{ needs.android.result }}
@@ -274,6 +224,10 @@ jobs:
           if [ "$ANDROID_RESULT" != "success" ]; then
             echo "Android build failed."
             exit 1
+          fi
+          if [ "$EVENT_NAME" = "push" ]; then
+            echo "Android build succeeded. iOS App Build Test builds iOS."
+            exit 0
           fi
           if [ "$IOS_RESULT" != "success" ]; then
             echo "iOS build failed."

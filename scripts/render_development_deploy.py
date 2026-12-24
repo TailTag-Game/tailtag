@@ -1,4 +1,4 @@
-"""Deploy one main commit to Render Development after every CI workflow passes."""
+"""Deploy one main commit to Render Development after its gating CI passes."""
 
 from __future__ import annotations
 
@@ -20,8 +20,12 @@ _REPOSITORY: Final = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 _HOOK: Final = re.compile(
     r"https://api\.render\.com/deploy/srv-[a-z0-9]{1,60}\?key=[A-Za-z0-9_-]{1,200}"
 )
-# This workflow is not CI for the commit.
-_EXCLUDED_WORKFLOWS: Final = frozenset({"Render Development deploy"})
+# The deploy never waits for these workflows. The first one is this workflow. The
+# iOS build only proves that the app compiles, and GitHub does not always have a
+# free macOS runner for it. The Android job still gates the deploy.
+_EXCLUDED_WORKFLOWS: Final = frozenset(
+    {"Render Development deploy", "iOS App Build Test"}
+)
 # The app workflows share one ordered path filter. GitHub applies it in order:
 # a "!" pattern excludes a path, and a later positive pattern includes it again.
 # Documentation-only changes match no pattern. A test keeps this list equal to
@@ -50,8 +54,8 @@ _MOBILE_PATHS: Final = (
     "docs/design/tokens.json",
     "docs/design/components.md",
 )
-# Each workflow that runs on a push to main, with its path filter. A test keeps
-# this table equal to the files in .github/workflows, so a new or changed
+# Each other workflow that runs on a push to main, with its path filter. A test
+# keeps this table equal to the files in .github/workflows, so a new or changed
 # workflow cannot escape the gate.
 _PUSH_WORKFLOWS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {

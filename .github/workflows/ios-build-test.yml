@@ -1,0 +1,91 @@
+name: iOS App Build Test
+
+# The only CI job that needs a macOS runner. GitHub does not always have a free
+# one. Pull requests and manual runs call this workflow from
+# mobile-build-test.yml, where "Mobile validation" requires it. A push to main
+# runs it here on its own, so a missing runner cannot block the Render
+# Development deploy. scripts/render_development_deploy.py excludes it by name.
+
+on:
+  workflow_call:
+  push:
+    branches:
+      - main
+    # Keep this list equal to the `changes` filters in mobile-build-test.yml. The
+    # last matching pattern wins, so the carve-ins come after the exclusions. It
+    # drops every Markdown file, as the push trigger of that workflow does.
+    paths:
+      - '**'
+      - '!services/api/**'
+      - '!apps/site/**'
+      - '!tools/simulator/**'
+      - '!.semgrep/**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!scripts/api_*'
+      - '!scripts/staging_*'
+      - '!.github/workflows/api.yml'
+      - '!.github/workflows/simulator.yml'
+      - 'services/api/openapi/**'
+      - 'docs/design/tokens.json'
+      - 'docs/design/components.md'
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS Build Test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install locked uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.9.17"
+      - name: Install pinned go-task
+        uses: ./.github/actions/install-go-task
+      # Provides Dart for installing FVM. FVM then installs its own copy of the
+      # same pinned SDK, which is what the task guards require.
+      - name: Set up Flutter (provides Dart)
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version-file: apps/mobile/.fvmrc
+          cache: true
+      - name: Install pinned FVM and the pinned Flutter SDK
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          dart pub global activate fvm 4.3.1
+          echo "${PUB_CACHE:-$HOME/.pub-cache}/bin" >> "$GITHUB_PATH"
+          export PATH="${PUB_CACHE:-$HOME/.pub-cache}/bin:$PATH"
+          fvm --version
+          fvm install --skip-pub-get
+      - name: Install dependencies
+        id: setup
+        run: task mobile-setup
+      - name: Build App
+        id: build
+        working-directory: apps/mobile
+        run: fvm flutter build ios --release --no-codesign
+      - name: Point to the local command
+        if: failure()
+        env:
+          SETUP_OUTCOME: ${{ steps.setup.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          if [ "$SETUP_OUTCOME" = "failure" ]; then
+            cmd="task mobile-setup (repository root)"
+          elif [ "$BUILD_OUTCOME" = "failure" ]; then
+            cmd="fvm flutter build ios --release --no-codesign (in apps/mobile, on macOS)"
+          else
+            cmd="task mobile-doctor (repository root); see docs/development/mobile.md"
+          fi
+          echo "::error title=iOS Build Test failed::Reproduce locally with: ${cmd}"
+          {
+            echo "### iOS Build Test failed"
+            echo
+            echo "Reproduce locally with: \`${cmd}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

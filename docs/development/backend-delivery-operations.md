@@ -39,10 +39,10 @@ deploy. It runs for a merge to `main` that changes `services/api/**`. It works
 in these steps:
 
 1. It waits until every other workflow that the push to `main` started on the
-   commit finishes. It expects each workflow that the commit's changed files
-   start, including path-filtered ones. Runs from other events, for example
-   Dependabot Updates and Dependency Graph, do not count. A few failed GitHub
-   requests in a row count as waiting.
+   commit finishes. It does not wait for the iOS build. It expects each workflow
+   that the commit's changed files start, including path-filtered ones. Runs
+   from other events, for example Dependabot Updates and Dependency Graph, do
+   not count. A few failed GitHub requests in a row count as waiting.
 2. If a workflow failed, it does not deploy. The run turns red, and its error
    names the failed workflow and the next step. If CI is still running after 75
    minutes, the run also turns red, because CI can still pass later.
@@ -60,16 +60,20 @@ workflow. Render auto-deploys it on each `main` commit that changes
 `services/api`. See
 [deploy the Development cron job](../operations/catch-request-cleanup.md#deploy-the-development-cron-job).
 
-A merge that cannot affect the mobile app does not build it, so it needs no
-macOS runner. The path rules are in
+The iOS build is the only check that does not block a deploy. It needs a macOS
+runner, and GitHub does not always have a free one. On a push to `main`, it runs
+in its own workflow, `iOS App Build Test`. If that run is red, the backend still
+deploys. Open the run to see the cause:
+
+- If the job ended as `cancelled` with no steps, it got no runner. Rerun it
+  later.
+- If a step failed, the iOS app does not build from `main`. Merge a fix.
+
+A merge that cannot affect the mobile app starts no Android or iOS build. The
+path rules are in
 [Continuous integration](mobile.md#continuous-integration). Such a merge deploys
 all of `main` up to its commit. This includes the backend changes of an earlier
-merge whose mobile workflow failed.
-
-A merge that also affects the mobile app still needs a macOS runner. If GitHub
-has no free macOS runner, the iOS job ends as `cancelled` with no steps after
-about 15 minutes. The deploy run then turns red. Rerun the failed jobs of the
-`Mobile App Build Test` run later.
+merge whose `Mobile App Build Test` run failed.
 
 If a flaky check blocks a deploy, rerun the check. When the rerun passes, run
 the workflow with **Run workflow** and enter the full 40-character commit SHA.
@@ -318,7 +322,7 @@ Symptoms identify the first place to inspect, not a guaranteed root cause.
 | Symptom | First place to inspect | Common possibilities |
 | --- | --- | --- |
 | PR `API foundation checks` fails | The PR's GitHub Actions run | Formatting, lint, type, test, Django, schema, migration-drift, or Gunicorn validation |
-| The `Render Development deploy` run keeps waiting | The other workflows on the same commit | CI on the commit is still running. The run waits for every workflow and does not deploy after a failed one |
+| The `Render Development deploy` run keeps waiting | The other workflows on the same commit | CI on the commit is still running. The run waits for every workflow except the iOS build and does not deploy after a failed one |
 | The `Render Development deploy` run is red and its error names a workflow | That workflow's run on the same commit | A check failed, or a job got no runner. The commit is not deployed. Follow [Delivery](#delivery) |
 | Render build fails | The failed deploy's log in Render | Docker build, dependency resolution, or source/build configuration |
 | Pre-deploy fails | The failed deploy's log, for the `FAIL_GUARD` or `FAIL_MIGRATION` word | Pin mismatch, runtime configuration, database connectivity, or a Django migration |

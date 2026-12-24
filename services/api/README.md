@@ -839,9 +839,10 @@ Normal contributor delivery is a composed GitHub and Render control path:
 3. A normal merge creates a `main` commit. The same workflow force-runs the
    canonical `task api-check` contract for that push.
 4. For a merge that changes `services/api/**`, the `Render Development deploy`
-   workflow waits until every workflow on the commit passes. It does not deploy
-   after a failed workflow or when a newer backend commit exists. Otherwise it
-   calls the Render deploy hook. Render auto-deploy is off.
+   workflow waits until every workflow on the commit passes, except the iOS
+   build. It does not deploy after a failed workflow or when a newer backend
+   commit exists. Otherwise it calls the Render deploy hook. Render auto-deploy
+   is off.
 5. Render runs the guarded pre-deploy migration, checks `/health/ready`, and
    then takes traffic. The workflow waits until `/health/identity` shows the
    commit, then runs `task api-smoke` against the public API.
