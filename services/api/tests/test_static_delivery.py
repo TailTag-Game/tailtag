@@ -8,6 +8,7 @@ from typing import cast
 
 from django.core.management import call_command
 from django.http import StreamingHttpResponse
+from django.templatetags.static import static
 from django.test import Client, override_settings
 
 PRODUCTION_MIDDLEWARE = [
@@ -39,6 +40,11 @@ def test_collected_admin_css_is_served_without_public_media(tmp_path: Path) -> N
         call_command("collectstatic", interactive=False, verbosity=0)
 
         client = Client()
+        # The console pages build these hashed URLs on every load (#576).
+        for name in ("console.css", "console.js", "icons.svg"):
+            url = static(f"operator_console/{name}")
+            assert url != f"/static/operator_console/{name}"
+            assert client.get(url).status_code == 200
         response = client.get("/static/admin/css/base.css")
 
         assert response.status_code == 200

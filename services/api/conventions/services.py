@@ -435,6 +435,19 @@ def _review_deadline_is_stale(convention: Convention) -> bool:
     return convention.review_deadline_at != expected
 
 
+def crosses_playability_boundary(current: str, submitted: str) -> bool:
+    """Return whether an operator status change needs the playability authority.
+
+    A move into cancellation ends catch requests, so it needs that authority
+    and its audit, like a move into or out of Active (#507 G4).
+    """
+    active = ConventionStatus.ACTIVE.value
+    cancelled = ConventionStatus.CANCELLED.value
+    return (current == active) != (submitted == active) or (
+        submitted == cancelled and current != cancelled
+    )
+
+
 def set_convention_admin_state(
     *,
     convention_id: int,

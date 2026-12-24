@@ -1,21 +1,41 @@
 # Operator console
 
-The operator console is the TailTag Django admin site at `/admin/`. It covers V0 operations without a database shell. [#549](https://github.com/TailTag-Game/tailtag/issues/549) built it. The owner is the only V0 operator.
+The operator console is the TailTag Django admin site at `/admin/`. It covers V0 operations without a database shell. [#549](https://github.com/TailTag-Game/tailtag/issues/549) built it, and [#576](https://github.com/TailTag-Game/tailtag/issues/576) adds task-based pages to it. The owner is the only V0 operator.
 
-The [operator authorization and audit runbook](operator-authorization-audit.md) covers the sensitive actions and their permissions. This page covers the console pages that #549 added.
+The [operator authorization and audit runbook](operator-authorization-audit.md) covers the sensitive actions and their permissions. This page covers the console pages. [ADR 0016](../adrs/0016-build-operator-dashboard-inside-django-admin.md) explains why they live inside Django admin.
 
 ## Terms
 
 - The console is the Django admin site. The class is `operator_console.site.TailTagAdminSite`.
+- A console page is a custom page from #576. The overview and the convention pages are console pages.
+- An old admin page is a page that Django admin builds for one record type.
 - The managed operator is the normal Staging operator. It holds an exact permission set.
 - A flag is one stored on or off switch. Each environment database holds its own flags.
 - A cleanup run is one run of the `cleanup_catch_requests` command.
 - The review window is the time when owners can still act on catch requests.
 - A report is one player's complaint about a suit or a player. Its status is open or closed.
 
+## Pages and navigation
+
+The navigation shows only the areas that you can view.
+
+| Area | Page today |
+| --- | --- |
+| Overview, Conventions | Console pages |
+| Reports, Players, Suits, Catches, Catch requests, Audit log, Feature flags | Old admin pages, until #576 replaces them |
+| All records | The full list of old admin pages, at `/admin/records/` |
+
+Every old admin page keeps its URL, permissions, actions, and audit behavior. If a console page fails, open the same record from "All records". Users and their Clerk identity links are on the old admin pages only.
+
+Each console page uses the permission checks of the matching old admin page. The server checks every request, also when a control is hidden.
+
+A console page does not refresh itself. It shows an "As of" time and a "Refresh" link. Lists show 50 rows on each page.
+
+If an address contains a value that looks like a tag token or a catch credential, the console removes that value and reloads the page.
+
 ## Environment badge
 
-Every console page shows the header "TailTag Operator Console". The login page shows it too. Next to the header, a badge names the environment, and the short commit follows it.
+Every console page shows the header "TailTag Operator Console". The login page shows it too. A stripe at the top of each console page has the badge color. Next to the header, a badge names the environment, and the short commit follows it.
 
 | Build identity | Badge | Color |
 | --- | --- | --- |
@@ -30,11 +50,20 @@ Before you change anything, read the badge. Make sure that it names the environm
 
 ## Dates and times
 
-The console shows plain dates as MM-DD-YYYY, for example 11-28-2026. Date fields accept MM-DD-YYYY, and they also accept YYYY-MM-DD. Timestamps are in UTC and use the ISO 8601 format, for example `2026-11-28T17:52:06+00:00`. The API keeps ISO 8601 for every date and time.
+The console shows plain dates as MM-DD-YYYY, for example 11-28-2026. Date fields accept MM-DD-YYYY, and they also accept YYYY-MM-DD. The API keeps ISO 8601 for every date and time.
+
+| Page | Timestamp format | Example |
+| --- | --- | --- |
+| Console pages | `MM-DD-YYYY HH:MM UTC` | `11-28-2026 17:52 UTC` |
+| Old admin pages | ISO 8601 in UTC | `2026-11-28T17:52:06+00:00` |
+
+If a record belongs to a convention with a time zone, a console page also shows the convention local time.
 
 ## Overview
 
-The admin home page shows the overview above the app list. The page computes each value when it loads.
+The console home page at `/admin/` shows the overview. The page computes each value when it loads.
+
+"Needs attention" comes first. It lists the open report count and each Active convention without a time zone.
 
 | Value | What it counts | Permission |
 | --- | --- | --- |
@@ -53,6 +82,48 @@ If an Active convention has no time zone, the overview shows a warning on it. Ca
 
 Testers join their own convention, so the per-convention counts keep them apart from the Staging synthetic baseline. The global totals include synthetic records.
 
+## Conventions
+
+"Conventions" lists every convention, newest start date first. You can filter by status, and you can search for a part of the name or an exact ID.
+
+The page of one convention shows its details, its enrollments, its suit activations, and its audit history. The table shows what each part needs:
+
+| Part | Permission |
+| --- | --- |
+| Details | `conventions.view_convention` |
+| New convention | `conventions.add_convention` |
+| Edit details | `conventions.change_convention` |
+| Enrollments | `conventions.view_conventionenrollment` |
+| Player names | `profiles.view_playerprofile` |
+| Remove an enrollment | `conventions.remove_convention_enrollment` |
+| Suit activations | `conventions.view_fursuitactivation` |
+| Suit names and owner IDs | `fursuits.view_fursuit` |
+| Deactivate a suit | `conventions.deactivate_fursuit_activation` |
+| Audit history | `operator_audit.view_operatorauditevent` |
+
+A permission for an action also opens the part that holds it. For example, `conventions.remove_convention_enrollment` opens the enrollments.
+
+The managed Staging operator cannot create or edit a convention, so it does not see those controls. Use the emergency superuser for Staging convention setup.
+
+A new convention is always a Draft. A create, a detail edit, and a status change each write a Django admin log entry. The old admin page shows them under "History".
+
+### Change the status
+
+1. Open the convention.
+2. In "Change status", select the change.
+3. Read the consequences and the environment name.
+4. Confirm the change.
+
+| Change | Permission | Audit row |
+| --- | --- | --- |
+| Into or out of Active | `conventions.set_convention_playability` | `set_convention_playability` |
+| Into Cancelled | `conventions.set_convention_playability` | `set_convention_playability` |
+| Paused to Completed | `conventions.change_convention` | None |
+
+The page does not offer every status change. To move a convention back to Draft, or from Completed or Cancelled to Paused, use the old admin page.
+
+If the server refuses a change, the page returns with the reason and nothing changes. A refused audited change records `rejected`. This also happens when someone changed the status after you opened the page. If you do not hold the permission, the response is HTTP 403 and the audit row records `denied`.
+
 ## Activation readiness
 
 A convention can move into Active only when it is ready:
@@ -60,9 +131,9 @@ A convention can move into Active only when it is ready:
 - It has a time zone. The saved zone counts, and so does a zone submitted with the change.
 - Its end date is today or later in the convention's time zone.
 
-The rule applies to every move into Active, for example from Draft or Paused. The convention change page shows an "Activation readiness" field. It lists each missing item, or it shows "Ready".
+The rule applies to every move into Active, for example from Draft or Paused. The convention page shows an "Activation readiness" field, and the old admin page does too. It lists each missing item, or it shows "Ready".
 
-If an operator saves a move into Active that is not ready, the console refuses it with HTTP 403. Nothing is saved. The save checks readiness again after it locks the convention, with a fresh clock read. A save that crosses local midnight on the end date is refused too. The audit log records one `set_convention_playability` row with the outcome `rejected`.
+If an operator saves a move into Active that is not ready, the console refuses it and nothing is saved. A console page shows the reason, and the old admin page returns HTTP 403. The save checks readiness again after it locks the convention, with a fresh clock read. A save that crosses local midnight on the end date is refused too. The audit log records one `set_convention_playability` row with the outcome `rejected`.
 
 A convention that was already Active without a time zone stays Active. An edit that does not change playability still saves.
 
@@ -77,6 +148,8 @@ The viewer keeps the audit redaction rules:
 - The actor shows as "TailTag user N". The viewer never shows a Clerk ID, an operator identifier, or an email.
 - The record ID is plain text with no link. Cleanup can delete the record that an older row names.
 - The list has no search box and no export.
+
+The page of a convention also shows the 10 newest audit rows of that convention, with the same redaction.
 
 The viewer is read-only for every user, superusers included. No path adds, changes, or deletes an audit row.
 

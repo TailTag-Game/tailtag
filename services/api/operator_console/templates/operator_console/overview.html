@@ -1,69 +1,95 @@
-<div class="module" id="tailtag-overview">
-  <h2>Overview</h2>
-  {% if overview.conventions is not None %}
-    <table>
-      <caption>Active conventions</caption>
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Dates</th>
-          <th scope="col">Time zone</th>
-          {% if overview.show_enrolled %}<th scope="col" class="tailtag-number">Enrolled players</th>{% endif %}
-          {% if overview.show_activations %}<th scope="col" class="tailtag-number">Active suits</th>{% endif %}
-          {% if overview.show_pending %}<th scope="col" class="tailtag-number">Pending requests</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for convention in overview.conventions %}
-          <tr>
-            <td>{{ convention.name }}</td>
-            <td><span class="tailtag-date">{{ convention.start_date|date:"m-d-Y" }}</span> to <span class="tailtag-date">{{ convention.end_date|date:"m-d-Y" }}</span></td>
-            <td>
-              {% if convention.time_zone %}{{ convention.time_zone }}{% else %}<strong class="errornote" data-testid="missing-time-zone">Time zone not set. Catch requests stay unavailable.</strong>{% endif %}
-            </td>
-            {% if overview.show_enrolled %}<td class="tailtag-number">{{ convention.enrolled_players }}</td>{% endif %}
-            {% if overview.show_activations %}<td class="tailtag-number">{{ convention.active_activations }}</td>{% endif %}
-            {% if overview.show_pending %}<td class="tailtag-number">{{ convention.pending_requests }}</td>{% endif %}
-          </tr>
-        {% empty %}
-          <tr><td colspan="6">No Active conventions.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% endif %}
-  {% if overview.enabled_profiles is not None or overview.enabled_fursuits is not None %}
-    <table>
-      <caption>Totals</caption>
-      <tbody>
-        {% if overview.enabled_profiles is not None %}<tr><th scope="row">Enabled player profiles</th><td data-testid="enabled-profiles">{{ overview.enabled_profiles }}</td></tr>{% endif %}
-        {% if overview.enabled_fursuits is not None %}<tr><th scope="row">Enabled fursuits</th><td data-testid="enabled-fursuits">{{ overview.enabled_fursuits }}</td></tr>{% endif %}
-      </tbody>
-    </table>
-  {% endif %}
-  {% if overview.open_reports is not None %}
-    <table>
-      <caption>Reports</caption>
-      <tbody>
-        <tr><th scope="row">Open reports</th><td data-testid="open-reports">{{ overview.open_reports }}</td></tr>
-      </tbody>
-    </table>
-  {% endif %}
-  {% if overview.cleanup is not None %}
-    <table>
-      <caption>Latest cleanup run</caption>
-      <tbody>
-        {% if overview.cleanup.run %}
-          <tr><th scope="row">Started</th><td>{{ overview.cleanup.run.started_at|date:"DATETIME_FORMAT" }}</td></tr>
-          <tr><th scope="row">Finished</th><td>{% if overview.cleanup.run.finished_at %}{{ overview.cleanup.run.finished_at|date:"DATETIME_FORMAT" }}{% else %}Still running{% endif %}</td></tr>
-          <tr><th scope="row">Outcome</th><td data-testid="cleanup-outcome">{{ overview.cleanup.run.get_outcome_display }}</td></tr>
-          <tr><th scope="row">Deleted requests</th><td>{{ overview.cleanup.run.deleted_requests }}</td></tr>
-          <tr><th scope="row">Deleted blocks</th><td>{{ overview.cleanup.run.deleted_blocks }}</td></tr>
-          <tr><th scope="row">Deleted reports</th><td>{{ overview.cleanup.run.deleted_reports }}</td></tr>
-          <tr><th scope="row">Failed conventions</th><td>{{ overview.cleanup.run.failed_conventions }}</td></tr>
-        {% else %}
-          <tr><td>No cleanup run recorded</td></tr>
+{% extends "operator_console/base.html" %}
+{% load console %}
+{% block content %}
+<div class="bar"><h1>Overview</h1>{% include "operator_console/as_of.html" %}</div>
+<div class="stack" id="tailtag-overview">
+  {% if overview.open_reports is not None or overview.without_time_zone %}
+    <section class="section">
+      <h2>{% if overview.needs_attention %}Needs attention{% else %}Nothing needs attention{% endif %}</h2>
+      <div class="card card--flush">
+        {% if overview.open_reports is not None %}
+          <div class="attention">
+            {% if overview.open_reports %}<span class="warning">{% icon "warning" %}</span>{% else %}{% icon "check" %}{% endif %}
+            <div>
+              <strong>Open reports: <span data-testid="open-reports">{{ overview.open_reports }}</span></strong>
+              <p class="muted">{% if overview.open_reports %}Review each report within 24 hours.{% else %}No report waits for a review.{% endif %}</p>
+            </div>
+            <a class="button" href="{% url 'admin:reports_report_changelist' %}">Review reports</a>
+          </div>
         {% endif %}
-      </tbody>
-    </table>
+        {% for convention in overview.without_time_zone %}
+          <div class="attention">
+            <span class="warning">{% icon "warning" %}</span>
+            <div>
+              <strong>{{ convention.name }} has no time zone</strong>
+              <p class="muted">Catch requests stay unavailable there until {% if can_edit_conventions %}you set it{% else %}it is set{% endif %}.</p>
+            </div>
+            {% if can_edit_conventions %}
+              <a class="button" href="{% url 'admin:console_convention_edit' convention.id %}">Set time zone</a>
+            {% else %}
+              <a class="button" href="{% url 'admin:console_convention' convention.id %}">Open convention</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
   {% endif %}
+  {% if overview.conventions is not None %}
+    <section class="section">
+      <h2>Active conventions</h2>
+      <div class="cards">
+        {% for convention in overview.conventions %}
+          <section class="card">
+            <h3><a class="record" href="{% url 'admin:console_convention' convention.id %}">{{ convention.name }}</a></h3>
+            <div class="facts-line muted numbers">
+              <span>{{ convention.start_date|date:"m-d-Y" }} to {{ convention.end_date|date:"m-d-Y" }}</span>
+              {% if convention.time_zone %}<span>{{ convention.time_zone }}</span>{% else %}<span class="warning-text" data-testid="missing-time-zone">{% icon "warning" %}Time zone not set</span>{% endif %}
+            </div>
+            {% if overview.show_enrolled or overview.show_activations or overview.show_pending %}
+              <dl class="stats numbers">
+                {% if overview.show_enrolled %}<div><dt>Enrolled players</dt><dd>{{ convention.enrolled_players }}</dd></div>{% endif %}
+                {% if overview.show_activations %}<div><dt>Active suits</dt><dd>{{ convention.active_activations }}</dd></div>{% endif %}
+                {% if overview.show_pending %}<div><dt>Pending requests</dt><dd>{{ convention.pending_requests }}</dd></div>{% endif %}
+              </dl>
+            {% endif %}
+          </section>
+        {% empty %}
+          <p class="card muted">No convention is Active.</p>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+  <div class="cards">
+    {% if overview.enabled_profiles is not None or overview.enabled_fursuits is not None %}
+      <section class="card">
+        <h2>Totals</h2>
+        <p class="muted">Across this environment, with test records</p>
+        <dl class="pairs numbers">
+          {% if overview.enabled_profiles is not None %}<div><dt>Enabled player profiles</dt><dd data-testid="enabled-profiles">{{ overview.enabled_profiles }}</dd></div>{% endif %}
+          {% if overview.enabled_fursuits is not None %}<div><dt>Enabled fursuits</dt><dd data-testid="enabled-fursuits">{{ overview.enabled_fursuits }}</dd></div>{% endif %}
+        </dl>
+      </section>
+    {% endif %}
+    {% if overview.cleanup is not None %}
+      <section class="card">
+        <h2>Latest cleanup run</h2>
+        {% with run=overview.cleanup.run %}
+          {% if run %}
+            <dl class="pairs numbers">
+              <div><dt>Started</dt><dd>{{ run.started_at|utc }}</dd></div>
+              <div><dt>Finished</dt><dd>{% if run.finished_at %}{{ run.finished_at|utc }}{% else %}Still running{% endif %}</dd></div>
+              <div><dt>Outcome</dt><dd data-testid="cleanup-outcome">{% if run.finished_at %}{% chip run.outcome run.get_outcome_display %}{% else %}{{ run.get_outcome_display }}{% endif %}</dd></div>
+              <div><dt>Deleted requests</dt><dd>{{ run.deleted_requests }}</dd></div>
+              <div><dt>Deleted blocks</dt><dd>{{ run.deleted_blocks }}</dd></div>
+              <div><dt>Deleted reports</dt><dd>{{ run.deleted_reports }}</dd></div>
+              <div><dt>Failed conventions</dt><dd>{{ run.failed_conventions }}</dd></div>
+            </dl>
+          {% else %}
+            <p class="muted">No cleanup run recorded</p>
+          {% endif %}
+        {% endwith %}
+      </section>
+    {% endif %}
+  </div>
 </div>
+{% endblock %}

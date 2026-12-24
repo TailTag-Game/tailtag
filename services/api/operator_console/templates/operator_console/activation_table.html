@@ -1,0 +1,20 @@
+{% load console %}<div class="card card--flush">
+  {% if activations %}
+    <table aria-label="Suit activations">
+      <thead><tr><th scope="col">Suit</th><th scope="col">Owner ID</th><th scope="col">State</th><th scope="col">Activated</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        {% for row in activations %}
+          <tr>
+            <th scope="row">{% if row.suit_url %}<a class="record" href="{{ row.suit_url }}">{{ row.name }}</a>{% else %}Suit {{ row.fursuit_id }}{% endif %}</th>
+            <td data-label="Owner ID"><div>{% if row.owner_id %}{{ row.owner_id }}{% else %}Hidden{% endif %}</div></td>
+            <td data-label="State"><div>{% if row.is_active %}{% toned_chip "success" "check" "Active" %}{% else %}{% toned_chip "neutral" "cross" "Inactive" %}{% endif %}</div></td>
+            <td data-label="Activated" class="numbers"><div><div class="nowrap">{{ row.activated_at|utc }}</div>{% if convention.time_zone %}<div class="muted nowrap">{{ row.activated_at|local:convention.time_zone }}</div>{% endif %}</div></td>
+            <td class="action">{% if row.deactivate_url %}<a class="button button--danger-text" href="{{ row.deactivate_url }}" data-confirm aria-label="Deactivate suit {{ row.fursuit_id }}">Deactivate</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty muted">No suit was activated here.</p>
+  {% endif %}
+</div>

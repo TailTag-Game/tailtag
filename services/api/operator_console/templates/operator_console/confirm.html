@@ -1,0 +1,16 @@
+{% extends "operator_console/base.html" %}
+{% block content %}
+<section class="confirm">
+  <h1 id="confirm-title">{{ confirmation.title }}</h1>
+  <ul>{% for text in confirmation.consequences %}<li>{{ text }}</li>{% endfor %}</ul>
+  <p class="muted">Environment: <strong>{{ console_environment.label }}</strong>. The audit log records sensitive changes.</p>
+  <form method="post" action="{{ request.path }}">
+    {% csrf_token %}
+    {% for name, value in confirmation.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <div class="actions">
+      <a class="button button--text" href="{{ confirmation.cancel_url }}" data-cancel>{{ confirmation.cancel_label }}</a>
+      <button class="button button--danger">{{ confirmation.confirm_label }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
