@@ -43,11 +43,12 @@ in these steps:
    start, including path-filtered ones. Runs from other events, for example
    Dependabot Updates and Dependency Graph, do not count. A few failed GitHub
    requests in a row count as waiting.
-2. If a workflow failed, it does not deploy. Its run stays green with a
-   notice, because the failed workflow is already red. If CI is still running
-   after 75 minutes, the run turns red, because CI can still pass later.
-3. If a newer backend commit is on `main`, it does not deploy. A newer push
-   also cancels an older run.
+2. If a workflow failed, it does not deploy. The run turns red, and its error
+   names the failed workflow and the next step. If CI is still running after 75
+   minutes, the run also turns red, because CI can still pass later.
+3. If a newer backend commit is on `main`, it does not deploy. The run stays
+   green, because the newer commit has its own run. A newer push also cancels an
+   older run.
 4. It calls the Render deploy hook for that commit. The hook URL is the
    `RENDER_DEVELOPMENT_DEPLOY_HOOK_URL` secret of the `render-development`
    GitHub environment. Only `main` can use that environment.
@@ -58,6 +59,17 @@ The daily cron job, `tailtag-cleanup-dev`, does not use this
 workflow. Render auto-deploys it on each `main` commit that changes
 `services/api`. See
 [deploy the Development cron job](../operations/catch-request-cleanup.md#deploy-the-development-cron-job).
+
+A merge that cannot affect the mobile app does not build it, so it needs no
+macOS runner. The path rules are in
+[Continuous integration](mobile.md#continuous-integration). Such a merge deploys
+all of `main` up to its commit. This includes the backend changes of an earlier
+merge whose mobile workflow failed.
+
+A merge that also affects the mobile app still needs a macOS runner. If GitHub
+has no free macOS runner, the iOS job ends as `cancelled` with no steps after
+about 15 minutes. The deploy run then turns red. Rerun the failed jobs of the
+`Mobile App Build Test` run later.
 
 If a flaky check blocks a deploy, rerun the check. When the rerun passes, run
 the workflow with **Run workflow** and enter the full 40-character commit SHA.
@@ -307,6 +319,7 @@ Symptoms identify the first place to inspect, not a guaranteed root cause.
 | --- | --- | --- |
 | PR `API foundation checks` fails | The PR's GitHub Actions run | Formatting, lint, type, test, Django, schema, migration-drift, or Gunicorn validation |
 | The `Render Development deploy` run keeps waiting | The other workflows on the same commit | CI on the commit is still running. The run waits for every workflow and does not deploy after a failed one |
+| The `Render Development deploy` run is red and its error names a workflow | That workflow's run on the same commit | A check failed, or a job got no runner. The commit is not deployed. Follow [Delivery](#delivery) |
 | Render build fails | The failed deploy's log in Render | Docker build, dependency resolution, or source/build configuration |
 | Pre-deploy fails | The failed deploy's log, for the `FAIL_GUARD` or `FAIL_MIGRATION` word | Pin mismatch, runtime configuration, database connectivity, or a Django migration |
 | Application deploy fails or crashes | The failed deploy's log, then the service logs | Gunicorn/Django startup, runtime configuration, or application failure |
