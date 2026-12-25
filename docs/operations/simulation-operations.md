@@ -164,12 +164,23 @@ per second, and the normal run spent its 9,000 attempts after 238 s. The normal
 and weekend windows are now 140 s.
 
 Each actor waits for the think time after each round, so a faster backend gets
-more attempts. The most rounds that a run can start is about window × actors ÷
-think time. The normal run sends about 6.1 attempts in a round, so 140 s allows
-at most about 8,600 attempts. The weekend run sends about 10.8 attempts in a
-round, so 140 s allows at most about 7,600. Both stay below 9,000 at any backend
-speed. If you change the actors, the think time, or the persona mix, calculate
-this limit again.
+more rounds. The most rounds that a run can start is about window × actors ÷
+think time. Owner polls and decisions, and the setup requests, use the same
+attempt budget. Their number does not depend on backend speed:
+
+| Attempts in 140 s, at most | Normal | Weekend |
+| --- | ---: | ---: |
+| Rounds | 1,400 | 700 |
+| Attempts in a round, on average | 6 | 8.7 |
+| Attempts from rounds | 8,400 | 6,120 |
+| Owner polls, one every 2 s for each owner | 280 | 840 |
+| Owner decisions and setup requests | 100 | 290 |
+| Total | 8,780 | 7,250 |
+
+Both totals stay below 9,000 at any backend speed. They do not include retries
+after an error, and the normal run has room for only about 220. If you change the
+actors, the owners, the think time, or the persona mix, calculate this limit
+again.
 
 Runs with different windows have different attempt totals. Compare their rates and
 latency percentiles, not their totals. If a profile hits either limit, shorten its
