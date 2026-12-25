@@ -184,6 +184,9 @@ async def simulate_request_population(
     # A trio is settled once its catcher's submissions have all returned, so an
     # owner never decides a request that a retry or repeat is still observing.
     settled: set[tuple[str, int]] = set()
+    # Trios that an owner declined, from before the decline is sent. Staging can
+    # commit a decline while its response is still on the way.
+    declined: set[tuple[str, int]] = set()
     labels: dict[int, str] = {}
     drain = asyncio.Event()
 
@@ -353,8 +356,7 @@ async def simulate_request_population(
         async def journey() -> None:
             nonlocal failed
             pair = (actor.label, target.id)
-            known = expectations.requests.get(pair)
-            if known is not None and known.state == "declined":
+            if pair in declined:
                 # A later cycle never resubmits a declined pair: the cooldown
                 # would refuse it, and the load model plans no 429.
                 return
@@ -577,6 +579,7 @@ async def simulate_request_population(
             expectations.pairs[pair] = "required"
             summaries[persona]["approved"] += 1
         else:
+            declined.add(pair)
             reply = await effects.call(
                 "decide",
                 lambda: context.owners[owner].post(f"{base}decline/", {"block": False}),

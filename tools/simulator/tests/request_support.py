@@ -126,6 +126,8 @@ class RequestWorld(PopulationWorld):
         self.gameplay.clock_source = self.time.clock.wall_time
         self.lost_submits = 0
         self.refuse_submits = 0
+        # Seconds between a committed decline and its response.
+        self.decline_latency = 0.0
         self.overlap = False
         self.submitting = 0
         self.release = asyncio.Event()
@@ -161,6 +163,8 @@ class RequestWorld(PopulationWorld):
                 },
             )
         response = self.serve(request)
+        if self.decline_latency and request.url.path.endswith("/decline/"):
+            await self.time.sleep(self.decline_latency)
         if submitting and self.lost_submits:
             # The submission committed; its response is lost.
             self.lost_submits -= 1

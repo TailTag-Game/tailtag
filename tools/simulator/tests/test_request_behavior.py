@@ -204,8 +204,13 @@ def test_owner_weights_steer_the_seeded_target_choices() -> None:
     )
 
 
-def test_a_later_cycle_never_resubmits_a_declined_pair() -> None:
-    """CodeRabbit #529: the cooldown would refuse it, and no 429 is planned."""
+@pytest.mark.parametrize("latency", [0, 1.5])
+def test_a_later_cycle_never_resubmits_a_declined_pair(latency: float) -> None:
+    """CodeRabbit #529: the cooldown would refuse it, and no 429 is planned.
+
+    With latency, the next visit starts after the decline commits and before
+    its response arrives (Staging run 849b988d).
+    """
     config = request_config(
         actors=1,
         fursuits=1,
@@ -225,6 +230,7 @@ def test_a_later_cycle_never_resubmits_a_declined_pair() -> None:
         },
     )
     world = RequestWorld(config)
+    world.decline_latency = latency
 
     run, _ = run_requests(world, config)
 
