@@ -1,6 +1,6 @@
 # Move V0 hosting from Railway to Render
 
-**Status:** accepted (2026-10-29). [ADR 0012](0012-run-staging-and-production-in-render-virginia.md) supersedes its region clause (2026-11-04).
+**Status:** accepted (2026-10-29). [ADR 0012](0012-run-staging-and-production-in-render-virginia.md) supersedes its region clause (2026-11-04). Amended 12-26-2026 ([amendment](#amendment-12-26-2026-larger-staging-plans)).
 
 This ADR supersedes [ADR 0010](0010-keep-railway-for-v0-hosting-after-gcp-evaluation.md). It also replaces the Railway choice in [ADR 0004](0004-use-railway-for-v0-hosting.md).
 
@@ -97,3 +97,43 @@ Each environment must pass these parity checks on Render before its Railway envi
 | Load and tooling | The simulator reaches Render Staging under the #199 rules. The team measures a load run like the #229 baseline. |
 
 Until a Railway environment retires, rollback is simple. The Railway environment keeps running, and its public address, such as `https://staging.tailtag.app`, can point back to it. After a Railway environment retires, rollback needs a new Railway setup and a data restore.
+
+## Amendment 12-26-2026: larger Staging plans
+
+The first decision chose the smallest paid plans for Staging. It left the owner to decide on larger plans if the load check fell short. Where this section and the text above disagree, this section applies.
+
+### Decision
+
+| Staging resource | Before | After | In use since |
+| --- | --- | --- | --- |
+| API web service | `0.5c-512mb` | `1c-2g` | 12-23-2026 |
+| PostgreSQL database | `0.1c-256mb` | `0.5c-1g` | 12-24-2026 |
+
+- The Development plans and the cleanup cron job plans do not change.
+- Staging keeps one API instance. Staging has no high availability, as before.
+- This amendment does not choose the Production plans.
+
+### Why the plans are larger
+
+The CPU limited Staging, first in the API and then in the database. The table shows the nightly normal simulation run after each change.
+
+| Night | API plan | Database plan | Requests each second | p95 |
+| --- | --- | --- | ---: | ---: |
+| 12-23-2026 | `0.5c-512mb` | `0.1c-256mb` | 19 | 699 ms |
+| 12-24-2026 | `1c-2g` | `0.1c-256mb` | 30 | 392 ms |
+| 12-25-2026 | `1c-2g` | `0.5c-1g` | 38 | 210 ms |
+| 12-26-2026 | `1c-2g` | `0.5c-1g` | 31 | 401 ms |
+
+- The #229 baseline is 24.4 requests per second. The small plans did not reach it, and the larger plans do.
+- The run on 12-25-2026 stopped after 238 s of 300 s, because it used all of its attempts. The run on 12-26-2026 used a shorter window and a newer build.
+- Results change from night to night. These runs do not show the maximum load of Staging.
+
+### Consequences
+
+- Staging costs about $31 more each month: $18 for the API and $13 for the database.
+- `render.yaml` holds the new plans. A Blueprint sync with an older file can undo them.
+- Older simulation results and baselines come from the small plans. Do not compare them directly with new runs.
+
+### Rollback
+
+Set the old plans in Render and in `render.yaml`. The API plan changes with the next deploy, so a controlled promotion must follow. The database plan changes immediately, and the database is offline for a short time. The database disk cannot shrink. Disarm the simulation schedule first, as [Change Staging](../operations/scheduled-simulations.md#change-staging) says.
