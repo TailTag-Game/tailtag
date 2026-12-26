@@ -184,7 +184,9 @@ projects:
             name: tailtag-api-stg
             runtime: docker
             region: virginia
-            plan: 0.5c-512mb
+            # Raised from 0.5c-512mb on 12-23-2026. The API CPU limited the
+            # nightly simulation runs.
+            plan: 1c-2g
             repo: https://github.com/TailTag-Game/tailtag
             branch: main
             dockerfilePath: ./services/api/Dockerfile
@@ -302,6 +304,8 @@ projects:
         databases:
           - name: tailtag-postgres-stg
             region: virginia
-            plan: 0.1c-256mb
+            # Raised from 0.1c-256mb on 12-24-2026. The database CPU was the
+            # next limit.
+            plan: 0.5c-1g
             postgresMajorVersion: "18"
             ipAllowList: []
