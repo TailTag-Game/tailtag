@@ -1,5 +1,5 @@
 {
-  "$description": "TailTag V0 dark color tokens in the Design Tokens Format Module 2025.10. This file overrides the color roles of docs/design/tokens.json in the dark theme with the same token names. See docs/design/README.md for meaning and usage.",
+  "$description": "TailTag dark color tokens in the Design Tokens Format Module 2025.10. This file overrides the color roles of docs/design/tokens.json in the dark theme with the same token names. See docs/design/README.md for meaning and usage.",
   "color": {
     "scheme": {
       "$description": "Material 3 dark ColorScheme roles. The values come from the v1 style sheet, except surfaceTint, which has the primary value. Each name is the Flutter ColorScheme property name.",

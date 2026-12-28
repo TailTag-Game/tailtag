@@ -6,6 +6,7 @@ import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -158,22 +159,28 @@ class _ShowTagSuitRow extends StatelessWidget {
         ? null
         : const Text(FursuitStrings.suitDisabled);
     return MergeSemantics(
-      child: ListTile(
-        key: Key("show-tag-suit-${fursuit.id}"),
-        enabled: fursuit.isEnabled,
-        leading: TailTagAvatar(
-          name: fursuit.name,
-          kind: AvatarKind.fursuit,
-          imageUrl: fursuit.photoUrl.toString(),
+      child: FocusRing(
+        child: ListTile(
+          key: Key("show-tag-suit-${fursuit.id}"),
+          enabled: fursuit.isEnabled,
+          leading: TailTagAvatar(
+            name: fursuit.name,
+            kind: AvatarKind.fursuit,
+            imageUrl: fursuit.photoUrl.toString(),
+          ),
+          title: Text(
+            fursuit.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: StatusBadge.rowSubtitle(
+            context,
+            statusBadge,
+            subtitle: disabledNote,
+          ),
+          trailing: StatusBadge.rowTrailing(context, statusBadge),
+          onTap: onTap,
         ),
-        title: Text(fursuit.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: StatusBadge.rowSubtitle(
-          context,
-          statusBadge,
-          subtitle: disabledNote,
-        ),
-        trailing: StatusBadge.rowTrailing(context, statusBadge),
-        onTap: onTap,
       ),
     );
   }

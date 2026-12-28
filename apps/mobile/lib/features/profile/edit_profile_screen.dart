@@ -11,6 +11,7 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_controller.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
 
@@ -217,8 +218,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 spacing: TokenSpacing.lg,
                 children: [
                   ?_banner(state, controller),
-                  TextFormField(
+                  TailTagTextField(
                     key: const Key("edit-profile-handle"),
+                    label: ProfileFieldStrings.handleLabel,
                     controller: _handle,
                     enabled: !state.saving && !handleLocked,
                     maxLength: 32,
@@ -226,35 +228,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.username],
                     textInputAction: TextInputAction.next,
-                    forceErrorText: state.handleError,
-                    decoration: InputDecoration(
-                      labelText: ProfileFieldStrings.handleLabel,
-                      helperText: handleHelper,
-                      helperMaxLines: 3,
-                      errorMaxLines: 3,
-                    ),
+                    errorText: state.handleError,
+                    helperText: handleHelper,
                     validator: (value) =>
                         _required(value, ProfileFieldStrings.handleEmpty),
                     onChanged: (_) =>
                         controller.onFieldEdited(EditProfileField.handle),
                   ),
-                  TextFormField(
+                  TailTagTextField(
                     key: const Key("edit-profile-display-name"),
+                    label: ProfileFieldStrings.displayNameLabel,
                     controller: _displayName,
                     enabled: !state.saving,
                     maxLength: 50,
                     textCapitalization: TextCapitalization.words,
+                    // No autofill, as for any name that TailTag shows.
+                    autofillHints: null,
                     textInputAction: TextInputAction.done,
-                    forceErrorText: state.displayNameError,
-                    decoration: const InputDecoration(
-                      labelText: ProfileFieldStrings.displayNameLabel,
-                      errorMaxLines: 3,
-                    ),
+                    errorText: state.displayNameError,
                     validator: (value) =>
                         _required(value, ProfileFieldStrings.displayNameEmpty),
                     onChanged: (_) =>
                         controller.onFieldEdited(EditProfileField.displayName),
-                    onFieldSubmitted: (_) => _submit(state),
+                    onSubmitted: (_) => _submit(state),
                   ),
                   TailTagButton(
                     key: const Key("edit-profile-save"),

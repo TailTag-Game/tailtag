@@ -9,6 +9,7 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -127,15 +128,17 @@ class _TagScreenState extends ConsumerState<TagScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListTile(
-                key: const Key("tag-replace"),
-                leading: const Icon(Icons.refresh_outlined),
-                title: const Text(FursuitStrings.replaceTag),
-                subtitle: const Text(FursuitStrings.replaceTagWarning),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_replace());
-                },
+              FocusRing(
+                child: ListTile(
+                  key: const Key("tag-replace"),
+                  leading: const Icon(Icons.refresh_outlined),
+                  title: const Text(FursuitStrings.replaceTag),
+                  subtitle: const Text(FursuitStrings.replaceTagWarning),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_replace());
+                  },
+                ),
               ),
             ],
           ),

@@ -8,6 +8,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/account_access/access_flow_controller.dart";
 import "package:tailtag_mobile/features/account_access/account_access_strings.dart";
 
@@ -111,8 +112,9 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
                     tone: StatusTone.neutral,
                     message: AccountAccessStrings.codeResent,
                   ),
-                TextField(
+                TailTagTextField(
                   key: const Key("access-code"),
+                  label: AccountAccessStrings.codeLabel,
                   controller: _code,
                   enabled: !flow.isPending,
                   keyboardType: TextInputType.number,
@@ -127,9 +129,6 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(emailCodeLength),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: AccountAccessStrings.codeLabel,
-                  ),
                 ),
                 TailTagButton(
                   key: const Key("access-verify"),

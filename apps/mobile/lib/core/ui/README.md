@@ -17,12 +17,15 @@ This folder holds the TailTag theme and the shared widgets. A shared widget is a
 | `generic_error.dart` | The generic error banner text and `genericErrorFor` |
 | `ui_strings.dart` | The English text that shared UI owns |
 | `image_cache.dart` | `TailTagImageCache`, the disk cache for player and fursuit images |
-| `widgets/` | The five TailTag widgets |
+| `widgets/` | The TailTag widgets, and the helpers `FocusRing`, `RowIcon`, and `BannerScrollTop` |
 
 ## How a feature uses it
 
 - Use the Material widget that `components.md` names, for example `Card` or `ListTile`. The theme styles it, so set no colors, shapes, or text styles on it.
 - Use `TailTagButton` for every button. Pick its variant. Set `loading` while the action runs.
+- Use `TailTagTextField` for every text field. It shows the label above the box and works inside a `Form`.
+- Wrap each list row, card, switch row, and navigation destination that a player can press in `FocusRing`. See [Focus ring](../../../../../docs/design/components.md#focus-ring).
+- On a screen with a bottom navigation bar, put the body and the bar in separate focus groups. See [Focus order](../../../../../docs/design/components.md#focus-order).
 - Use `StatusBadge` for a status label. In a `ListTile`, place it with `StatusBadge.rowTrailing` and `StatusBadge.rowSubtitle`.
 - Use `TailTagAvatar`, `EmptyState`, and `StatusBanner` for those parts.
 - For a server error, call `genericErrorFor`. If it returns an error, show it in a `StatusBanner`. If it returns null, the feature decides what to show.
@@ -36,7 +39,7 @@ The showcase is a development-only app that shows each shared component in its s
 - To run it, use `task mobile-showcase DEVICE=<id>` from the repository root. It needs no configuration file, API, or Clerk session.
 - The code is in `lib/showcase/`. Its entry point is `lib/showcase/main.dart`, so store builds never include it. No app code imports it.
 - Switches in the showcase app bar set the light or dark theme and 200% text scale.
-- Buttons, icon buttons, chips, and text fields show their focused look as fixed examples. Rows, cards, switch rows, and navigation destinations show their pressed and focused layers only live. Press and hold one, or use Tab on a keyboard.
+- Buttons, icon buttons, chips, and text fields show their focused look as fixed examples. Rows, cards, switch rows, and navigation destinations show their pressed layer and focus ring only live. Press and hold one, or use Tab on a keyboard.
 
 ## How to pick a variant
 
@@ -58,7 +61,7 @@ The showcase is a development-only app that shows each shared component in its s
 
 ## How to request a new shared widget or variant
 
-1. Open a pull request that changes `docs/design/components.md`. The new part must name at least one V0 flow as its consumer. See "Source of truth and changes" in that file.
+1. Open a pull request that changes `docs/design/components.md`. The new part must name at least two screens that use it. See "Source of truth and changes" in that file.
 2. The project owner approves and merges it.
 3. Then add the widget here, with tests in `test/core/ui/`.
 4. In the same pull request, add or change its section in the showcase. The section title is the component name in the `components.md` inventory. `test/showcase/showcase_test.dart` fails until the showcase sections match the inventory.

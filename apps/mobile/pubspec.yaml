@@ -65,3 +65,5 @@ flutter:
           weight: 400
         - asset: assets/fonts/k2d/K2D-Medium.ttf
           weight: 500
+        - asset: assets/fonts/k2d/K2D-Bold.ttf
+          weight: 700

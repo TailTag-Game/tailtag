@@ -429,6 +429,18 @@ void main() {
           scheme.surfaceContainer,
           4.5,
         ),
+        (
+          "primary on primaryContainer (selected chip and nav item)",
+          scheme.primary,
+          scheme.primaryContainer,
+          4.5,
+        ),
+        (
+          "onSurfaceVariant on primaryContainer (row and empty state icon)",
+          scheme.onSurfaceVariant,
+          scheme.primaryContainer,
+          3.0,
+        ),
         ("outline on card surface", scheme.outline, cardSurface, 3.0),
         ("onSurface on field surface", scheme.onSurface, fieldSurface, 4.5),
         ("error on field surface", scheme.error, fieldSurface, 4.5),

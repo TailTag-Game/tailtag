@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
@@ -90,42 +91,48 @@ class _ReviewEntryState extends ConsumerState<ReviewEntry> {
           padding: const EdgeInsets.only(top: TokenSpacing.lg),
           child: Card(
             margin: EdgeInsets.zero,
-            child: ListTile(
-              key: const Key("home-review"),
-              leading: CircleAvatar(
-                backgroundColor: scheme.primaryContainer,
-                foregroundColor: scheme.onPrimaryContainer,
-                child: const Icon(Icons.inbox_outlined),
+            child: FocusRing(
+              child: ListTile(
+                key: const Key("home-review"),
+                leading: CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  child: const Icon(Icons.inbox_outlined),
+                ),
+                title: Text(ReviewStrings.toReview(count)),
+                trailing: const Icon(Icons.chevron_right_outlined),
+                onTap: widget.onOpen,
               ),
-              title: Text(ReviewStrings.toReview(count)),
-              trailing: const Icon(Icons.chevron_right_outlined),
-              onTap: widget.onOpen,
             ),
           ),
         );
       case _EntryKind.suitList:
-        return ListTile(
-          key: const Key("suits-review"),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: TokenSpacing.xl,
+        return FocusRing(
+          child: ListTile(
+            key: const Key("suits-review"),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: TokenSpacing.xl,
+            ),
+            leading: const Icon(Icons.inbox_outlined),
+            title: const Text(ReviewStrings.title),
+            subtitle: Text(ReviewStrings.waiting(summary?.pendingCount ?? 0)),
+            trailing: const Icon(Icons.chevron_right_outlined),
+            onTap: widget.onOpen,
           ),
-          leading: const Icon(Icons.inbox_outlined),
-          title: const Text(ReviewStrings.title),
-          subtitle: Text(ReviewStrings.waiting(summary?.pendingCount ?? 0)),
-          trailing: const Icon(Icons.chevron_right_outlined),
-          onTap: widget.onOpen,
         );
       case _EntryKind.suit:
         final id = widget.fursuitId!;
-        return ListTile(
-          key: const Key("suit-review"),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: TokenSpacing.lg,
+        return FocusRing(
+          child: ListTile(
+            key: const Key("suit-review"),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: TokenSpacing.lg,
+            ),
+            title: const Text(ReviewStrings.suitRequests),
+            subtitle: Text(ReviewStrings.waiting(summary?.forFursuit(id) ?? 0)),
+            trailing: const Icon(Icons.chevron_right_outlined),
+            onTap: widget.onOpen,
           ),
-          title: const Text(ReviewStrings.suitRequests),
-          subtitle: Text(ReviewStrings.waiting(summary?.forFursuit(id) ?? 0)),
-          trailing: const Icon(Icons.chevron_right_outlined),
-          onTap: widget.onOpen,
         );
     }
   }

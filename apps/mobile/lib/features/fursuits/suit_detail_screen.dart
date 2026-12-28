@@ -10,8 +10,10 @@ import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
 import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
@@ -375,40 +377,45 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                     ),
                   ),
                 ),
-                SwitchListTile(
-                  key: const Key("suit-participation"),
-                  value: participating,
-                  onChanged: busy || participationReason != null
-                      ? null
-                      : (next) => unawaited(_toggleParticipation(next)),
-                  title: Text(FursuitStrings.participatingAt(convention.name)),
-                  subtitle: switchSubtitle(
-                    pending: write == SuitWrite.participation,
-                    text: participationReason == null
-                        ? FursuitStrings.participationHelp
-                        : disabledReasonText(participationReason),
+                FocusRing(
+                  child: SwitchListTile(
+                    key: const Key("suit-participation"),
+                    value: participating,
+                    onChanged: busy || participationReason != null
+                        ? null
+                        : (next) => unawaited(_toggleParticipation(next)),
+                    title: Text(
+                      FursuitStrings.participatingAt(convention.name),
+                    ),
+                    subtitle: switchSubtitle(
+                      pending: write == SuitWrite.participation,
+                      text: participationReason == null
+                          ? FursuitStrings.participationHelp
+                          : disabledReasonText(participationReason),
+                    ),
                   ),
                 ),
                 const Divider(height: 1),
-                SwitchListTile(
-                  key: const Key("suit-session"),
-                  value: catchable,
-                  onChanged: busy || sessionReason != null
-                      ? null
-                      : (next) => unawaited(_toggleSession(next)),
-                  title: const Text(FursuitStrings.outForCatching),
-                  subtitle: switchSubtitle(
-                    pending: write == SuitWrite.session,
-                    text: switch ((sessionReason, catchable, session)) {
-                      (final DisabledReason reason, _, _) => disabledReasonText(
-                        reason,
-                      ),
-                      (null, true, final CatchSession live) =>
-                        FursuitStrings.outUntil(
-                          FursuitStrings.time(context, live.expiresAt, now),
-                        ),
-                      _ => FursuitStrings.sessionHelp,
-                    },
+                FocusRing(
+                  child: SwitchListTile(
+                    key: const Key("suit-session"),
+                    value: catchable,
+                    onChanged: busy || sessionReason != null
+                        ? null
+                        : (next) => unawaited(_toggleSession(next)),
+                    title: const Text(FursuitStrings.outForCatching),
+                    subtitle: switchSubtitle(
+                      pending: write == SuitWrite.session,
+                      text: switch ((sessionReason, catchable, session)) {
+                        (final DisabledReason reason, _, _) =>
+                          disabledReasonText(reason),
+                        (null, true, final CatchSession live) =>
+                          FursuitStrings.outUntil(
+                            FursuitStrings.time(context, live.expiresAt, now),
+                          ),
+                        _ => FursuitStrings.sessionHelp,
+                      },
+                    ),
                   ),
                 ),
                 if (note != null)
@@ -468,18 +475,22 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                   ),
                   // The server accepts a mode change for a disabled suit too,
                   // so the switch stays enabled (#512 AC7).
-                  SwitchListTile(
-                    key: const Key("suit-approval"),
-                    value: fursuit.approvalMode == CatchApprovalMode.automatic,
-                    onChanged: busy
-                        ? null
-                        : (next) => unawaited(_setApproval(next)),
-                    title: const Text(ReviewStrings.automatic),
-                    subtitle: switchSubtitle(
-                      pending: write == SuitWrite.approval,
-                      text: fursuit.approvalMode == CatchApprovalMode.automatic
-                          ? ReviewStrings.automaticHelp
-                          : ReviewStrings.manualHelp,
+                  FocusRing(
+                    child: SwitchListTile(
+                      key: const Key("suit-approval"),
+                      value:
+                          fursuit.approvalMode == CatchApprovalMode.automatic,
+                      onChanged: busy
+                          ? null
+                          : (next) => unawaited(_setApproval(next)),
+                      title: const Text(ReviewStrings.automatic),
+                      subtitle: switchSubtitle(
+                        pending: write == SuitWrite.approval,
+                        text:
+                            fursuit.approvalMode == CatchApprovalMode.automatic
+                            ? ReviewStrings.automaticHelp
+                            : ReviewStrings.manualHelp,
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
@@ -541,28 +552,34 @@ class _SuitEditSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              key: const Key("suit-change-name"),
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text(FursuitStrings.changeName),
-              enabled: !busy,
-              onTap: busy ? null : onChangeName,
-            ),
-            ListTile(
-              key: const Key("suit-edit-bio"),
-              leading: const Icon(Icons.notes_outlined),
-              title: Text(
-                hasBio ? FursuitStrings.editBio : FursuitStrings.addBio,
+            FocusRing(
+              child: ListTile(
+                key: const Key("suit-change-name"),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text(FursuitStrings.changeName),
+                enabled: !busy,
+                onTap: busy ? null : onChangeName,
               ),
-              enabled: !busy,
-              onTap: busy ? null : onEditBio,
             ),
-            ListTile(
-              key: const Key("suit-change-photo"),
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text(FursuitStrings.changePhoto),
-              enabled: !busy,
-              onTap: busy ? null : onChangePhoto,
+            FocusRing(
+              child: ListTile(
+                key: const Key("suit-edit-bio"),
+                leading: const Icon(Icons.notes_outlined),
+                title: Text(
+                  hasBio ? FursuitStrings.editBio : FursuitStrings.addBio,
+                ),
+                enabled: !busy,
+                onTap: busy ? null : onEditBio,
+              ),
+            ),
+            FocusRing(
+              child: ListTile(
+                key: const Key("suit-change-photo"),
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text(FursuitStrings.changePhoto),
+                enabled: !busy,
+                onTap: busy ? null : onChangePhoto,
+              ),
             ),
           ],
         ),
@@ -671,18 +688,16 @@ class _RenameSheetState extends State<_RenameSheet> {
             children: [
               ValueListenableBuilder(
                 valueListenable: _name,
-                builder: (context, value, _) => TextField(
+                builder: (context, value, _) => TailTagTextField(
                   key: const Key("rename-field"),
+                  label: FursuitStrings.nameLabel,
                   controller: _name,
                   enabled: !_saving,
                   autofocus: true,
                   maxLength: 50,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: FursuitStrings.nameLabel,
-                    errorText: _error,
-                  ),
+                  errorText: _error,
                   onSubmitted: value.text.trim().isEmpty || _saving
                       ? null
                       : (_) => unawaited(_save()),
@@ -777,8 +792,9 @@ class _BioSheetState extends State<_BioSheet> {
             children: [
               ValueListenableBuilder(
                 valueListenable: _bio,
-                builder: (context, value, _) => TextField(
+                builder: (context, value, _) => TailTagTextField(
                   key: const Key("bio-field"),
+                  label: FursuitStrings.bioLabel,
                   controller: _bio,
                   enabled: !_saving,
                   autofocus: true,
@@ -798,14 +814,10 @@ class _BioSheetState extends State<_BioSheet> {
                   minLines: 3,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: FursuitStrings.bioLabel,
-                    helperText: widget.initialBio.isNotEmpty
-                        ? FursuitStrings.bioClearHint
-                        : null,
-                    alignLabelWithHint: true,
-                    errorText: _error,
-                  ),
+                  helperText: widget.initialBio.isNotEmpty
+                      ? FursuitStrings.bioClearHint
+                      : null,
+                  errorText: _error,
                 ),
               ),
               TailTagButton(

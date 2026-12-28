@@ -8,6 +8,7 @@ import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/account_deletion/account_deletion_strings.dart";
@@ -183,14 +184,16 @@ class _MethodList extends ConsumerWidget {
             // the server flag.
             if (passkeysEnabled) ...[
               const _Heading(SignInMethodsStrings.passkeyHeading),
-              ListTile(
-                key: const Key("sign-in-methods-passkeys"),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.key_outlined),
-                title: const Text(SignInMethodsStrings.managePasskeys),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: state.canClose && !state.reading,
-                onTap: onOpenPasskeys,
+              FocusRing(
+                child: ListTile(
+                  key: const Key("sign-in-methods-passkeys"),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.key_outlined),
+                  title: const Text(SignInMethodsStrings.managePasskeys),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: state.canClose && !state.reading,
+                  onTap: onOpenPasskeys,
+                ),
               ),
             ],
           ],

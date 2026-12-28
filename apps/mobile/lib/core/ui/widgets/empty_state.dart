@@ -6,8 +6,7 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 /// It shows an icon, a title that says what is empty, one line that says how
 /// to fill the list, and an optional action. Features write the text.
 ///
-/// A dashed outline frames the content, like an empty slot in a card binder
-/// that waits for its first card.
+/// The content sits in a filled card, with the icon in a circle.
 class EmptyState extends StatelessWidget {
   /// Creates an empty state.
   const new({
@@ -34,24 +33,28 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    // At a large text scale in a short space, the framed content scrolls.
+    // At a large text scale in a short space, the card scrolls.
     return SingleChildScrollView(
-      child: CustomPaint(
-        painter: _DashedSlotPainter(color: scheme.outline),
+      child: Card(
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: TokenSpacing.xl,
-            vertical: TokenSpacing.xxl,
-          ),
+          padding: const EdgeInsets.all(TokenSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Icon(
-                  icon,
-                  size: TokenSize.iconLarge,
-                  color: scheme.primary,
+                child: Container(
+                  width: TokenSize.iconLarge,
+                  height: TokenSize.iconLarge,
+                  decoration: ShapeDecoration(
+                    color: scheme.primaryContainer,
+                    shape: const CircleBorder(),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: TokenSize.iconMedium,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const SizedBox(height: TokenSpacing.md),
@@ -60,12 +63,12 @@ class EmptyState extends StatelessWidget {
                 child: Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: textTheme.titleLarge?.copyWith(
+                  style: textTheme.titleMedium?.copyWith(
                     color: scheme.onSurface,
                   ),
                 ),
               ),
-              const SizedBox(height: TokenSpacing.sm),
+              const SizedBox(height: TokenSpacing.xs),
               Text(
                 body,
                 textAlign: TextAlign.center,
@@ -74,7 +77,7 @@ class EmptyState extends StatelessWidget {
                 ),
               ),
               if (action != null) ...[
-                const SizedBox(height: TokenSpacing.xl),
+                const SizedBox(height: TokenSpacing.lg),
                 action!,
               ],
             ],
@@ -82,50 +85,5 @@ class EmptyState extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Paints a dashed `radius.large` outline around the empty state.
-class _DashedSlotPainter extends CustomPainter {
-  const new({required this.color});
-
-  final Color color;
-
-  // Stroke widths have no token. 2 matches the focused text field border.
-  static const double _strokeWidth = 2;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const inset = _strokeWidth / 2;
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            inset,
-            inset,
-            size.width - _strokeWidth,
-            size.height - _strokeWidth,
-          ),
-          const Radius.circular(TokenRadius.large),
-        ),
-      );
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _strokeWidth
-      ..strokeCap = StrokeCap.round;
-    for (final metric in outline.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = distance + TokenSpacing.sm;
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance = end + TokenSpacing.sm;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedSlotPainter oldDelegate) {
-    return oldDelegate.color != color;
   }
 }

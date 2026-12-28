@@ -4,7 +4,9 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 
 import "support/component_fixture.dart";
 import "support/ui_test_app.dart";
@@ -48,21 +50,26 @@ Future<void> _focus(WidgetTester tester, Finder control) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
-/// The number of see-through fills that the ink layer around [control]
-/// paints. A focus state layer adds one.
-int _stateLayers(WidgetTester tester, Finder control) {
-  final response = find.descendant(
-    of: control,
-    matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+/// The ring that the [FocusRing] around [control] paints, or null.
+BorderSide? _ring(WidgetTester tester, Finder control) {
+  final box = tester.widget<DecoratedBox>(
+    find
+        .descendant(
+          of: find
+              .ancestor(of: control, matching: find.byType(FocusRing))
+              .first,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground,
+          ),
+        )
+        .first,
   );
-  final ink = Material.of(tester.element(response.first)) as RenderObject;
-  final canvas = TestRecordingCanvas();
-  ink.paint(TestRecordingPaintingContext(canvas), Offset.zero);
-  return canvas.invocations.where((call) {
-    return call.invocation.positionalArguments.whereType<Paint>().any(
-      (paint) => paint.color.a > 0 && paint.color.a < 1,
-    );
-  }).length;
+  final decoration = box.decoration;
+  return decoration is ShapeDecoration
+      ? (decoration.shape as OutlinedBorder).side
+      : null;
 }
 
 void main() {
@@ -255,7 +262,7 @@ void main() {
             await tester.pumpWidget(
               ComponentFixture(onTap: taps.add, brightness: brightness),
             );
-            final field = find.byType(TextFormField);
+            final field = find.byType(TailTagTextField);
             await _focus(tester, field);
 
             final decorator = tester.widget<InputDecorator>(
@@ -272,27 +279,36 @@ void main() {
           },
         );
 
-        final layerControls = <String, Finder>{
-          "a list row": find.widgetWithText(ListTile, "Sable"),
-          "a tappable card": find.byType(Card),
-          "a switch row": find.byType(SwitchListTile),
-          "a navigation destination": find.byType(NavigationDestination).at(1),
+        final inside = BorderSide(
+          color: scheme.primary,
+          width: TokenSize.focusRingWidth,
+        );
+        final wrappedControls = <String, (Finder, BorderSide)>{
+          "a list row": (find.widgetWithText(ListTile, "Sable"), inside),
+          "a tappable card": (
+            find.widgetWithText(Card, fixtureControls["card"]!),
+            ring,
+          ),
+          "a switch row": (find.byType(SwitchListTile), inside),
+          "a navigation destination": (
+            find.byType(NavigationDestination).at(1),
+            inside,
+          ),
         };
-        for (final MapEntry(key: name, value: control)
-            in layerControls.entries) {
-          testWidgets(
-            "$name shows the Material focus state layer when focused",
-            (tester) async {
-              useScreen(tester, const Size(360, 2600));
-              await tester.pumpWidget(
-                ComponentFixture(onTap: taps.add, brightness: brightness),
-              );
-              final before = _stateLayers(tester, control);
+        for (final MapEntry(key: name, value: (control, side))
+            in wrappedControls.entries) {
+          testWidgets("$name shows its focus ring only when focused", (
+            tester,
+          ) async {
+            useScreen(tester, const Size(360, 2600));
+            await tester.pumpWidget(
+              ComponentFixture(onTap: taps.add, brightness: brightness),
+            );
 
-              await _focus(tester, control);
-              expect(_stateLayers(tester, control), greaterThan(before));
-            },
-          );
+            expect(_ring(tester, control), isNull);
+            await _focus(tester, control);
+            expect(_ring(tester, control), side);
+          });
         }
       });
     });

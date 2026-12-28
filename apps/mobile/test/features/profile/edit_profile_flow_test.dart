@@ -10,6 +10,7 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -133,14 +134,14 @@ void main() {
       final app = await _signedIn(tester);
       await _openEditProfile(app);
 
-      final handleField = tester.widget<TextFormField>(
+      final handleField = tester.widget<TailTagTextField>(
         _key("edit-profile-handle"),
       );
-      final nameField = tester.widget<TextFormField>(
+      final nameField = tester.widget<TailTagTextField>(
         _key("edit-profile-display-name"),
       );
-      expect(handleField.controller?.text, "finn_42");
-      expect(nameField.controller?.text, "Finn");
+      expect(handleField.controller.text, "finn_42");
+      expect(nameField.controller.text, "Finn");
       expect(find.text(ProfileFieldStrings.handleHelper), findsOneWidget);
       expect(_buttonEnabled(tester, "edit-profile-save"), isFalse);
 
@@ -232,7 +233,7 @@ void main() {
         );
         await _openEditProfile(app);
 
-        final handleField = tester.widget<TextFormField>(
+        final handleField = tester.widget<TailTagTextField>(
           _key("edit-profile-handle"),
         );
         expect(handleField.enabled, isFalse);
@@ -427,14 +428,14 @@ void main() {
             );
         await app.settle();
 
-        final handleField = tester.widget<TextFormField>(
+        final handleField = tester.widget<TailTagTextField>(
           _key("edit-profile-handle"),
         );
-        final nameField = tester.widget<TextFormField>(
+        final nameField = tester.widget<TailTagTextField>(
           _key("edit-profile-display-name"),
         );
-        expect(handleField.controller?.text, "lynx_7");
-        expect(nameField.controller?.text, "Panther");
+        expect(handleField.controller.text, "lynx_7");
+        expect(nameField.controller.text, "Panther");
 
         app.network.enqueueProfile(
           ProfileReply(
@@ -475,7 +476,7 @@ void main() {
       await tester.pump();
 
       expect(
-        tester.widget<TextFormField>(_key("edit-profile-handle")).enabled,
+        tester.widget<TailTagTextField>(_key("edit-profile-handle")).enabled,
         isFalse,
       );
 
@@ -485,7 +486,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       expect(
-        tester.widget<TextFormField>(_key("edit-profile-handle")).enabled,
+        tester.widget<TailTagTextField>(_key("edit-profile-handle")).enabled,
         isTrue,
       );
       expect(find.text(ProfileFieldStrings.handleHelper), findsOneWidget);

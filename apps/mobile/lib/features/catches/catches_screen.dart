@@ -15,6 +15,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
@@ -426,20 +427,23 @@ class _CatchCardState extends State<_CatchCard> {
         ],
       ),
     );
-    return Card(
-      key: Key("catch-row-${caught.id}"),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: suitName == null
-          ? content
-          : Semantics(
-              label: suitName,
-              child: InkWell(
-                key: Key("catch-open-${caught.id}"),
-                onTap: widget.onOpen,
-                child: content,
+    return FocusRing(
+      placement: FocusRingPlacement.outside,
+      child: Card(
+        key: Key("catch-row-${caught.id}"),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: suitName == null
+            ? content
+            : Semantics(
+                label: suitName,
+                child: InkWell(
+                  key: Key("catch-open-${caught.id}"),
+                  onTap: widget.onOpen,
+                  child: content,
+                ),
               ),
-            ),
+      ),
     );
   }
 }

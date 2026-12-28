@@ -8,8 +8,10 @@ import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_controller.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_strings.dart";
 
@@ -116,8 +118,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     onAction: state.writesLocked ? controller.retry : null,
                   ),
                 ?widget.avatarControlBuilder?.call(enabled: idle),
-                TextFormField(
+                TailTagTextField(
                   key: const Key("onboarding-handle"),
+                  label: OnboardingStrings.handleLabel,
                   controller: _handle,
                   enabled: idle,
                   maxLength: 32,
@@ -125,48 +128,44 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   enableSuggestions: false,
                   autofillHints: const [AutofillHints.username],
                   textInputAction: TextInputAction.next,
-                  forceErrorText: state.handleError,
-                  decoration: const InputDecoration(
-                    labelText: OnboardingStrings.handleLabel,
-                    helperText: OnboardingStrings.handleHelper,
-                    helperMaxLines: 3,
-                    errorMaxLines: 3,
-                  ),
+                  errorText: state.handleError,
+                  helperText: OnboardingStrings.handleHelper,
                   validator: (value) =>
                       _required(value, OnboardingStrings.handleEmpty),
                   onChanged: (_) =>
                       controller.clearFieldError(OnboardingField.handle),
                 ),
-                TextFormField(
+                TailTagTextField(
                   key: const Key("onboarding-display-name"),
+                  label: OnboardingStrings.displayNameLabel,
                   controller: _displayName,
                   enabled: idle,
                   maxLength: 50,
                   textCapitalization: TextCapitalization.words,
+                  // No autofill, as for any name that TailTag shows.
+                  autofillHints: null,
                   textInputAction: TextInputAction.done,
-                  forceErrorText: state.displayNameError,
-                  decoration: const InputDecoration(
-                    labelText: OnboardingStrings.displayNameLabel,
-                    errorMaxLines: 3,
-                  ),
+                  errorText: state.displayNameError,
                   validator: (value) =>
                       _required(value, OnboardingStrings.displayNameEmpty),
                   onChanged: (_) =>
                       controller.clearFieldError(OnboardingField.displayName),
-                  onFieldSubmitted: (_) => _submit(),
+                  onSubmitted: (_) => _submit(),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CheckboxListTile(
-                      key: const Key("onboarding-terms"),
-                      value: _termsAccepted,
-                      enabled: idle,
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text(TermsOfUseStrings.agree),
-                      onChanged: (value) =>
-                          setState(() => _termsAccepted = value ?? false),
+                    FocusRing(
+                      child: CheckboxListTile(
+                        key: const Key("onboarding-terms"),
+                        value: _termsAccepted,
+                        enabled: idle,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: const Text(TermsOfUseStrings.agree),
+                        onChanged: (value) =>
+                            setState(() => _termsAccepted = value ?? false),
+                      ),
                     ),
                     const TermsOfUseLink(key: Key("onboarding-terms-link")),
                   ],

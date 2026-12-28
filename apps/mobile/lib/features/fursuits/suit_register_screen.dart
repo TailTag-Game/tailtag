@@ -14,6 +14,7 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/register_controller.dart";
 
@@ -167,17 +168,15 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
                   textAlign: TextAlign.center,
                   style: textTheme.bodySmall?.copyWith(color: scheme.error),
                 ),
-              TextField(
+              TailTagTextField(
                 key: const Key("register-name"),
+                label: FursuitStrings.nameLabel,
                 controller: _name,
                 enabled: !state.saving,
                 maxLength: 50,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: FursuitStrings.nameLabel,
-                  errorText: state.nameError,
-                ),
+                errorText: state.nameError,
                 // "Done" saves when the form is complete. Otherwise it only
                 // closes the keyboard.
                 onSubmitted: (_) {
@@ -189,8 +188,9 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
               ),
               ValueListenableBuilder(
                 valueListenable: _bio,
-                builder: (context, value, _) => TextField(
+                builder: (context, value, _) => TailTagTextField(
                   key: const Key("register-bio"),
+                  label: FursuitStrings.bioLabel,
                   controller: _bio,
                   enabled: !state.saving,
                   inputFormatters: const [
@@ -209,11 +209,7 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
                   minLines: 3,
                   maxLines: 5,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: FursuitStrings.bioLabel,
-                    alignLabelWithHint: true,
-                    errorText: state.bioError,
-                  ),
+                  errorText: state.bioError,
                   onTapOutside: (_) => _closeKeyboard(),
                 ),
               ),

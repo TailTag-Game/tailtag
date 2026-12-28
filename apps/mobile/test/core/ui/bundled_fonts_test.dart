@@ -19,6 +19,7 @@ const Map<String, List<String>> _fontAssets = {
   TokenFontFamily.body: [
     "assets/fonts/k2d/K2D-Regular.ttf",
     "assets/fonts/k2d/K2D-Medium.ttf",
+    "assets/fonts/k2d/K2D-Bold.ttf",
   ],
 };
 
@@ -56,6 +57,7 @@ void main() {
       "heading 700": _width(TokenFontFamily.heading, FontWeight.w700),
       "body 400": _width(TokenFontFamily.body, FontWeight.w400),
       "body 500": _width(TokenFontFamily.body, FontWeight.w500),
+      "body 700": _width(TokenFontFamily.body, FontWeight.w700),
     };
     expect(widths.values.toSet(), hasLength(widths.length), reason: "$widths");
   });

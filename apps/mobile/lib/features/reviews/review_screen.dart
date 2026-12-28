@@ -15,6 +15,7 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
@@ -772,18 +773,24 @@ class _DeclineSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              key: const Key("review-decline-plain"),
-              leading: const Icon(Icons.close_outlined),
-              title: const Text(ReviewStrings.decline),
-              onTap: () => Navigator.of(context).pop(false),
+            FocusRing(
+              child: ListTile(
+                key: const Key("review-decline-plain"),
+                leading: const Icon(Icons.close_outlined),
+                title: const Text(ReviewStrings.decline),
+                onTap: () => Navigator.of(context).pop(false),
+              ),
             ),
-            ListTile(
-              key: const Key("review-decline-block"),
-              leading: const Icon(Icons.block_outlined),
-              title: const Text(ReviewStrings.declineAndBlock),
-              subtitle: Text(ReviewStrings.blockHelp(suitName, conventionName)),
-              onTap: () => Navigator.of(context).pop(true),
+            FocusRing(
+              child: ListTile(
+                key: const Key("review-decline-block"),
+                leading: const Icon(Icons.block_outlined),
+                title: const Text(ReviewStrings.declineAndBlock),
+                subtitle: Text(
+                  ReviewStrings.blockHelp(suitName, conventionName),
+                ),
+                onTap: () => Navigator.of(context).pop(true),
+              ),
             ),
           ],
         ),

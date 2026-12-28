@@ -5,8 +5,10 @@ import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 
 /// Showcase tab for banners, loading, snackbars, dialogs, and bottom sheets.
@@ -479,17 +481,19 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
           for (final choice in _choices)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: TokenSpacing.sm),
-              child: ListTile(
-                title: Text(
-                  choice,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              child: FocusRing(
+                child: ListTile(
+                  title: Text(
+                    choice,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selected: choice == widget.selected,
+                  trailing: choice == widget.selected
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.of(context).pop(choice),
                 ),
-                selected: choice == widget.selected,
-                trailing: choice == widget.selected
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () => Navigator.of(context).pop(choice),
               ),
             ),
         const SizedBox(height: TokenSpacing.lg),
@@ -512,20 +516,26 @@ class _PhotoSheet extends StatelessWidget {
       shrinkWrap: true,
       padding: const EdgeInsets.symmetric(horizontal: TokenSpacing.sm),
       children: [
-        ListTile(
-          leading: const Icon(Icons.photo_camera_outlined),
-          title: const Text("Take photo"),
-          onTap: () => pick("Camera opens here"),
+        FocusRing(
+          child: ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text("Take photo"),
+            onTap: () => pick("Camera opens here"),
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.photo_library_outlined),
-          title: const Text("Choose photo"),
-          onTap: () => pick("Photo library opens here"),
+        FocusRing(
+          child: ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text("Choose photo"),
+            onTap: () => pick("Photo library opens here"),
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.delete_outlined),
-          title: const Text("Remove photo"),
-          onTap: () => pick("Photo removed"),
+        FocusRing(
+          child: ListTile(
+            leading: const Icon(Icons.delete_outlined),
+            title: const Text("Remove photo"),
+            onTap: () => pick("Photo removed"),
+          ),
         ),
         const SizedBox(height: TokenSpacing.lg),
       ],
@@ -541,7 +551,14 @@ class _FormSheet extends StatefulWidget {
 }
 
 class _FormSheetState extends State<_FormSheet> {
+  final _name = TextEditingController(text: "Blaze");
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   Future<void> _save() async {
     setState(() => _saving = true);
@@ -574,15 +591,15 @@ class _FormSheetState extends State<_FormSheet> {
             ),
           ),
           const SizedBox(height: TokenSpacing.lg),
-          TextFormField(
+          TailTagTextField(
+            label: "Fursuit name",
             enabled: !_saving,
             autofocus: true,
-            initialValue: "Blaze",
             maxLength: 50,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _save(),
-            decoration: const InputDecoration(labelText: "Fursuit name"),
+            onSubmitted: (_) => _save(),
+            controller: _name,
           ),
           const SizedBox(height: TokenSpacing.lg),
           TailTagButton(label: "Save", loading: _saving, onPressed: _save),
