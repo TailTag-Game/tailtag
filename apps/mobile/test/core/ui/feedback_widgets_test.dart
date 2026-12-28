@@ -29,8 +29,8 @@ const Map<StatusTone, (Color, Color, IconData)> _tones = {
     Icons.warning_amber_outlined,
   ),
   StatusTone.error: (
-    TokenColors.errorContainer,
-    TokenColors.onErrorContainer,
+    TokenStatusColors.errorContainer,
+    TokenStatusColors.onErrorContainer,
     Icons.error_outline,
   ),
 };
@@ -243,7 +243,7 @@ void main() {
       final action = find.widgetWithText(TextButton, "Try again");
       expect(
         materialOf(tester, action).textStyle?.color,
-        TokenColors.onErrorContainer,
+        TokenStatusColors.onErrorContainer,
       );
       expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
       await tester.tap(action);

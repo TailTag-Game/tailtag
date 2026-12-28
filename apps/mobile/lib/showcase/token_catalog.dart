@@ -64,6 +64,8 @@ const Map<String, Color> darkColorTokenCatalog = {
   "color.status.onWarning": TokenDarkStatusColors.onWarning,
   "color.status.warningContainer": TokenDarkStatusColors.warningContainer,
   "color.status.onWarningContainer": TokenDarkStatusColors.onWarningContainer,
+  "color.status.errorContainer": TokenDarkStatusColors.errorContainer,
+  "color.status.onErrorContainer": TokenDarkStatusColors.onErrorContainer,
 };
 
 /// Returns the token catalog for [brightness], replacing light colors with
@@ -136,6 +138,8 @@ const Map<String, Object> tokenCatalog = {
   "color.status.onWarning": TokenStatusColors.onWarning,
   "color.status.warningContainer": TokenStatusColors.warningContainer,
   "color.status.onWarningContainer": TokenStatusColors.onWarningContainer,
+  "color.status.errorContainer": TokenStatusColors.errorContainer,
+  "color.status.onErrorContainer": TokenStatusColors.onErrorContainer,
   "spacing.xs": TokenSpacing.xs,
   "spacing.sm": TokenSpacing.sm,
   "spacing.md": TokenSpacing.md,

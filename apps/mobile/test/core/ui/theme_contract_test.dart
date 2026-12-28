@@ -15,10 +15,10 @@ void main() {
     final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
     final theme = buildTailTagTheme(brightness: brightness);
     final focusRing = focusRingSide(scheme.primary);
-    final cardSurface = isDark
+    final fieldSurface = isDark
         ? scheme.surfaceContainerLow
         : scheme.surfaceContainerLowest;
-    final overlaySurface = isDark
+    final raisedSurface = isDark
         ? scheme.surfaceContainerHigh
         : scheme.surfaceContainerLowest;
 
@@ -81,7 +81,7 @@ void main() {
           ),
           equals((
             scheme.primary,
-            cardSurface,
+            fieldSurface,
             BorderSide.none,
             const StadiumBorder(),
           )),
@@ -94,7 +94,7 @@ void main() {
           ),
           equals((
             true,
-            cardSurface,
+            fieldSurface,
             OutlineInputBorder(
               borderRadius: BorderRadius.circular(TokenRadius.medium),
               borderSide: BorderSide(
@@ -112,7 +112,7 @@ void main() {
             theme.cardTheme.shape,
           ),
           equals((
-            cardSurface,
+            raisedSurface,
             scheme.shadow,
             TokenElevation.level1,
             RoundedRectangleBorder(
@@ -144,6 +144,19 @@ void main() {
         "the app bar title starts at the leading edge on every platform": (
           () => theme.appBarTheme.centerTitle,
           isFalse,
+        ),
+        "the app bar title is titleLarge in the regular weight": (
+          () => (
+            theme.appBarTheme.titleTextStyle,
+            theme.textTheme.titleLarge?.fontWeight,
+          ),
+          equals((
+            TokenTypography.titleLarge.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w400,
+            ),
+            FontWeight.w700,
+          )),
         ),
         "the app bar is surface, and surfaceContainer when scrolled under": (
           () => (
@@ -181,7 +194,7 @@ void main() {
             theme.bottomSheetTheme.backgroundColor,
             theme.bottomSheetTheme.showDragHandle,
           ),
-          equals((overlaySurface, overlaySurface, true)),
+          equals((raisedSurface, raisedSurface, true)),
         ),
         "snackbars float in inverseSurface": (
           () => (
@@ -216,7 +229,7 @@ void main() {
               horizontal: TokenSpacing.lg,
               vertical: TokenSpacing.lg,
             ),
-            cardSurface,
+            fieldSurface,
             scheme.primary,
             scheme.onPrimary,
             focusRing,

@@ -158,10 +158,10 @@ abstract final class TokenStatusColors {
   static const onSuccess = Color(0xFFFFFFFF);
 
   /// Token `color.status.successContainer`.
-  static const successContainer = Color(0xFFC1EDD0);
+  static const successContainer = Color(0xFFD6E7E1);
 
   /// Token `color.status.onSuccessContainer`.
-  static const onSuccessContainer = Color(0xFF002112);
+  static const onSuccessContainer = Color(0xFF006C45);
 
   /// Token `color.status.warning`.
   static const warning = Color(0xFF7A5900);
@@ -170,10 +170,16 @@ abstract final class TokenStatusColors {
   static const onWarning = Color(0xFFFFFFFF);
 
   /// Token `color.status.warningContainer`.
-  static const warningContainer = Color(0xFFFFDEA2);
+  static const warningContainer = Color(0xFFEAE4D6);
 
   /// Token `color.status.onWarningContainer`.
-  static const onWarningContainer = Color(0xFF261900);
+  static const onWarningContainer = Color(0xFF7A5900);
+
+  /// Token `color.status.errorContainer`.
+  static const errorContainer = Color(0xFFF6DEDF);
+
+  /// Token `color.status.onErrorContainer`.
+  static const onErrorContainer = Color(0xFF5E1215);
 }
 
 /// Dark Material 3 color roles from `docs/design/tokens.dark.json`.
@@ -326,10 +332,10 @@ abstract final class TokenDarkStatusColors {
   static const onSuccess = Color(0xFF003822);
 
   /// Dark token `color.status.successContainer`.
-  static const successContainer = Color(0xFF155135);
+  static const successContainer = Color(0xFF293C3A);
 
   /// Dark token `color.status.onSuccessContainer`.
-  static const onSuccessContainer = Color(0xFF80FABB);
+  static const onSuccessContainer = Color(0xFF5BD69A);
 
   /// Dark token `color.status.warning`.
   static const warning = Color(0xFFF5C04E);
@@ -338,10 +344,16 @@ abstract final class TokenDarkStatusColors {
   static const onWarning = Color(0xFF402D00);
 
   /// Dark token `color.status.warningContainer`.
-  static const warningContainer = Color(0xFF5C4200);
+  static const warningContainer = Color(0xFF42392E);
 
   /// Dark token `color.status.onWarningContainer`.
-  static const onWarningContainer = Color(0xFFFFDEA2);
+  static const onWarningContainer = Color(0xFFF5C04E);
+
+  /// Dark token `color.status.errorContainer`.
+  static const errorContainer = Color(0xFF442B33);
+
+  /// Dark token `color.status.onErrorContainer`.
+  static const onErrorContainer = Color(0xFFFF6B6B);
 }
 
 /// Spacing steps from `spacing`, in logical pixels.

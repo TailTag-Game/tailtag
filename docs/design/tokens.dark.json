@@ -557,7 +557,7 @@
       }
     },
     "status": {
-      "$description": "TailTag dark status roles that Material 3 does not have. success and warning come from the v1 style sheet. The other roles are tones 20, 30, and 90 of a Material tonal palette with the hue and chroma of that color. successContainer caps chroma at 32.4, the dark warningContainer chroma, so a success badge does not outshout the content next to it.",
+      "$description": "TailTag dark status roles that Material 3 does not have. success and warning come from the v1 style sheet. onSuccess and onWarning are tone 20 of a Material tonal palette with the hue and chroma of that color. Each container is a 16% tint of its color on the raised surface, as the style sheet says. The text on a success or warning container is the color itself. The text on an error container is the error color.",
       "success": {
         "$type": "color",
         "$value": {
@@ -588,11 +588,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0824,
-            0.3176,
-            0.2078
+            0.1608,
+            0.2353,
+            0.2275
           ],
-          "hex": "#155135"
+          "hex": "#293c3a"
         }
       },
       "onSuccessContainer": {
@@ -600,11 +600,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.502,
-            0.9804,
-            0.7333
+            0.3569,
+            0.8392,
+            0.6039
           ],
-          "hex": "#80fabb"
+          "hex": "#5bd69a"
         }
       },
       "warning": {
@@ -637,11 +637,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3608,
             0.2588,
-            0.0
+            0.2235,
+            0.1804
           ],
-          "hex": "#5c4200"
+          "hex": "#42392e"
         }
       },
       "onWarningContainer": {
@@ -649,11 +649,35 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            1.0,
-            0.8706,
-            0.6353
+            0.9608,
+            0.7529,
+            0.3059
           ],
-          "hex": "#ffdea2"
+          "hex": "#f5c04e"
+        }
+      },
+      "errorContainer": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2667,
+            0.1686,
+            0.2
+          ],
+          "hex": "#442b33"
+        }
+      },
+      "onErrorContainer": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.4196,
+            0.4196
+          ],
+          "hex": "#ff6b6b"
         }
       }
     }

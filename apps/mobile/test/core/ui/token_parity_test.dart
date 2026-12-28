@@ -237,6 +237,8 @@ void main() {
         "onWarning": colors.onWarning,
         "warningContainer": colors.warningContainer,
         "onWarningContainer": colors.onWarningContainer,
+        "errorContainer": colors.errorContainer,
+        "onErrorContainer": colors.onErrorContainer,
       };
       final problems = [
         for (final MapEntry(:key, :value) in source.entries)
@@ -251,6 +253,7 @@ void main() {
       final scheme = theme.colorScheme;
       final status = theme.extension<TailTagColors>()!;
       final cardSurface = theme.cardTheme.color!;
+      final fieldSurface = theme.inputDecorationTheme.fillColor!;
       final overlaySurface = theme.dialogTheme.backgroundColor!;
       final pairs = <(String, Color, Color, double)>[
         ("onPrimary on primary", scheme.onPrimary, scheme.primary, 4.5),
@@ -293,6 +296,12 @@ void main() {
           "onWarningContainer on warningContainer",
           status.onWarningContainer,
           status.warningContainer,
+          4.5,
+        ),
+        (
+          "status onErrorContainer on errorContainer",
+          status.onErrorContainer,
+          status.errorContainer,
           4.5,
         ),
         (
@@ -421,6 +430,9 @@ void main() {
           4.5,
         ),
         ("outline on card surface", scheme.outline, cardSurface, 3.0),
+        ("onSurface on field surface", scheme.onSurface, fieldSurface, 4.5),
+        ("error on field surface", scheme.error, fieldSurface, 4.5),
+        ("outline on field surface", scheme.outline, fieldSurface, 3.0),
         ("outline on overlay surface", scheme.outline, overlaySurface, 3.0),
       ];
 
@@ -434,6 +446,36 @@ void main() {
       expect(failures, isEmpty);
     });
   }
+
+  test("each status container is a 16% tint of its color on a raised "
+      "surface", () {
+    for (final brightness in Brightness.values) {
+      final theme = buildTailTagTheme(brightness: brightness);
+      final status = theme.extension<TailTagColors>()!;
+      final tints = {
+        "success": (status.success, status.successContainer),
+        "warning": (status.warning, status.warningContainer),
+        "error": (theme.colorScheme.error, status.errorContainer),
+      };
+      for (final MapEntry(:key, value: (color, container)) in tints.entries) {
+        final tint = Color.alphaBlend(
+          color.withValues(alpha: 0.16),
+          theme.cardTheme.color!,
+        );
+        for (final (actual, expected) in [
+          (container.r, tint.r),
+          (container.g, tint.g),
+          (container.b, tint.b),
+        ]) {
+          expect(
+            actual,
+            closeTo(expected, 1.01 / 255),
+            reason: "${brightness.name} $key",
+          );
+        }
+      }
+    }
+  });
 
   test("the theme takes each text style from tokens.json by name", () {
     final styles = _properties(buildTailTagTheme().textTheme);

@@ -67,28 +67,28 @@ The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role
 
 ### Status colors
 
-Material 3 has an error role but no success or warning role. The `color.status` group adds them in the same four-role shape as `error`.
+Material 3 has an error role but no success or warning role. The `color.status` group adds them. It also has the soft fill behind an error message.
 
 | Roles | Use | Source color in light and dark |
 |-------|-----|-------------------------------|
 | `success`, `onSuccess`, `successContainer`, `onSuccessContainer` | A completed action, for example a confirmed catch | `#006C45`, `#5BD69A` |
 | `warning`, `onWarning`, `warningContainer`, `onWarningContainer` | A state that needs attention but is not an error, for example a slow connection | `#7A5900`, `#F5C04E` |
+| `errorContainer`, `onErrorContainer` | A failure, for example no connection. The `color.scheme` roles with these names are stronger fills, and no component uses them. | `#C62F37`, `#FF6B6B` |
 
-The v1 style sheet gives the `success` and `warning` colors. The other status roles are derived from them, because the sheet does not name them. Each derived role keeps the hue and chroma of its source color and changes only the tone. Hue, chroma, and tone are the three parts of a color in the Material HCT color space. Chroma is the colorfulness of a color, and tone is its lightness.
+The v1 style sheet gives the `success` and `warning` colors. It also says that a status fill is a 16% tint of its color. So each container token is 16% of its color over the raised surface, which is white in light and `surfaceContainerHigh` in dark.
 
-| Derived role | Light tone | Dark tone |
-|--------------|------------|-----------|
-| The "on" color | 100 | 20 |
-| The container | 90 | 30 |
-| The "on" color of the container | 10 | 90 |
+| Role | Value |
+|------|-------|
+| `onSuccessContainer`, `onWarningContainer` | The status color itself |
+| `onErrorContainer` in light | `color.scheme.onErrorContainer`. The error color on its tint is only 4.25:1. |
+| `onErrorContainer` in dark | The error color itself |
+| `onSuccess`, `onWarning` | Tone 100 in light and tone 20 in dark, with the hue and chroma of the status color |
 
-In both themes, the success container caps its chroma at the warning container chroma (25.3 in light, 32.4 in dark). A success badge then does not outshout the content next to it.
-
-To make a derived value again, run this with the `material_color_utilities` package:
+Hue, chroma, and tone are the three parts of a color in the Material HCT color space. Tone is the lightness. To make an "on" value again, run this with the `material_color_utilities` package:
 
 ```dart
-final source = Hct.fromInt(0xFF006C45); // The source color.
-Hct.from(source.hue, source.chroma, 90).toInt(); // The tone of the role.
+final source = Hct.fromInt(0xFF5BD69A); // The status color.
+Hct.from(source.hue, source.chroma, 20).toInt(); // The tone of the role.
 ```
 
 ### Status needs more than color
@@ -144,7 +144,7 @@ The fonts are under the SIL Open Font License 1.1 and not under the Apache Licen
 |--------|-----|
 | `displayLarge`, `displayMedium`, `displaySmall` | Large short text, for example a catch count |
 | `headlineLarge`, `headlineMedium`, `headlineSmall` | Screen headings |
-| `titleLarge`, `titleMedium`, `titleSmall` | App bar titles, section titles, and card titles |
+| `titleLarge`, `titleMedium`, `titleSmall` | App bar titles, section titles, and card titles. The app bar title uses the Baseline weight, 400. |
 | `bodyLarge`, `bodyMedium`, `bodySmall` | Paragraphs and list row text |
 | `labelLarge`, `labelMedium`, `labelSmall` | Buttons, chips, tabs, and captions |
 
@@ -259,9 +259,10 @@ The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json` (lig
 | `onError` | `error` | Text | 5.44:1 | 4.5:1 | Pass |
 | `onErrorContainer` | `errorContainer` | Text | 10.98:1 | 4.5:1 | Pass |
 | `onSuccess` | `success` | Text | 6.50:1 | 4.5:1 | Pass |
-| `onSuccessContainer` | `successContainer` | Text | 13.29:1 | 4.5:1 | Pass |
+| `onSuccessContainer` | `successContainer` | Text | 5.07:1 | 4.5:1 | Pass |
 | `onWarning` | `warning` | Text | 6.45:1 | 4.5:1 | Pass |
-| `onWarningContainer` | `warningContainer` | Text | 13.28:1 | 4.5:1 | Pass |
+| `onWarningContainer` | `warningContainer` | Text | 5.09:1 | 4.5:1 | Pass |
+| `status.onErrorContainer` | `status.errorContainer` | Text | 10.44:1 | 4.5:1 | Pass |
 | `onPrimaryFixed` | `primaryFixed` | Text | 13.28:1 | 4.5:1 | Pass |
 | `onPrimaryFixed` | `primaryFixedDim` | Text | 10.07:1 | 4.5:1 | Pass |
 | `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |
@@ -316,9 +317,10 @@ The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json` (lig
 | `onError` | `error` | Text | 6.93:1 | 4.5:1 | Pass |
 | `onErrorContainer` | `errorContainer` | Text | 7.25:1 | 4.5:1 | Pass |
 | `onSuccess` | `success` | Text | 7.26:1 | 4.5:1 | Pass |
-| `onSuccessContainer` | `successContainer` | Text | 7.22:1 | 4.5:1 | Pass |
+| `onSuccessContainer` | `successContainer` | Text | 6.40:1 | 4.5:1 | Pass |
 | `onWarning` | `warning` | Text | 7.87:1 | 4.5:1 | Pass |
-| `onWarningContainer` | `warningContainer` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onWarningContainer` | `warningContainer` | Text | 6.75:1 | 4.5:1 | Pass |
+| `status.onErrorContainer` | `status.errorContainer` | Text | 4.62:1 | 4.5:1 | Pass |
 | `onPrimaryFixed` | `primaryFixed` | Text | 13.28:1 | 4.5:1 | Pass |
 | `onPrimaryFixed` | `primaryFixedDim` | Text | 10.07:1 | 4.5:1 | Pass |
 | `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |

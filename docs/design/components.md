@@ -78,9 +78,9 @@ So controls are large, states show from a distance, and color is never the only 
 |-------|------|
 | Size | A control that the player presses fills `size.minTarget` with its visible shape, not only with an invisible touch area. A button is at least `size.minTarget` high. |
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
-| Surfaces | The screen is `color.scheme.surface`. In the light theme, cards, dialogs, bottom sheets, text fields, unselected chips, and unselected segmented buttons use white, `color.scheme.surfaceContainerLowest`. In the dark theme, cards, text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLow`, and dialogs and bottom sheets use `color.scheme.surfaceContainerHigh`. Bars use `color.scheme.surfaceContainer` in both themes. |
+| Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLowest` in light and `color.scheme.surfaceContainerLow` in dark. Bars use `color.scheme.surfaceContainer` in both themes. |
 | Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination is solid `color.scheme.primary`, so it shows from a distance. Image placeholders are gray. Status colors appear only in badges and banners. |
-| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.titleMedium`. Card titles and empty state titles use `typography.titleLarge`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Text uses the token styles only. No component changes a font weight. |
+| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.titleMedium`. Card titles and empty state titles use `typography.titleLarge`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. The [top app bar](#top-app-bar) title is the one exception. It uses `typography.titleLarge` in weight 400, so the titles in the content lead. Other text uses the token styles only, and no other component changes a font weight. |
 | Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
 | Motion | Components use the Material default motion. V0 adds no custom animation. |
 
@@ -249,15 +249,15 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
-| `primary` | `surfaceContainerLow` | Text | 16.73:1 | 4.5:1 | Pass | Text button label and selected title in a card |
-| `primary` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass | Text button label in a dialog or bottom sheet |
+| `primary` | `surfaceContainerLow` | Text | 16.73:1 | 4.5:1 | Pass | The label of a focused dark field |
+| `primary` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass | Text button label and selected title in a card, dialog, or bottom sheet |
 | `error` | `surfaceContainerLow` | Text | 6.70:1 | 4.5:1 | Pass | Text field error text and label inside a dark field |
-| `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field error text inside a dialog or bottom sheet |
+| `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field error text inside a card, dialog, or bottom sheet |
 | `primary` | `surfaceContainer` | Text | 16.17:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainerLow` | Component edge | 5.03:1 | 3:1 | Pass | Text field, chip, and segmented button edge on a dark card or field |
-| `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a dialog or bottom sheet |
-| `primary` | `surfaceContainerLow` | Focus indicator | 16.73:1 | 3:1 | Pass | Focus ring on a button or chip in a card, and the focused text field border |
-| `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring on a button or chip in a dialog or bottom sheet |
+| `outline` | `surfaceContainerLow` | Component edge | 5.03:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a card, dialog, or bottom sheet |
+| `primary` | `surfaceContainerLow` | Focus indicator | 16.73:1 | 3:1 | Pass | The focused text field border |
+| `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring on a button or chip in a card, dialog, or bottom sheet |
 
 These pairs come from the design README contrast tables and also cover new uses in this file:
 
@@ -506,7 +506,7 @@ Elevated only.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` fill with a `color.scheme.primary` shadow in light, or `color.scheme.surfaceContainerLow` fill with a `color.scheme.shadow` shadow in dark, at `elevation.level1` | A tappable card opens its target. |
+| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark) fill with a `color.scheme.shadow` shadow, at `elevation.level1` | A tappable card opens its target. |
 | Pressed | Pressed state layer over the card (tappable cards only) | Not applicable |
 | Focused | Focus state layer (tappable cards only) | Enter or space opens the target. |
 | Disabled | Not applicable | Not applicable |
@@ -523,7 +523,7 @@ Elevated only.
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
+- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
 - `color.scheme.primary` (light) or `color.scheme.shadow` (dark) for the shadow
 - `elevation.level1`
 - `radius.large`
@@ -689,7 +689,7 @@ Variants use status meanings only. Features map their states onto these variants
 | Neutral | `color.scheme.surfaceContainerHighest` | `color.scheme.onSurfaceVariant` | Optional |
 | Success | `color.status.successContainer` | `color.status.onSuccessContainer` | `Icons.check_circle_outlined` |
 | Warning | `color.status.warningContainer` | `color.status.onWarningContainer` | `Icons.warning_amber_outlined` |
-| Error | `color.scheme.errorContainer` | `color.scheme.onErrorContainer` | `Icons.error_outline` |
+| Error | `color.status.errorContainer` | `color.status.onErrorContainer` | `Icons.error_outline` |
 
 #### States
 
@@ -1148,7 +1148,7 @@ A TailTag widget. It is a rounded block at the top of the content area, below th
 
 | Variant | Background | Text and icon | Icon | Example |
 |---------|------------|---------------|------|---------|
-| Error | `color.scheme.errorContainer` | `color.scheme.onErrorContainer` | `Icons.error_outline` | The generic error text |
+| Error | `color.status.errorContainer` | `color.status.onErrorContainer` | `Icons.error_outline` | The generic error text |
 | Warning | `color.status.warningContainer` | `color.status.onWarningContainer` | `Icons.warning_amber_outlined` | "This TailTag can't be caught right now." (F8) |
 | Neutral | `color.scheme.surfaceContainerHighest` | `color.scheme.onSurfaceVariant` | `Icons.info_outlined` | "You already caught this fursuit." (F8) |
 
@@ -1233,7 +1233,7 @@ Small only.
 
 - `color.scheme.surface`, `color.scheme.surfaceContainer`, `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
 - `elevation.level0`, `elevation.level2`
-- `typography.titleLarge`
+- `typography.titleLarge` in weight 400
 - `size.icon.medium`, `size.minTarget`
 
 ### Bottom navigation bar
