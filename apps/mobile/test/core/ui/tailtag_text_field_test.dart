@@ -75,6 +75,39 @@ void main() {
     expect(form.currentState!.validate(), isTrue);
   });
 
+  testWidgets("a form reset brings back the first text, in the box and in the "
+      "form", (tester) async {
+    final form = GlobalKey<FormState>();
+    final controller = TextEditingController(text: "ember_sky");
+    addTearDown(controller.dispose);
+    String? validated;
+    Widget field({String? helperText}) => themed(
+      Form(
+        key: form,
+        child: TailTagTextField(
+          label: "Handle",
+          controller: controller,
+          helperText: helperText,
+          validator: (value) {
+            validated = value;
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(field());
+
+    await tester.enterText(find.byType(TextField), "blaze");
+    // A rebuild must not make the new text the first text.
+    await tester.pumpWidget(field(helperText: "Other players see it."));
+    form.currentState!.reset();
+    await tester.pump();
+
+    expect(controller.text, "ember_sky");
+    form.currentState!.validate();
+    expect(validated, "ember_sky");
+  });
+
   testWidgets("a server error shows, and a disabled field takes no text", (
     tester,
   ) async {

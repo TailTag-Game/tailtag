@@ -100,10 +100,22 @@ class _TailTagTextFieldState extends FormFieldState<String> {
   TextEditingController get _controller =>
       (widget as TailTagTextField).controller;
 
+  /// The text when the field first showed. [FormField.initialValue] follows
+  /// the controller on each rebuild, so it cannot serve for a reset.
+  late final String _firstText;
+
   @override
   void initState() {
     super.initState();
+    _firstText = _controller.text;
     _controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void reset() {
+    _controller.text = _firstText;
+    super.reset();
+    setValue(_firstText);
   }
 
   @override
