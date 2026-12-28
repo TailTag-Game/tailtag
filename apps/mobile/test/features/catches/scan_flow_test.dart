@@ -6,6 +6,7 @@ import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/catches/camera_permission.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 
@@ -186,15 +187,47 @@ void main() {
       expect(find.text(CatchStrings.cameraIntro), findsNothing);
     });
 
+    testWidgets("the scan frame keeps its light corners in the dark theme", (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _openScanner(tester, scanners: FakeQrScanners());
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint &&
+              widget.painter.runtimeType.toString() == "_ReticlePainter",
+        ),
+        paints
+          ..path()
+          ..path(color: tailTagDarkColorScheme.primaryFixed),
+      );
+    });
+
     testWidgets("the camera stops in the background and starts on return, "
         "and the flashlight label follows the torch", (tester) async {
       final scanners = FakeQrScanners();
       final app = await _openScanner(tester, scanners: scanners);
       final session = scanners.live;
 
+      Color? torchFill() => tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: _key("scan-torch"),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+      expect(torchFill(), tailTagColorScheme.onPrimaryFixed);
+
       await app.tap("scan-torch");
       expect(session.torchToggles, 1);
       expect(find.byTooltip(CatchStrings.torchOff), findsOneWidget);
+      expect(torchFill(), tailTagColorScheme.primaryFixed);
 
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)

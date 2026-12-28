@@ -2,17 +2,17 @@
   "$description": "TailTag V0 dark color tokens in the Design Tokens Format Module 2025.10. This file overrides the color roles of docs/design/tokens.json in the dark theme with the same token names. See docs/design/README.md for meaning and usage.",
   "color": {
     "scheme": {
-      "$description": "Material 3 dark ColorScheme roles. Flutter 3.50.1 ColorScheme.fromSeed generated them from seed #7C4DFF with Brightness.dark and DynamicSchemeVariant.vibrant. Each name is the Flutter ColorScheme property name.",
+      "$description": "Material 3 dark ColorScheme roles. The values come from the v1 style sheet, except surfaceTint, which has the primary value. Each name is the Flutter ColorScheme property name.",
       "primary": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8039,
-            0.7412,
-            1.0
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#cdbdff"
+          "hex": "#f4f2f8"
         }
       },
       "onPrimary": {
@@ -20,11 +20,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2157,
-            0.0,
-            0.5882
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#370096"
+          "hex": "#0f0e13"
         }
       },
       "primaryContainer": {
@@ -32,11 +32,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3098,
-            0.0,
-            0.8157
+            0.2039,
+            0.1961,
+            0.2471
           ],
-          "hex": "#4f00d0"
+          "hex": "#34323f"
         }
       },
       "onPrimaryContainer": {
@@ -44,11 +44,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9098,
-            0.8706,
-            1.0
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#e8deff"
+          "hex": "#f4f2f8"
         }
       },
       "primaryFixed": {
@@ -56,11 +56,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9098,
-            0.8706,
-            1.0
+            0.898,
+            0.8784,
+            0.9451
           ],
-          "hex": "#e8deff"
+          "hex": "#e5e0f1"
         }
       },
       "primaryFixedDim": {
@@ -68,11 +68,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8039,
-            0.7412,
-            1.0
+            0.7882,
+            0.7686,
+            0.8353
           ],
-          "hex": "#cdbdff"
+          "hex": "#c9c4d5"
         }
       },
       "onPrimaryFixed": {
@@ -80,11 +80,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1255,
-            0.0,
-            0.3725
+            0.1098,
+            0.102,
+            0.149
           ],
-          "hex": "#20005f"
+          "hex": "#1c1a26"
         }
       },
       "onPrimaryFixedVariant": {
@@ -92,11 +92,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3098,
-            0.0,
-            0.8157
+            0.2784,
+            0.2706,
+            0.3216
           ],
-          "hex": "#4f00d0"
+          "hex": "#474552"
         }
       },
       "secondary": {
@@ -104,11 +104,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8353,
-            0.7451,
-            0.898
+            0.7059,
+            0.6902,
+            0.7529
           ],
-          "hex": "#d5bee5"
+          "hex": "#b4b0c0"
         }
       },
       "onSecondary": {
@@ -116,11 +116,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2275,
-            0.1608,
-            0.2824
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#3a2948"
+          "hex": "#0f0e13"
         }
       },
       "secondaryContainer": {
@@ -128,11 +128,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3176,
-            0.251,
-            0.3765
+            0.2039,
+            0.1961,
+            0.2471
           ],
-          "hex": "#514060"
+          "hex": "#34323f"
         }
       },
       "onSecondaryContainer": {
@@ -140,11 +140,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9451,
-            0.8549,
-            1.0
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#f1daff"
+          "hex": "#f4f2f8"
         }
       },
       "secondaryFixed": {
@@ -152,11 +152,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9451,
-            0.8549,
-            1.0
+            0.898,
+            0.8784,
+            0.9255
           ],
-          "hex": "#f1daff"
+          "hex": "#e5e0ec"
         }
       },
       "secondaryFixedDim": {
@@ -164,11 +164,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8353,
-            0.7451,
-            0.898
+            0.7882,
+            0.7725,
+            0.8157
           ],
-          "hex": "#d5bee5"
+          "hex": "#c9c5d0"
         }
       },
       "onSecondaryFixed": {
@@ -176,11 +176,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1412,
-            0.0824,
-            0.1961
+            0.1098,
+            0.1059,
+            0.1373
           ],
-          "hex": "#241532"
+          "hex": "#1c1b23"
         }
       },
       "onSecondaryFixedVariant": {
@@ -188,11 +188,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3176,
-            0.251,
-            0.3765
+            0.2784,
+            0.2706,
+            0.3098
           ],
-          "hex": "#514060"
+          "hex": "#47454f"
         }
       },
       "tertiary": {
@@ -200,11 +200,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9059,
-            0.7176,
-            0.9098
+            0.7059,
+            0.6902,
+            0.7529
           ],
-          "hex": "#e7b7e8"
+          "hex": "#b4b0c0"
         }
       },
       "onTertiary": {
@@ -212,11 +212,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2745,
-            0.1373,
-            0.2902
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#46234a"
+          "hex": "#0f0e13"
         }
       },
       "tertiaryContainer": {
@@ -224,11 +224,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3686,
-            0.2235,
-            0.3843
+            0.1255,
+            0.1216,
+            0.1569
           ],
-          "hex": "#5e3962"
+          "hex": "#201f28"
         }
       },
       "onTertiaryContainer": {
@@ -236,11 +236,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            1.0,
-            0.8353,
-            1.0
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#ffd5ff"
+          "hex": "#f4f2f8"
         }
       },
       "tertiaryFixed": {
@@ -248,11 +248,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            1.0,
-            0.8353,
-            1.0
+            0.898,
+            0.8824,
+            0.9098
           ],
-          "hex": "#ffd5ff"
+          "hex": "#e5e1e8"
         }
       },
       "tertiaryFixedDim": {
@@ -260,11 +260,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9059,
-            0.7176,
-            0.9098
+            0.7882,
+            0.7725,
+            0.8
           ],
-          "hex": "#e7b7e8"
+          "hex": "#c9c5cc"
         }
       },
       "onTertiaryFixed": {
@@ -272,11 +272,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1804,
-            0.051,
-            0.2039
+            0.1098,
+            0.1059,
+            0.1255
           ],
-          "hex": "#2e0d34"
+          "hex": "#1c1b20"
         }
       },
       "onTertiaryFixedVariant": {
@@ -284,11 +284,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3686,
-            0.2235,
-            0.3843
+            0.2824,
+            0.2745,
+            0.298
           ],
-          "hex": "#5e3962"
+          "hex": "#48464c"
         }
       },
       "error": {
@@ -297,10 +297,10 @@
           "colorSpace": "srgb",
           "components": [
             1.0,
-            0.7059,
-            0.6706
+            0.4196,
+            0.4196
           ],
-          "hex": "#ffb4ab"
+          "hex": "#ff6b6b"
         }
       },
       "onError": {
@@ -308,11 +308,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.4118,
-            0.0,
-            0.0196
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#690005"
+          "hex": "#0f0e13"
         }
       },
       "errorContainer": {
@@ -320,11 +320,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.5765,
-            0.0,
-            0.0392
+            0.549,
+            0.0824,
+            0.1255
           ],
-          "hex": "#93000a"
+          "hex": "#8c1520"
         }
       },
       "onErrorContainer": {
@@ -334,9 +334,9 @@
           "components": [
             1.0,
             0.8549,
-            0.8392
+            0.8471
           ],
-          "hex": "#ffdad6"
+          "hex": "#ffdad8"
         }
       },
       "surface": {
@@ -344,11 +344,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0784,
-            0.0706,
-            0.1098
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#14121c"
+          "hex": "#0f0e13"
         }
       },
       "onSurface": {
@@ -356,11 +356,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.902,
-            0.8784,
-            0.9373
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#e6e0ef"
+          "hex": "#f4f2f8"
         }
       },
       "surfaceDim": {
@@ -368,11 +368,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0784,
-            0.0706,
-            0.1098
+            0.0588,
+            0.0549,
+            0.0745
           ],
-          "hex": "#14121c"
+          "hex": "#0f0e13"
         }
       },
       "surfaceBright": {
@@ -380,11 +380,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2314,
-            0.2157,
-            0.2627
+            0.2235,
+            0.2196,
+            0.2588
           ],
-          "hex": "#3b3743"
+          "hex": "#393842"
         }
       },
       "surfaceContainerLowest": {
@@ -392,11 +392,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0588,
-            0.051,
-            0.0902
+            0.0275,
+            0.0275,
+            0.0549
           ],
-          "hex": "#0f0d17"
+          "hex": "#07070e"
         }
       },
       "surfaceContainerLow": {
@@ -404,11 +404,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1137,
-            0.102,
-            0.1412
+            0.0745,
+            0.0706,
+            0.1059
           ],
-          "hex": "#1d1a24"
+          "hex": "#13121b"
         }
       },
       "surfaceContainer": {
@@ -416,11 +416,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1294,
-            0.1176,
-            0.1608
+            0.0902,
+            0.0863,
+            0.1137
           ],
-          "hex": "#211e29"
+          "hex": "#17161d"
         }
       },
       "surfaceContainerHigh": {
@@ -428,11 +428,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1686,
-            0.1569,
-            0.2
+            0.1255,
+            0.1216,
+            0.1569
           ],
-          "hex": "#2b2833"
+          "hex": "#201f28"
         }
       },
       "surfaceContainerHighest": {
@@ -440,11 +440,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2118,
-            0.2,
-            0.2431
+            0.1647,
+            0.1608,
+            0.1961
           ],
-          "hex": "#36333e"
+          "hex": "#2a2932"
         }
       },
       "onSurfaceVariant": {
@@ -452,11 +452,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.7922,
-            0.7686,
-            0.8353
+            0.7059,
+            0.6902,
+            0.7529
           ],
-          "hex": "#cac4d5"
+          "hex": "#b4b0c0"
         }
       },
       "outline": {
@@ -464,11 +464,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.5804,
-            0.5569,
-            0.6235
+            0.5255,
+            0.5137,
+            0.5804
           ],
-          "hex": "#948e9f"
+          "hex": "#868394"
         }
       },
       "outlineVariant": {
@@ -476,11 +476,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2863,
-            0.2706,
-            0.3255
+            0.2039,
+            0.1961,
+            0.2471
           ],
-          "hex": "#494553"
+          "hex": "#34323f"
         }
       },
       "shadow": {
@@ -512,11 +512,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.902,
-            0.8784,
-            0.9373
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#e6e0ef"
+          "hex": "#f4f2f8"
         }
       },
       "onInverseSurface": {
@@ -524,11 +524,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1961,
-            0.1843,
-            0.2275
+            0.1255,
+            0.1216,
+            0.1569
           ],
-          "hex": "#322f3a"
+          "hex": "#201f28"
         }
       },
       "inversePrimary": {
@@ -536,11 +536,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.4118,
-            0.1255,
-            1.0
+            0.3725,
+            0.3647,
+            0.4196
           ],
-          "hex": "#6920ff"
+          "hex": "#5f5d6b"
         }
       },
       "surfaceTint": {
@@ -548,28 +548,28 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8039,
-            0.7412,
-            1.0
+            0.9569,
+            0.949,
+            0.9725
           ],
-          "hex": "#cdbdff"
+          "hex": "#f4f2f8"
         }
       }
     },
     "status": {
-      "$description": "TailTag dark status roles that Material 3 does not have. Tones 80, 20, 30, and 90 of a Material tonal palette. successContainer keeps tone 30 but caps chroma at 32.9, the dark warningContainer chroma, so a success badge does not outshout the content next to it. They are not harmonized with the seed.",
+      "$description": "TailTag dark status roles that Material 3 does not have. success and warning come from the v1 style sheet. onSuccess and onWarning are tone 20 of a Material tonal palette with the hue and chroma of that color. Each container is a 16% tint of its color on the raised surface, as the style sheet says. The text on a success or warning container is the color itself. The text on an error container is the error color.",
       "success": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.5333,
-            0.851,
-            0.5098
+            0.3569,
+            0.8392,
+            0.6039
           ],
-          "hex": "#88d982"
+          "hex": "#5bd69a"
         },
-        "$description": "Generated from source color #2E7D32."
+        "$description": "From the v1 style sheet."
       },
       "onSuccess": {
         "$type": "color",
@@ -577,10 +577,10 @@
           "colorSpace": "srgb",
           "components": [
             0.0,
-            0.2235,
-            0.0353
+            0.2196,
+            0.1333
           ],
-          "hex": "#003909"
+          "hex": "#003822"
         }
       },
       "successContainer": {
@@ -588,11 +588,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1569,
-            0.3098,
-            0.1529
+            0.1608,
+            0.2353,
+            0.2275
           ],
-          "hex": "#284f27"
+          "hex": "#293c3a"
         }
       },
       "onSuccessContainer": {
@@ -600,11 +600,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.6392,
-            0.9647,
-            0.6118
+            0.3569,
+            0.8392,
+            0.6039
           ],
-          "hex": "#a3f69c"
+          "hex": "#5bd69a"
         }
       },
       "warning": {
@@ -612,24 +612,24 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            1.0,
-            0.7294,
-            0.2196
+            0.9608,
+            0.7529,
+            0.3059
           ],
-          "hex": "#ffba38"
+          "hex": "#f5c04e"
         },
-        "$description": "Generated from source color #FFB300."
+        "$description": "From the v1 style sheet."
       },
       "onWarning": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2627,
-            0.1725,
+            0.251,
+            0.1765,
             0.0
           ],
-          "hex": "#432c00"
+          "hex": "#402d00"
         }
       },
       "warningContainer": {
@@ -637,11 +637,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.3765,
-            0.2549,
-            0.0
+            0.2588,
+            0.2235,
+            0.1804
           ],
-          "hex": "#604100"
+          "hex": "#42392e"
         }
       },
       "onWarningContainer": {
@@ -649,11 +649,35 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            1.0,
-            0.8706,
-            0.6745
+            0.9608,
+            0.7529,
+            0.3059
           ],
-          "hex": "#ffdeac"
+          "hex": "#f5c04e"
+        }
+      },
+      "errorContainer": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2667,
+            0.1686,
+            0.2
+          ],
+          "hex": "#442b33"
+        }
+      },
+      "onErrorContainer": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.4196,
+            0.4196
+          ],
+          "hex": "#ff6b6b"
         }
       }
     }

@@ -49,6 +49,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     required this.onWarning,
     required this.warningContainer,
     required this.onWarningContainer,
+    required this.errorContainer,
+    required this.onErrorContainer,
   });
 
   /// The V0 light values from `tokens.json`.
@@ -61,6 +63,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     onWarning: TokenStatusColors.onWarning,
     warningContainer: TokenStatusColors.warningContainer,
     onWarningContainer: TokenStatusColors.onWarningContainer,
+    errorContainer: TokenStatusColors.errorContainer,
+    onErrorContainer: TokenStatusColors.onErrorContainer,
   );
 
   /// The V0 dark values from `tokens.dark.json`.
@@ -73,6 +77,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     onWarning: TokenDarkStatusColors.onWarning,
     warningContainer: TokenDarkStatusColors.warningContainer,
     onWarningContainer: TokenDarkStatusColors.onWarningContainer,
+    errorContainer: TokenDarkStatusColors.errorContainer,
+    onErrorContainer: TokenDarkStatusColors.onErrorContainer,
   );
 
   /// Token `color.status.success`.
@@ -99,6 +105,13 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
   /// Token `color.status.onWarningContainer`.
   final Color onWarningContainer;
 
+  /// Token `color.status.errorContainer`: the tint behind an error status. The
+  /// Material `errorContainer` role is a stronger fill.
+  final Color errorContainer;
+
+  /// Token `color.status.onErrorContainer`.
+  final Color onErrorContainer;
+
   /// The colors and icon for [tone], using [scheme] for the Material roles.
   StatusStyle status(StatusTone tone, ColorScheme scheme) {
     return switch (tone) {
@@ -118,8 +131,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
         icon: Icons.warning_amber_outlined,
       ),
       StatusTone.error => StatusStyle(
-        container: scheme.errorContainer,
-        onContainer: scheme.onErrorContainer,
+        container: errorContainer,
+        onContainer: onErrorContainer,
         // Icons.error_outlined draws a filled disc. This glyph matches the
         // outline icons of the other tones.
         icon: Icons.error_outline,
@@ -137,6 +150,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     Color? onWarning,
     Color? warningContainer,
     Color? onWarningContainer,
+    Color? errorContainer,
+    Color? onErrorContainer,
   }) {
     return TailTagColors(
       success: success ?? this.success,
@@ -147,6 +162,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
       onWarning: onWarning ?? this.onWarning,
       warningContainer: warningContainer ?? this.warningContainer,
       onWarningContainer: onWarningContainer ?? this.onWarningContainer,
+      errorContainer: errorContainer ?? this.errorContainer,
+      onErrorContainer: onErrorContainer ?? this.onErrorContainer,
     );
   }
 
@@ -165,6 +182,8 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
       onWarning: mix(onWarning, other.onWarning),
       warningContainer: mix(warningContainer, other.warningContainer),
       onWarningContainer: mix(onWarningContainer, other.onWarningContainer),
+      errorContainer: mix(errorContainer, other.errorContainer),
+      onErrorContainer: mix(onErrorContainer, other.onErrorContainer),
     );
   }
 }
@@ -298,8 +317,7 @@ const ColorScheme tailTagDarkColorScheme = ColorScheme(
   surfaceTint: TokenDarkColors.surfaceTint,
 );
 
-/// The V0 text theme. Each style has no font family, so the platform system
-/// font from the Flutter default typography stays.
+/// The text theme. Each style names its bundled font family.
 const TextTheme tailTagTextTheme = TextTheme(
   displayLarge: TokenTypography.displayLarge,
   displayMedium: TokenTypography.displayMedium,
@@ -352,36 +370,34 @@ extension TailTagThemeContext on BuildContext {
 
 /// Builds the V0 theme for [brightness] from docs/design/components.md.
 ///
-/// The "Con badge" direction: every pressable control is a pill whose
-/// visible shape fills `size.minTarget`, so a player can hit it with fursuit
-/// paws. In the light theme, raised surfaces are white card stock on the
-/// tinted screen. In the dark theme, raised surfaces step up in luminance
-/// using `surfaceContainerLow` (cards, fields, chips, segmented buttons) and
-/// `surfaceContainerHigh` (dialogs, bottom sheets), and cards use
-/// `scheme.shadow`.
+/// Every pressable control is a pill whose visible shape fills
+/// `size.minTarget`, so a player can hit it with fursuit paws. In the light
+/// theme, raised surfaces are white on the gray screen. In the dark theme,
+/// surfaces step up in luminance using `surfaceContainerLow` (fields, chips,
+/// segmented buttons) and `surfaceContainerHigh`, the raised surface of the
+/// style sheet (cards, dialogs, bottom sheets).
 ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   final isDark = brightness == Brightness.dark;
   final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
   final colors = isDark ? TailTagColors.dark : TailTagColors.light;
-  final cardSurface = isDark
+  final fieldSurface = isDark
       ? scheme.surfaceContainerLow
       : scheme.surfaceContainerLowest;
-  final overlaySurface = isDark
+  final raisedSurface = isDark
       ? scheme.surfaceContainerHigh
       : scheme.surfaceContainerLowest;
-  final cardShadow = isDark ? scheme.shadow : scheme.primary;
   const stadium = StadiumBorder();
   final outline = BorderSide(color: scheme.outline);
 
   // Pressable pills are at least size.minTarget high, with the label in
-  // titleMedium. The shape is the touch target.
+  // labelLarge. The shape is the touch target.
   const buttonMinimumSize = WidgetStatePropertyAll(
     Size(TokenSize.minTarget, TokenSize.minTarget),
   );
   const buttonPadding = WidgetStatePropertyAll(
     EdgeInsets.symmetric(horizontal: TokenSpacing.xl),
   );
-  const buttonText = WidgetStatePropertyAll(TokenTypography.titleMedium);
+  const buttonText = WidgetStatePropertyAll(TokenTypography.labelLarge);
 
   OutlineInputBorder inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
@@ -451,7 +467,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
     inputDecorationTheme: InputDecorationThemeData(
       // A filled write-in box on the screen surface.
       filled: true,
-      fillColor: cardSurface,
+      fillColor: fieldSurface,
       border: inputBorder(scheme.outline),
       enabledBorder: inputBorder(scheme.outline),
       focusedBorder: inputBorder(scheme.primary, width: focusRingWidth),
@@ -461,11 +477,11 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       helperMaxLines: 3,
       errorMaxLines: 3,
     ),
-    // Card stock in light mode, tonal lift in dark mode.
+    // White in light mode, tonal lift in dark mode.
     cardTheme: CardThemeData(
-      color: cardSurface,
+      color: raisedSurface,
       elevation: TokenElevation.level1,
-      shadowColor: cardShadow,
+      shadowColor: scheme.shadow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -511,7 +527,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
               ? scheme.onSurface.withValues(alpha: 0.12)
               : scheme.primary;
         }
-        return cardSurface;
+        return fieldSurface;
       }),
       checkmarkColor: scheme.onPrimary,
       iconTheme: const IconThemeData(size: TokenSize.iconSmall),
@@ -538,7 +554,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       }),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: overlaySurface,
+      backgroundColor: raisedSurface,
       elevation: TokenElevation.level3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TokenRadius.extraLarge),
@@ -551,7 +567,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: overlaySurface,
+      backgroundColor: raisedSurface,
       elevation: TokenElevation.level1,
       showDragHandle: true,
       dragHandleColor: scheme.onSurfaceVariant,
@@ -590,8 +606,10 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       elevation: TokenElevation.level0,
       scrolledUnderElevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
+      // The one title in the regular weight, so the content titles lead.
       titleTextStyle: TokenTypography.titleLarge.copyWith(
         color: scheme.onSurface,
+        fontWeight: FontWeight.w400,
       ),
       actionsIconTheme: IconThemeData(
         color: scheme.onSurfaceVariant,
@@ -605,7 +623,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: scheme.surfaceContainer,
       elevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
-      // A selected destination is solid violet, like a selected chip.
+      // A selected destination is solid primary, like a selected chip.
       indicatorColor: scheme.primary,
       indicatorShape: stadium,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -645,7 +663,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
           if (states.contains(WidgetState.selected)) {
             return scheme.primary;
           }
-          return cardSurface;
+          return fieldSurface;
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {

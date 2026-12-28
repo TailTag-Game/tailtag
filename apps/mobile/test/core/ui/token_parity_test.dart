@@ -51,6 +51,13 @@ Map<String, Map<String, Object?>> _jsonTokens(File file) {
   return tokens;
 }
 
+/// Each font family name by the reference that a text style uses, for example
+/// `{font.family.body}`.
+final Map<String, Object?> _fontFamilies = {
+  for (final MapEntry(:key, :value) in _jsonTokens(_tokensFile).entries)
+    if (value[r"$type"] == "fontFamily") "{$key}": value[r"$value"],
+};
+
 /// WCAG 2.2 relative luminance of [color].
 double _luminance(Color color) {
   double linear(double channel) => channel <= 0.03928
@@ -113,11 +120,16 @@ List<String> _mismatches(String name, Map<String, Object?> token, Object dart) {
       check("value", dart, _px(value));
     case "number":
       check("value", dart, (value! as num).toDouble());
+    case "fontFamily":
+      check("value", dart, value);
     case "typography":
       final style = dart as TextStyle;
       final json = value! as Map<String, Object?>;
-      check("fontFamily", json["fontFamily"], "{font.family.system}");
-      check("Dart fontFamily", style.fontFamily, null);
+      final family = _fontFamilies[json["fontFamily"]];
+      if (family == null) {
+        problems.add("$name names no font family token");
+      }
+      check("fontFamily", style.fontFamily, family);
       check("fontSize", style.fontSize, _px(json["fontSize"]));
       check("fontWeight", style.fontWeight?.value, json["fontWeight"]);
       check("letterSpacing", style.letterSpacing, _px(json["letterSpacing"]));
@@ -150,13 +162,8 @@ void main() {
         .allMatches(_dartTokensFile.readAsStringSync())
         .map((match) => match.group(1)!)
         .toSet();
-    final expected = json.keys.toSet().difference(tokensWithoutDartValue);
+    final expected = json.keys.toSet();
 
-    expect(
-      tokensWithoutDartValue.difference(json.keys.toSet()),
-      isEmpty,
-      reason: "An exempt token no longer exists in tokens.json.",
-    );
     expect(
       dartNames,
       expected,
@@ -230,6 +237,8 @@ void main() {
         "onWarning": colors.onWarning,
         "warningContainer": colors.warningContainer,
         "onWarningContainer": colors.onWarningContainer,
+        "errorContainer": colors.errorContainer,
+        "onErrorContainer": colors.onErrorContainer,
       };
       final problems = [
         for (final MapEntry(:key, :value) in source.entries)
@@ -244,6 +253,7 @@ void main() {
       final scheme = theme.colorScheme;
       final status = theme.extension<TailTagColors>()!;
       final cardSurface = theme.cardTheme.color!;
+      final fieldSurface = theme.inputDecorationTheme.fillColor!;
       final overlaySurface = theme.dialogTheme.backgroundColor!;
       final pairs = <(String, Color, Color, double)>[
         ("onPrimary on primary", scheme.onPrimary, scheme.primary, 4.5),
@@ -286,6 +296,12 @@ void main() {
           "onWarningContainer on warningContainer",
           status.onWarningContainer,
           status.warningContainer,
+          4.5,
+        ),
+        (
+          "status onErrorContainer on errorContainer",
+          status.onErrorContainer,
+          status.errorContainer,
           4.5,
         ),
         (
@@ -414,6 +430,9 @@ void main() {
           4.5,
         ),
         ("outline on card surface", scheme.outline, cardSurface, 3.0),
+        ("onSurface on field surface", scheme.onSurface, fieldSurface, 4.5),
+        ("error on field surface", scheme.error, fieldSurface, 4.5),
+        ("outline on field surface", scheme.outline, fieldSurface, 3.0),
         ("outline on overlay surface", scheme.outline, overlaySurface, 3.0),
       ];
 
@@ -428,6 +447,36 @@ void main() {
     });
   }
 
+  test("each status container is a 16% tint of its color on a raised "
+      "surface", () {
+    for (final brightness in Brightness.values) {
+      final theme = buildTailTagTheme(brightness: brightness);
+      final status = theme.extension<TailTagColors>()!;
+      final tints = {
+        "success": (status.success, status.successContainer),
+        "warning": (status.warning, status.warningContainer),
+        "error": (theme.colorScheme.error, status.errorContainer),
+      };
+      for (final MapEntry(:key, value: (color, container)) in tints.entries) {
+        final tint = Color.alphaBlend(
+          color.withValues(alpha: 0.16),
+          theme.cardTheme.color!,
+        );
+        for (final (actual, expected) in [
+          (container.r, tint.r),
+          (container.g, tint.g),
+          (container.b, tint.b),
+        ]) {
+          expect(
+            actual,
+            closeTo(expected, 1.01 / 255),
+            reason: "${brightness.name} $key",
+          );
+        }
+      }
+    }
+  });
+
   test("the theme takes each text style from tokens.json by name", () {
     final styles = _properties(buildTailTagTheme().textTheme);
     final problems = <String>[];
@@ -435,17 +484,7 @@ void main() {
       if (!key.startsWith("typography.")) {
         continue;
       }
-      // ThemeData adds the platform font family, so compare the rest.
-      final style = (styles[key.substring(11)]! as TextStyle).copyWith(
-        fontFamily: "",
-      );
-      problems.addAll(
-        _mismatches(
-          key,
-          value,
-          style.merge(const TextStyle()),
-        ).where((problem) => !problem.contains("ontFamily")),
-      );
+      problems.addAll(_mismatches(key, value, styles[key.substring(11)]!));
     }
     expect(problems, isEmpty);
   });

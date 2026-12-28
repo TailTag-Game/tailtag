@@ -2,6 +2,8 @@ import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/showcase/showcase_app.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 import "package:tailtag_mobile/showcase/token_catalog.dart";
@@ -148,6 +150,33 @@ void main() {
       }
     }
   }
+
+  testWidgets("the fixed focused example of each button variant shows the "
+      "focus ring", (tester) async {
+    await _pumpShowcase(tester, () async {
+      final buttons = find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is ForcedStates &&
+              widget.states.contains(WidgetState.focused),
+        ),
+        matching: find.byType(TailTagButton),
+      );
+      final variants = <TailTagButtonVariant>{};
+      for (final element in buttons.evaluate()) {
+        final button = element.widget as TailTagButton;
+        final shape =
+            materialOf(tester, find.byWidget(button)).shape! as OutlinedBorder;
+        expect(
+          shape.side,
+          focusRingSide(Theme.of(element).colorScheme.primary),
+          reason: "${button.variant}",
+        );
+        variants.add(button.variant);
+      }
+      expect(variants, TailTagButtonVariant.values.toSet());
+    });
+  });
 
   testWidgets("the showcase has one section for each inventory component", (
     tester,

@@ -32,15 +32,16 @@ class StatusBadge extends StatelessWidget {
   /// that is about twice as wide, so they check only where the badge goes.
   static const double maxBesideTitleTextScale = 1.3;
 
-  /// Whether a row badge moves below the title at the current text scale.
-  static bool _belowTitle(BuildContext context) {
+  /// Whether the text is too large for one line of a row. A row badge then
+  /// moves below the title, and a long label can wrap.
+  static bool _isLargeText(BuildContext context) {
     return MediaQuery.textScalerOf(context).scale(1) > maxBesideTitleTextScale;
   }
 
   /// [badge] for the `trailing` slot of a row, or null when the text is too
   /// large for it to fit beside the title.
   static Widget? rowTrailing(BuildContext context, StatusBadge badge) {
-    return _belowTitle(context) ? null : badge;
+    return _isLargeText(context) ? null : badge;
   }
 
   /// The `subtitle` slot of a row: [subtitle], with [badge] below it when
@@ -50,7 +51,7 @@ class StatusBadge extends StatelessWidget {
     StatusBadge badge, {
     Widget? subtitle,
   }) {
-    if (!_belowTitle(context)) {
+    if (!_isLargeText(context)) {
       return subtitle;
     }
     return Column(
@@ -66,7 +67,8 @@ class StatusBadge extends StatelessWidget {
   /// The status meaning.
   final StatusTone tone;
 
-  /// One or two words, for example "Out now". It is one line.
+  /// One to three words, for example "Out now". It is one line, and it can
+  /// wrap to a second line above [maxBesideTitleTextScale].
   final String label;
 
   /// An optional Outlined icon for a neutral badge. The other tones always
@@ -87,7 +89,11 @@ class StatusBadge extends StatelessWidget {
 
   Widget _chip(BuildContext context, StatusStyle style, IconData? badgeIcon) {
     return Chip(
-      label: Text(label, maxLines: 1, softWrap: false),
+      label: Text(
+        label,
+        maxLines: _isLargeText(context) ? 2 : 1,
+        softWrap: _isLargeText(context),
+      ),
       avatar: badgeIcon == null
           ? null
           : Icon(

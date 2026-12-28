@@ -15,13 +15,12 @@ void main() {
     final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
     final theme = buildTailTagTheme(brightness: brightness);
     final focusRing = focusRingSide(scheme.primary);
-    final cardSurface = isDark
+    final fieldSurface = isDark
         ? scheme.surfaceContainerLow
         : scheme.surfaceContainerLowest;
-    final overlaySurface = isDark
+    final raisedSurface = isDark
         ? scheme.surfaceContainerHigh
         : scheme.surfaceContainerLowest;
-    final cardShadow = isDark ? scheme.shadow : scheme.primary;
 
     group("${brightness.name} theme contract", () {
       // Each TailTag choice in components.md that differs from the Material 3
@@ -31,13 +30,19 @@ void main() {
           () => (
             _at(theme.filledButtonTheme.style?.shape),
             _at(theme.filledButtonTheme.style?.minimumSize),
-            _at(theme.filledButtonTheme.style?.textStyle),
           ),
           equals((
             const StadiumBorder(),
             const Size(TokenSize.minTarget, TokenSize.minTarget),
-            TokenTypography.titleMedium,
           )),
+        ),
+        "every button label is labelLarge": (
+          () => [
+            _at(theme.filledButtonTheme.style?.textStyle),
+            _at(theme.textButtonTheme.style?.textStyle),
+            _at(theme.outlinedButtonTheme.style?.textStyle),
+          ],
+          everyElement(TokenTypography.labelLarge),
         ),
         "text buttons are pills with spacing.lg side padding": (
           () => (
@@ -76,7 +81,7 @@ void main() {
           ),
           equals((
             scheme.primary,
-            cardSurface,
+            fieldSurface,
             BorderSide.none,
             const StadiumBorder(),
           )),
@@ -89,7 +94,7 @@ void main() {
           ),
           equals((
             true,
-            cardSurface,
+            fieldSurface,
             OutlineInputBorder(
               borderRadius: BorderRadius.circular(TokenRadius.medium),
               borderSide: BorderSide(
@@ -107,8 +112,8 @@ void main() {
             theme.cardTheme.shape,
           ),
           equals((
-            cardSurface,
-            cardShadow,
+            raisedSurface,
+            scheme.shadow,
             TokenElevation.level1,
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(TokenRadius.large),
@@ -139,6 +144,19 @@ void main() {
         "the app bar title starts at the leading edge on every platform": (
           () => theme.appBarTheme.centerTitle,
           isFalse,
+        ),
+        "the app bar title is titleLarge in the regular weight": (
+          () => (
+            theme.appBarTheme.titleTextStyle,
+            theme.textTheme.titleLarge?.fontWeight,
+          ),
+          equals((
+            TokenTypography.titleLarge.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w400,
+            ),
+            FontWeight.w700,
+          )),
         ),
         "the app bar is surface, and surfaceContainer when scrolled under": (
           () => (
@@ -176,7 +194,7 @@ void main() {
             theme.bottomSheetTheme.backgroundColor,
             theme.bottomSheetTheme.showDragHandle,
           ),
-          equals((overlaySurface, overlaySurface, true)),
+          equals((raisedSurface, raisedSurface, true)),
         ),
         "snackbars float in inverseSurface": (
           () => (
@@ -211,7 +229,7 @@ void main() {
               horizontal: TokenSpacing.lg,
               vertical: TokenSpacing.lg,
             ),
-            cardSurface,
+            fieldSurface,
             scheme.primary,
             scheme.onPrimary,
             focusRing,

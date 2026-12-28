@@ -4,6 +4,8 @@ import "dart:typed_data";
 import "package:barcode_widget/barcode_widget.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
+import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/features/fursuits/tag_badge.dart";
 
 /// A clearly fake payload. No test holds a token-shaped value.
@@ -15,9 +17,15 @@ const fakePayload = "https://tailtag.app/t#test-payload-not-a-token";
   return (header.getUint32(0), header.getUint32(4));
 }
 
-Future<void> _pumpBadge(WidgetTester tester, String name, GlobalKey key) async {
+Future<void> _pumpBadge(
+  WidgetTester tester,
+  String name,
+  GlobalKey key, {
+  ThemeData? theme,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: Scaffold(
         body: Stack(
           children: [
@@ -42,6 +50,27 @@ void main() {
     expect((image.width, image.height), (2400, 1800));
     expect(_pngSize(image.bytes), (2400, 1800));
     expect(image.bytes.sublist(1, 4), utf8.encode("PNG"));
+  });
+
+  testWidgets("the badge text takes no font from the app theme", (
+    tester,
+  ) async {
+    await _pumpBadge(tester, "Alpha", GlobalKey(), theme: buildTailTagTheme());
+
+    final texts = tester.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(TagBadge),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(texts, isNotEmpty);
+    for (final text in texts) {
+      expect(
+        text.text.style?.fontFamily,
+        isNot(anyOf(TokenFontFamily.heading, TokenFontFamily.body)),
+        reason: text.text.toPlainText(),
+      );
+    }
   });
 
   testWidgets("a 50-character name with emoji fits the badge", (tester) async {

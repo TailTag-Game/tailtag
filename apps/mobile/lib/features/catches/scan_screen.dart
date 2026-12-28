@@ -329,7 +329,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
               child: CustomPaint(
                 painter: _ReticlePainter(
                   scrimColor: scheme.scrim.withValues(alpha: 0.35),
-                  bracketColor: scheme.onInverseSurface,
+                  // The camera picture has no theme, so the corners and the
+                  // flashlight use colors that both themes share.
+                  bracketColor: scheme.primaryFixed,
                 ),
               ),
             ),
@@ -377,7 +379,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
           bottom: TokenSpacing.xl,
           child: Center(
             child: Material(
-              color: _torchOn ? scheme.primary : scheme.inverseSurface,
+              color: _torchOn ? scheme.primaryFixed : scheme.onPrimaryFixed,
               shape: const CircleBorder(),
               elevation: TokenElevation.level2,
               child: IconButton(
@@ -389,7 +391,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
                 tooltip: _torchOn
                     ? CatchStrings.torchOff
                     : CatchStrings.torchOn,
-                color: _torchOn ? scheme.onPrimary : scheme.onInverseSurface,
+                color: _torchOn ? scheme.onPrimaryFixed : scheme.primaryFixed,
                 icon: Icon(
                   _torchOn ? Icons.flashlight_off : Icons.flashlight_on,
                 ),
