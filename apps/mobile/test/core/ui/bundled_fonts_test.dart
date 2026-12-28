@@ -4,7 +4,9 @@ import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/font_licenses.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 
 import "support/component_fixture.dart";
 import "support/ui_test_app.dart";
@@ -83,6 +85,40 @@ void main() {
       }
     });
   }
+
+  testWidgets("a long badge wraps at 200% text scale and is not cut off", (
+    tester,
+  ) async {
+    const label = "Waiting for review";
+    Future<RenderParagraph> pump(double scale) async {
+      await tester.pumpWidget(
+        themed(
+          const Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 200,
+              child: Wrap(
+                children: [StatusBadge(tone: StatusTone.neutral, label: label)],
+              ),
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      return tester.renderObject<RenderParagraph>(find.text(label));
+    }
+
+    final oneLine = await pump(1);
+    expect(
+      oneLine.size.width,
+      greaterThanOrEqualTo(oneLine.getMaxIntrinsicWidth(double.infinity)),
+    );
+    final lineHeight = oneLine.size.height;
+
+    final wrapped = await pump(2);
+    expect(wrapped.didExceedMaxLines, isFalse);
+    expect(wrapped.size.height, greaterThan(lineHeight * 3));
+  });
 
   testWidgets("the license list has the license of each bundled font", (
     tester,

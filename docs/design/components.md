@@ -675,8 +675,8 @@ A TailTag widget, `StatusBadge`. It builds a `Chip` with no action and no border
 
 #### Content limits
 
-- The label has one or two words, for example "Active" or "Out now". Features write the label.
-- The label is one line. The badge never uses an ellipsis, so the label must be short.
+- The label has one to three words, for example "Active" or "Waiting for review". Features write the label.
+- The label is one line. Above a text scale of 1.3, a label that does not fit wraps to a second line. The badge never uses an ellipsis, so the label must be short.
 - Success, warning, and error badges have their status icon. A neutral badge can have one Outlined icon.
 - A badge is a label, not a control, so it is a rounded rectangle and not a pill. This keeps it apart from a [chip](#chip).
 
