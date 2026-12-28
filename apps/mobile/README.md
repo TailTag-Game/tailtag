@@ -9,8 +9,8 @@ the identifier `app.tailtag`.
 The current UI is only a neutral scaffold proving startup, routing, and
 Riverpod composition.
 
-The launcher icon is a temporary placeholder: a tag in the `scheme.primary`
-token color with a paw-print cutout, on white. The official logo in #432
+The launcher icon is a temporary placeholder: a violet tag with a
+paw-print cutout, on white. The official logo in #432
 replaces it. Android uses an adaptive vector icon in `android/app/src/main/res/`.
 iOS uses the PNG set in `ios/Runner/Assets.xcassets/AppIcon.appiconset/`. The
 splash screen is still the Flutter default.

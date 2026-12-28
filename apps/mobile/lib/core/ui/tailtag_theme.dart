@@ -298,8 +298,7 @@ const ColorScheme tailTagDarkColorScheme = ColorScheme(
   surfaceTint: TokenDarkColors.surfaceTint,
 );
 
-/// The V0 text theme. Each style has no font family, so the platform system
-/// font from the Flutter default typography stays.
+/// The text theme. Each style names its bundled font family.
 const TextTheme tailTagTextTheme = TextTheme(
   displayLarge: TokenTypography.displayLarge,
   displayMedium: TokenTypography.displayMedium,
@@ -352,13 +351,12 @@ extension TailTagThemeContext on BuildContext {
 
 /// Builds the V0 theme for [brightness] from docs/design/components.md.
 ///
-/// The "Con badge" direction: every pressable control is a pill whose
-/// visible shape fills `size.minTarget`, so a player can hit it with fursuit
-/// paws. In the light theme, raised surfaces are white card stock on the
-/// tinted screen. In the dark theme, raised surfaces step up in luminance
-/// using `surfaceContainerLow` (cards, fields, chips, segmented buttons) and
-/// `surfaceContainerHigh` (dialogs, bottom sheets), and cards use
-/// `scheme.shadow`.
+/// Every pressable control is a pill whose visible shape fills
+/// `size.minTarget`, so a player can hit it with fursuit paws. In the light
+/// theme, raised surfaces are white on the gray screen. In the dark theme,
+/// raised surfaces step up in luminance using `surfaceContainerLow` (cards,
+/// fields, chips, segmented buttons) and `surfaceContainerHigh` (dialogs,
+/// bottom sheets).
 ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   final isDark = brightness == Brightness.dark;
   final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
@@ -369,19 +367,18 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   final overlaySurface = isDark
       ? scheme.surfaceContainerHigh
       : scheme.surfaceContainerLowest;
-  final cardShadow = isDark ? scheme.shadow : scheme.primary;
   const stadium = StadiumBorder();
   final outline = BorderSide(color: scheme.outline);
 
   // Pressable pills are at least size.minTarget high, with the label in
-  // titleMedium. The shape is the touch target.
+  // labelLarge. The shape is the touch target.
   const buttonMinimumSize = WidgetStatePropertyAll(
     Size(TokenSize.minTarget, TokenSize.minTarget),
   );
   const buttonPadding = WidgetStatePropertyAll(
     EdgeInsets.symmetric(horizontal: TokenSpacing.xl),
   );
-  const buttonText = WidgetStatePropertyAll(TokenTypography.titleMedium);
+  const buttonText = WidgetStatePropertyAll(TokenTypography.labelLarge);
 
   OutlineInputBorder inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
@@ -461,11 +458,11 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       helperMaxLines: 3,
       errorMaxLines: 3,
     ),
-    // Card stock in light mode, tonal lift in dark mode.
+    // White in light mode, tonal lift in dark mode.
     cardTheme: CardThemeData(
       color: cardSurface,
       elevation: TokenElevation.level1,
-      shadowColor: cardShadow,
+      shadowColor: scheme.shadow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -605,7 +602,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: scheme.surfaceContainer,
       elevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
-      // A selected destination is solid violet, like a selected chip.
+      // A selected destination is solid primary, like a selected chip.
       indicatorColor: scheme.primary,
       indicatorShape: stadium,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

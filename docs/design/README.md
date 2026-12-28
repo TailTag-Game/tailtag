@@ -38,27 +38,11 @@ gtrotsuka and RadiantCyrus can review a change before or after the merge. If a d
 
 ### How the palette was made
 
-The color roles come from one seed color. A seed color is the single brand color that a palette is generated from.
+The palette is near-monochrome. It uses near-black, near-white, and grays with a slight cool tint. Red, green, and amber show only errors and status.
 
-| Item | Value |
-|------|-------|
-| Seed color | `#7C4DFF` (violet) |
-| Scheme variant | `DynamicSchemeVariant.vibrant` |
-| Tool | `ColorScheme.fromSeed` in Flutter 3.50.1 |
+The v1 style sheet from the design team names each Material color role in light and dark, except one. `surfaceTint` is not on the sheet, so it has the `primary` value.
 
-The project owner chose the Vibrant variant over the default Tonal Spot variant. Tonal Spot mutes this seed to a dusty violet.
-
-To make either palette again, run this in Flutter 3.50.1 with `Brightness.light` or `Brightness.dark` and read each role:
-
-```dart
-ColorScheme.fromSeed(
-  seedColor: const Color(0xFF7C4DFF),
-  brightness: Brightness.light, // or Brightness.dark
-  dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
-);
-```
-
-Shared widgets read the values from `tokens.json` and `tokens.dark.json`. They do not call `ColorScheme.fromSeed` at run time. A later Flutter version can then change its generator without changing the TailTag palettes.
+Shared widgets read the values from `tokens.json` and `tokens.dark.json`. They do not call `ColorScheme.fromSeed`, so a Flutter upgrade cannot change the palette.
 
 ### Material color roles
 
@@ -76,7 +60,7 @@ The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role
 | `onSurface` | Main text and icons on any surface role |
 | `onSurfaceVariant` | Secondary text, hints, and icons on any surface role |
 | `outline` | Edges that a user must see, for example a text field border or an outlined button |
-| `outlineVariant` | Decorative dividers only. It has a contrast of 1.61:1 in light and 1.99:1 in dark, so it must not mark a meaningful edge. |
+| `outlineVariant` | Decorative dividers only. It has a contrast of 1.21:1 in light and 1.53:1 in dark, so it must not mark a meaningful edge. |
 | `inverseSurface`, `onInverseSurface`, `inversePrimary` | Elements that sit in reverse colors, for example a snackbar and its action |
 | The `Fixed` roles | Colors that stay the same in light and dark themes. |
 | `shadow`, `scrim`, `surfaceTint` | Shadows, the dim layer behind a dialog, and the tint that Material adds to raised surfaces |
@@ -85,12 +69,27 @@ The `color.scheme` group holds each non-deprecated Material 3 `ColorScheme` role
 
 Material 3 has an error role but no success or warning role. The `color.status` group adds them in the same four-role shape as `error`.
 
-| Roles | Use | Source color |
-|-------|-----|--------------|
-| `success`, `onSuccess`, `successContainer`, `onSuccessContainer` | A completed action, for example a confirmed catch | `#2E7D32` |
-| `warning`, `onWarning`, `warningContainer`, `onWarningContainer` | A state that needs attention but is not an error, for example a slow connection | `#FFB300` |
+| Roles | Use | Source color in light and dark |
+|-------|-----|-------------------------------|
+| `success`, `onSuccess`, `successContainer`, `onSuccessContainer` | A completed action, for example a confirmed catch | `#006C45`, `#5BD69A` |
+| `warning`, `onWarning`, `warningContainer`, `onWarningContainer` | A state that needs attention but is not an error, for example a slow connection | `#7A5900`, `#F5C04E` |
 
-Each status palette uses the Material custom color tones. In the light theme, tone 40 is the color, tone 100 is its "on" color, tone 90 is the container, and tone 10 is its "on" color. In the dark theme, tone 80 is the color, tone 20 is its "on" color, tone 30 is the container, and tone 90 is its "on" color. In both themes, the success container caps its chroma at the warning container chroma (21.9 in light, 32.9 in dark), so a success badge does not outshout the content next to it. Chroma is the colorfulness of a color in the Material HCT color space. The status colors are not harmonized with the seed. Harmonizing moves a color toward the seed hue, and here it moves warning toward error.
+The v1 style sheet gives the `success` and `warning` colors. The other status roles are derived from them, because the sheet does not name them. Each derived role keeps the hue and chroma of its source color and changes only the tone. Hue, chroma, and tone are the three parts of a color in the Material HCT color space. Chroma is the colorfulness of a color, and tone is its lightness.
+
+| Derived role | Light tone | Dark tone |
+|--------------|------------|-----------|
+| The "on" color | 100 | 20 |
+| The container | 90 | 30 |
+| The "on" color of the container | 10 | 90 |
+
+In both themes, the success container caps its chroma at the warning container chroma (25.3 in light, 32.4 in dark). A success badge then does not outshout the content next to it.
+
+To make a derived value again, run this with the `material_color_utilities` package:
+
+```dart
+final source = Hct.fromInt(0xFF006C45); // The source color.
+Hct.from(source.hue, source.chroma, 90).toInt(); // The tone of the role.
+```
 
 ### Status needs more than color
 
@@ -110,13 +109,36 @@ The app supports both the light theme and the dark theme. It follows the phone's
 - `tokens.json` holds the light color values and all theme-independent tokens (typography, spacing, radius, elevation, and size).
 - `tokens.dark.json` overrides `color.scheme.*` and `color.status.*` with dark values using the exact same token names.
 - Both themes meet the same WCAG 2.2 contrast rules. See [Contrast table](#contrast-table).
-- In the dark theme, raised surfaces step up in luminance using `surfaceContainerLow` and `surfaceContainerHigh`, and cards use `color.scheme.shadow` instead of `color.scheme.primary`. See [Visual direction](components.md#visual-direction).
+- In the dark theme, raised surfaces step up in luminance using `surfaceContainerLow` and `surfaceContainerHigh`, so they do not depend on their shadow. See [Visual direction](components.md#visual-direction).
 
 ## Typography
 
-Text uses the platform system font, `font.family.system`. Flutter uses Roboto on Android and SF Pro on iOS. The repository bundles no font file.
+Text uses two bundled fonts.
 
-The `typography` group holds the 15 Material 3 text styles from Flutter 3.50.1 `Typography.englishLike2021`. Three styles are heavier than the Material default: `headlineSmall`, `titleLarge`, and `titleMedium` use weight 600, so screen, card, and row titles read clearly from a distance.
+| Token | Font | Styles |
+|-------|------|--------|
+| `font.family.heading` | Figtree | Display, headline, and title |
+| `font.family.body` | K2D | Body and label |
+
+The app bundles both fonts and downloads none. For a character that a font does not have, Flutter uses a platform font. For example, both fonts have no Cyrillic, Greek, or Japanese letters and no emoji.
+
+The "Continue with Google" button keeps the platform system font, because Google sets its look. The printed tag image also keeps the platform system font, so its look does not change.
+
+The `typography` group holds the 15 text styles of the v1 style sheet. The sheet has a Baseline and an Emphasized weight for each style. `headlineSmall`, `titleLarge`, and `titleMedium` use the Emphasized weight, 700, so screen, card, and row titles read clearly from a distance. The other styles use the Baseline weight.
+
+### Font files
+
+The files are in `apps/mobile/assets/fonts/`. They are unmodified files from [Google Fonts](https://github.com/google/fonts) at commit `d50d12f162efc7bde4ce60f64b03949c56c9f317`.
+
+| File | Source | Weights |
+|------|--------|---------|
+| `figtree/Figtree-VariableFont_wght.ttf` | `ofl/figtree/Figtree[wght].ttf` | 300 to 900 in one variable file |
+| `k2d/K2D-Regular.ttf` | `ofl/k2d/K2D-Regular.ttf` | 400 |
+| `k2d/K2D-Medium.ttf` | `ofl/k2d/K2D-Medium.ttf` | 500 |
+
+If a text style needs another K2D weight, add the file for that weight.
+
+The fonts are under the SIL Open Font License 1.1 and not under the Apache License 2.0 of this repository. The `OFL.txt` file beside each font has the license. The app also bundles both license files and adds them to the Flutter license list. #651 adds the screen that shows the list.
 
 | Styles | Use |
 |--------|-----|
@@ -128,7 +150,7 @@ The `typography` group holds the 15 Material 3 text styles from Flutter 3.50.1 `
 
 The sizes are for a text scale of 1.0. Flutter multiplies them by the user's text scale. See [Accessibility](#accessibility).
 
-The app name shows as a plain-text "TailTag" wordmark in the system font. See [Brand](#brand).
+The app name shows as a plain-text "TailTag" wordmark in the heading font. See [Brand](#brand).
 
 ## Spacing
 
@@ -187,8 +209,7 @@ Icons come from Material Icons. Flutter includes them through `uses-material-des
 A player or fursuit without an image shows a placeholder.
 
 - The placeholder shows initials from the display name or fursuit name. It uses up to two initials.
-- A player placeholder has a `primaryContainer` background and `onPrimaryContainer` initials.
-- A fursuit placeholder has a `tertiaryContainer` background and `onTertiaryContainer` initials.
+- Both kinds have a `primaryContainer` background and `onPrimaryContainer` initials.
 - If the name is empty, the placeholder shows `Icons.person_outlined` for a player or `Icons.pets_outlined` for a fursuit, in the same colors.
 - The icon and the name next to the placeholder tell a player from a fursuit. Color is not the only signal.
 - Avatars are circles. A list row avatar is `size.avatar.small`, and a header avatar is `size.avatar.large`.
@@ -223,121 +244,121 @@ These four checks do not test text scale or selected state. #139 will add two wi
 
 ### Contrast table
 
-The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json` (light) and `tokens.dark.json` (dark). Each table includes every text and background pair in the tokens. It also includes the status pairs and the two placeholder pairs (`onPrimaryContainer` on `primaryContainer`, and `onTertiaryContainer` on `tertiaryContainer`).
+The ratios use the WCAG 2.2 contrast formula on the values in `tokens.json` (light) and `tokens.dark.json` (dark). Each table includes every text and background pair in the tokens. It also includes the status pairs and the placeholder pair (`onPrimaryContainer` on `primaryContainer`).
 
 #### Light theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result |
 |---|---|---|---|---|---|
-| `onPrimary` | `primary` | Text | 6.46:1 | 4.5:1 | Pass |
-| `onPrimaryContainer` | `primaryContainer` | Text | 7.28:1 | 4.5:1 | Pass |
-| `onSecondary` | `secondary` | Text | 6.46:1 | 4.5:1 | Pass |
-| `onSecondaryContainer` | `secondaryContainer` | Text | 7.20:1 | 4.5:1 | Pass |
-| `onTertiary` | `tertiary` | Text | 6.44:1 | 4.5:1 | Pass |
-| `onTertiaryContainer` | `tertiaryContainer` | Text | 7.25:1 | 4.5:1 | Pass |
-| `onError` | `error` | Text | 6.46:1 | 4.5:1 | Pass |
-| `onErrorContainer` | `errorContainer` | Text | 7.24:1 | 4.5:1 | Pass |
-| `onSuccess` | `success` | Text | 6.44:1 | 4.5:1 | Pass |
-| `onSuccessContainer` | `successContainer` | Text | 13.20:1 | 4.5:1 | Pass |
-| `onWarning` | `warning` | Text | 6.46:1 | 4.5:1 | Pass |
-| `onWarningContainer` | `warningContainer` | Text | 13.26:1 | 4.5:1 | Pass |
-| `onPrimaryFixed` | `primaryFixed` | Text | 13.31:1 | 4.5:1 | Pass |
-| `onPrimaryFixed` | `primaryFixedDim` | Text | 10.04:1 | 4.5:1 | Pass |
-| `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.28:1 | 4.5:1 | Pass |
-| `onPrimaryFixedVariant` | `primaryFixedDim` | Text | 5.49:1 | 4.5:1 | Pass |
-| `onSecondaryFixed` | `secondaryFixed` | Text | 13.20:1 | 4.5:1 | Pass |
-| `onSecondaryFixed` | `secondaryFixedDim` | Text | 10.03:1 | 4.5:1 | Pass |
-| `onSecondaryFixedVariant` | `secondaryFixed` | Text | 7.20:1 | 4.5:1 | Pass |
-| `onSecondaryFixedVariant` | `secondaryFixedDim` | Text | 5.47:1 | 4.5:1 | Pass |
-| `onTertiaryFixed` | `tertiaryFixed` | Text | 13.25:1 | 4.5:1 | Pass |
-| `onTertiaryFixed` | `tertiaryFixedDim` | Text | 10.08:1 | 4.5:1 | Pass |
-| `onTertiaryFixedVariant` | `tertiaryFixed` | Text | 7.25:1 | 4.5:1 | Pass |
-| `onTertiaryFixedVariant` | `tertiaryFixedDim` | Text | 5.51:1 | 4.5:1 | Pass |
-| `onSurface` | `surface` | Text | 16.26:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceDim` | Text | 12.21:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceBright` | Text | 16.26:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerLowest` | Text | 17.14:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerLow` | Text | 15.52:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainer` | Text | 14.72:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerHigh` | Text | 13.94:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerHighest` | Text | 13.28:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surface` | Text | 8.82:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceDim` | Text | 6.62:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceBright` | Text | 8.82:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerLowest` | Text | 9.29:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerLow` | Text | 8.42:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainer` | Text | 7.98:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerHigh` | Text | 7.56:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerHighest` | Text | 7.20:1 | 4.5:1 | Pass |
-| `primary` | `surface` | Text | 6.13:1 | 4.5:1 | Pass |
-| `error` | `surface` | Text | 6.13:1 | 4.5:1 | Pass |
-| `success` | `surface` | Text | 6.11:1 | 4.5:1 | Pass |
-| `warning` | `surface` | Text | 6.13:1 | 4.5:1 | Pass |
-| `onInverseSurface` | `inverseSurface` | Text | 11.56:1 | 4.5:1 | Pass |
-| `inversePrimary` | `inverseSurface` | Text | 7.68:1 | 4.5:1 | Pass |
-| `outline` | `surface` | Component edge | 4.23:1 | 3:1 | Pass |
-| `outline` | `surfaceContainerHighest` | Component edge | 3.45:1 | 3:1 | Pass |
-| `primary` | `surface` | Focus indicator | 6.13:1 | 3:1 | Pass |
-| `primary` | `surfaceDim` | Focus indicator | 4.60:1 | 3:1 | Pass |
-| `inversePrimary` | `inverseSurface` | Focus indicator | 7.68:1 | 3:1 | Pass |
-| `outlineVariant` | `surface` | Decorative divider | 1.61:1 | None | Decorative only |
+| `onPrimary` | `primary` | Text | 18.46:1 | 4.5:1 | Pass |
+| `onPrimaryContainer` | `primaryContainer` | Text | 14.65:1 | 4.5:1 | Pass |
+| `onSecondary` | `secondary` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onSecondaryContainer` | `secondaryContainer` | Text | 14.65:1 | 4.5:1 | Pass |
+| `onTertiary` | `tertiary` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onTertiaryContainer` | `tertiaryContainer` | Text | 15.47:1 | 4.5:1 | Pass |
+| `onError` | `error` | Text | 5.44:1 | 4.5:1 | Pass |
+| `onErrorContainer` | `errorContainer` | Text | 10.98:1 | 4.5:1 | Pass |
+| `onSuccess` | `success` | Text | 6.50:1 | 4.5:1 | Pass |
+| `onSuccessContainer` | `successContainer` | Text | 13.29:1 | 4.5:1 | Pass |
+| `onWarning` | `warning` | Text | 6.45:1 | 4.5:1 | Pass |
+| `onWarningContainer` | `warningContainer` | Text | 13.28:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixed` | Text | 13.28:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixedDim` | Text | 10.07:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixedDim` | Text | 5.51:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixed` | Text | 13.17:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixedDim` | Text | 10.06:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixedDim` | Text | 5.55:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixed` | Text | 13.26:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixedDim` | Text | 10.06:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixed` | Text | 7.21:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixedDim` | Text | 5.47:1 | 4.5:1 | Pass |
+| `onSurface` | `surface` | Text | 16.28:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceDim` | Text | 14.38:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceBright` | Text | 18.46:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLowest` | Text | 18.46:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLow` | Text | 17.29:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainer` | Text | 18.46:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHigh` | Text | 14.64:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHighest` | Text | 13.34:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surface` | Text | 6.01:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceDim` | Text | 5.31:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceBright` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLowest` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLow` | Text | 6.39:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainer` | Text | 6.82:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHigh` | Text | 5.41:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHighest` | Text | 4.93:1 | 4.5:1 | Pass |
+| `primary` | `surface` | Text | 16.28:1 | 4.5:1 | Pass |
+| `error` | `surface` | Text | 4.79:1 | 4.5:1 | Pass |
+| `success` | `surface` | Text | 5.73:1 | 4.5:1 | Pass |
+| `warning` | `surface` | Text | 5.69:1 | 4.5:1 | Pass |
+| `onInverseSurface` | `inverseSurface` | Text | 14.68:1 | 4.5:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Text | 7.70:1 | 4.5:1 | Pass |
+| `outline` | `surface` | Component edge | 4.52:1 | 3:1 | Pass |
+| `outline` | `surfaceContainerHighest` | Component edge | 3.70:1 | 3:1 | Pass |
+| `primary` | `surface` | Focus indicator | 16.28:1 | 3:1 | Pass |
+| `primary` | `surfaceDim` | Focus indicator | 14.38:1 | 3:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Focus indicator | 7.70:1 | 3:1 | Pass |
+| `outlineVariant` | `surface` | Decorative divider | 1.21:1 | None | Decorative only |
 
 #### Dark theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result |
 |---|---|---|---|---|---|
-| `onPrimary` | `primary` | Text | 7.69:1 | 4.5:1 | Pass |
-| `onPrimaryContainer` | `primaryContainer` | Text | 7.28:1 | 4.5:1 | Pass |
-| `onSecondary` | `secondary` | Text | 7.75:1 | 4.5:1 | Pass |
-| `onSecondaryContainer` | `secondaryContainer` | Text | 7.20:1 | 4.5:1 | Pass |
-| `onTertiary` | `tertiary` | Text | 7.71:1 | 4.5:1 | Pass |
-| `onTertiaryContainer` | `tertiaryContainer` | Text | 7.25:1 | 4.5:1 | Pass |
-| `onError` | `error` | Text | 7.72:1 | 4.5:1 | Pass |
-| `onErrorContainer` | `errorContainer` | Text | 7.24:1 | 4.5:1 | Pass |
-| `onSuccess` | `success` | Text | 7.74:1 | 4.5:1 | Pass |
-| `onSuccessContainer` | `successContainer` | Text | 7.25:1 | 4.5:1 | Pass |
-| `onWarning` | `warning` | Text | 7.71:1 | 4.5:1 | Pass |
-| `onWarningContainer` | `warningContainer` | Text | 7.23:1 | 4.5:1 | Pass |
-| `onPrimaryFixed` | `primaryFixed` | Text | 13.31:1 | 4.5:1 | Pass |
-| `onPrimaryFixed` | `primaryFixedDim` | Text | 10.04:1 | 4.5:1 | Pass |
-| `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.28:1 | 4.5:1 | Pass |
-| `onPrimaryFixedVariant` | `primaryFixedDim` | Text | 5.49:1 | 4.5:1 | Pass |
-| `onSecondaryFixed` | `secondaryFixed` | Text | 13.20:1 | 4.5:1 | Pass |
-| `onSecondaryFixed` | `secondaryFixedDim` | Text | 10.03:1 | 4.5:1 | Pass |
-| `onSecondaryFixedVariant` | `secondaryFixed` | Text | 7.20:1 | 4.5:1 | Pass |
-| `onSecondaryFixedVariant` | `secondaryFixedDim` | Text | 5.47:1 | 4.5:1 | Pass |
-| `onTertiaryFixed` | `tertiaryFixed` | Text | 13.25:1 | 4.5:1 | Pass |
-| `onTertiaryFixed` | `tertiaryFixedDim` | Text | 10.08:1 | 4.5:1 | Pass |
-| `onTertiaryFixedVariant` | `tertiaryFixed` | Text | 7.25:1 | 4.5:1 | Pass |
-| `onTertiaryFixedVariant` | `tertiaryFixedDim` | Text | 5.51:1 | 4.5:1 | Pass |
-| `onSurface` | `surface` | Text | 14.36:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceDim` | Text | 14.36:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceBright` | Text | 8.97:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerLowest` | Text | 14.93:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerLow` | Text | 13.28:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainer` | Text | 12.69:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerHigh` | Text | 11.19:1 | 4.5:1 | Pass |
-| `onSurface` | `surfaceContainerHighest` | Text | 9.57:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surface` | Text | 10.92:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceDim` | Text | 10.92:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceBright` | Text | 6.82:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerLowest` | Text | 11.34:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerLow` | Text | 10.09:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainer` | Text | 9.64:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerHigh` | Text | 8.51:1 | 4.5:1 | Pass |
-| `onSurfaceVariant` | `surfaceContainerHighest` | Text | 7.28:1 | 4.5:1 | Pass |
-| `primary` | `surface` | Text | 10.87:1 | 4.5:1 | Pass |
-| `error` | `surface` | Text | 10.92:1 | 4.5:1 | Pass |
-| `success` | `surface` | Text | 10.85:1 | 4.5:1 | Pass |
-| `warning` | `surface` | Text | 10.88:1 | 4.5:1 | Pass |
-| `onInverseSurface` | `inverseSurface` | Text | 10.15:1 | 4.5:1 | Pass |
-| `inversePrimary` | `inverseSurface` | Text | 5.01:1 | 4.5:1 | Pass |
-| `outline` | `surface` | Component edge | 5.85:1 | 3:1 | Pass |
-| `outline` | `surfaceContainerHighest` | Component edge | 3.90:1 | 3:1 | Pass |
-| `primary` | `surface` | Focus indicator | 10.87:1 | 3:1 | Pass |
-| `primary` | `surfaceBright` | Focus indicator | 6.79:1 | 3:1 | Pass |
-| `inversePrimary` | `inverseSurface` | Focus indicator | 5.01:1 | 3:1 | Pass |
-| `outlineVariant` | `surface` | Decorative divider | 1.99:1 | None | Decorative only |
+| `onPrimary` | `primary` | Text | 17.30:1 | 4.5:1 | Pass |
+| `onPrimaryContainer` | `primaryContainer` | Text | 11.29:1 | 4.5:1 | Pass |
+| `onSecondary` | `secondary` | Text | 9.07:1 | 4.5:1 | Pass |
+| `onSecondaryContainer` | `secondaryContainer` | Text | 11.29:1 | 4.5:1 | Pass |
+| `onTertiary` | `tertiary` | Text | 9.07:1 | 4.5:1 | Pass |
+| `onTertiaryContainer` | `tertiaryContainer` | Text | 14.68:1 | 4.5:1 | Pass |
+| `onError` | `error` | Text | 6.93:1 | 4.5:1 | Pass |
+| `onErrorContainer` | `errorContainer` | Text | 7.25:1 | 4.5:1 | Pass |
+| `onSuccess` | `success` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onSuccessContainer` | `successContainer` | Text | 7.22:1 | 4.5:1 | Pass |
+| `onWarning` | `warning` | Text | 7.87:1 | 4.5:1 | Pass |
+| `onWarningContainer` | `warningContainer` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixed` | Text | 13.28:1 | 4.5:1 | Pass |
+| `onPrimaryFixed` | `primaryFixedDim` | Text | 10.07:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onPrimaryFixedVariant` | `primaryFixedDim` | Text | 5.51:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixed` | Text | 13.17:1 | 4.5:1 | Pass |
+| `onSecondaryFixed` | `secondaryFixedDim` | Text | 10.06:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixed` | Text | 7.26:1 | 4.5:1 | Pass |
+| `onSecondaryFixedVariant` | `secondaryFixedDim` | Text | 5.55:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixed` | Text | 13.26:1 | 4.5:1 | Pass |
+| `onTertiaryFixed` | `tertiaryFixedDim` | Text | 10.06:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixed` | Text | 7.21:1 | 4.5:1 | Pass |
+| `onTertiaryFixedVariant` | `tertiaryFixedDim` | Text | 5.47:1 | 4.5:1 | Pass |
+| `onSurface` | `surface` | Text | 17.30:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceDim` | Text | 17.30:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceBright` | Text | 10.40:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLowest` | Text | 18.08:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerLow` | Text | 16.73:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainer` | Text | 16.17:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass |
+| `onSurface` | `surfaceContainerHighest` | Text | 12.93:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surface` | Text | 9.07:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceDim` | Text | 9.07:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceBright` | Text | 5.45:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLowest` | Text | 9.48:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerLow` | Text | 8.77:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainer` | Text | 8.48:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHigh` | Text | 7.70:1 | 4.5:1 | Pass |
+| `onSurfaceVariant` | `surfaceContainerHighest` | Text | 6.78:1 | 4.5:1 | Pass |
+| `primary` | `surface` | Text | 17.30:1 | 4.5:1 | Pass |
+| `error` | `surface` | Text | 6.93:1 | 4.5:1 | Pass |
+| `success` | `surface` | Text | 10.55:1 | 4.5:1 | Pass |
+| `warning` | `surface` | Text | 11.47:1 | 4.5:1 | Pass |
+| `onInverseSurface` | `inverseSurface` | Text | 14.68:1 | 4.5:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Text | 5.79:1 | 4.5:1 | Pass |
+| `outline` | `surface` | Component edge | 5.21:1 | 3:1 | Pass |
+| `outline` | `surfaceContainerHighest` | Component edge | 3.89:1 | 3:1 | Pass |
+| `primary` | `surface` | Focus indicator | 17.30:1 | 3:1 | Pass |
+| `primary` | `surfaceBright` | Focus indicator | 10.40:1 | 3:1 | Pass |
+| `inversePrimary` | `inverseSurface` | Focus indicator | 5.79:1 | 3:1 | Pass |
+| `outlineVariant` | `surface` | Decorative divider | 1.53:1 | None | Decorative only |
 
 ## Brand
 
@@ -345,6 +366,6 @@ Finn the Panther (GitHub `FinnThePanther`) owns the TailTag name and brand.
 
 The TailTag code uses the [Apache License 2.0](../../LICENSE). Section 6 of that license grants no permission to use the TailTag name, logos, or other marks.
 
-- V0 has no logo. The app name shows as a plain-text "TailTag" wordmark in the system font.
+- V0 has no logo. The app name shows as a plain-text "TailTag" wordmark in the heading font.
 - Brand files, such as a future logo, go in `docs/design/brand/`. Each brand file must state its own license terms.
 - The Flutter default launcher icon and splash screen stay in V0 until a logo exists. #432 tracks the logo, the launcher icon, and the splash screen.

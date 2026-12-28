@@ -292,6 +292,12 @@ void main() {
         expect(style.backgroundColor!.resolve(const {}), Color(fill));
         expect(style.side!.resolve(const {})!.color, Color(stroke));
         expect(style.foregroundColor!.resolve(const {}), Color(text));
+        // Google sets the look of this button, so it takes no TailTag font.
+        // Its size matches the buttons around it (#635 G12, G17).
+        final labelStyle = style.textStyle!.resolve(const {})!;
+        expect(labelStyle.fontFamily, isNull);
+        expect(labelStyle.fontSize, TokenTypography.labelLarge.fontSize);
+        expect(labelStyle.fontWeight, TokenTypography.labelLarge.fontWeight);
         expect(
           tester.getSize(find.byType(OutlinedButton)).height,
           greaterThanOrEqualTo(TokenSize.minTarget),

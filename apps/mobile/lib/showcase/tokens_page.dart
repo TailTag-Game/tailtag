@@ -15,6 +15,7 @@ class TokensPage extends StatelessWidget {
   static const List<(String, String)> groups = [
     ("color.scheme.", "Color roles"),
     ("color.status.", "Status colors"),
+    ("font.", "Fonts"),
     ("typography.", "Typography"),
     ("spacing.", "Spacing"),
     ("radius.", "Radius"),
@@ -76,6 +77,10 @@ class _TokenRow extends StatelessWidget {
             "weight ${style.fontWeight!.value}, "
             "line height ${_number(style.height!)}, "
             "letter spacing ${_number(style.letterSpacing!)}",
+      ),
+      final String family => (
+        Text("Aa", style: TextStyle(fontFamily: family, fontSize: 24)),
+        family,
       ),
       final double number => (
         _DimensionSample(group: group, value: number),

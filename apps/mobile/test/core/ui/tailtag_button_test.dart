@@ -1,3 +1,4 @@
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
@@ -104,6 +105,81 @@ void main() {
       expect(material.textStyle?.color, _near(label));
     });
   }
+
+  // In a neutral palette the secondary fill is close to the disabled fill, so
+  // the edge tells the two apart (#635 G2).
+  for (final brightness in Brightness.values) {
+    testWidgets("the ${brightness.name} primary, secondary, and disabled "
+        "buttons differ in fill or edge", (tester) async {
+      final scheme = brightness == Brightness.dark
+          ? tailTagDarkColorScheme
+          : tailTagColorScheme;
+      Future<(Color?, BorderSide)> look(
+        TailTagButtonVariant variant, {
+        bool enabled = true,
+        bool loading = false,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTailTagTheme(brightness: brightness),
+            home: Scaffold(
+              body: TailTagButton(
+                key: UniqueKey(),
+                label: "Save",
+                variant: variant,
+                loading: loading,
+                onPressed: enabled ? () {} : null,
+              ),
+            ),
+          ),
+        );
+        final material = materialOf(tester, _button);
+        return (material.color, (material.shape! as OutlinedBorder).side);
+      }
+
+      final edge = BorderSide(color: scheme.outline);
+      final secondary = await look(TailTagButtonVariant.secondary);
+      expect(secondary, (scheme.primaryContainer, edge));
+      expect(await look(TailTagButtonVariant.primary), (
+        scheme.primary,
+        BorderSide.none,
+      ));
+      final (_, disabledSide) = await look(
+        TailTagButtonVariant.secondary,
+        enabled: false,
+      );
+      expect(disabledSide, BorderSide.none);
+      expect(
+        await look(TailTagButtonVariant.secondary, loading: true),
+        secondary,
+      );
+    });
+  }
+
+  testWidgets("a focused secondary button swaps its edge for the focus ring", (
+    tester,
+  ) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await tester.pumpWidget(
+      themed(
+        TailTagButton(
+          label: "Save",
+          variant: TailTagButtonVariant.secondary,
+          onPressed: () {},
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+
+    final shape = materialOf(tester, _button).shape! as OutlinedBorder;
+    expect(shape.side, focusRingSide(_scheme.primary));
+  });
 
   testWidgets("a loading button shows its spinner only after 500 ms, "
       "keeps its size, and ignores taps", (tester) async {

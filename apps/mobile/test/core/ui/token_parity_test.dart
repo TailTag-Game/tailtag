@@ -51,6 +51,13 @@ Map<String, Map<String, Object?>> _jsonTokens(File file) {
   return tokens;
 }
 
+/// Each font family name by the reference that a text style uses, for example
+/// `{font.family.body}`.
+final Map<String, Object?> _fontFamilies = {
+  for (final MapEntry(:key, :value) in _jsonTokens(_tokensFile).entries)
+    if (value[r"$type"] == "fontFamily") "{$key}": value[r"$value"],
+};
+
 /// WCAG 2.2 relative luminance of [color].
 double _luminance(Color color) {
   double linear(double channel) => channel <= 0.03928
@@ -113,11 +120,16 @@ List<String> _mismatches(String name, Map<String, Object?> token, Object dart) {
       check("value", dart, _px(value));
     case "number":
       check("value", dart, (value! as num).toDouble());
+    case "fontFamily":
+      check("value", dart, value);
     case "typography":
       final style = dart as TextStyle;
       final json = value! as Map<String, Object?>;
-      check("fontFamily", json["fontFamily"], "{font.family.system}");
-      check("Dart fontFamily", style.fontFamily, null);
+      final family = _fontFamilies[json["fontFamily"]];
+      if (family == null) {
+        problems.add("$name names no font family token");
+      }
+      check("fontFamily", style.fontFamily, family);
       check("fontSize", style.fontSize, _px(json["fontSize"]));
       check("fontWeight", style.fontWeight?.value, json["fontWeight"]);
       check("letterSpacing", style.letterSpacing, _px(json["letterSpacing"]));
@@ -150,13 +162,8 @@ void main() {
         .allMatches(_dartTokensFile.readAsStringSync())
         .map((match) => match.group(1)!)
         .toSet();
-    final expected = json.keys.toSet().difference(tokensWithoutDartValue);
+    final expected = json.keys.toSet();
 
-    expect(
-      tokensWithoutDartValue.difference(json.keys.toSet()),
-      isEmpty,
-      reason: "An exempt token no longer exists in tokens.json.",
-    );
     expect(
       dartNames,
       expected,
@@ -435,17 +442,7 @@ void main() {
       if (!key.startsWith("typography.")) {
         continue;
       }
-      // ThemeData adds the platform font family, so compare the rest.
-      final style = (styles[key.substring(11)]! as TextStyle).copyWith(
-        fontFamily: "",
-      );
-      problems.addAll(
-        _mismatches(
-          key,
-          value,
-          style.merge(const TextStyle()),
-        ).where((problem) => !problem.contains("ontFamily")),
-      );
+      problems.addAll(_mismatches(key, value, styles[key.substring(11)]!));
     }
     expect(problems, isEmpty);
   });

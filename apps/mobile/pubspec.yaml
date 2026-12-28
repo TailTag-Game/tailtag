@@ -50,3 +50,18 @@ flutter:
   assets:
     # The standard Google "G" from Google's sign-in assets (#478).
     - assets/images/google/
+    # The license of each bundled font (#635).
+    - assets/fonts/figtree/OFL.txt
+    - assets/fonts/k2d/OFL.txt
+  # Unmodified Google Fonts files. See docs/design/README.md.
+  fonts:
+    - family: Figtree
+      fonts:
+        # One variable file with weights 300 to 900.
+        - asset: assets/fonts/figtree/Figtree-VariableFont_wght.ttf
+    - family: K2D
+      fonts:
+        - asset: assets/fonts/k2d/K2D-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/k2d/K2D-Medium.ttf
+          weight: 500

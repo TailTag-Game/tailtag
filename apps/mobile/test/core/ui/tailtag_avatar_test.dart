@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/image_cache.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 
@@ -71,7 +72,7 @@ void main() {
     ),
     AvatarKind.fursuit: (
       Icons.pets_outlined,
-      (TokenColors.tertiaryContainer, TokenColors.onTertiaryContainer),
+      (TokenColors.primaryContainer, TokenColors.onPrimaryContainer),
     ),
   };
   for (final MapEntry(key: kind, value: (icon, (background, foreground)))
@@ -88,6 +89,26 @@ void main() {
       await tester.pumpWidget(themed(TailTagAvatar(name: "Sable", kind: kind)));
       expect(find.byIcon(icon), findsNothing);
       expect(tester.widget<Text>(find.text("S")).style?.color, foreground);
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets("a ${brightness.name} placeholder differs from each surface "
+        "that it sits on", (tester) async {
+      final theme = buildTailTagTheme(brightness: brightness);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const TailTagAvatar(name: "Sable", kind: AvatarKind.player),
+        ),
+      );
+
+      final fill = tester.widget<ColoredBox>(find.byType(ColoredBox).last);
+      expect({
+        theme.colorScheme.surface,
+        theme.cardTheme.color,
+        theme.bottomSheetTheme.backgroundColor,
+      }, isNot(contains(fill.color)));
     });
   }
 

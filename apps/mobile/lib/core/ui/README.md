@@ -12,6 +12,7 @@ This folder holds the TailTag theme and the shared widgets. A shared widget is a
 |------|----------|
 | `tokens.dart` | The light, dark, and shared token values as Dart constants, for example `TokenColors`, `TokenDarkColors`, and `TokenSpacing.lg` |
 | `tailtag_theme.dart` | `buildTailTagTheme()`, `buildTailTagDarkTheme()`, `TailTagColors.light`, `TailTagColors.dark`, and `context.tailTag` |
+| `font_licenses.dart` | `registerFontLicenses()`, which adds the bundled font licenses to the Flutter license list |
 | `delayed_visibility.dart` | The 500 ms loading delay and `DelayedVisibility` |
 | `generic_error.dart` | The generic error banner text and `genericErrorFor` |
 | `ui_strings.dart` | The English text that shared UI owns |

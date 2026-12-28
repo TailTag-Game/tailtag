@@ -181,18 +181,12 @@ class _Placeholder extends StatelessWidget {
     final style = size == AvatarSize.small
         ? textTheme.titleMedium
         : textTheme.headlineMedium;
-    // Players are violet and fursuits are pink, so a list of placeholders
-    // reads as a sheet of stickers. The icon and the name, not the color,
-    // tell the kinds apart.
-    final (Color background, Color foreground) = switch (kind) {
-      AvatarKind.player => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      AvatarKind.fursuit => (
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
-    };
+    // Players and fursuits share one neutral pair. The icon and the name, not
+    // the color, tell the kinds apart. The dark tertiaryContainer is the color
+    // of a dark sheet, so a placeholder in it would not show there.
+    final foreground = scheme.onPrimaryContainer;
     return ColoredBox(
-      color: background,
+      color: scheme.primaryContainer,
       child: Center(
         child: initials.isEmpty
             ? Icon(

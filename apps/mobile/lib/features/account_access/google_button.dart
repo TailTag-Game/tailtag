@@ -62,6 +62,15 @@ enum GoogleButtonColors {
 /// The side of the Google "G" logo.
 const double googleLogoSize = 20;
 
+/// The `labelLarge` style with no font family, so the label keeps the platform
+/// system font. Google's guidelines do not mention other fonts than their own.
+final TextStyle _labelStyle = TextStyle(
+  fontSize: TokenTypography.labelLarge.fontSize,
+  fontWeight: TokenTypography.labelLarge.fontWeight,
+  letterSpacing: TokenTypography.labelLarge.letterSpacing,
+  height: TokenTypography.labelLarge.height,
+);
+
 /// The "Continue with Google" button.
 ///
 /// It follows Google's branding guidelines: the standard color "G", the
@@ -116,7 +125,7 @@ class GoogleButton extends StatelessWidget {
             end: padding.end,
           ),
           shape: const StadiumBorder(),
-          textStyle: TokenTypography.titleMedium,
+          textStyle: _labelStyle,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

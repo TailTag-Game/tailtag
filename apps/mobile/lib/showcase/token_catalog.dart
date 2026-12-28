@@ -3,12 +3,6 @@ import "dart:ui" show Brightness;
 import "package:flutter/painting.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 
-/// The tokens in `docs/design/tokens.json` that have no Dart value, and why.
-const Set<String> tokensWithoutDartValue = {
-  // The text styles set no font family, so Flutter uses the system font.
-  "font.family.system",
-};
-
 /// Each dark color Dart token value by its `tokens.dark.json` name.
 ///
 /// `test/core/ui/token_parity_test.dart` checks this map against
@@ -86,7 +80,7 @@ Map<String, Object> tokenCatalogFor(Brightness brightness) {
 /// The Tokens tab shows this catalog. `test/core/ui/token_parity_test.dart`
 /// checks it against `tokens.json` in both directions, so the tab shows
 /// every token with the value that the code uses. A value is a [Color], a
-/// [TextStyle], or a [double].
+/// font family name, a [TextStyle], or a [double].
 const Map<String, Object> tokenCatalog = {
   "color.scheme.primary": TokenColors.primary,
   "color.scheme.onPrimary": TokenColors.onPrimary,
@@ -169,6 +163,8 @@ const Map<String, Object> tokenCatalog = {
   "size.avatar.large": TokenSize.avatarLarge,
   "size.focusRing.width": TokenSize.focusRingWidth,
   "size.focusRing.gap": TokenSize.focusRingGap,
+  "font.family.heading": TokenFontFamily.heading,
+  "font.family.body": TokenFontFamily.body,
   "typography.displayLarge": TokenTypography.displayLarge,
   "typography.displayMedium": TokenTypography.displayMedium,
   "typography.displaySmall": TokenTypography.displaySmall,

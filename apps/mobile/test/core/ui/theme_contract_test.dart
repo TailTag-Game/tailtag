@@ -21,7 +21,6 @@ void main() {
     final overlaySurface = isDark
         ? scheme.surfaceContainerHigh
         : scheme.surfaceContainerLowest;
-    final cardShadow = isDark ? scheme.shadow : scheme.primary;
 
     group("${brightness.name} theme contract", () {
       // Each TailTag choice in components.md that differs from the Material 3
@@ -31,13 +30,19 @@ void main() {
           () => (
             _at(theme.filledButtonTheme.style?.shape),
             _at(theme.filledButtonTheme.style?.minimumSize),
-            _at(theme.filledButtonTheme.style?.textStyle),
           ),
           equals((
             const StadiumBorder(),
             const Size(TokenSize.minTarget, TokenSize.minTarget),
-            TokenTypography.titleMedium,
           )),
+        ),
+        "every button label is labelLarge": (
+          () => [
+            _at(theme.filledButtonTheme.style?.textStyle),
+            _at(theme.textButtonTheme.style?.textStyle),
+            _at(theme.outlinedButtonTheme.style?.textStyle),
+          ],
+          everyElement(TokenTypography.labelLarge),
         ),
         "text buttons are pills with spacing.lg side padding": (
           () => (
@@ -108,7 +113,7 @@ void main() {
           ),
           equals((
             cardSurface,
-            cardShadow,
+            scheme.shadow,
             TokenElevation.level1,
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(TokenRadius.large),

@@ -5,10 +5,11 @@ import "package:tailtag_mobile/core/ui/ui_strings.dart";
 
 /// The visual variant of a [TailTagButton].
 enum TailTagButtonVariant {
-  /// The main action on a screen or in a sheet: a solid violet pill.
+  /// The main action on a screen or in a sheet: a solid primary pill.
   primary,
 
-  /// Other actions: a tonal pill in the primary container colors.
+  /// Other actions: a tonal pill in the primary container colors, with a
+  /// thin edge.
   secondary,
 
   /// A secondary action inside a dialog or a banner: a text button with no
@@ -65,8 +66,6 @@ class TailTagButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (Color? fill, Color text) = switch (variant) {
       TailTagButtonVariant.primary => (scheme.primary, scheme.onPrimary),
-      // Flutter gives FilledButton.tonal the secondary container colors.
-      // Violet owns every action, so TailTag uses the primary container.
       TailTagButtonVariant.secondary => (
         scheme.primaryContainer,
         scheme.onPrimaryContainer,
@@ -102,16 +101,35 @@ class TailTagButton extends StatelessWidget {
     }
     return FilledButton(
       onPressed: action,
-      style: FilledButton.styleFrom(
-        backgroundColor: fill,
-        foregroundColor: text,
-        iconColor: text,
-        disabledBackgroundColor: loading ? fill : null,
-        disabledForegroundColor: whileLoading,
-        disabledIconColor: whileLoading,
-      ),
+      style:
+          FilledButton.styleFrom(
+            backgroundColor: fill,
+            foregroundColor: text,
+            iconColor: text,
+            disabledBackgroundColor: loading ? fill : null,
+            disabledForegroundColor: whileLoading,
+            disabledIconColor: whileLoading,
+          ).copyWith(
+            side: variant == TailTagButtonVariant.secondary
+                ? _secondaryEdge(context)
+                : null,
+          ),
       child: content,
     );
+  }
+
+  /// The thin edge that tells a secondary button from a disabled one, because
+  /// their neutral fills are close. A focused button has the focus ring of the
+  /// theme instead, and a loading button keeps its edge.
+  WidgetStateBorderSide _secondaryEdge(BuildContext context) {
+    final themed = FilledButtonTheme.of(context).style?.side;
+    final edge = BorderSide(color: Theme.of(context).colorScheme.outline);
+    return WidgetStateBorderSide.resolveWith((states) {
+      if (states.contains(WidgetState.disabled) && !loading) {
+        return null;
+      }
+      return themed?.resolve(states) ?? edge;
+    });
   }
 
   Widget _content(Color color) {

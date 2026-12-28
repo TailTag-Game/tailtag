@@ -15,6 +15,7 @@ import "package:tailtag_mobile/core/diagnostics/diagnostics_providers.dart";
 import "package:tailtag_mobile/core/diagnostics/diagnostics_reporter.dart";
 import "package:tailtag_mobile/core/diagnostics/diagnostics_setup.dart";
 import "package:tailtag_mobile/core/diagnostics/report_code.dart";
+import "package:tailtag_mobile/core/ui/font_licenses.dart";
 
 /// Validates compile-time configuration, starts diagnostics in a release
 /// build with a DSN, then starts the app.
@@ -62,6 +63,7 @@ void runTailTagApp(
   AppConfig config, {
   Diagnostics diagnostics = const NoDiagnostics(),
 }) {
+  registerFontLicenses();
   runApp(
     ProviderScope(
       overrides: [

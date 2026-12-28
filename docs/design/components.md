@@ -62,7 +62,7 @@ These rules apply to every component unless its section says otherwise.
 
 ## Visual direction
 
-The components share one look, called "Con badge". A con badge is the name badge that an attendee wears at a convention. It is bright, made of printed card, and easy to read from a few steps away. TailTag components aim for the same feel.
+The components share a quiet, near-monochrome look. The interface is near-black, near-white, and gray, so the photos of the suits bring the color. The main action has the strongest contrast on the screen, so it shows from a distance.
 
 ### Where players use the app
 
@@ -78,13 +78,13 @@ So controls are large, states show from a distance, and color is never the only 
 |-------|------|
 | Size | A control that the player presses fills `size.minTarget` with its visible shape, not only with an invisible touch area. A button is at least `size.minTarget` high. |
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
-| Surfaces | The screen is `color.scheme.surface`. In the light theme, cards, dialogs, bottom sheets, text fields, unselected chips, and unselected segmented buttons use white card stock, `color.scheme.surfaceContainerLowest`. In the dark theme, cards, text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLow`, and dialogs and bottom sheets use `color.scheme.surfaceContainerHigh`. Bars use `color.scheme.surfaceContainer` in both themes. |
-| Color | Violet owns every action. The primary button is `color.scheme.primary`. The secondary button is tonal, in `color.scheme.primaryContainer`. A selected chip or navigation destination is solid `color.scheme.primary`, so it shows from a distance. Tertiary pink marks fursuits in image placeholders. Status colors appear only in badges and banners. |
-| Type | Names and labels that the player acts on use the medium-weight styles: `typography.titleMedium` for button labels and list row titles. Card titles and empty state titles use `typography.titleLarge`. The heading styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 600 in `tokens.json`. Text uses the token styles only. No component changes a font weight. |
-| Depth | Cards use `elevation.level1`. In the light theme, the shadow uses `color.scheme.primary`, so the shadow matches the violet surfaces. In the dark theme, the shadow uses `color.scheme.shadow`, so dark cards rely on tonal surface lift instead of a bright shadow. Other parts are flat until content scrolls under them. |
+| Surfaces | The screen is `color.scheme.surface`. In the light theme, cards, dialogs, bottom sheets, text fields, unselected chips, and unselected segmented buttons use white, `color.scheme.surfaceContainerLowest`. In the dark theme, cards, text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLow`, and dialogs and bottom sheets use `color.scheme.surfaceContainerHigh`. Bars use `color.scheme.surfaceContainer` in both themes. |
+| Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination is solid `color.scheme.primary`, so it shows from a distance. Image placeholders are gray. Status colors appear only in badges and banners. |
+| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.titleMedium`. Card titles and empty state titles use `typography.titleLarge`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Text uses the token styles only. No component changes a font weight. |
+| Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
 | Motion | Components use the Material default motion. V0 adds no custom animation. |
 
-The design README [Shape](README.md#shape) table and [image placeholders](README.md#image-placeholders) follow these rules. No token value changes.
+The design README [Shape](README.md#shape) table and [image placeholders](README.md#image-placeholders) follow these rules.
 
 ## V0 flows
 
@@ -239,33 +239,32 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
-| `primary` | `surfaceContainerLowest` | Text | 6.46:1 | 4.5:1 | Pass | Text button label and selected title in a dialog, sheet, or card |
-| `error` | `surfaceContainerLowest` | Text | 6.46:1 | 4.5:1 | Pass | Text field error text and label inside a white field or sheet |
-| `primary` | `surfaceContainer` | Text | 5.55:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainerLowest` | Component edge | 4.46:1 | 3:1 | Pass | Text field and chip edge on white |
-| `primary` | `surfaceContainerLowest` | Focus indicator | 6.46:1 | 3:1 | Pass | Focus ring on a button or chip in a card, sheet, or dialog, and the focused text field border |
+| `primary` | `surfaceContainerLowest` | Text | 18.46:1 | 4.5:1 | Pass | Text button label and selected title in a dialog, sheet, or card |
+| `error` | `surfaceContainerLowest` | Text | 5.44:1 | 4.5:1 | Pass | Text field error text and label inside a white field or sheet |
+| `primary` | `surfaceContainer` | Text | 18.46:1 | 4.5:1 | Pass | Selected navigation bar label |
+| `outline` | `surfaceContainerLowest` | Component edge | 5.12:1 | 3:1 | Pass | Text field and chip edge on white |
+| `primary` | `surfaceContainerLowest` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring on a button or chip in a card, sheet, or dialog, and the focused text field border |
 
 #### Dark theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
-| `primary` | `surfaceContainerLow` | Text | 10.05:1 | 4.5:1 | Pass | Text button label and selected title in a card |
-| `primary` | `surfaceContainerHigh` | Text | 8.47:1 | 4.5:1 | Pass | Text button label in a dialog or bottom sheet |
-| `error` | `surfaceContainerLow` | Text | 10.09:1 | 4.5:1 | Pass | Text field error text and label inside a dark field |
-| `error` | `surfaceContainerHigh` | Text | 8.51:1 | 4.5:1 | Pass | Text field error text inside a dialog or bottom sheet |
-| `primary` | `surfaceContainer` | Text | 9.61:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainerLow` | Component edge | 5.41:1 | 3:1 | Pass | Text field, chip, and segmented button edge on a dark card or field |
-| `outline` | `surfaceContainerHigh` | Component edge | 4.56:1 | 3:1 | Pass | Component edge inside a dialog or bottom sheet |
-| `primary` | `surfaceContainerLow` | Focus indicator | 10.05:1 | 3:1 | Pass | Focus ring on a button or chip in a card, and the focused text field border |
-| `primary` | `surfaceContainerHigh` | Focus indicator | 8.47:1 | 3:1 | Pass | Focus ring on a button or chip in a dialog or bottom sheet |
+| `primary` | `surfaceContainerLow` | Text | 16.73:1 | 4.5:1 | Pass | Text button label and selected title in a card |
+| `primary` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass | Text button label in a dialog or bottom sheet |
+| `error` | `surfaceContainerLow` | Text | 6.70:1 | 4.5:1 | Pass | Text field error text and label inside a dark field |
+| `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field error text inside a dialog or bottom sheet |
+| `primary` | `surfaceContainer` | Text | 16.17:1 | 4.5:1 | Pass | Selected navigation bar label |
+| `outline` | `surfaceContainerLow` | Component edge | 5.03:1 | 3:1 | Pass | Text field, chip, and segmented button edge on a dark card or field |
+| `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a dialog or bottom sheet |
+| `primary` | `surfaceContainerLow` | Focus indicator | 16.73:1 | 3:1 | Pass | Focus ring on a button or chip in a card, and the focused text field border |
+| `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring on a button or chip in a dialog or bottom sheet |
 
 These pairs come from the design README contrast tables and also cover new uses in this file:
 
-- `onPrimaryContainer` on `primaryContainer` (7.28:1 in light and dark): the secondary button, the selected choice row, and the player image placeholder.
-- `onTertiaryContainer` on `tertiaryContainer` (7.25:1 in light and dark): the fursuit image placeholder.
-- `onPrimary` on `primary` (6.46:1 in light, 7.69:1 in dark): the selected chip and the selected navigation icon.
+- `onPrimaryContainer` on `primaryContainer` (14.65:1 in light, 11.29:1 in dark): the secondary button, the selected choice row, and the image placeholders.
+- `onPrimary` on `primary` (18.46:1 in light, 17.30:1 in dark): the selected chip and the selected navigation icon.
 
-The secondary button fill, `primaryContainer`, has a 1.22:1 ratio on `surface` in light and 1.98:1 in dark. The fill is not the only cue, because the label in `onPrimaryContainer` names the control, as with any Material tonal button.
+The secondary button fill, `primaryContainer`, has a 1.11:1 ratio on `surface` in light and 1.53:1 in dark. The `outline` edge around it has 4.52:1 in light and 5.21:1 in dark, so the shape of the button meets the 3:1 minimum.
 
 If a token value changes, update these tables with the README contrast tables.
 
@@ -316,8 +315,8 @@ The TailTag widget `TailTagButton` builds every variant and the loading state. I
 
 | Variant | Use |
 |---------|-----|
-| Primary | The main action on a screen or in a sheet. A solid violet pill. |
-| Secondary | Other actions. A tonal pill in the primary container colors. Inside a dialog or a banner, the secondary button is a text button with no fill. |
+| Primary | The main action on a screen or in a sheet. A solid `color.scheme.primary` pill. |
+| Secondary | Other actions. A tonal pill in the primary container colors, with a thin edge. Inside a dialog or a banner, the secondary button is a text button with no fill. |
 | Destructive | Only the confirm action in a confirmation dialog. See [Confirmation](#confirmation). |
 
 #### States
@@ -326,8 +325,8 @@ The TailTag widget `TailTagButton` builds every variant and the loading state. I
 |-------|------|----------|
 | Normal | Variant colors | Starts the action on tap |
 | Pressed | Pressed state layer | Not applicable |
-| Focused | Focus ring | Enter or space starts the action |
-| Disabled | Disabled colors | No action. Use it only while another action runs, not to show form errors. |
+| Focused | Focus ring. On a secondary button, the ring replaces the edge. | Enter or space starts the action |
+| Disabled | Disabled colors, with no edge | No action. Use it only while another action runs, not to show form errors. |
 | Loading | The label is hidden but keeps its space. A small spinner shows in the center. | The button is disabled and keeps its size. It shows the spinner after 500 ms. |
 | Error | Not applicable | The screen shows the error in a status banner. |
 
@@ -342,10 +341,10 @@ The TailTag widget `TailTagButton` builds every variant and the loading state. I
 #### Tokens
 
 - Primary: `color.scheme.primary`, `color.scheme.onPrimary`
-- Secondary: `color.scheme.primaryContainer` for the fill, `color.scheme.onPrimaryContainer` for the label
+- Secondary: `color.scheme.primaryContainer` for the fill, `color.scheme.onPrimaryContainer` for the label, `color.scheme.outline` for the edge
 - Secondary in a dialog or banner: `color.scheme.primary` for the label, or the banner text color
 - Destructive: `color.scheme.error`, `color.scheme.onError`
-- Text: `typography.titleMedium`
+- Text: `typography.labelLarge`
 - Shape: stadium shape. See [Shape](README.md#shape).
 - Height: the visible button is at least `size.minTarget` high.
 - Side padding: `spacing.xl`. A text button uses `spacing.lg`.
@@ -618,7 +617,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 - The image fills the shape (`BoxFit.cover`). The mobile app crops each new photo to a 1:1 square before upload, and the server stores the uploaded image without server-side cropping. Circular and rounded-square edges remain visual clips.
 - The placeholder shows up to two initials. The initials are the first character of the first two words of the name.
 - If the name is empty, the placeholder shows `Icons.person_outlined` for a player or `Icons.pets_outlined` for a fursuit.
-- A player placeholder is violet and a fursuit placeholder is pink, so a list of placeholders looks like a sheet of stickers. The name and the empty-name icon tell the kinds apart, not the color.
+- Player and fursuit placeholders have the same gray colors. The name and the empty-name icon tell the kinds apart.
 
 #### Variants
 
@@ -650,8 +649,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 
 #### Tokens
 
-- Player placeholder: `color.scheme.primaryContainer` background, `color.scheme.onPrimaryContainer` initials and icon
-- Fursuit placeholder: `color.scheme.tertiaryContainer` background, `color.scheme.onTertiaryContainer` initials and icon
+- Placeholder: `color.scheme.primaryContainer` background, `color.scheme.onPrimaryContainer` initials and icon
 - `typography.titleMedium` for small initials, `typography.headlineMedium` for large and photo initials
 - `radius.small` for the photo variant
 - `size.icon.medium` for the placeholder icon
@@ -1383,7 +1381,7 @@ Numeric count badge (`Badge.count`).
 #### Accessibility
 
 - The count joins the surrounding destination semantics label.
-- Text contrast between `onError` and `error` is 6.46:1.
+- Text contrast between `onError` and `error` is 5.44:1 in light and 6.93:1 in dark.
 
 #### Tokens
 

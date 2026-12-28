@@ -9,3 +9,7 @@
 *.ico binary
 *.pdf binary
 *.zip binary
+*.ttf binary
+
+# Third-party license texts stay byte for byte as published.
+apps/mobile/assets/fonts/**/OFL.txt -whitespace
