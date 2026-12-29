@@ -135,7 +135,7 @@ The inventory has these components and no others.
 | [Button](#button) | `FilledButton`, `TextButton` | Yes: variants and loading state | F1 to F8, F10, F11 |
 | [Icon button](#icon-button) | `IconButton` | No | F2, F4 |
 | [Text field](#text-field) | `TextField` in a `FormField` | Yes: the label above the box | F1, F2, F4 |
-| [Section header](#section-header) | None | Yes | F3, F9 to F11 |
+| [Section header](#section-header) | None | Yes | F1, F3, F9 to F11 |
 | [Card](#card) | `Card` | No | F3, F4, F7, F8, F11 |
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
 | [Grouped list card](#grouped-list-card) | `Card` | Yes: the dividers and the title | F1, F5, F6, F10, F11 |
@@ -170,7 +170,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 | Floating "Scan" button, catch count card, and large centered message | F8, F9 | #638 owns them. Only the catch list has a floating action button. |
 | Request card with its buttons | F11 | #639 owns it. |
 | Suit card, add card, session note, and QR code card | F4 to F7 | #640 owns them. |
-| Small group labels in the account sheet | F2 | #641 owns them. |
+| Small group labels in the account sheet | F2 | One consumer. The labels "Account" and "About" use `typography.labelMedium` in `color.scheme.onSurfaceVariant`, and they line up with the row icons. The screen reader reads each label as a header. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
 
 ### Not in the inventory
@@ -520,9 +520,9 @@ Each field except the last uses the "next" keyboard action. The last field uses 
 
 Use a section header above a group of content on a screen, for example "Recent catches" above a row of photos.
 
-Screens: home, convention picker, requests, and suit detail.
+Screens: home, convention picker, requests, suit detail, sign-in methods, and account deletion.
 
-Flows: F3, F9 to F11.
+Flows: F1, F3, F9 to F11.
 
 #### Do not use
 
@@ -1058,7 +1058,7 @@ Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 
 
 #### Flutter widget
 
-`showModalBottomSheet` with `showDragHandle: true` and `useSafeArea: true`, styled through `BottomSheetThemeData`. A sheet with a text field also uses `isScrollControlled: true`, so the keyboard does not cover the field.
+`showModalBottomSheet` with `showDragHandle: true` and `useSafeArea: true`, styled through `BottomSheetThemeData`. A sheet with a text field also uses `isScrollControlled: true`, so the keyboard does not cover the field. The account sheet uses it too, so the sheet is as high as its items.
 
 #### Content limits
 
@@ -1412,6 +1412,7 @@ Flows: every flow.
 #### Content limits
 
 - Title: one line, then an ellipsis. The full name shows in the screen body.
+- The email and code screens of sign-in have no title in the bar. The screen body has the title as a heading.
 - The title starts at the leading edge on Android and iOS. Flutter centers it on iOS by default, so the theme sets `centerTitle` to false. This keeps the Material look on both platforms.
 - Actions: at most two [icon buttons](#icon-button).
 - More actions go in an overflow menu, a `PopupMenuButton` with `Icons.adaptive.more`.

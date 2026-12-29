@@ -1,10 +1,11 @@
 /// The English text of the Edit profile screen (#570).
 abstract final class EditProfileStrings {
-  /// The account sheet item and the screen title.
+  /// The screen title, and what the screen reader reads for the pencil in the
+  /// account sheet.
   static const editProfile = "Edit profile";
 
   /// The save button label.
-  static const save = "Save";
+  static const save = "Save changes";
 
   /// The snackbar after a saved profile change.
   static const profileSaved = "Profile updated.";

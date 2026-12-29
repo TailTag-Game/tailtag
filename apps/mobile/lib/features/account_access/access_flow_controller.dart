@@ -36,8 +36,9 @@ enum AccessAction {
   /// Signing in with a passkey.
   passkey;
 
-  /// Whether this is a provider action, which the account screen runs.
-  bool get isProvider => this == google || this == apple || this == passkey;
+  /// Whether this is a provider action that the account screen runs. The
+  /// sign-in screen runs [passkey].
+  bool get isProvider => this == google || this == apple;
 }
 
 /// The account access flow. It lives in memory only.
@@ -48,7 +49,7 @@ final class AccessFlowState {
     this.mode = AccessMode.signIn,
     this.email = "",
     this.codeSent = false,
-    this.viaProvider = false,
+    this.codeProvider,
     this.pending,
     this.failure,
     this.failedAction,
@@ -64,9 +65,10 @@ final class AccessFlowState {
   /// Whether Clerk sent a code for the current attempt.
   final bool codeSent;
 
-  /// Whether the code belongs to a provider attempt, such as Apple. The
-  /// app then knows no email address, so [email] is empty.
-  final bool viaProvider;
+  /// The Google, Apple, or passkey attempt that the code belongs to, or null
+  /// for an email attempt. The app knows no email address in a provider
+  /// attempt, so [email] is then empty.
+  final AccessAction? codeProvider;
 
   /// The running request, or null.
   final AccessAction? pending;
@@ -74,8 +76,8 @@ final class AccessFlowState {
   /// The failure of the last request, or null.
   final AuthFailure? failure;
 
-  /// The request that produced [failure], when the account screen shows it.
-  /// Only provider actions set it.
+  /// The Google, Apple, or passkey request that produced [failure], or null
+  /// for any other request.
   final AccessAction? failedAction;
 
   /// Whether the last request sent another code.
@@ -83,6 +85,9 @@ final class AccessFlowState {
 
   /// Whether a request is running.
   bool get isPending => pending != null;
+
+  /// Whether the code belongs to a Google, Apple, or passkey attempt.
+  bool get viaProvider => codeProvider != null;
 }
 
 /// Runs the account access flow over the auth session.
@@ -175,12 +180,12 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
     final scope = ref.read(playerScopeProvider);
     final mode = state.mode;
     final email = state.email;
-    final viaProvider = state.viaProvider;
+    final codeProvider = state.codeProvider;
     state = AccessFlowState(
       mode: mode,
       email: email,
       codeSent: true,
-      viaProvider: viaProvider,
+      codeProvider: codeProvider,
       pending: AccessAction.resend,
     );
     try {
@@ -191,7 +196,7 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
           mode: mode,
           email: email,
           codeSent: true,
-          viaProvider: viaProvider,
+          codeProvider: codeProvider,
           failure: failure,
         );
       }
@@ -202,7 +207,7 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
         mode: mode,
         email: email,
         codeSent: true,
-        viaProvider: viaProvider,
+        codeProvider: codeProvider,
         codeResent: true,
       );
     }
@@ -219,12 +224,12 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
     final scope = ref.read(playerScopeProvider);
     final mode = state.mode;
     final email = state.email;
-    final viaProvider = state.viaProvider;
+    final codeProvider = state.codeProvider;
     final pending = AccessFlowState(
       mode: mode,
       email: email,
       codeSent: true,
-      viaProvider: viaProvider,
+      codeProvider: codeProvider,
       pending: AccessAction.verify,
     );
     state = pending;
@@ -248,7 +253,7 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
         mode: mode,
         email: email,
         codeSent: true,
-        viaProvider: viaProvider,
+        codeProvider: codeProvider,
         failure: failure,
       );
     }
@@ -257,7 +262,7 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
   /// Signs in or creates an account through Google.
   ///
   /// Returns true when Clerk sent an email code that the player must enter.
-  /// A cancellation returns to the account choices with no failure. On
+  /// A cancellation leaves the screen as it was, with no failure. On
   /// success, the controls stay disabled until the new session clears this
   /// flow.
   Future<bool> continueWithGoogle() => _continueWithProvider(
@@ -273,7 +278,6 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
   );
 
   /// Signs in with a passkey, with the same rules as [continueWithGoogle].
-  /// A passkey never needs an email code.
   Future<bool> continueWithPasskey() => _continueWithProvider(
     AccessAction.passkey,
     (session) => session.signInWithPasskey(),
@@ -305,7 +309,7 @@ final class AccessFlowController extends Notifier<AccessFlowState> {
           state = AccessFlowState(
             mode: mode,
             codeSent: true,
-            viaProvider: true,
+            codeProvider: action,
           );
           return true;
       }

@@ -9,6 +9,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/account_deletion/account_deletion_strings.dart";
@@ -409,10 +410,7 @@ class _Heading extends StatelessWidget {
       top: TokenSpacing.lg,
       bottom: TokenSpacing.sm,
     ),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-    ),
+    child: SectionHeader(title: text),
   );
 }
 

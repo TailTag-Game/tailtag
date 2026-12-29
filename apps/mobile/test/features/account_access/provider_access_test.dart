@@ -68,8 +68,44 @@ List<String> _accessKeys(TargetPlatform platform) => [
   "access-sign-in",
   if (platform == TargetPlatform.iOS) "access-apple",
   "access-google",
-  "access-passkey",
 ];
+
+/// The controls of the sign-in screen that a pending passkey attempt disables.
+const _signInKeys = [
+  "access-send-code",
+  "access-passkey",
+  "access-switch-mode",
+];
+
+const _email = "player+clerk_test@example.invalid";
+
+String _typedEmail(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: _key("access-email"),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .controller
+    .text;
+
+/// Opens the sign-in screen with a typed address.
+Future<AppHarness> _signInScreen(
+  WidgetTester tester, {
+  FakeAuthSession? session,
+  ScriptedNetwork? network,
+}) async {
+  final app = await pumpApp(
+    tester,
+    session: session ?? FakeAuthSession(),
+    network: network,
+  );
+  await app.tap("access-sign-in");
+  await tester.enterText(_key("access-email"), _email);
+  await tester.pump();
+  expect(app.path, AppPaths.email);
+  return app;
+}
 
 void main() {
   for (final p in _providers) {
@@ -193,23 +229,30 @@ void main() {
       expect(apple.height, greaterThanOrEqualTo(google.height));
       expect(
         google.bottom,
-        lessThanOrEqualTo(tester.getRect(_key("access-passkey")).top),
+        lessThanOrEqualTo(tester.getRect(_key("access-privacy-policy")).top),
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets("on a 375 x 667 screen, the Apple button shows without "
-        "scrolling", (tester) async {
+    testWidgets("on a 375 x 667 screen, the Apple and Google buttons and the "
+        "passkey button show without scrolling", (tester) async {
       tester.view
         ..physicalSize = const Size(375, 667)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       fakePlatformViews();
-      await pumpApp(tester, session: FakeAuthSession());
+      final app = await pumpApp(tester, session: FakeAuthSession());
 
       expect(
         tester.getRect(_key("access-apple")).bottom,
         lessThanOrEqualTo(667),
       );
+      expect(
+        tester.getRect(_key("access-google")).bottom,
+        lessThanOrEqualTo(667),
+      );
+
+      await tester.tap(_key("access-sign-in"));
+      await app.settle();
       expect(
         tester.getRect(_key("access-passkey")).bottom,
         lessThanOrEqualTo(667),
@@ -312,20 +355,37 @@ void main() {
     }
   });
 
+  testWidgets("the account screen has no passkey control and no paw icon, and "
+      "it links both documents", (tester) async {
+    final browser = FakeLinkOpener();
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(),
+      linkOpener: browser,
+    );
+
+    expect(_key("access-passkey"), findsNothing);
+    expect(find.textContaining("asskey"), findsNothing);
+    expect(find.byIcon(Icons.pets_outlined), findsNothing);
+
+    await app.tap("access-terms");
+    await app.tap("access-privacy-policy");
+    expect(browser.opened.map((url) => url.path), ["/terms/", "/privacy/"]);
+  });
+
   group("passkey sign-in", () {
     final android = TargetPlatformVariant.only(TargetPlatform.android);
 
-    testWidgets("ends the provider section, and a completed sign-in reaches "
-        "the identity bootstrap", (tester) async {
-      final app = await pumpApp(
-        tester,
-        session: FakeAuthSession(),
-        network: ScriptedNetwork([200]),
-      );
+    testWidgets("sits below Send code on the sign-in screen only, and a "
+        "completed sign-in reaches the identity bootstrap", (tester) async {
+      final app = await _signInScreen(tester, network: ScriptedNetwork([200]));
       expect(
-        tester.getRect(_key("access-google")).bottom,
+        tester.getRect(_key("access-send-code")).bottom,
         lessThanOrEqualTo(tester.getRect(_key("access-passkey")).top),
       );
+      await app.tap("access-switch-mode");
+      expect(_key("access-passkey"), findsNothing);
+      await app.tap("access-switch-mode");
 
       await app.tap("access-passkey");
 
@@ -333,17 +393,71 @@ void main() {
       expect(app.path, AppPaths.home);
     }, variant: android);
 
-    testWidgets("a cancelled sheet returns to the choices with no banner", (
-      tester,
-    ) async {
-      final app = await pumpApp(tester, session: FakeAuthSession());
+    testWidgets("a cancelled sheet stays on the sign-in screen with no banner "
+        "and keeps the typed address", (tester) async {
+      final app = await _signInScreen(tester);
       app.session.passkeySignInResult = const AuthAttemptCancelled();
 
       await app.tap("access-passkey");
 
-      expect(app.path, AppPaths.access);
-      expect(_key("access-provider-failure"), findsNothing);
+      expect(app.path, AppPaths.email);
+      expect(_key("access-failure"), findsNothing);
+      expect(_typedEmail(tester), _email);
       expect(app.network.requests, 0);
+
+      await app.tap("access-send-code");
+      expect(app.session.startEmailSignInCalls, [_email]);
+    }, variant: android);
+
+    testWidgets("a pending attempt disables every control, sends once, and "
+        "blocks Back", (tester) async {
+      final app = await _signInScreen(tester);
+      app.session
+        ..passkeySignInResult = const AuthAttemptCancelled()
+        ..gate = Completer<void>();
+
+      await tester.tap(_key("access-passkey"));
+      await tester.pump();
+      await tester.tap(_key("access-passkey"), warnIfMissed: false);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+
+      expect(app.session.accessCalls, 1);
+      expect(app.path, AppPaths.email);
+      for (final key in _signInKeys) {
+        expect(_enabled(tester, key), isFalse, reason: key);
+      }
+      app.session.gate!.complete();
+      app.session.gate = null;
+      await app.settle();
+      for (final key in _signInKeys) {
+        expect(_enabled(tester, key), isTrue, reason: key);
+      }
+    }, variant: android);
+
+    testWidgets("an attempt that needs an email code opens code entry, and "
+        "Back returns to the typed address", (tester) async {
+      final app = await _signInScreen(tester);
+      app.session.passkeySignInResult = const AuthAttemptNeedsEmailCode();
+
+      await app.tap("access-passkey");
+
+      expect(app.path, AppPaths.code);
+      expect(find.text(AccountAccessStrings.codeBodyProvider), findsOneWidget);
+      expect(find.text(AccountAccessStrings.changeEmail), findsNothing);
+      await tester.tap(find.text(AccountAccessStrings.back));
+      await app.settle();
+      expect(app.path, AppPaths.email);
+      expect(app.container.read(accessFlowProvider).codeSent, isFalse);
+      expect(_typedEmail(tester), _email);
+
+      await app.tap("access-passkey");
+      await tester.enterText(_key("access-code"), "123456");
+      await tester.pump();
+      app.network.enqueue(200);
+      await app.tap("access-verify");
+      expect(app.session.verifyCodeCalls, ["123456"]);
+      expect(app.path, AppPaths.home);
     }, variant: android);
 
     final failures = <({AuthFailure failure, String text})>[
@@ -359,38 +473,44 @@ void main() {
       ),
     ];
     for (final f in failures) {
-      testWidgets("${f.failure.name} explains it and keeps every choice", (
-        tester,
-      ) async {
-        final app = await pumpApp(tester, session: FakeAuthSession());
+      testWidgets("${f.failure.name} explains it on the sign-in screen and "
+          "keeps every choice", (tester) async {
+        final app = await _signInScreen(tester);
         app.session.passkeySignInFailure = f.failure;
 
         await app.tap("access-passkey");
 
-        expect(app.path, AppPaths.access);
+        expect(app.path, AppPaths.email);
         expect(find.text(f.text), findsOneWidget);
-        for (final key in _accessKeys(TargetPlatform.android)) {
+        // The typed address did not fail, so the banner offers no new account.
+        expect(find.text(AccountAccessStrings.createInstead), findsNothing);
+        expect(_typedEmail(tester), _email);
+        for (final key in _signInKeys) {
           expect(_enabled(tester, key), isTrue, reason: key);
         }
         expect(app.session.passkeySignInCalls, 1, reason: "no retry");
+
+        await tester.pageBack();
+        await app.settle();
+        expect(app.path, AppPaths.access);
+        expect(_key("access-provider-failure"), findsNothing);
+        for (final key in _accessKeys(TargetPlatform.android)) {
+          expect(_enabled(tester, key), isTrue, reason: key);
+        }
       }, variant: android);
     }
 
-    testWidgets("when passkeys are unavailable, a note replaces the button "
-        "and the other choices stay", (tester) async {
-      await pumpApp(
+    testWidgets("when passkeys are unavailable, the sign-in screen shows no "
+        "passkey button or note, and email stays", (tester) async {
+      await _signInScreen(
         tester,
         session: FakeAuthSession()
           ..availability = PasskeyAvailability.unavailable,
       );
 
       expect(_key("access-passkey"), findsNothing);
-      expect(
-        find.text(AccountAccessStrings.passkeysUnavailable),
-        findsOneWidget,
-      );
-      expect(_key("access-google"), findsOneWidget);
-      expect(_key("access-sign-in"), findsOneWidget);
+      expect(find.textContaining("asskey"), findsNothing);
+      expect(_enabled(tester, "access-send-code"), isTrue);
     }, variant: android);
   });
 }

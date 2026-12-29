@@ -9,6 +9,7 @@ import "package:tailtag_mobile/core/session/profile_field_strings.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
@@ -111,7 +112,7 @@ void main() {
     }
 
     for (final onPicker in [false, true]) {
-      testWidgets("shows Edit profile above Profile photo on "
+      testWidgets("the player row above Profile photo opens Edit profile on "
           "${onPicker ? "picker" : "home"}", (tester) async {
         final app = await _signedIn(tester, onPicker: onPicker);
 
@@ -119,8 +120,11 @@ void main() {
         final editRect = tester.getRect(_key("entry-edit-profile"));
         final photoRect = tester.getRect(_key("entry-profile-photo"));
         expect(editRect.top, lessThan(photoRect.top));
+        expect(find.text(EditProfileStrings.editProfile), findsNothing);
 
-        await app.tap("entry-edit-profile");
+        // The whole row opens the screen, not only the pencil.
+        await tester.tap(find.text("@finn_42"));
+        await app.settle();
         expect(_top(app), AppPaths.editProfile);
         expect(find.byType(NavigationBar), findsNothing);
       });
@@ -162,6 +166,61 @@ void main() {
 
       expect(_top(app), AppPaths.home);
       expect(app.network.profilePatches, isEmpty);
+    });
+
+    testWidgets("shows the photo, the display name, and the handle in order, "
+        "and Change photo keeps the typed text", (tester) async {
+      final app = await _signedIn(tester);
+      await _openEditProfile(app);
+      final tops = [
+        for (final key in [
+          "edit-profile-photo",
+          "edit-profile-change-photo",
+          "edit-profile-display-name",
+          "edit-profile-handle",
+          "edit-profile-save",
+        ])
+          tester.getRect(_key(key)).top,
+      ];
+      expect(tops, [...tops]..sort());
+
+      await _type(tester, "edit-profile-display-name", "Unsaved");
+      await _type(tester, "edit-profile-handle", "unsaved_1");
+      await app.tap("edit-profile-change-photo");
+      expect(_top(app), AppPaths.profilePhoto);
+
+      // A saved photo updates the profile under the form.
+      const url = "https://media.tailtag.test/new.jpg";
+      app.container
+          .read(entryControllerProvider.notifier)
+          .acceptProfileUpdate(
+            app.container.read(playerScopeProvider),
+            PlayerProfile(
+              handle: "finn_42",
+              displayName: "Finn",
+              avatarUrl: Uri.parse(url),
+              onboardingComplete: true,
+              isEnabled: true,
+            ),
+          );
+      await app.settle();
+      await tester.pageBack();
+      await app.settle();
+
+      expect(_top(app), AppPaths.editProfile);
+      expect(
+        tester.widget<TailTagAvatar>(_key("edit-profile-photo")).imageUrl,
+        url,
+      );
+      for (final (key, text) in [
+        ("edit-profile-display-name", "Unsaved"),
+        ("edit-profile-handle", "unsaved_1"),
+      ]) {
+        expect(
+          tester.widget<TailTagTextField>(_key(key)).controller.text,
+          text,
+        );
+      }
     });
 
     testWidgets(

@@ -11,7 +11,7 @@ import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 import "package:tailtag_mobile/features/avatar/avatar_widgets.dart";
 
 /// The screen that changes or removes the player's avatar (#560 G4). The
-/// account sheet opens it from the convention picker and the home.
+/// account sheet and the Edit profile screen open it.
 class AvatarScreen extends ConsumerWidget {
   /// Creates the screen.
   const new({required this.profile, required this.onProfileUpdated, super.key});

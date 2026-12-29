@@ -1,10 +1,8 @@
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
-import "package:tailtag_mobile/core/auth/auth_providers.dart";
-import "package:tailtag_mobile/core/auth/passkey.dart";
-import "package:tailtag_mobile/core/feature_flags/feature_flags_providers.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
+import "package:tailtag_mobile/core/privacy/terms_of_use.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
@@ -19,9 +17,8 @@ import "package:tailtag_mobile/features/account_access/google_button.dart";
 /// The two email choices come first. An "or" divider then leads to the
 /// provider section. On iOS, it holds "Continue with Apple" and then
 /// "Continue with Google". Android has no Apple flow, so it shows only
-/// Google. "Sign in with a passkey" ends the section when passkeys work on
-/// this device. Otherwise a note says that they do not. When the server
-/// passkey flag is off, the section shows neither (#548).
+/// Google. The links to the privacy policy and the terms of use end the
+/// screen. Passkey sign-in is on the sign-in screen (#641).
 class AccountAccessScreen extends ConsumerWidget {
   /// Creates the screen. [onChoose] opens email entry after the choice.
   /// [onProviderCode] opens code entry when a provider attempt needs an
@@ -45,11 +42,6 @@ class AccountAccessScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final flow = ref.watch(accessFlowProvider);
-    // Unknown while it loads, or with the server flag off: the section then
-    // shows neither the button nor the note.
-    final passkeys = ref.watch(passkeysEnabledProvider)
-        ? ref.watch(passkeyAvailabilityProvider).value
-        : null;
     final notifier = ref.read(accessFlowProvider.notifier);
 
     void choose(AccessMode mode) {
@@ -70,9 +62,7 @@ class AccountAccessScreen extends ConsumerWidget {
         ? AccountAccessStrings.providerFailureMessage(failedAction, failure)
         : null;
 
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-    final scheme = theme.colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -82,19 +72,6 @@ class AccountAccessScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TokenSpacing.lg,
               children: [
-                Center(
-                  child: CircleAvatar(
-                    radius: TokenSpacing.xxl,
-                    backgroundColor: scheme.primaryContainer,
-                    foregroundColor: scheme.onPrimaryContainer,
-                    child: const ExcludeSemantics(
-                      child: Icon(
-                        Icons.pets_outlined,
-                        size: TokenSize.iconMedium,
-                      ),
-                    ),
-                  ),
-                ),
                 Semantics(
                   header: true,
                   child: Text(
@@ -153,28 +130,14 @@ class AccountAccessScreen extends ConsumerWidget {
                       ? null
                       : () => continueWith(notifier.continueWithGoogle),
                 ),
-                if (passkeys == PasskeyAvailability.available)
-                  TailTagButton(
-                    key: const Key("access-passkey"),
-                    label: AccountAccessStrings.signInWithPasskey,
-                    icon: Icons.key,
-                    variant: TailTagButtonVariant.secondary,
-                    loading: flow.pending == AccessAction.passkey,
-                    onPressed: flow.isPending
-                        ? null
-                        : () => continueWith(notifier.continueWithPasskey),
-                  )
-                else if (passkeys == PasskeyAvailability.unavailable)
-                  Text(
-                    AccountAccessStrings.passkeysUnavailable,
-                    key: const Key("access-passkeys-unavailable"),
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                // Players can read the policy before they sign up (#562).
-                const PrivacyPolicyLink(key: Key("access-privacy-policy")),
+                // Players can read both documents before they sign up (#562).
+                const Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    PrivacyPolicyLink(key: Key("access-privacy-policy")),
+                    TermsOfUseLink(key: Key("access-terms")),
+                  ],
+                ),
               ],
             ),
           ),

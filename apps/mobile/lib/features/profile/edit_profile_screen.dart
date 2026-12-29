@@ -10,16 +10,24 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
+import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_controller.dart";
 import "package:tailtag_mobile/features/profile/edit_profile_strings.dart";
 
-/// The form that changes an onboarded player's handle and display name (#570).
+/// The form that changes an onboarded player's display name and handle (#570).
+/// "Change photo" leads to the profile photo screen, which saves at once.
 /// The account sheet opens it from the convention picker and the home.
 class EditProfileScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
-  const new({required this.profile, required this.onProfileUpdated, super.key});
+  const new({
+    required this.profile,
+    required this.onProfileUpdated,
+    required this.onChangePhoto,
+    super.key,
+  });
 
   /// The last known profile of the stage below, or null.
   final PlayerProfile? profile;
@@ -27,6 +35,10 @@ class EditProfileScreen extends ConsumerStatefulWidget {
   /// Reports the profile that a successful save returned.
   final void Function(PlayerScope scope, PlayerProfile profile)
   onProfileUpdated;
+
+  /// Opens the profile photo screen above this one, which keeps the typed
+  /// text.
+  final VoidCallback onChangePhoto;
 
   @override
   ConsumerState<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -218,22 +230,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 spacing: TokenSpacing.lg,
                 children: [
                   ?_banner(state, controller),
-                  TailTagTextField(
-                    key: const Key("edit-profile-handle"),
-                    label: ProfileFieldStrings.handleLabel,
-                    controller: _handle,
-                    enabled: !state.saving && !handleLocked,
-                    maxLength: 32,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    autofillHints: const [AutofillHints.username],
-                    textInputAction: TextInputAction.next,
-                    errorText: state.handleError,
-                    helperText: handleHelper,
-                    validator: (value) =>
-                        _required(value, ProfileFieldStrings.handleEmpty),
-                    onChanged: (_) =>
-                        controller.onFieldEdited(EditProfileField.handle),
+                  Column(
+                    children: [
+                      TailTagAvatar(
+                        key: const Key("edit-profile-photo"),
+                        name:
+                            widget.profile?.displayName ??
+                            widget.profile?.handle ??
+                            "",
+                        kind: AvatarKind.player,
+                        imageUrl: widget.profile?.avatarUrl?.toString(),
+                        size: AvatarSize.large,
+                      ),
+                      TailTagButton(
+                        key: const Key("edit-profile-change-photo"),
+                        label: AvatarStrings.changePhoto,
+                        variant: TailTagButtonVariant.secondaryText,
+                        onPressed: state.saving ? null : widget.onChangePhoto,
+                      ),
+                    ],
                   ),
                   TailTagTextField(
                     key: const Key("edit-profile-display-name"),
@@ -244,12 +259,34 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     textCapitalization: TextCapitalization.words,
                     // No autofill, as for any name that TailTag shows.
                     autofillHints: null,
-                    textInputAction: TextInputAction.done,
+                    // A locked handle takes no focus, so this field is then the
+                    // last one.
+                    textInputAction: handleLocked
+                        ? TextInputAction.done
+                        : TextInputAction.next,
                     errorText: state.displayNameError,
                     validator: (value) =>
                         _required(value, ProfileFieldStrings.displayNameEmpty),
                     onChanged: (_) =>
                         controller.onFieldEdited(EditProfileField.displayName),
+                    onSubmitted: handleLocked ? (_) => _submit(state) : null,
+                  ),
+                  TailTagTextField(
+                    key: const Key("edit-profile-handle"),
+                    label: ProfileFieldStrings.handleLabel,
+                    controller: _handle,
+                    enabled: !state.saving && !handleLocked,
+                    maxLength: 32,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: const [AutofillHints.username],
+                    textInputAction: TextInputAction.done,
+                    errorText: state.handleError,
+                    helperText: handleHelper,
+                    validator: (value) =>
+                        _required(value, ProfileFieldStrings.handleEmpty),
+                    onChanged: (_) =>
+                        controller.onFieldEdited(EditProfileField.handle),
                     onSubmitted: (_) => _submit(state),
                   ),
                   TailTagButton(
