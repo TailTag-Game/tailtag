@@ -2,6 +2,8 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -27,11 +29,11 @@ class ContentPage extends StatelessWidget {
   }
 }
 
-/// A note for the parts whose pressed and focused look is a Material state
-/// layer. Flutter draws that layer only during a real press or focus.
-const String _stateLayerNote =
+/// A note for the parts whose pressed layer and focus ring show only during
+/// a real press or focus.
+const String _liveStatesNote =
     "Live: press and hold for the pressed layer. "
-    "Use Tab on a keyboard for the focus layer.";
+    "Use Tab on a keyboard for the focus ring.";
 
 class _CardSection extends StatelessWidget {
   const new();
@@ -100,38 +102,41 @@ class _CardSection extends StatelessWidget {
           ),
         ),
         ShowcaseExample(
-          label: "Tappable: the active convention (F3). $_stateLayerNote",
-          child: Card(
-            child: InkWell(
-              onTap: noop,
-              child: Padding(
-                padding: const EdgeInsets.all(TokenSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            "Northwind Fur Meet 2026",
-                            style: textTheme.titleLarge,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+          label: "Tappable: the active convention (F3). $_liveStatesNote",
+          child: FocusRing(
+            placement: FocusRingPlacement.outside,
+            child: Card(
+              child: InkWell(
+                onTap: noop,
+                child: Padding(
+                  padding: const EdgeInsets.all(TokenSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              "Northwind Fur Meet 2026",
+                              style: textTheme.titleLarge,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: TokenSpacing.sm),
-                        const StatusBadge(
-                          tone: StatusTone.success,
-                          label: "Active",
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: TokenSpacing.xs),
-                    Text(
-                      "Your fursuits and catches count here.",
-                      style: supporting,
-                    ),
-                  ],
+                          const SizedBox(width: TokenSpacing.sm),
+                          const StatusBadge(
+                            tone: StatusTone.success,
+                            label: "Active",
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: TokenSpacing.xs),
+                      Text(
+                        "Your fursuits and catches count here.",
+                        style: supporting,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -190,42 +195,46 @@ class _ListRowSectionState extends State<_ListRowSection> {
         ShowcaseExample(
           label:
               "Navigation rows: fursuits (F4) and catches (F9). "
-              "$_stateLayerNote",
+              "$_liveStatesNote",
           bleed: true,
           child: Column(
             children: [
-              ListTile(
-                leading: const TailTagAvatar(
-                  name: "Blaze",
-                  kind: AvatarKind.fursuit,
+              FocusRing(
+                child: ListTile(
+                  leading: const TailTagAvatar(
+                    name: "Blaze",
+                    kind: AvatarKind.fursuit,
+                  ),
+                  title: const Text("Blaze"),
+                  subtitle: StatusBadge.rowSubtitle(
+                    context,
+                    outNow,
+                    subtitle: const Text("Red fox"),
+                  ),
+                  trailing: StatusBadge.rowTrailing(context, outNow),
+                  onTap: noop,
                 ),
-                title: const Text("Blaze"),
-                subtitle: StatusBadge.rowSubtitle(
-                  context,
-                  outNow,
-                  subtitle: const Text("Red fox"),
-                ),
-                trailing: StatusBadge.rowTrailing(context, outNow),
-                onTap: noop,
               ),
-              ListTile(
-                leading: TailTagAvatar(
-                  name: longFursuitName,
-                  kind: AvatarKind.fursuit,
-                  imageUrl: ShowcaseImages.of(context).sample,
+              FocusRing(
+                child: ListTile(
+                  leading: TailTagAvatar(
+                    name: longFursuitName,
+                    kind: AvatarKind.fursuit,
+                    imageUrl: ShowcaseImages.of(context).sample,
+                  ),
+                  title: const Text(
+                    longFursuitName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: const Text(
+                    "Caught at Lakeside Pawcon on 12 March. "
+                    "This subtitle wraps to two lines and then ends.",
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: noop,
                 ),
-                title: const Text(
-                  longFursuitName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: const Text(
-                  "Caught at Lakeside Pawcon on 12 March. "
-                  "This subtitle wraps to two lines and then ends.",
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: noop,
               ),
               const ListTile(
                 leading: TailTagAvatar(name: "", kind: AvatarKind.fursuit),
@@ -245,6 +254,18 @@ class _ListRowSectionState extends State<_ListRowSection> {
             subtitle: Text("ember_sky"),
           ),
         ),
+        const ShowcaseExample(
+          label: "Round row icon, in place of an avatar",
+          bleed: true,
+          child: FocusRing(
+            child: ListTile(
+              leading: RowIcon(Icons.key_outlined),
+              title: Text("This phone"),
+              subtitle: Text("Added 12 March 2026"),
+              onTap: noop,
+            ),
+          ),
+        ),
         ShowcaseExample(
           label: "Live: choice rows, as in a bottom sheet (F3)",
           child: Column(
@@ -253,11 +274,13 @@ class _ListRowSectionState extends State<_ListRowSection> {
                 "Northwind Fur Meet",
                 "Lakeside Pawcon",
               ])
-                ListTile(
-                  title: Text(name),
-                  selected: _choice == name,
-                  trailing: _choice == name ? const Icon(Icons.check) : null,
-                  onTap: () => setState(() => _choice = name),
+                FocusRing(
+                  child: ListTile(
+                    title: Text(name),
+                    selected: _choice == name,
+                    trailing: _choice == name ? const Icon(Icons.check) : null,
+                    onTap: () => setState(() => _choice = name),
+                  ),
                 ),
             ],
           ),
@@ -361,6 +384,25 @@ class _BadgeSection extends StatelessWidget {
               StatusBadge(tone: StatusTone.success, label: "Out now"),
               StatusBadge(tone: StatusTone.warning, label: "Not live"),
               StatusBadge(tone: StatusTone.error, label: "Revoked"),
+            ],
+          ),
+        ),
+        ShowcaseExample(
+          label: "With an icon that the feature chooses",
+          child: Wrap(
+            spacing: TokenSpacing.sm,
+            runSpacing: TokenSpacing.sm,
+            children: [
+              StatusBadge(
+                tone: StatusTone.warning,
+                label: "Pending",
+                icon: Icons.schedule_outlined,
+              ),
+              StatusBadge(
+                tone: StatusTone.error,
+                label: "Declined",
+                icon: Icons.close_outlined,
+              ),
             ],
           ),
         ),

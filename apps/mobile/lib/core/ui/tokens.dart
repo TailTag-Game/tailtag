@@ -1,4 +1,4 @@
-// The V0 design token values from docs/design/tokens.json (base and light)
+// The design token values from docs/design/tokens.json (base and light)
 // and docs/design/tokens.dark.json (dark colors).
 //
 // Each value is written by hand. Its doc comment names its token. The test

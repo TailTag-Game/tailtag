@@ -72,7 +72,28 @@ void main() {
       });
     }
 
-    testWidgets("a badge keeps the V0 status colors under a theme without "
+    testWidgets("an icon from the feature replaces the status icon", (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const Center(
+            child: StatusBadge(
+              tone: StatusTone.warning,
+              label: "Pending",
+              icon: Icons.schedule_outlined,
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.schedule_outlined)).color,
+        TokenStatusColors.onWarningContainer,
+      );
+      expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
+    });
+
+    testWidgets("a badge keeps the status colors under a theme without "
         "the TailTag extension", (tester) async {
       await tester.pumpWidget(
         MaterialApp(

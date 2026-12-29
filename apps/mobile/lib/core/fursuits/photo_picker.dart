@@ -5,6 +5,7 @@ import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 
 /// What the photo choice produced.
 sealed class PhotoPickOutcome {
@@ -93,17 +94,21 @@ class _PhotoChoiceSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            key: const Key("photo-choose"),
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text(PhotoStrings.choosePhoto),
-            onTap: () => Navigator.of(context).pop(PhotoOrigin.library),
+          FocusRing(
+            child: ListTile(
+              key: const Key("photo-choose"),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text(PhotoStrings.choosePhoto),
+              onTap: () => Navigator.of(context).pop(PhotoOrigin.library),
+            ),
           ),
-          ListTile(
-            key: const Key("photo-take"),
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text(PhotoStrings.takePhoto),
-            onTap: () => Navigator.of(context).pop(PhotoOrigin.camera),
+          FocusRing(
+            child: ListTile(
+              key: const Key("photo-take"),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text(PhotoStrings.takePhoto),
+              onTap: () => Navigator.of(context).pop(PhotoOrigin.camera),
+            ),
           ),
         ],
       ),

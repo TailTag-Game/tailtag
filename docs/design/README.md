@@ -1,6 +1,6 @@
-# TailTag V0 design tokens
+# TailTag design tokens
 
-This folder is the source of truth for the TailTag V0 design tokens. A design token is a named design value, such as a color or a spacing step. The tokens set color roles, text styles, spacing, shape, elevation, icon rules, and the accessibility baseline. Shared Flutter widgets (#139) and the component set (#138) use them.
+This folder is the source of truth for the TailTag design tokens. A design token is a named design value, such as a color or a spacing step. The tokens set color roles, text styles, spacing, shape, elevation, icon rules, and the accessibility baseline. Shared Flutter widgets (#139) and the component set (#138) use them.
 
 This folder has four files:
 
@@ -9,7 +9,7 @@ This folder has four files:
 | [`tokens.json`](tokens.json) | Every base token and every light color value. |
 | [`tokens.dark.json`](tokens.dark.json) | Every dark color value, using the same color token names as `tokens.json`. |
 | `README.md` | The meaning and usage of each token group, and the rules that go with them. |
-| [`components.md`](components.md) | The V0 shared components, their states, and their accessibility rules. |
+| [`components.md`](components.md) | The shared components, their states, and their accessibility rules. |
 
 This README does not repeat token values. To find a value, look it up in `tokens.json` (light and base tokens) or `tokens.dark.json` (dark color tokens) by its token name, for example `color.scheme.primary`.
 
@@ -109,7 +109,7 @@ The app supports both the light theme and the dark theme. It follows the phone's
 - `tokens.json` holds the light color values and all theme-independent tokens (typography, spacing, radius, elevation, and size).
 - `tokens.dark.json` overrides `color.scheme.*` and `color.status.*` with dark values using the exact same token names.
 - Both themes meet the same WCAG 2.2 contrast rules. See [Contrast table](#contrast-table).
-- In the dark theme, raised surfaces step up in luminance using `surfaceContainerLow` and `surfaceContainerHigh`, so they do not depend on their shadow. See [Visual direction](components.md#visual-direction).
+- In the dark theme, raised surfaces step up in luminance using `surfaceContainer` and `surfaceContainerHigh`, so they do not depend on their shadow. See [Visual direction](components.md#visual-direction).
 
 ## Typography
 
@@ -124,7 +124,7 @@ The app bundles both fonts and downloads none. For a character that a font does 
 
 The "Continue with Google" button keeps the platform system font, because Google sets its look. The printed tag image also keeps the platform system font, so its look does not change.
 
-The `typography` group holds the 15 text styles of the v1 style sheet. The sheet has a Baseline and an Emphasized weight for each style. `headlineSmall`, `titleLarge`, and `titleMedium` use the Emphasized weight, 700, so screen, card, and row titles read clearly from a distance. The other styles use the Baseline weight.
+The `typography` group holds the 15 text styles of the v1 style sheet. The sheet has a Baseline and an Emphasized weight for each style. `headlineSmall`, `titleLarge`, and `titleMedium` use the Emphasized weight, 700, so screen and card titles read clearly from a distance. The other styles use the Baseline weight. [Visual direction](components.md#visual-direction) lists the three parts that change the weight of their style.
 
 ### Font files
 
@@ -135,6 +135,7 @@ The files are in `apps/mobile/assets/fonts/`. They are unmodified files from [Go
 | `figtree/Figtree-VariableFont_wght.ttf` | `ofl/figtree/Figtree[wght].ttf` | 300 to 900 in one variable file |
 | `k2d/K2D-Regular.ttf` | `ofl/k2d/K2D-Regular.ttf` | 400 |
 | `k2d/K2D-Medium.ttf` | `ofl/k2d/K2D-Medium.ttf` | 500 |
+| `k2d/K2D-Bold.ttf` | `ofl/k2d/K2D-Bold.ttf` | 700, for the selected navigation label |
 
 If a text style needs another K2D weight, add the file for that weight.
 
@@ -201,7 +202,7 @@ Icons come from Material Icons. Flutter includes them through `uses-material-des
 - The default style is Outlined, for example `Icons.home_outlined`.
 - The Filled version marks a selected state, for example `Icons.home` on the selected tab.
 - Back, share, and more use `Icons.adaptive.arrow_back`, `Icons.adaptive.share`, and `Icons.adaptive.more`. On iOS these show the iOS-style shapes.
-- Icons inside buttons and chips use `size.icon.small`. The empty state icon uses `size.icon.large`. All other icons use `size.icon.medium`.
+- Icons inside buttons and chips use `size.icon.small`. The circle of the empty state icon uses `size.icon.large`. All other icons use `size.icon.medium`.
 - Every icon-only control must have a text label for screen readers, for example through `tooltip` or `Semantics`.
 
 ## Image placeholders
@@ -216,7 +217,7 @@ A player or fursuit without an image shows a placeholder.
 
 ## Accessibility
 
-These rules are the V0 accessibility baseline. Shared widgets (#139) must meet them.
+These rules are the accessibility baseline. Shared widgets (#139) must meet them.
 
 | Rule | Requirement |
 |------|-------------|
@@ -226,7 +227,7 @@ These rules are the V0 accessibility baseline. Shared widgets (#139) must meet t
 | Text scale | Core controls stay usable at 200% text scale |
 | Status | Color is never the only signal. See [Status needs more than color](#status-needs-more-than-color). |
 | Selected state | A selected or toggled control tells screen readers its state. Use a standard Material control, or set `selected` or `toggled` in `Semantics` on a custom control. |
-| Focus | The focus indicator color depends on the background. Use `primary` on `surface`, `surfaceDim`, `surfaceBright`, and the `surfaceContainer` roles. Use `inversePrimary` on `inverseSurface`, for example on a snackbar action. Buttons, icon buttons, and chips show a ring. The ring is `size.focusRing.width` wide and sits `size.focusRing.gap` outside the edge. Text fields show a thicker border. List rows, tappable cards, switch rows, and navigation destinations show the Material focus state layer, because Flutter cannot draw a ring on them through the theme. That state layer does not meet the 3:1 focus indicator minimum. This is a known V0 accessibility gap. The V0 accessibility review accepted it for V0 and opened a follow-up. See [Focus state layer](parity-review.md#focus-state-layer). |
+| Focus | The focus indicator color depends on the background. Use `primary` on `surface`, `surfaceDim`, `surfaceBright`, and the `surfaceContainer` roles. Use `inversePrimary` on `inverseSurface`, for example on a snackbar action. Buttons, icon buttons, chips, list rows, tappable cards, switch rows, and navigation destinations show a ring. The ring is `size.focusRing.width` wide. Text fields show a thicker border. [Focus ring](components.md#focus-ring) says where each ring sits. |
 
 The `size.minTarget` minimum also covers the 44 pt minimum in the Apple guidelines.
 

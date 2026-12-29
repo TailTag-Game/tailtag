@@ -4,8 +4,10 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 
 /// Showcase tab for buttons, icon buttons, text fields, switches, and chips.
@@ -183,63 +185,59 @@ class _TextFieldSection extends StatelessWidget {
     return ShowcaseSection(
       title: "Text field",
       children: [
-        const ShowcaseExample(
+        ShowcaseExample(
           label: "Normal, with helper text and a counter",
-          child: TextField(
+          child: TailTagTextField(
+            label: "Display name",
             maxLength: 50,
-            decoration: InputDecoration(
-              labelText: "Display name",
-              helperText: "Other players see this name.",
-            ),
+            helperText: "Other players see this name.",
+            controller: TextEditingController(),
           ),
         ),
-        const ShowcaseExample(
+        ShowcaseExample(
           label: "Optional field",
-          child: TextField(
-            decoration: InputDecoration(labelText: "Species (optional)"),
+          child: TailTagTextField(
+            label: "Species (optional)",
+            controller: TextEditingController(),
           ),
         ),
-        // InputDecorator draws the real themed field in its focused look.
+        // InputDecorator draws the real themed box in its focused look.
         const ShowcaseExample(
-          label: "Focused (fixed; tap any field to focus it for real)",
+          label: "Focused box (fixed; tap any field to focus it for real)",
           child: InputDecorator(
             isFocused: true,
-            decoration: InputDecoration(labelText: "Fursuit name"),
+            decoration: InputDecoration(),
             child: Text("Blaze"),
           ),
         ),
         ShowcaseExample(
           label: "Error",
-          child: TextField(
+          child: TailTagTextField(
+            label: "Fursuit name",
             controller: TextEditingController(),
             maxLength: 50,
-            decoration: const InputDecoration(
-              labelText: "Fursuit name",
-              errorText: "Enter a name.",
-            ),
+            errorText: "Enter a name.",
           ),
         ),
         ShowcaseExample(
           label: "Long helper text: wraps to three lines",
-          child: TextField(
+          child: TailTagTextField(
+            label: "Handle",
             controller: TextEditingController(text: "ember_sky"),
             maxLength: 32,
-            decoration: const InputDecoration(
-              labelText: "Handle",
-              helperText:
-                  "Other players find you by this handle. Use lowercase "
-                  "letters, numbers, and underscores. You can change it "
-                  "later from your profile, but old links stop working.",
-            ),
+            helperText:
+                "Other players find you by this handle. Use lowercase "
+                "letters, numbers, and underscores. You can change it "
+                "later from your profile, but old links stop working.",
           ),
         ),
         ShowcaseExample(
           label: "Disabled, only while the form saves",
-          child: TextField(
+          child: TailTagTextField(
+            label: "Handle",
             enabled: false,
             controller: TextEditingController(text: "blaze_the_fox"),
             maxLength: 32,
-            decoration: const InputDecoration(labelText: "Handle"),
           ),
         ),
         const ShowcaseExample(
@@ -260,9 +258,18 @@ class _FormDemo extends StatefulWidget {
 
 class _FormDemoState extends State<_FormDemo> {
   final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _handleText = TextEditingController();
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   bool _saving = false;
   bool _failed = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _handleText.dispose();
+    super.dispose();
+  }
 
   String? _required(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -327,27 +334,27 @@ class _FormDemoState extends State<_FormDemo> {
             ),
             const SizedBox(height: TokenSpacing.lg),
           ],
-          TextFormField(
+          TailTagTextField(
+            label: "Display name",
             enabled: !_saving,
             maxLength: 50,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             validator: _required,
-            decoration: const InputDecoration(labelText: "Display name"),
+            controller: _name,
           ),
           const SizedBox(height: TokenSpacing.sm),
-          TextFormField(
+          TailTagTextField(
+            label: "Handle",
             enabled: !_saving,
             maxLength: 32,
             autocorrect: false,
             autofillHints: const [AutofillHints.username],
             textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _submit(),
+            onSubmitted: (_) => _submit(),
             validator: _handle,
-            decoration: const InputDecoration(
-              labelText: "Handle",
-              helperText: "Lowercase letters, numbers, and underscores.",
-            ),
+            helperText: "Lowercase letters, numbers, and underscores.",
+            controller: _handleText,
           ),
           const SizedBox(height: TokenSpacing.lg),
           Wrap(
@@ -409,11 +416,13 @@ class _SwitchSection extends StatelessWidget {
         ShowcaseExample(
           label: "Disabled",
           bleed: true,
-          child: SwitchListTile(
-            value: false,
-            onChanged: null,
-            title: Text("Out for catching"),
-            subtitle: Text("Activate this fursuit first."),
+          child: FocusRing(
+            child: SwitchListTile(
+              value: false,
+              onChanged: null,
+              title: Text("Out for catching"),
+              subtitle: Text("Activate this fursuit first."),
+            ),
           ),
         ),
       ],
@@ -493,25 +502,27 @@ class _ServerSwitchState extends State<_ServerSwitch> {
               message: GenericError.noConnection.message,
             ),
           ),
-        SwitchListTile(
-          value: _value,
-          onChanged: _pending ? null : _toggle,
-          title: Text(widget.title),
-          subtitle: _pending
-              ? DelayedVisibility(
-                  replacement: subtitle,
-                  child: const Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: TokenSize.iconSmall,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      SizedBox(width: TokenSpacing.sm),
-                      Flexible(child: Text(UiStrings.updating)),
-                    ],
-                  ),
-                )
-              : subtitle,
+        FocusRing(
+          child: SwitchListTile(
+            value: _value,
+            onChanged: _pending ? null : _toggle,
+            title: Text(widget.title),
+            subtitle: _pending
+                ? DelayedVisibility(
+                    replacement: subtitle,
+                    child: const Row(
+                      children: [
+                        SizedBox.square(
+                          dimension: TokenSize.iconSmall,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: TokenSpacing.sm),
+                        Flexible(child: Text(UiStrings.updating)),
+                      ],
+                    ),
+                  )
+                : subtitle,
+          ),
         ),
       ],
     );

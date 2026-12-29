@@ -1,5 +1,6 @@
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/showcase/bars_page.dart";
 import "package:tailtag_mobile/showcase/content_page.dart";
 import "package:tailtag_mobile/showcase/controls_page.dart";
@@ -7,7 +8,7 @@ import "package:tailtag_mobile/showcase/feedback_page.dart";
 import "package:tailtag_mobile/showcase/showcase_images.dart";
 import "package:tailtag_mobile/showcase/tokens_page.dart";
 
-/// The development-only showcase of the V0 shared components and tokens.
+/// The development-only showcase of the shared components and tokens.
 ///
 /// It uses the app theme and the shared widgets, and nothing else from the
 /// app: no configuration, API, Clerk session, or providers. See
@@ -155,10 +156,12 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
           onDestinationSelected: (index) => setState(() => _tab = index),
           destinations: [
             for (final tab in showcaseTabs)
-              NavigationDestination(
-                icon: Icon(tab.icon),
-                selectedIcon: Icon(tab.selectedIcon),
-                label: tab.label,
+              FocusRing(
+                child: NavigationDestination(
+                  icon: Icon(tab.icon),
+                  selectedIcon: Icon(tab.selectedIcon),
+                  label: tab.label,
+                ),
               ),
           ],
         ),

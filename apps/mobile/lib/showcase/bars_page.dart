@@ -62,7 +62,7 @@ class BarsPage extends StatelessWidget {
               label:
                   "The showcase tabs below use it, with the selected "
                   "destination. Press and hold a destination for the pressed "
-                  "layer. Use Tab on a keyboard for the focus layer.",
+                  "layer. Use Tab on a keyboard for the focus ring.",
               child: SizedBox.shrink(),
             ),
           ],

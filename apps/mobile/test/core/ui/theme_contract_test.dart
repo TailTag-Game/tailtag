@@ -15,9 +15,7 @@ void main() {
     final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
     final theme = buildTailTagTheme(brightness: brightness);
     final focusRing = focusRingSide(scheme.primary);
-    final fieldSurface = isDark
-        ? scheme.surfaceContainerLow
-        : scheme.surfaceContainerLowest;
+    final fieldSurface = scheme.surfaceContainer;
     final raisedSurface = isDark
         ? scheme.surfaceContainerHigh
         : scheme.surfaceContainerLowest;
@@ -70,7 +68,7 @@ void main() {
           ),
           equals(focusRing),
         ),
-        "selected chips are solid primary with no border": (
+        "selected chips are gray pills that keep their edge": (
           () => (
             _at(theme.chipTheme.color, {WidgetState.selected}),
             _at(theme.chipTheme.color),
@@ -80,11 +78,34 @@ void main() {
             theme.chipTheme.shape,
           ),
           equals((
-            scheme.primary,
+            scheme.primaryContainer,
             fieldSurface,
-            BorderSide.none,
+            BorderSide(color: scheme.outline),
             const StadiumBorder(),
           )),
+        ),
+        "a selected chip has a primary label and check mark": (
+          () => (
+            WidgetStateProperty.resolveAs<Color?>(
+              theme.chipTheme.labelStyle?.color,
+              {WidgetState.selected},
+            ),
+            theme.chipTheme.checkmarkColor,
+          ),
+          equals((scheme.primary, scheme.primary)),
+        ),
+        "list row titles are regular body text": (
+          () => theme.listTileTheme.titleTextStyle,
+          equals(TokenTypography.bodyLarge.copyWith(color: scheme.onSurface)),
+        ),
+        "dialog titles have the regular weight": (
+          () => theme.dialogTheme.titleTextStyle,
+          equals(
+            TokenTypography.headlineSmall.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
         ),
         "text fields are filled boxes with a thicker primary focused border": (
           () => (
@@ -172,7 +193,7 @@ void main() {
             TokenElevation.level2,
           )),
         ),
-        "the navigation bar selects with a solid primary pill": (
+        "the navigation bar selects with a gray pill and a bold label": (
           () => (
             theme.navigationBarTheme.indicatorColor,
             theme.navigationBarTheme.indicatorShape,
@@ -180,12 +201,23 @@ void main() {
             _at(theme.navigationBarTheme.iconTheme, {
               WidgetState.selected,
             })?.color,
+            _at(theme.navigationBarTheme.labelTextStyle, {
+              WidgetState.selected,
+            }),
+            _at(theme.navigationBarTheme.labelTextStyle),
           ),
           equals((
-            scheme.primary,
+            scheme.primaryContainer,
             const StadiumBorder(),
             NavigationDestinationLabelBehavior.alwaysShow,
-            scheme.onPrimary,
+            scheme.primary,
+            TokenTypography.labelMedium.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+            TokenTypography.labelMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           )),
         ),
         "dialogs and sheets use the expected overlay surface": (

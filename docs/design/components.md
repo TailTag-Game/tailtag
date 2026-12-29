@@ -1,6 +1,6 @@
-# TailTag V0 shared components
+# TailTag shared components
 
-This file defines the shared components for the TailTag V0 app. A shared component is a user interface part that more than one screen uses, such as a button or a list row. #139 builds these components in Flutter. The [showcase](../../apps/mobile/lib/core/ui/README.md#showcase) shows each component in its states. The [parity review](parity-review.md) records how the code matches this file.
+This file defines the shared components for the TailTag app. They follow the v1 design. A shared component is a user interface part that more than one screen uses, such as a button or a list row. The [showcase](../../apps/mobile/lib/core/ui/README.md#showcase) shows each component in its states. The [parity review](parity-review.md) records how the code matches this file.
 
 This file uses the design tokens in [`tokens.json`](tokens.json) and [`tokens.dark.json`](tokens.dark.json). A design token is a named design value, such as a color or a spacing step. The [design README](README.md) explains each token group. This file names tokens, for example `color.scheme.primary`, but it does not repeat their values.
 
@@ -14,7 +14,7 @@ To add or change a component:
 
 1. Open one pull request that changes this file.
 2. If the change needs a new or changed token, change `tokens.json` and the design README in the same pull request.
-3. A new component must name at least one V0 flow from [V0 flows](#v0-flows) as its consumer. If no flow needs a component, it does not go in this file.
+3. A new component must name at least two screens that use it, and its flows from [V0 flows](#v0-flows). If no flow needs a component, it does not go in this file.
 4. The project owner approves and merges the pull request.
 
 gtrotsuka and RadiantCyrus can review a change before or after the merge. If a designer raises a concern after the merge, a new pull request revises or reverts the change.
@@ -23,13 +23,16 @@ gtrotsuka and RadiantCyrus can review a change before or after the merge. If a d
 
 Each component is a Material 3 widget that ships with Flutter. #139 styles it through a `ThemeData` component theme, for example `FilledButtonThemeData`. TailTag status colors go in a `ThemeExtension`. Spacing, radii, sizes, and elevations are Dart constants, so widgets can use them in `const` values.
 
-Material has no widget for five parts. Only these five are TailTag widgets:
+Material has no widget for six parts. Only these six are TailTag widgets:
 
 1. The [avatar](#avatar) with its image placeholder
 2. The [empty state](#empty-state)
 3. The [status banner](#status-banner)
 4. The [button](#button), for its variants and its loading state
 5. The [badge](#badge), because the chip theme cannot style a badge apart from a filter chip
+6. The [text field](#text-field), because a theme cannot put the label above the box
+
+Two helpers go with the list row and the other controls that Material cannot style. `RowIcon` is the round icon of a [list row](#list-row). `FocusRing` draws the focus ring that a theme cannot add. See [Focus ring](#focus-ring).
 
 ### Component section template
 
@@ -37,7 +40,7 @@ Each component section has the same headings:
 
 | Heading | Contents |
 |---------|----------|
-| Use | When to use the component, and the V0 flows that use it |
+| Use | When to use the component, and the flows that use it |
 | Do not use | Cases where another component fits better |
 | Flutter widget | The Material widget, its theme class, and any TailTag widget |
 | Content limits | Text length, line limits, and the number of items |
@@ -54,11 +57,25 @@ These rules apply to every component unless its section says otherwise.
 
 - Pressed: the Material pressed state layer shows over the component. A state layer is a see-through overlay in the content color.
 - Focused: keyboard, switch access, and screen reader focus use this state. The look depends on the component:
-  - Buttons, icon buttons, and chips show a focus ring. The ring color follows the [focus rule](README.md#accessibility) in the design README.
+  - Buttons, icon buttons, chips, list rows, tappable cards, switch rows, and navigation destinations show a [focus ring](#focus-ring).
   - Text fields show a thicker `color.scheme.primary` border.
-  - List rows, tappable cards, switch rows, and navigation destinations show the Material focus state layer. Flutter cannot draw a ring on these widgets through the theme.
-- Focus ring shape: the ring is `size.focusRing.width` wide. It sits `size.focusRing.gap` outside the component edge. The gap keeps a `color.scheme.primary` ring visible next to a primary or destructive fill, so every button variant uses the same ring color.
 - Disabled: the component uses the Material disabled colors, which are `color.scheme.onSurface` at reduced opacity. WCAG does not set a contrast minimum for disabled controls. A disabled control must not be the only way to explain why an action is not available.
+
+### Focus ring
+
+The ring color follows the [focus rule](README.md#accessibility) in the design README. The ring is `size.focusRing.width` wide.
+
+| Control | Where the ring sits | What draws it |
+|---------|---------------------|---------------|
+| Button, icon button, chip | `size.focusRing.gap` outside the edge | The theme |
+| Tappable card | `size.focusRing.gap` outside the edge, with `radius.large` corners | `FocusRing` |
+| List row, switch row, navigation destination | Inside the edge, with `radius.large` corners | `FocusRing` |
+
+- The gap keeps a `color.scheme.primary` ring visible next to a primary or destructive fill, so every button variant uses the same ring color.
+- A row reaches the edge of its card, sheet, or screen, which cuts off an outer ring. So the ring of a row sits inside.
+- The ring shows for keyboard and switch access. A touch shows no ring.
+- If a tappable card has a menu button, each one shows only its own ring.
+- Each list row, card, switch row, and navigation destination that a player can press sits in a `FocusRing`. A row with a checkbox or a radio button is also a list row. `test/core/ui/focus_ring_test.dart` checks this.
 
 ## Visual direction
 
@@ -78,17 +95,17 @@ So controls are large, states show from a distance, and color is never the only 
 |-------|------|
 | Size | A control that the player presses fills `size.minTarget` with its visible shape, not only with an invisible touch area. A button is at least `size.minTarget` high. |
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
-| Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, and unselected segmented buttons use `color.scheme.surfaceContainerLowest` in light and `color.scheme.surfaceContainerLow` in dark. Bars use `color.scheme.surfaceContainer` in both themes. |
-| Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination is solid `color.scheme.primary`, so it shows from a distance. Image placeholders are gray. Status colors appear only in badges and banners. |
-| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.titleMedium`. Card titles and empty state titles use `typography.titleLarge`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. The [top app bar](#top-app-bar) title is the one exception. It uses `typography.titleLarge` in weight 400, so the titles in the content lead. Other text uses the token styles only, and no other component changes a font weight. |
+| Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, unselected segmented buttons, and bars use `color.scheme.surfaceContainer` in both themes. |
+| Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination has a `color.scheme.primaryContainer` fill with `color.scheme.primary` text and icons. A check mark or a bold label is the cue that does not depend on color. Image placeholders are gray. Status colors appear only in badges and banners. |
+| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.bodyLarge`, so a bold heading leads its rows. Card titles use `typography.titleLarge`. Empty state titles use `typography.titleMedium`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Three parts change the weight of their style. The [top app bar](#top-app-bar) title and the [dialog](#dialog) title have weight 400. The label of a selected [navigation destination](#bottom-navigation-bar) has weight 700. Other text uses the token styles only. |
 | Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
-| Motion | Components use the Material default motion. V0 adds no custom animation. |
+| Motion | Components use the Material default motion. The one exception is the animation that confirms a catch ([#577](https://github.com/TailTag-Game/tailtag/issues/577)). It plays only after the server answers, and reduced motion turns it off. |
 
 The design README [Shape](README.md#shape) table and [image placeholders](README.md#image-placeholders) follow these rules.
 
 ## V0 flows
 
-These flows are the known consumers of the V0 components. Each component names its flows by ID. The flows come from the V0 API, because no product screen issue exists yet. The [Wave 2](../development/wave-2-participation-validation.md) and [Wave 3](../development/wave-3-catching-validation.md) validation docs prove these flows end to end.
+These flows are the known consumers of the components. Each component names its flows by ID. The flows come from the V0 API, because no product screen issue exists yet. The [Wave 2](../development/wave-2-participation-validation.md) and [Wave 3](../development/wave-3-catching-validation.md) validation docs prove these flows end to end.
 
 | ID | Flow | What the player does | API paths |
 |----|------|----------------------|-----------|
@@ -106,13 +123,13 @@ These flows are the known consumers of the V0 components. Each component names i
 
 ## Inventory
 
-The V0 inventory has these components and no others.
+The inventory has these components and no others.
 
 | Component | Flutter widget | TailTag widget | Flows |
 |-----------|----------------|----------------|-------|
 | [Button](#button) | `FilledButton`, `TextButton` | Yes: variants and loading state | F1 to F8, F10, F11 |
 | [Icon button](#icon-button) | `IconButton` | No | F2, F4 |
-| [Text field](#text-field) | `TextFormField` | No | F1, F2, F4 |
+| [Text field](#text-field) | `TextField` in a `FormField` | Yes: the label above the box | F1, F2, F4 |
 | [Card](#card) | `Card` | No | F3, F4, F7, F8, F11 |
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
 | [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image` with the cached image provider | Yes | F2, F4, F8 to F11 |
@@ -140,15 +157,19 @@ These parts are not shared components. The feature that uses them owns them, bec
 | QR scanner view | F8 | One consumer. It reads codes with `mobile_scanner` and asks for the camera with `permission_handler`. It has its own camera permission screens. |
 | Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
+| Convention card, day bar, stat, and the two QR buttons on home | F3 | #637 owns them. The stat shows a number and its label. It joins the inventory when a second screen uses it. |
+| Floating "Scan" button, catch count card, and large centered message | F8, F9 | #638 owns them. Only the catch list has a floating action button. |
+| Request card with its buttons | F11 | #639 owns it. |
+| Suit card, add card, session note, and QR code card | F4 to F7 | #640 owns them. |
+| Small group labels in the account sheet | F2 | #641 owns them. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
 
-### Not in V0
+### Not in the inventory
 
-No V0 flow needs these parts. A later change can add one with the [change process](#source-of-truth-and-changes).
+No flow needs these parts as a shared component. A later change can add one with the [change process](#source-of-truth-and-changes).
 
-- Skeletons. V0 uses the [loading indicator](#loading-indicator) only.
+- Skeletons. The design uses the [loading indicator](#loading-indicator) only.
 - Tabs. Use a [segmented button](#segmented-button) to switch views inside one section.
-- A floating action button. Use a primary [button](#button).
 - A navigation drawer.
 - Checkboxes, radio buttons, sliders, date pickers, search bars, and carousels.
 
@@ -157,7 +178,7 @@ No V0 flow needs these parts. A later change can add one with the [change proces
 ### Loading
 
 - Given a wait is longer than 500 ms, a [loading indicator](#loading-indicator) shows. Given a wait is shorter, no loading indicator shows. This stops a flash on a fast response.
-- V0 has no skeletons.
+- The design has no skeletons.
 - Every loading state has visible text or a screen reader label, for example "Loading catches". No loading state uses only motion.
 - The 500 ms delay is a rule, not a separate component. `DelayedVisibility` in `apps/mobile/lib/core/ui/` holds its shared code.
 
@@ -201,7 +222,7 @@ These failures do not use a generic banner:
 |-------|------|
 | List rows and cards | A name wraps to two lines and then ends with an ellipsis. |
 | Detail screens | The full name shows. It wraps with no line limit. |
-| Top app bar title | One line, then an ellipsis. The full name shows in the screen body. |
+| Top app bar title | One line, then an ellipsis. The full name shows in the screen body. A fixed title, such as "Requests", must fit at 200% text scale on a screen 360 px wide. |
 | Any text at 200% text scale | Rows and cards grow taller. They do not clip text. |
 
 Text fields show a character counter at the server limit:
@@ -214,6 +235,12 @@ Text fields show a character counter at the server limit:
 | Handle | 32 characters |
 
 A convention name can have up to 255 characters. The app shows it but does not edit it.
+
+### Focus order
+
+- A screen with a [bottom navigation bar](#bottom-navigation-bar) puts its body and the bar in two separate focus groups. In Flutter, wrap the body and the bar each in a `FocusTraversalGroup`.
+- Tab then visits the whole body before the bar. Without the groups, Flutter sorts focus in reading order, so Tab moves from the visible content to the bar and then back to the content below it.
+- The app shell in `apps/mobile/lib/app/router.dart` does this for the four sections.
 
 ### Confirmation
 
@@ -240,29 +267,32 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
 | `primary` | `surfaceContainerLowest` | Text | 18.46:1 | 4.5:1 | Pass | Text button label and selected title in a dialog, sheet, or card |
-| `error` | `surfaceContainerLowest` | Text | 5.44:1 | 4.5:1 | Pass | Text field error text and label inside a white field or sheet |
+| `error` | `surfaceContainerLowest` | Text | 5.44:1 | 4.5:1 | Pass | Text field label and error text inside a card, sheet, or dialog |
 | `primary` | `surfaceContainer` | Text | 18.46:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainerLowest` | Component edge | 5.12:1 | 3:1 | Pass | Text field and chip edge on white |
-| `primary` | `surfaceContainerLowest` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring on a button or chip in a card, sheet, or dialog, and the focused text field border |
+| `outline` | `surfaceContainer` | Component edge | 5.12:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `onSurfaceVariant` | `primaryContainer` | Icon | 5.41:1 | 3:1 | Pass | Row icon and empty state icon |
+| `primary` | `surfaceContainerLowest` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring in a card, sheet, or dialog |
+| `primary` | `surfaceContainer` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring of a navigation destination, and the focused text field border |
+| `primary` | `primaryContainer` | Focus indicator | 14.65:1 | 3:1 | Pass | Focus ring of a selected choice row |
 
 #### Dark theme
 
 | Foreground | Background | Kind | Ratio | Minimum | Result | Where |
 |---|---|---|---|---|---|---|
-| `primary` | `surfaceContainerLow` | Text | 16.73:1 | 4.5:1 | Pass | The label of a focused dark field |
 | `primary` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass | Text button label and selected title in a card, dialog, or bottom sheet |
-| `error` | `surfaceContainerLow` | Text | 6.70:1 | 4.5:1 | Pass | Text field error text and label inside a dark field |
-| `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field error text inside a card, dialog, or bottom sheet |
+| `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field label and error text inside a card, dialog, or bottom sheet |
 | `primary` | `surfaceContainer` | Text | 16.17:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainerLow` | Component edge | 5.03:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `outline` | `surfaceContainer` | Component edge | 4.87:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `onSurfaceVariant` | `primaryContainer` | Icon | 5.92:1 | 3:1 | Pass | Row icon and empty state icon |
 | `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a card, dialog, or bottom sheet |
-| `primary` | `surfaceContainerLow` | Focus indicator | 16.73:1 | 3:1 | Pass | The focused text field border |
-| `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring on a button or chip in a card, dialog, or bottom sheet |
+| `primary` | `surfaceContainer` | Focus indicator | 16.17:1 | 3:1 | Pass | Focus ring of a navigation destination, and the focused text field border |
+| `primary` | `primaryContainer` | Focus indicator | 11.29:1 | 3:1 | Pass | Focus ring of a selected choice row |
+| `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring in a card, dialog, or bottom sheet |
 
 These pairs come from the design README contrast tables and also cover new uses in this file:
 
-- `onPrimaryContainer` on `primaryContainer` (14.65:1 in light, 11.29:1 in dark): the secondary button, the selected choice row, and the image placeholders.
-- `onPrimary` on `primary` (18.46:1 in light, 17.30:1 in dark): the selected chip and the selected navigation icon.
+- `onPrimaryContainer` on `primaryContainer` (14.65:1 in light, 11.29:1 in dark): the secondary button, the selected choice row, and the image placeholders. `primary` has the same value as `onPrimaryContainer`, so this ratio also covers the selected chip and the selected navigation destination.
+- `onPrimary` on `primary` (18.46:1 in light, 17.30:1 in dark): the primary button and the selected segment.
 
 The secondary button fill, `primaryContainer`, has a 1.11:1 ratio on `surface` in light and 1.53:1 in dark. The `outline` edge around it has 4.52:1 in light and 5.21:1 in dark, so the shape of the button meets the 3:1 minimum.
 
@@ -296,7 +326,7 @@ Flows: F1 sign-in, F2 save profile, F3 enroll, F4 save fursuit, F5, F7, and F10 
 |---------|--------|-------------|
 | Primary | `FilledButton` | `FilledButtonThemeData` |
 | Secondary | `FilledButton` with the primary container colors | `FilledButtonThemeData` |
-| Secondary, inside a dialog or banner | `TextButton` | `TextButtonThemeData` |
+| Text | `TextButton` | `TextButtonThemeData` |
 | Destructive | `FilledButton` with the error colors | `FilledButtonThemeData` |
 
 Flutter gives `FilledButton.tonal` the secondary container colors by default. The theme cannot tell one filled button variant from another, so `TailTagButton` sets the secondary and destructive colors on each button. The shape, size, and text style come from the theme.
@@ -316,7 +346,8 @@ The TailTag widget `TailTagButton` builds every variant and the loading state. I
 | Variant | Use |
 |---------|-----|
 | Primary | The main action on a screen or in a sheet. A solid `color.scheme.primary` pill. |
-| Secondary | Other actions. A tonal pill in the primary container colors, with a thin edge. Inside a dialog or a banner, the secondary button is a text button with no fill. |
+| Secondary | Other actions. A tonal pill in the primary container colors, with a thin edge. |
+| Text | A button with no fill. Use it for the secondary action in a dialog or a banner. Outside them, use it for a quiet action next to stronger ones, for example "Change convention" in a card or a link to the privacy policy. In code, it is `TailTagButtonVariant.secondaryText`. |
 | Destructive | Only the confirm action in a confirmation dialog. See [Confirmation](#confirmation). |
 
 #### States
@@ -342,9 +373,9 @@ The TailTag widget `TailTagButton` builds every variant and the loading state. I
 
 - Primary: `color.scheme.primary`, `color.scheme.onPrimary`
 - Secondary: `color.scheme.primaryContainer` for the fill, `color.scheme.onPrimaryContainer` for the label, `color.scheme.outline` for the edge
-- Secondary in a dialog or banner: `color.scheme.primary` for the label, or the banner text color
+- Text: `color.scheme.primary` for the label, or the banner text color
 - Destructive: `color.scheme.error`, `color.scheme.onError`
-- Text: `typography.labelLarge`
+- Label: `typography.labelLarge`
 - Shape: stadium shape. See [Shape](README.md#shape).
 - Height: the visible button is at least `size.minTarget` high.
 - Side padding: `spacing.xl`. A text button uses `spacing.lg`.
@@ -377,7 +408,7 @@ Flows: F2 and F4 edit the photo, and the top app bar actions in every flow.
 
 #### Variants
 
-Standard only. V0 has no filled or tonal icon buttons.
+Standard only. There are no filled or tonal icon buttons.
 
 #### States
 
@@ -418,11 +449,11 @@ Flows: F1 email and sign-in code, F2 display name and handle, F4 fursuit name.
 
 #### Flutter widget
 
-`TextFormField` inside a `Form`, with an `InputDecoration` and an `OutlineInputBorder`. The field is filled (`color.scheme.surfaceContainerLowest` in light, `color.scheme.surfaceContainerLow` in dark), like a write-in box on a form. The theme class is `InputDecorationThemeData`.
+The TailTag widget `TailTagTextField`. It shows the label above a Material `TextField` and joins a `Form` like a `TextFormField`. The box is filled with `color.scheme.surfaceContainer` and has an `OutlineInputBorder`. The theme styles the box through `InputDecorationThemeData`. Features use the widget for every text field.
 
 #### Content limits
 
-- The label is always visible. It has at most three words. A hint inside the field never replaces the label.
+- The label sits above the box and is always visible. It has at most three words. A hint inside the field never replaces the label.
 - Helper text is optional. It is one short sentence below the field.
 - Error text is one sentence. It says what is wrong and how to fix it, for example "Enter a name".
 - Helper and error text wrap to at most three lines.
@@ -431,7 +462,7 @@ Flows: F1 email and sign-in code, F2 display name and handle, F4 fursuit name.
 
 #### Variants
 
-Outlined only, with a filled box (`color.scheme.surfaceContainerLowest` in light, `color.scheme.surfaceContainerLow` in dark). V0 has no Material filled text fields, which have only a bottom line.
+Outlined only, with a filled box. There are no Material filled text fields, which have only a bottom line. The v1 component sheet shows a box with no edge. The app keeps the thin edge, because a component edge needs 3:1.
 
 Keyboard settings depend on the field:
 
@@ -448,16 +479,16 @@ Each field except the last uses the "next" keyboard action. The last field uses 
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.outline` border | Accepts input |
+| Normal | `color.scheme.outline` border, label in `color.scheme.onSurfaceVariant` | Accepts input |
 | Pressed | Not applicable | A tap focuses the field. |
-| Focused | Thicker `color.scheme.primary` border, label in `color.scheme.primary` | The keyboard opens. |
+| Focused | Thicker `color.scheme.primary` border | The keyboard opens. |
 | Disabled | Disabled colors | No input. Fields are disabled only while their form saves. |
 | Loading | Not applicable | The form shows loading on its submit button. |
 | Error | `color.scheme.error` border and label. Error text replaces helper text. The field shows no error icon. | Validation follows [Forms and validation](#forms-and-validation). |
 
 #### Accessibility
 
-- Role: text field. The screen reader reads the label, the value, the helper or error text, and the counter.
+- Role: text field. The screen reader reads the label one time with the value. The helper or error text and the counter are separate items.
 - Error: the error text below the field is the non-color cue. Color is never the only signal. The field has no error icon, because the theme cannot add one and a per-field icon depends on each feature to remember it.
 - Touch target: the field is at least `size.minTarget` high.
 - Focus: the focused border meets the 3:1 focus contrast in the design README.
@@ -466,7 +497,8 @@ Each field except the last uses the "next" keyboard action. The last field uses 
 #### Tokens
 
 - `color.scheme.outline`, `color.scheme.primary`, `color.scheme.error`, `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
-- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) for the fill
+- `color.scheme.surfaceContainer` for the fill
+- `typography.labelMedium` for the label, `spacing.xs` between the label and the box
 - `typography.bodyLarge` for input, `typography.bodySmall` for helper, error, and counter text
 - `radius.medium`
 - `spacing.lg` between fields
@@ -508,7 +540,7 @@ Elevated only.
 |-------|------|----------|
 | Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark) fill with a `color.scheme.shadow` shadow, at `elevation.level1` | A tappable card opens its target. |
 | Pressed | Pressed state layer over the card (tappable cards only) | Not applicable |
-| Focused | Focus state layer (tappable cards only) | Enter or space opens the target. |
+| Focused | [Focus ring](#focus-ring) outside the edge (tappable cards only) | Enter or space opens the target. |
 | Disabled | Not applicable | Not applicable |
 | Loading | Not applicable | The screen shows the loading indicator. |
 | Error | Not applicable | The screen shows a status banner. |
@@ -519,12 +551,12 @@ Elevated only.
 - A card with buttons is a group. Each button is its own target.
 - Touch target: a tappable card is at least `size.minTarget` high.
 - 200% text scale: the card grows taller. Text never clips.
-- Focus: a tappable card shows the focus state layer. A card with buttons takes no focus of its own. Its buttons do.
+- Focus: a tappable card shows the focus ring. A card with buttons takes no focus of its own. Its buttons do.
 
 #### Tokens
 
 - `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`
-- `color.scheme.primary` (light) or `color.scheme.shadow` (dark) for the shadow
+- `color.scheme.shadow` for the shadow
 - `elevation.level1`
 - `radius.large`
 - `spacing.lg` for padding, `spacing.md` between parts, `spacing.sm` around a top photo
@@ -549,7 +581,7 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 
 #### Content limits
 
-- Leading: an optional [avatar](#avatar) or one icon.
+- Leading: an optional [avatar](#avatar), one icon, or one icon in a circle (`RowIcon`). The circle has the size of a small avatar. In one list, all rows use the same kind.
 - Title: one name or label. A name follows the two-line rule in [Names and long text](#names-and-long-text).
 - Subtitle: optional. It wraps to two lines and then ends with an ellipsis.
 - Trailing: optional. One [badge](#badge), or one icon.
@@ -569,7 +601,7 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 |-------|------|----------|
 | Normal | Transparent background on the screen surface | A navigation or choice row acts on tap. |
 | Pressed | Pressed state layer with `radius.large` corners | Not applicable |
-| Focused | Focus state layer | Enter or space acts. |
+| Focused | [Focus ring](#focus-ring) inside the edge | Enter or space acts. |
 | Disabled | Disabled colors | No action. Use it only when the reason shows on the screen. |
 | Loading | Not applicable | The list shows the loading indicator. |
 | Error | Not applicable | The list shows a status banner. |
@@ -581,15 +613,17 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 - A navigation row and a choice row have the button role. An info row has no role.
 - A choice row reports its selected state.
 - Touch target: at least `size.minTarget` high.
-- Focus: focus state layer.
+- Focus: focus ring.
+- `RowIcon` is excluded from semantics, because the title says the same thing.
 - 200% text scale: the row grows taller. The leading avatar stays at the top.
 
 #### Tokens
 
 - `color.scheme.onSurface` for the title, `color.scheme.onSurfaceVariant` for the subtitle and icons
 - `color.scheme.primaryContainer` for the selected fill, `color.scheme.onPrimaryContainer` for the selected title and check
-- `typography.titleMedium` for the title, `typography.bodyMedium` for the subtitle
-- `radius.large` for the pressed and selected shape
+- `color.scheme.primaryContainer` for the circle of a round icon, `color.scheme.onSurfaceVariant` for its icon, `size.avatar.small` for its size
+- `typography.bodyLarge` for the title, `typography.bodyMedium` for the subtitle
+- `radius.large` for the pressed, focused, and selected shape
 - `spacing.lg` side padding, `spacing.md` between parts
 - `size.icon.medium`, `size.minTarget`
 
@@ -677,7 +711,7 @@ A TailTag widget, `StatusBadge`. It builds a `Chip` with no action and no border
 
 - The label has one to three words, for example "Active" or "Waiting for review". Features write the label.
 - The label is one line. Above a text scale of 1.3, a label that does not fit wraps to a second line. The badge never uses an ellipsis, so the label must be short.
-- Success, warning, and error badges have their status icon. A neutral badge can have one Outlined icon.
+- Success, warning, and error badges have the status icon of their variant. A neutral badge has no icon. A feature can choose one Outlined icon for any variant, for example a clock for a request that waits.
 - A badge is a label, not a control, so it is a rounded rectangle and not a pill. This keeps it apart from a [chip](#chip).
 
 #### Variants
@@ -743,19 +777,19 @@ Flows: F9 filter catch history by convention.
 
 #### Variants
 
-Filter only. V0 has no assist, input, or suggestion chips.
+Filter only. There are no assist, input, or suggestion chips. The v1 component sheet draws a filter chip like a badge. The app keeps the pill and its edge, because a badge has no action.
 
 #### States
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) fill, `color.scheme.outline` border, label in `color.scheme.onSurfaceVariant` | Selects on tap |
+| Normal | `color.scheme.surfaceContainer` fill, `color.scheme.outline` border, label in `color.scheme.onSurfaceVariant` | Selects on tap |
 | Pressed | Pressed state layer | Not applicable |
 | Focused | Focus ring | Enter or space selects. |
 | Disabled | Disabled colors | No action. Use it only while the list reloads. |
 | Loading | Not applicable | The list shows the loading indicator. |
 | Error | Not applicable | The list shows a status banner. |
-| Selected | Solid `color.scheme.primary` fill, label and check mark in `color.scheme.onPrimary`, and no border | The screen reader reads "selected". |
+| Selected | `color.scheme.primaryContainer` fill, `color.scheme.outline` border, label and check mark in `color.scheme.primary` | The screen reader reads "selected". |
 
 #### Accessibility
 
@@ -767,8 +801,8 @@ Filter only. V0 has no assist, input, or suggestion chips.
 
 #### Tokens
 
-- `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.outline`, `color.scheme.onSurfaceVariant`
-- `color.scheme.primary`, `color.scheme.onPrimary` for the selected chip
+- `color.scheme.surfaceContainer`, `color.scheme.outline`, `color.scheme.onSurfaceVariant`
+- `color.scheme.primaryContainer`, `color.scheme.primary` for the selected chip
 - `typography.labelLarge`
 - Shape: stadium shape, because a chip is pressable
 - `spacing.sm` side padding and `spacing.xs` top and bottom padding, `spacing.sm` between chips
@@ -778,7 +812,7 @@ Filter only. V0 has no assist, input, or suggestion chips.
 
 #### Use
 
-Use a dialog for a decision that the player must make before the app continues. In V0 this is only the confirmation before an action that cannot be undone. See [Confirmation](#confirmation).
+Use a dialog for a decision that the player must make before the app continues. Today this is only the confirmation before an action that cannot be undone. See [Confirmation](#confirmation).
 
 Flows: F5 deactivation, F7 tag replacement.
 
@@ -794,7 +828,7 @@ Flows: F5 deactivation, F7 tag replacement.
 
 #### Content limits
 
-- Title: one question that names the action, for example "Replace this tag?".
+- Title: one question that names the action, for example "Replace this tag?". It has the regular weight, and the dialog has no icon.
 - Body: at most two sentences. They say what happens, for example "Players can no longer catch with the old code."
 - Actions: two buttons. The secondary button "Cancel" comes first. The confirm button comes second and uses a verb, for example "Replace tag".
 
@@ -827,7 +861,7 @@ After success, the dialog closes and a snackbar confirms the action.
 - `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerHigh` (dark), `color.scheme.onSurface`, `color.scheme.onSurfaceVariant`, `color.scheme.scrim`
 - `elevation.level3`
 - `radius.extraLarge`
-- `typography.headlineSmall` for the title, `typography.bodyMedium` for the body
+- `typography.headlineSmall` in weight 400 for the title, `typography.bodyMedium` for the body
 - `spacing.xl` for padding
 
 ### Bottom sheet
@@ -908,7 +942,7 @@ Flows: F2 "Profile saved", F4 "Fursuit saved", F6 "Catch session ended. Requests
 #### Content limits
 
 - One short sentence, for example "Catch confirmed".
-- No action in V0, with one exception: the F11 "Catch declined." snackbar has an "Undo" action. It sets `persist: false`, because Flutter keeps a snackbar with an action open by default. It closes 10 seconds after the app sent the decline. Restore on the request row has no 10-second limit. It works until the review deadline.
+- No action, with one exception: the F11 "Catch declined." snackbar has an "Undo" action. It sets `persist: false`, because Flutter keeps a snackbar with an action open by default. It closes 10 seconds after the app sent the decline. Restore on the request row has no 10-second limit. It works until the review deadline.
 - No icon.
 - One snackbar at a time. A new one replaces the old one.
 
@@ -931,7 +965,7 @@ One. A snackbar uses no status color, so its text carries the whole meaning.
 
 - Flutter announces the snackbar text to the screen reader.
 - 200% text scale: the text wraps and the snackbar grows taller.
-- Touch target: the F11 "Undo" action is at least `size.minTarget` high. Other V0 snackbars have no action.
+- Touch target: the F11 "Undo" action is at least `size.minTarget` high. Other snackbars have no action.
 - Focus: not applicable. The snackbar does not take focus.
 
 #### Tokens
@@ -971,9 +1005,9 @@ One. The whole row is the target.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | Off: `color.scheme.outline` track border, `Icons.close` in the thumb. On: `color.scheme.primary` track, `Icons.check` in the thumb. | A tap sends the change to the server. |
+| Normal | Off: `color.scheme.outline` track border, which the v1 component sheet does not show, `Icons.close` in the thumb. On: `color.scheme.primary` track, `Icons.check` in the thumb. | A tap sends the change to the server. |
 | Pressed | Pressed state layer on the row | Not applicable |
-| Focused | Focus state layer on the row | Enter or space toggles. |
+| Focused | [Focus ring](#focus-ring) inside the edge of the row | Enter or space toggles. |
 | Disabled | Disabled colors | No action |
 | Loading | The row is disabled. After 500 ms, the subtitle says "Updating" and a small spinner shows. | The switch stays in its old position until the server answers. Then it moves. |
 | Error | The switch stays in its old position. | The screen shows a status banner. |
@@ -988,13 +1022,13 @@ Turning activation off (F5) shows the confirmation dialog first. See [Confirmati
 - The thumb icon and the thumb position are the non-color cue for on and off.
 - Loading: the "Updating" subtitle is the non-motion cue.
 - Touch target: the whole row, at least `size.minTarget` high.
-- Focus: focus state layer.
+- Focus: focus ring.
 - 200% text scale: the row grows taller. The switch stays at the end of the row.
 
 #### Tokens
 
 - `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.outline`, `color.scheme.surfaceContainerHighest`
-- `typography.titleMedium` for the title, `typography.bodyMedium` for the subtitle, from the list row theme
+- `typography.bodyLarge` for the title, `typography.bodyMedium` for the subtitle, from the list row theme
 - `size.icon.small` for the spinner
 - `size.minTarget`
 
@@ -1009,7 +1043,7 @@ Flows: every flow.
 #### Do not use
 
 - Do not show a loading indicator for a wait shorter than 500 ms.
-- Do not use a skeleton. V0 has no skeletons.
+- Do not use a skeleton.
 - Do not use a loading indicator inside a button. The button has its own loading state.
 
 #### Flutter widget
@@ -1071,7 +1105,7 @@ Flows: F3 no conventions are open, F4 the player has no fursuits, F5 no fursuit 
 
 A TailTag widget. It takes an icon, a title, a body, and an optional action.
 
-A dashed outline frames the content. It looks like an empty slot in a card binder that waits for its first card. The widget fills the width of its parent. It does not sit in a [card](#card).
+The widget is a filled card that fills the width of its parent. It does not sit in another [card](#card). The icon sits in a circle.
 
 #### Content limits
 
@@ -1089,7 +1123,7 @@ One.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | The icon, title, body, and action in a centered column inside a dashed outline | The action starts on tap. |
+| Normal | The icon in a circle, the title, the body, and the action in a centered column inside a card | The action starts on tap. |
 | Pressed | Not applicable. The button has its own states. | Not applicable |
 | Focused | Not applicable. The button has its own states. | Not applicable |
 | Disabled | Not applicable | Not applicable |
@@ -1106,14 +1140,13 @@ One.
 
 #### Tokens
 
-- `color.scheme.primary` for the icon, `color.scheme.onSurface` for the title, `color.scheme.onSurfaceVariant` for the body
-- `color.scheme.outline` for the dashed outline, which is decorative
-- `radius.large` for the outline corners. Dashes and gaps are `spacing.sm` long.
-- `typography.titleLarge` for the title, `typography.bodyMedium` for the body
-- `spacing.xxl` above and below the content inside the outline, `spacing.xl` at each side
-- `spacing.md` below the icon, `spacing.sm` below the title, `spacing.xl` above the action
+- The [card](#card) tokens for the fill, corners, and shadow
+- `color.scheme.primaryContainer` for the circle, `color.scheme.onSurfaceVariant` for the icon and the body, `color.scheme.onSurface` for the title
+- `typography.titleMedium` for the title, `typography.bodyMedium` for the body
+- `spacing.xl` for padding
+- `spacing.md` below the circle, `spacing.xs` below the title, `spacing.lg` above the action
 - `spacing.lg` from the screen edges
-- `size.icon.large`
+- `size.icon.large` for the circle, `size.icon.medium` for the icon
 
 ### Status banner
 
@@ -1191,7 +1224,7 @@ Flows: every flow.
 
 #### Do not use
 
-- Do not use a medium or large app bar that collapses on scroll. V0 uses the small app bar only.
+- Do not use a medium or large app bar that collapses on scroll. The app uses the small app bar only.
 - Do not put a search field in the app bar.
 
 #### Flutter widget
@@ -1270,28 +1303,30 @@ One.
 |-------|------|----------|
 | Normal | `color.scheme.surfaceContainer` fill, `elevation.level2`. Outlined icon and label in `color.scheme.onSurfaceVariant`. | A tap opens the section. |
 | Pressed | Pressed state layer on the destination | Not applicable |
-| Focused | Focus state layer on the destination | Enter or space opens the section. |
+| Focused | [Focus ring](#focus-ring) inside the edge of the destination | Enter or space opens the section. |
 | Disabled | Not applicable | Not applicable |
 | Loading | Not applicable | Not applicable |
 | Error | Not applicable | Not applicable |
-| Selected | Filled icon in `color.scheme.onPrimary` on a solid `color.scheme.primary` pill. Label in `color.scheme.primary`. | The screen reader reads "selected". |
+| Selected | Filled icon in `color.scheme.primary` on a `color.scheme.primaryContainer` pill. Bold label in `color.scheme.primary`. | The screen reader reads "selected". |
 
 #### Accessibility
 
 - Each destination is a tab with a selected state.
-- The change from the Outlined icon to the Filled icon is the non-color cue for selection.
+- The bold label and the change from the Outlined icon to the Filled icon are the non-color cues for selection.
 - Touch target: each destination is at least `size.minTarget` wide and high.
-- Focus: focus state layer.
+- Focus: focus ring. The bar and the body of the screen are separate focus groups. See [Focus order](#focus-order).
 - 200% text scale: labels stay on one line. #139 tests that they do not clip.
 
 #### Tokens
 
-- `color.scheme.surfaceContainer`, `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.onSurfaceVariant`
+- `color.scheme.surfaceContainer`, `color.scheme.primaryContainer`, `color.scheme.primary`, `color.scheme.onSurfaceVariant`
 - `elevation.level2`
-- `typography.labelMedium`
+- `typography.labelMedium`, in weight 700 for the selected label
 - `size.icon.medium`, `size.minTarget`
 
 ### Segmented button
+
+Tabs will replace this component. #639 removes it when the Requests screen no longer uses it.
 
 #### Use
 
@@ -1321,7 +1356,7 @@ Single-selection pill segmented button.
 
 | State | Look | Behavior |
 |-------|------|----------|
-| Normal | `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark) fill, `color.scheme.onSurfaceVariant` label, `color.scheme.outline` border | A tap selects that segment. |
+| Normal | `color.scheme.surfaceContainer` fill, `color.scheme.onSurfaceVariant` label, `color.scheme.outline` border | A tap selects that segment. |
 | Pressed | Pressed state layer on the segment | Not applicable |
 | Focused | Focus ring in `color.scheme.primary` | Enter or space selects the segment. |
 | Disabled | Material disabled colors | No tap |
@@ -1338,7 +1373,7 @@ Single-selection pill segmented button.
 
 #### Tokens
 
-- `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.surfaceContainerLowest` (light) or `color.scheme.surfaceContainerLow` (dark), `color.scheme.onSurfaceVariant`, `color.scheme.outline`
+- `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.surfaceContainer`, `color.scheme.onSurfaceVariant`, `color.scheme.outline`
 - `typography.labelLarge`
 - `size.minTarget`
 

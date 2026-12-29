@@ -11,6 +11,7 @@ import "package:tailtag_mobile/app/entry/entry_screens.dart";
 import "package:tailtag_mobile/app/entry/entry_stage.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/features/account_access/access_flow_controller.dart";
 import "package:tailtag_mobile/features/account_access/account_access_screen.dart";
 import "package:tailtag_mobile/features/account_access/code_entry_screen.dart";
@@ -650,40 +651,48 @@ class _HomeShell extends ConsumerWidget {
             _readOnOpen(ref, _sectionPaths[index]);
           },
           destinations: [
-            const NavigationDestination(
-              key: Key("nav-home"),
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: CatchStrings.navHome,
-            ),
-            const NavigationDestination(
-              key: Key("nav-catches"),
-              icon: Icon(Icons.collections_bookmark_outlined),
-              selectedIcon: Icon(Icons.collections_bookmark),
-              label: CatchStrings.navCatches,
-            ),
-            NavigationDestination(
-              key: const Key("nav-requests"),
-              icon: Badge.count(
-                key: const Key("nav-requests-badge"),
-                count: pendingCount,
-                maxCount: 99,
-                isLabelVisible: showBadge,
-                child: const Icon(Icons.inbox_outlined),
+            const FocusRing(
+              child: NavigationDestination(
+                key: Key("nav-home"),
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: CatchStrings.navHome,
               ),
-              selectedIcon: Badge.count(
-                count: pendingCount,
-                maxCount: 99,
-                isLabelVisible: showBadge,
-                child: const Icon(Icons.inbox),
-              ),
-              label: CatchStrings.navRequests,
             ),
-            const NavigationDestination(
-              key: Key("nav-suits"),
-              icon: Icon(Icons.pets_outlined),
-              selectedIcon: Icon(Icons.pets),
-              label: CatchStrings.navSuits,
+            const FocusRing(
+              child: NavigationDestination(
+                key: Key("nav-catches"),
+                icon: Icon(Icons.collections_bookmark_outlined),
+                selectedIcon: Icon(Icons.collections_bookmark),
+                label: CatchStrings.navCatches,
+              ),
+            ),
+            FocusRing(
+              child: NavigationDestination(
+                key: const Key("nav-requests"),
+                icon: Badge.count(
+                  key: const Key("nav-requests-badge"),
+                  count: pendingCount,
+                  maxCount: 99,
+                  isLabelVisible: showBadge,
+                  child: const Icon(Icons.inbox_outlined),
+                ),
+                selectedIcon: Badge.count(
+                  count: pendingCount,
+                  maxCount: 99,
+                  isLabelVisible: showBadge,
+                  child: const Icon(Icons.inbox),
+                ),
+                label: CatchStrings.navRequests,
+              ),
+            ),
+            const FocusRing(
+              child: NavigationDestination(
+                key: Key("nav-suits"),
+                icon: Icon(Icons.pets_outlined),
+                selectedIcon: Icon(Icons.pets),
+                label: CatchStrings.navSuits,
+              ),
             ),
           ],
         ),

@@ -71,14 +71,15 @@ class StatusBadge extends StatelessWidget {
   /// wrap to a second line above [maxBesideTitleTextScale].
   final String label;
 
-  /// An optional Outlined icon for a neutral badge. The other tones always
-  /// show their status icon.
+  /// An optional Outlined icon, for example a clock for a request that waits.
+  /// Without it, a neutral badge has no icon, and each other tone shows its
+  /// status icon.
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final style = context.statusStyle(tone);
-    final badgeIcon = tone == StatusTone.neutral ? icon : style.icon;
+    final badgeIcon = icon ?? (tone == StatusTone.neutral ? null : style.icon);
     // A Chip is its own semantics container. The badge is plain text, so
     // its label joins the row or card around it.
     return Semantics(

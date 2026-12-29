@@ -6,6 +6,7 @@ import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
@@ -242,7 +243,11 @@ void main() {
       await tester.enterText(_key("report-note"), "e\u0301" * 251);
       await app.settle();
       expect(
-        tester.widget<TextField>(_key("report-note")).controller!.text.runes,
+        tester
+            .widget<TailTagTextField>(_key("report-note"))
+            .controller
+            .text
+            .runes,
         hasLength(500),
       );
       expect(find.text("500/500"), findsOneWidget);

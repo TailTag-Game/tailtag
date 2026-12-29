@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/account_access/access_flow_controller.dart";
 import "package:tailtag_mobile/features/account_access/account_access_strings.dart";
 import "package:tailtag_mobile/features/account_access/email_address.dart";
@@ -90,8 +91,9 @@ class _EmailEntryScreenState extends ConsumerState<EmailEntryScreen> {
                       },
                       onAction: notifier.switchMode,
                     ),
-                  TextFormField(
+                  TailTagTextField(
                     key: const Key("access-email"),
+                    label: AccountAccessStrings.emailLabel,
                     controller: _email,
                     enabled: !flow.isPending,
                     keyboardType: TextInputType.emailAddress,
@@ -99,17 +101,12 @@ class _EmailEntryScreenState extends ConsumerState<EmailEntryScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
-                      labelText: AccountAccessStrings.emailLabel,
-                      helperText: AccountAccessStrings.emailHelper,
-                      helperMaxLines: 3,
-                      errorMaxLines: 3,
-                    ),
+                    helperText: AccountAccessStrings.emailHelper,
                     validator: (value) =>
                         isPlausibleEmailAddress((value ?? "").trim())
                         ? null
                         : AccountAccessStrings.emailInvalid,
-                    onFieldSubmitted: (_) => _send(),
+                    onSubmitted: (_) => _send(),
                   ),
                   TailTagButton(
                     key: const Key("access-send-code"),

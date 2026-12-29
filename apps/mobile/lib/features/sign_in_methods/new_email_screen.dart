@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/account_access/account_access_strings.dart";
 import "package:tailtag_mobile/features/account_access/code_entry_screen.dart";
 import "package:tailtag_mobile/features/account_access/email_address.dart";
@@ -138,8 +139,9 @@ class _NewEmailScreenState extends ConsumerState<NewEmailScreen> {
     return [
       Form(
         key: _formKey,
-        child: TextFormField(
+        child: TailTagTextField(
           key: const Key("new-email-address"),
+          label: AccountAccessStrings.emailLabel,
           controller: _email,
           enabled: idle,
           keyboardType: TextInputType.emailAddress,
@@ -147,14 +149,9 @@ class _NewEmailScreenState extends ConsumerState<NewEmailScreen> {
           autocorrect: false,
           enableSuggestions: false,
           autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(
-            labelText: AccountAccessStrings.emailLabel,
-            helperText: SignInMethodsStrings.emailHelper,
-            helperMaxLines: 3,
-            errorMaxLines: 3,
-          ),
+          helperText: SignInMethodsStrings.emailHelper,
           validator: _validate,
-          onFieldSubmitted: (_) => send(),
+          onSubmitted: (_) => send(),
         ),
       ),
       TailTagButton(
@@ -174,8 +171,9 @@ class _NewEmailScreenState extends ConsumerState<NewEmailScreen> {
     final idle = state.change == null;
     final complete = _code.text.length == emailCodeLength;
     return [
-      TextField(
+      TailTagTextField(
         key: const Key("new-email-code"),
+        label: AccountAccessStrings.codeLabel,
         controller: _code,
         enabled: idle,
         keyboardType: TextInputType.number,
@@ -190,9 +188,6 @@ class _NewEmailScreenState extends ConsumerState<NewEmailScreen> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(emailCodeLength),
         ],
-        decoration: const InputDecoration(
-          labelText: AccountAccessStrings.codeLabel,
-        ),
       ),
       TailTagButton(
         key: const Key("new-email-verify"),

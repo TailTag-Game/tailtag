@@ -8,6 +8,7 @@ import "package:tailtag_mobile/core/diagnostics/report_code.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/session/player_profile.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/features/avatar/avatar_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
@@ -202,50 +203,62 @@ class _AccountSheet extends ConsumerWidget {
               const Divider(height: TokenSpacing.md),
             ],
             if (onOpenEditProfile != null)
-              ListTile(
-                key: const Key("entry-edit-profile"),
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text(EditProfileStrings.editProfile),
-                onTap: onOpenEditProfile,
+              FocusRing(
+                child: ListTile(
+                  key: const Key("entry-edit-profile"),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text(EditProfileStrings.editProfile),
+                  onTap: onOpenEditProfile,
+                ),
               ),
             if (onOpenProfilePhoto != null)
-              ListTile(
-                key: const Key("entry-profile-photo"),
-                leading: const Icon(Icons.add_a_photo_outlined),
-                title: const Text(AvatarStrings.profilePhoto),
-                onTap: onOpenProfilePhoto,
+              FocusRing(
+                child: ListTile(
+                  key: const Key("entry-profile-photo"),
+                  leading: const Icon(Icons.add_a_photo_outlined),
+                  title: const Text(AvatarStrings.profilePhoto),
+                  onTap: onOpenProfilePhoto,
+                ),
               ),
-            ListTile(
-              key: const Key("entry-sign-in-methods"),
-              leading: const Icon(Icons.key_outlined),
-              title: const Text(EntryStrings.signInMethods),
-              enabled: onOpenSignInMethods != null,
-              onTap: onOpenSignInMethods,
-            ),
-            ListTile(
-              key: const Key("entry-privacy-policy"),
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text(PrivacyPolicyStrings.privacyPolicy),
-              onTap: () => unawaited(openPrivacyPolicy(context, ref)),
-            ),
-            ListTile(
-              key: const Key("entry-sign-out"),
-              leading: const Icon(Icons.logout_outlined),
-              title: const Text(EntryStrings.signOut),
-              onTap: onSignOut,
-            ),
-            ListTile(
-              key: const Key("entry-delete-account"),
-              leading: Icon(
-                Icons.delete_forever_outlined,
-                color: Theme.of(context).colorScheme.error,
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-sign-in-methods"),
+                leading: const Icon(Icons.key_outlined),
+                title: const Text(EntryStrings.signInMethods),
+                enabled: onOpenSignInMethods != null,
+                onTap: onOpenSignInMethods,
               ),
-              title: Text(
-                EntryStrings.deleteAccount,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-privacy-policy"),
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text(PrivacyPolicyStrings.privacyPolicy),
+                onTap: () => unawaited(openPrivacyPolicy(context, ref)),
               ),
-              enabled: onDeleteAccount != null,
-              onTap: onDeleteAccount,
+            ),
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-sign-out"),
+                leading: const Icon(Icons.logout_outlined),
+                title: const Text(EntryStrings.signOut),
+                onTap: onSignOut,
+              ),
+            ),
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-delete-account"),
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: Text(
+                  EntryStrings.deleteAccount,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                enabled: onDeleteAccount != null,
+                onTap: onDeleteAccount,
+              ),
             ),
             if (reportCode != null) ...[
               const Divider(height: TokenSpacing.md),
@@ -256,22 +269,27 @@ class _AccountSheet extends ConsumerWidget {
               ),
             ],
             if (diagnosticsTestErrorEnabled)
-              ListTile(
-                key: const Key("entry-send-test-error"),
-                leading: const Icon(Icons.error_outline),
-                title: const Text(ReportCodeStrings.sendTestError),
-                // An unhandled error, so that diagnostics report it as a
-                // crash. Only local release builds with the test define
-                // show this item (#581).
-                onTap: () => throw StateError("TailTag diagnostics test error"),
+              FocusRing(
+                child: ListTile(
+                  key: const Key("entry-send-test-error"),
+                  leading: const Icon(Icons.error_outline),
+                  title: const Text(ReportCodeStrings.sendTestError),
+                  // An unhandled error, so that diagnostics report it as a
+                  // crash. Only local release builds with the test define
+                  // show this item (#581).
+                  onTap: () =>
+                      throw StateError("TailTag diagnostics test error"),
+                ),
               ),
             if (onOpenAuthProof != null) ...[
               const Divider(height: TokenSpacing.md),
-              ListTile(
-                key: const Key("entry-auth-proof"),
-                leading: const Icon(Icons.bug_report_outlined),
-                title: const Text(ConventionStrings.authProof),
-                onTap: onOpenAuthProof,
+              FocusRing(
+                child: ListTile(
+                  key: const Key("entry-auth-proof"),
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: const Text(ConventionStrings.authProof),
+                  onTap: onOpenAuthProof,
+                ),
               ),
             ],
           ],

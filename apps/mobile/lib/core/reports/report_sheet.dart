@@ -12,8 +12,10 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 
 /// The longest note that the server takes.
 const int reportNoteMaxLength = 500;
@@ -178,17 +180,20 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                 child: Column(
                   children: [
                     for (final reason in ReportReason.forTarget(target))
-                      RadioListTile<ReportReason>(
-                        key: Key("report-reason-${reason.name}"),
-                        value: reason,
-                        title: Text(ReportStrings.reason(reason)),
+                      FocusRing(
+                        child: RadioListTile<ReportReason>(
+                          key: Key("report-reason-${reason.name}"),
+                          value: reason,
+                          title: Text(ReportStrings.reason(reason)),
+                        ),
                       ),
                   ],
                 ),
               ),
             ),
-            TextField(
+            TailTagTextField(
               key: const Key("report-note"),
+              label: ReportStrings.noteLabel,
               controller: _note,
               enabled: !_sending,
               // The server counts Unicode code points, not the characters
@@ -209,10 +214,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               maxLines: 3,
               minLines: 3,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: ReportStrings.noteLabel,
-                alignLabelWithHint: true,
-              ),
             ),
             ?_banner,
             TailTagButton(

@@ -53,7 +53,7 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     required this.onErrorContainer,
   });
 
-  /// The V0 light values from `tokens.json`.
+  /// The light values from `tokens.json`.
   static const light = TailTagColors(
     success: TokenStatusColors.success,
     onSuccess: TokenStatusColors.onSuccess,
@@ -67,7 +67,7 @@ class TailTagColors extends ThemeExtension<TailTagColors> {
     onErrorContainer: TokenStatusColors.onErrorContainer,
   );
 
-  /// The V0 dark values from `tokens.dark.json`.
+  /// The dark values from `tokens.dark.json`.
   static const dark = TailTagColors(
     success: TokenDarkStatusColors.success,
     onSuccess: TokenDarkStatusColors.onSuccess,
@@ -209,7 +209,7 @@ BorderSide focusRingSide(Color color) {
   );
 }
 
-/// The V0 color scheme, built from `tokens.json` values.
+/// The color scheme, built from `tokens.json` values.
 ///
 /// It does not call `ColorScheme.fromSeed`, so a Flutter upgrade cannot
 /// change the palette.
@@ -263,7 +263,7 @@ const ColorScheme tailTagColorScheme = ColorScheme(
   surfaceTint: TokenColors.surfaceTint,
 );
 
-/// The V0 dark color scheme, built from `tokens.dark.json` values.
+/// The dark color scheme, built from `tokens.dark.json` values.
 ///
 /// It does not call `ColorScheme.fromSeed`, so a Flutter upgrade cannot
 /// change the palette.
@@ -353,7 +353,7 @@ extension TailTagThemeContext on BuildContext {
   /// The TailTag status colors of the current theme.
   ///
   /// A theme without the extension, for example a plain `ThemeData` in a
-  /// test or a `Theme` override, gets the V0 values matching its brightness.
+  /// test or a `Theme` override, gets the values matching its brightness.
   TailTagColors get tailTag {
     final theme = Theme.of(this);
     return theme.extension<TailTagColors>() ??
@@ -368,21 +368,19 @@ extension TailTagThemeContext on BuildContext {
   }
 }
 
-/// Builds the V0 theme for [brightness] from docs/design/components.md.
+/// Builds the theme for [brightness] from docs/design/components.md.
 ///
 /// Every pressable control is a pill whose visible shape fills
 /// `size.minTarget`, so a player can hit it with fursuit paws. In the light
 /// theme, raised surfaces are white on the gray screen. In the dark theme,
-/// surfaces step up in luminance using `surfaceContainerLow` (fields, chips,
-/// segmented buttons) and `surfaceContainerHigh`, the raised surface of the
-/// style sheet (cards, dialogs, bottom sheets).
+/// surfaces step up in luminance using `surfaceContainer` (fields, chips,
+/// segmented buttons, bars) and `surfaceContainerHigh`, the raised surface of
+/// the style sheet (cards, dialogs, bottom sheets).
 ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   final isDark = brightness == Brightness.dark;
   final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
   final colors = isDark ? TailTagColors.dark : TailTagColors.light;
-  final fieldSurface = isDark
-      ? scheme.surfaceContainerLow
-      : scheme.surfaceContainerLowest;
+  final fieldSurface = scheme.surfaceContainer;
   final raisedSurface = isDark
       ? scheme.surfaceContainerHigh
       : scheme.surfaceContainerLowest;
@@ -420,7 +418,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
         side: focusRing(scheme.primary),
       ),
     ),
-    // V0 components use no outlined button. The theme stays so that debug
+    // The components use no outlined button. The theme stays so that debug
     // screens that still use one match the other buttons.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
@@ -494,7 +492,8 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TokenRadius.large),
       ),
-      titleTextStyle: TokenTypography.titleMedium.copyWith(
+      // Regular body text, so a bold section header leads its rows.
+      titleTextStyle: TokenTypography.bodyLarge.copyWith(
         color: scheme.onSurface,
       ),
       subtitleTextStyle: TokenTypography.bodyMedium.copyWith(
@@ -516,7 +515,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
             return scheme.onSurface.withValues(alpha: 0.38);
           }
           if (states.contains(WidgetState.selected)) {
-            return scheme.onPrimary;
+            return scheme.primary;
           }
           return scheme.onSurfaceVariant;
         }),
@@ -525,23 +524,22 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
         if (states.contains(WidgetState.selected)) {
           return states.contains(WidgetState.disabled)
               ? scheme.onSurface.withValues(alpha: 0.12)
-              : scheme.primary;
+              : scheme.primaryContainer;
         }
         return fieldSurface;
       }),
-      checkmarkColor: scheme.onPrimary,
+      checkmarkColor: scheme.primary,
       iconTheme: const IconThemeData(size: TokenSize.iconSmall),
       side: WidgetStateBorderSide.resolveWith((states) {
         if (states.contains(WidgetState.focused) &&
             !states.contains(WidgetState.disabled)) {
           return focusRingSide(scheme.primary);
         }
-        if (states.contains(WidgetState.selected)) {
-          return BorderSide.none;
-        }
         if (states.contains(WidgetState.disabled)) {
           return BorderSide(color: scheme.onSurface.withValues(alpha: 0.12));
         }
+        // A selected chip keeps its edge, because its gray fill is close to
+        // the screen.
         return outline;
       }),
     ),
@@ -561,6 +559,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       ),
       titleTextStyle: TokenTypography.headlineSmall.copyWith(
         color: scheme.onSurface,
+        fontWeight: FontWeight.w400,
       ),
       contentTextStyle: TokenTypography.bodyMedium.copyWith(
         color: scheme.onSurfaceVariant,
@@ -606,7 +605,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       elevation: TokenElevation.level0,
       scrolledUnderElevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
-      // The one title in the regular weight, so the content titles lead.
+      // The regular weight, so the content titles lead.
       titleTextStyle: TokenTypography.titleLarge.copyWith(
         color: scheme.onSurface,
         fontWeight: FontWeight.w400,
@@ -623,22 +622,23 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: scheme.surfaceContainer,
       elevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
-      // A selected destination is solid primary, like a selected chip.
-      indicatorColor: scheme.primary,
+      // A selected destination is gray, like a selected chip. The bold label
+      // is the cue that does not depend on color.
+      indicatorColor: scheme.primaryContainer,
       indicatorShape: stadium,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
         return TokenTypography.labelMedium.copyWith(
-          color: states.contains(WidgetState.selected)
-              ? scheme.primary
-              : scheme.onSurfaceVariant,
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          fontWeight: selected ? FontWeight.w700 : null,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         return IconThemeData(
           size: TokenSize.iconMedium,
           color: states.contains(WidgetState.selected)
-              ? scheme.onPrimary
+              ? scheme.primary
               : scheme.onSurfaceVariant,
         );
       }),
@@ -694,6 +694,6 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   );
 }
 
-/// Builds the V0 dark theme from docs/design/components.md.
+/// Builds the dark theme from docs/design/components.md.
 ThemeData buildTailTagDarkTheme() =>
     buildTailTagTheme(brightness: Brightness.dark);

@@ -6,6 +6,7 @@ import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -176,51 +177,54 @@ class _SuitCard extends StatelessWidget {
         horizontal: TokenSpacing.xl,
         vertical: TokenSpacing.xs,
       ),
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          key: Key("suit-row-${fursuit.id}"),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(TokenSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TokenSpacing.sm,
-              children: [
-                Row(
-                  children: [
-                    TailTagAvatar(
-                      name: fursuit.name,
-                      kind: AvatarKind.fursuit,
-                      imageUrl: fursuit.photoUrl.toString(),
-                    ),
-                    const SizedBox(width: TokenSpacing.md),
-                    Expanded(
-                      child: MergeSemantics(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: TokenSpacing.xs,
-                          children: [
-                            Text(
-                              fursuit.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium,
-                            ),
-                            statusBadge,
-                          ],
+      child: FocusRing(
+        placement: FocusRingPlacement.outside,
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: InkWell(
+            key: Key("suit-row-${fursuit.id}"),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(TokenSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TokenSpacing.sm,
+                children: [
+                  Row(
+                    children: [
+                      TailTagAvatar(
+                        name: fursuit.name,
+                        kind: AvatarKind.fursuit,
+                        imageUrl: fursuit.photoUrl.toString(),
+                      ),
+                      const SizedBox(width: TokenSpacing.md),
+                      Expanded(
+                        child: MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: TokenSpacing.xs,
+                            children: [
+                              Text(
+                                fursuit.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium,
+                              ),
+                              statusBadge,
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (!largeText && qrButton != null) qrButton,
-                  ],
-                ),
-                if (largeText && qrButton != null)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: qrButton,
+                      if (!largeText && qrButton != null) qrButton,
+                    ],
                   ),
-              ],
+                  if (largeText && qrButton != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: qrButton,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
