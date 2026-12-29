@@ -35,6 +35,7 @@ from fursuits.serializers import (
     FURSUIT_PATCH_REQUEST_SCHEMA,
     FURSUIT_PHOTO_REQUEST_SCHEMA,
     FURSUIT_RESPONSE_SCHEMA,
+    FURSUIT_STATS_LIST_SCHEMA,
     FURSUIT_TAG_CONFLICT_ERROR_SCHEMA,
     FURSUIT_TAG_ERROR_SCHEMA,
     FURSUIT_TAG_REPLACE_REQUEST_SCHEMA,
@@ -45,7 +46,9 @@ from fursuits.serializers import (
     FursuitPatchSerializer,
     FursuitPhotoSerializer,
     fursuit_response_data,
+    fursuit_stats_data,
 )
+from fursuits.stats import owner_fursuit_stats
 from media.images import ImageValidationError
 from profiles.eligibility import is_blocked_only_by_terms
 from profiles.terms import terms_acceptance_denied
@@ -134,6 +137,28 @@ class FursuitListCreateView(_FursuitAPIView):
         except services.FursuitWriteIneligibleError:
             raise _ineligible(_user(request)) from None
         return _fursuit_response(fursuit, status_code=status.HTTP_201_CREATED)
+
+
+class FursuitStatsView(_FursuitAPIView):
+    """Count the catches and catch sessions of each owned suit (#647)."""
+
+    @extend_schema(
+        operation_id="fursuits_stats",
+        description=(
+            "Count the catches and catch sessions of each suit of the caller, over "
+            "all conventions, in ascending suit ID."
+        ),
+        responses={
+            200: OpenApiResponse(response=FURSUIT_STATS_LIST_SCHEMA),
+            401: _AUTH_401,
+            405: _METHOD_405,
+            500: _SERVER_500,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        return Response(
+            [fursuit_stats_data(stats) for stats in owner_fursuit_stats(_user(request))]
+        )
 
 
 class FursuitDetailView(_FursuitAPIView):
