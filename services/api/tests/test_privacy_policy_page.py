@@ -38,6 +38,8 @@ def test_the_policy_is_public_static_html_with_no_cookie() -> None:
             "TailTag deletes your game data at once. Your sign-in account and "
             "photos can take about a day longer."
         ),
+        # What a suit owner sees about catches (#647 AC14).
+        "A suit owner sees how often players caught the suit, with no names.",
     ],
 )
 def test_the_policy_holds_each_required_statement(statement: str) -> None:

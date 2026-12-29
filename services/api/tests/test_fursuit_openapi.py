@@ -201,3 +201,28 @@ def test_fursuit_openapi_is_exact_closed_authenticated_and_has_safe_media_shapes
         term in fursuit_schema_surface
         for term in ("photo_key", "owner", "activation", "catch", " qr")
     )
+
+
+def test_the_owner_stats_schema_is_closed_and_names_no_catch_or_catcher(
+    client: Client,
+) -> None:
+    """#647 AC1, AC9, AC10: catch numbers live in their own response only."""
+    schema = cast(dict[str, Any], yaml.safe_load(client.get("/api/schema/").content))
+    path_item = schema["paths"]["/api/fursuits/stats/"]
+    assert set(path_item) == {"get"}
+    operation = path_item["get"]
+    assert operation["security"] == [{"BearerAuth": []}]
+    assert set(operation["responses"]) == {"200", "401", "405", "500"}
+    rows = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert rows["type"] == "array"
+    row = _dereference(schema, rows["items"])
+    fields = [
+        "fursuit_id",
+        "catch_count",
+        "session_count",
+        "last_session_started_at",
+    ]
+    assert row["additionalProperties"] is False
+    assert list(row["properties"]) == row["required"] == fields
+    nullable = [name for name in fields if row["properties"][name].get("nullable")]
+    assert nullable == ["last_session_started_at"]
