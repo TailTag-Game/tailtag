@@ -952,13 +952,13 @@ def test_enrollment_transactions_lock_profile_before_convention(
     order: list[str] = []
 
     profile_lock = PlayerProfile.objects.select_for_update
-    convention_lock = Convention.objects.select_for_update
 
     record_profile_lock = _record_call("profile", order, profile_lock)
-    record_convention_lock = _record_call("convention", order, convention_lock)
+    # Enrollment only reads the convention, so its lock is shared (#662).
+    record_convention_lock = _record_call("convention", order, services.shared_lock)
 
     monkeypatch.setattr(PlayerProfile.objects, "select_for_update", record_profile_lock)
-    monkeypatch.setattr(Convention.objects, "select_for_update", record_convention_lock)
+    monkeypatch.setattr(services, "shared_lock", record_convention_lock)
 
     client = force_authenticated_client(user=user)
     response = client.post(

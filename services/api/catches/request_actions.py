@@ -7,7 +7,8 @@ actions", "Restore and undo rules", "Eligibility after submission", and
 1. Lock the player's PlayerProfile first. Approve locks both profiles in pk
    order. This serializes every action with that player's submissions, so a
    restore cannot race a new request into the one-pending constraint (#506 G4).
-2. Lock the other contract rows that the action needs, in contract order.
+2. Lock the other contract rows that the action needs, in contract order. The
+   rows that it only reads get a shared lock, as in a submission (#662).
 3. Read one database time after the locks, and check state and window.
 4. Write the result.
 
@@ -28,8 +29,12 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 
 from accounts.models import User
-from catches.catch_requests import approve_request_in_transaction
+from catches.catch_requests import (
+    approve_request_in_transaction,
+    lock_catch_profiles,
+)
 from catches.models import Catch, CatchBlock, CatchRequest, CatchRequestState
+from config.shared_lock import shared_lock
 from conventions.models import Convention, ConventionStatus
 from conventions.review_deadline import database_now, review_window_open
 from fursuits.models import Fursuit
@@ -104,11 +109,11 @@ def public_state(state: str) -> str:
 def approve(owner: User, request_id: int) -> ActionResult:
     target = _find(owner, request_id, _Party.OWNER)
     with transaction.atomic():
-        profiles = _lock_profiles({target.player_id, target.owner_id})
-        convention = _lock_convention(target)
-        fursuit = (
-            Fursuit.objects.select_for_update().filter(pk=target.fursuit_id).first()
+        profiles = lock_catch_profiles(
+            player_id=target.player_id, owner_id=target.owner_id
         )
+        convention = _lock_convention(target)
+        fursuit = shared_lock(Fursuit.objects.filter(pk=target.fursuit_id)).first()
         request = _lock_request(target, convention)
         catch = _trio_catch(target, lock=True)
         now = _action_time(convention)
@@ -136,19 +141,17 @@ def approve(owner: User, request_id: int) -> ActionResult:
 def decline(owner: User, request_id: int, *, block: bool) -> ActionResult:
     target = _find(owner, request_id, _Party.OWNER)
     with transaction.atomic():
-        _lock_profiles({target.player_id})
+        _lock_player_profile(target)
         convention = _lock_convention(target)
         # A new block needs the suit row at commit, for the foreign key check. The
         # owner's account deletion locks the suit before the request, so this
         # action does too (#663).
         #
-        # FOR NO KEY UPDATE still conflicts with the FOR UPDATE of that deletion.
-        # It does not conflict with the KEY SHARE lock that a report of the suit
-        # takes at commit. Plain FOR UPDATE makes a deadlock: the report waits for
-        # the suit, and the block waits for the user row that the report holds.
-        Fursuit.objects.select_for_update(no_key=True).filter(
-            pk=target.fursuit_id
-        ).first()
+        # A shared lock still conflicts with the FOR UPDATE of that deletion. It
+        # does not conflict with the KEY SHARE lock that a report of the suit takes
+        # at commit. Plain FOR UPDATE makes a deadlock: the report waits for the
+        # suit, and the block waits for the user row that the report holds.
+        shared_lock(Fursuit.objects.filter(pk=target.fursuit_id)).first()
         request = _lock_request(target, convention)
         _trio_blocks(target).select_for_update().first()
         now = _action_time(convention)
@@ -184,7 +187,7 @@ def restore(owner: User, request_id: int) -> ActionResult:
 def withdraw(player: User, request_id: int) -> ActionResult:
     target = _find(player, request_id, _Party.PLAYER)
     with transaction.atomic():
-        _lock_profiles({target.player_id})
+        _lock_player_profile(target)
         convention = _lock_convention(target)
         request = _lock_request(target, convention)
         now = _action_time(convention)
@@ -202,7 +205,7 @@ def unblock(owner: User, request_id: int) -> None:
     """Remove the trio's block. No block in place is a success too."""
     target = _find(owner, request_id, _Party.OWNER)
     with transaction.atomic():
-        _lock_profiles({target.player_id})
+        _lock_player_profile(target)
         convention = _lock_convention(target)
         _lock_request(target, convention)
         blocks = _trio_blocks(target)
@@ -233,7 +236,7 @@ def _reopen(owner: User, request_id: int, *, undo: bool) -> ActionResult:
     """Undo or restore. Both share one set of eligibility rules."""
     target = _find(owner, request_id, _Party.OWNER)
     with transaction.atomic():
-        _lock_profiles({target.player_id})
+        _lock_player_profile(target)
         convention = _lock_convention(target)
         request = _lock_request(target, convention)
         catch = _trio_catch(target, lock=True)
@@ -286,17 +289,12 @@ def _find(user: User, request_id: int, party: _Party) -> _Target:
     return _Target(request_id, player_id, owner_id, fursuit_id, convention_id)
 
 
-def _lock_profiles(user_ids: set[int]) -> dict[int, PlayerProfile]:
-    return {
-        profile.user_id: profile
-        for profile in PlayerProfile.objects.select_for_update()
-        .filter(user_id__in=user_ids)
-        .order_by("pk")
-    }
+def _lock_player_profile(target: _Target) -> None:
+    PlayerProfile.objects.select_for_update().filter(user_id=target.player_id).first()
 
 
 def _lock_convention(target: _Target) -> Convention:
-    return Convention.objects.select_for_update().get(pk=target.convention_id)
+    return shared_lock(Convention.objects.filter(pk=target.convention_id)).get()
 
 
 def _lock_request(target: _Target, convention: Convention) -> CatchRequest:

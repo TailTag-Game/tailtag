@@ -288,11 +288,27 @@ This extends the existing lock order in [the catch credential spec](2026-09-01-v
 
 The action uses that one time value for `requested_at`, `approved_at`, `declined_at`, the window check, the undo check, and the cooldown and limit checks.
 
-Submission always locks the submitting player's PlayerProfile row first. That lock serializes the per-player limit and the cooldown for that player.
+Submission always locks the submitting player's PlayerProfile row in the first tier. It locks that row and the owner's PlayerProfile row in primary key order. The player's lock serializes the per-player limit and the cooldown for that player.
 
 Only account deletion locks the User row in this order (#663). It locks PlayerProfile, User, Fursuit, and FursuitActivation before it deletes the rows. The request actions do not lock User directly. A new report also locks its reporter's User row directly. At commit, its foreign key check needs the Fursuit or PlayerProfile row that the report names. PostgreSQL makes the foreign key checks at commit, so an action that adds a row for a player needs that player's User row at that time. A deletion that locks User first makes a deadlock with that action.
 
-Decline locks the Fursuit row before the CatchRequest row, with and without a block. A new block needs the Fursuit row at commit, and the owner's account deletion holds that row before it deletes the requests (#663). Decline uses `FOR NO KEY UPDATE` for this row, because a report of the suit must be able to commit at the same time.
+Decline locks the Fursuit row before the CatchRequest row, with and without a block. A new block needs the Fursuit row at commit, and the owner's account deletion holds that row before it deletes the requests (#663).
+
+An action takes an exclusive lock (`FOR UPDATE`) on a row that it changes. It takes a shared lock (`FOR SHARE`) on a row that it only reads. Many transactions can hold a shared lock on one row together, and the lock still stops every change of that row (#662). An action must never change a row that it holds with a shared lock, or take a stronger lock on it. Two transactions that both do so wait for each other.
+
+| Action | Exclusive lock | Shared lock |
+| --- | --- | --- |
+| Submission | The player's PlayerProfile, the pending CatchRequest, Catch | The owner's PlayerProfile, Convention, both ConventionEnrollment rows, Fursuit, FursuitActivation, tag record, FursuitCatchSession |
+| Approve | The player's PlayerProfile, CatchRequest, Catch | The owner's PlayerProfile, Convention, Fursuit |
+| Decline | The player's PlayerProfile, CatchRequest, block record | Convention, Fursuit |
+| Undo, restore | The player's PlayerProfile, CatchRequest, Catch | Convention |
+| Withdraw | The player's PlayerProfile, CatchRequest | Convention |
+| Unblock | The player's PlayerProfile, CatchRequest, block record | Convention |
+| Enrollment, convention selection, suit activation, session start | The rows that the action locks after Convention, and the caller's PlayerProfile | Convention |
+
+The player's PlayerProfile lock is always exclusive, because it serializes the cooldown and the limit. Every operator change of these rows still takes exclusive locks.
+
+PostgreSQL lets a new shared lock pass a transaction that waits for an exclusive lock on the same row. A session stop or a convention pause can therefore wait longer during a rush. No fair queue for these waiting transactions exists today. The limit without one is six API workers, because each worker runs one transaction at a time. That is two instances with three workers each. A fair queue is required before the API runs more than two instances, or more than six workers in total (#662).
 
 ### Deadline tie
 
