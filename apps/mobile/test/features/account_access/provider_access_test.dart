@@ -367,6 +367,13 @@ void main() {
     expect(_key("access-passkey"), findsNothing);
     expect(find.textContaining("asskey"), findsNothing);
     expect(find.byIcon(Icons.pets_outlined), findsNothing);
+    // The same bold style as the headings of the email screens.
+    expect(
+      tester.widget<Text>(find.text(AccountAccessStrings.welcomeTitle)).style,
+      isA<TextStyle>()
+          .having((s) => s.fontSize, "size", 24)
+          .having((s) => s.fontWeight, "weight", FontWeight.w700),
+    );
 
     await app.tap("access-terms");
     await app.tap("access-privacy-policy");

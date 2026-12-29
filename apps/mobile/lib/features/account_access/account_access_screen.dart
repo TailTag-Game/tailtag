@@ -76,7 +76,7 @@ class AccountAccessScreen extends ConsumerWidget {
                   header: true,
                   child: Text(
                     AccountAccessStrings.welcomeTitle,
-                    style: textTheme.headlineMedium,
+                    style: textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
                 ),
