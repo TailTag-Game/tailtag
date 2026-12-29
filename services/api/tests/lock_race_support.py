@@ -33,18 +33,30 @@ def run_worker(
                 "SELECT set_config('lock_timeout', %s, false)", [str(lock_timeout_ms)]
             )
             cursor.execute("SELECT set_config('statement_timeout', '20000', false)")
-            cursor.execute("SELECT pg_backend_pid()")
-            row = cursor.fetchone()
-        assert row is not None
         if pids is not None:
-            pids.put(int(row[0]))
+            pids.put(_backend_pid())
         return action()
     finally:
         connection.close()
 
 
+def _backend_pid() -> int:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_backend_pid()")
+        row = cursor.fetchone()
+    assert row is not None
+    return int(row[0])
+
+
 def start_blocked(pool: ThreadPoolExecutor, action: Callable[[], Any]) -> Future[Any]:
-    """Start *action* and return after PostgreSQL shows that it waits for a lock."""
+    """Start *action* and return after it waits for a lock of the caller."""
+    return _start_behind(pool, action, {_backend_pid()})[0]
+
+
+def _start_behind(
+    pool: ThreadPoolExecutor, action: Callable[[], Any], holders: set[int]
+) -> tuple[Future[Any], int]:
+    """Start *action* and return after one of the *holders* blocks it."""
     pids: Queue[int] = Queue()
     future = pool.submit(run_worker, action, pids)
     pid: int | None = None
@@ -59,13 +71,13 @@ def start_blocked(pool: ThreadPoolExecutor, action: Callable[[], Any]) -> Future
                 pass
         else:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT cardinality(pg_blocking_pids(%s))", [pid])
+                cursor.execute("SELECT pg_blocking_pids(%s)", [pid])
                 row = cursor.fetchone()
             assert row is not None
-            if row[0]:
-                return future
+            if holders & set(row[0]):
+                return future, pid
         sleep(0.01)
-    pytest.fail("worker did not wait for a lock")
+    pytest.fail(f"worker did not wait for a lock of {holders}")
 
 
 def race(
@@ -73,11 +85,12 @@ def race(
     first: Callable[[], Any],
     second: Callable[[], Any],
 ) -> tuple[Any, Any]:
-    """Queue *first*, then *second*, behind the rows that *hold* takes."""
+    """Queue *first* behind the rows of *hold*, then *second* behind either one."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         with held(hold):
-            one = start_blocked(pool, first)
-            two = start_blocked(pool, second)
+            holder = _backend_pid()
+            one, first_pid = _start_behind(pool, first, {holder})
+            two, _ = _start_behind(pool, second, {holder, first_pid})
         return one.result(timeout=RESULT_SECONDS), two.result(timeout=RESULT_SECONDS)
 
 

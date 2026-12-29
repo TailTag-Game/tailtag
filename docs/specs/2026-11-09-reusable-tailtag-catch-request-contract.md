@@ -308,7 +308,7 @@ An action takes an exclusive lock (`FOR UPDATE`) on a row that it changes. It ta
 
 The player's PlayerProfile lock is always exclusive, because it serializes the cooldown and the limit. Every operator change of these rows still takes exclusive locks.
 
-PostgreSQL lets a new shared lock pass a transaction that waits for an exclusive lock on the same row. A session stop or a convention pause can therefore wait longer during a rush. Before the API runs more than two instances, a fair queue for these waiting transactions is required (#662).
+PostgreSQL lets a new shared lock pass a transaction that waits for an exclusive lock on the same row. A session stop or a convention pause can therefore wait longer during a rush. No fair queue for these waiting transactions exists today. The limit without one is six API workers, because each worker runs one transaction at a time. That is two instances with three workers each. A fair queue is required before the API runs more than two instances, or more than six workers in total (#662).
 
 ### Deadline tie
 

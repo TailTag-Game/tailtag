@@ -22,7 +22,7 @@ from accounts.deletion import delete_account
 from accounts.models import User
 from catches import request_actions
 from catches.catch_requests import submit_catch_request
-from catches.models import Catch, CatchRequest, CatchRequestState
+from catches.models import Catch, CatchBlock, CatchRequest, CatchRequestState
 from catches.tag_preview import TagPreviewTargetUnavailableError
 from config.shared_lock import shared_lock
 from conventions import services as conventions
@@ -61,6 +61,9 @@ from tests.lock_race_support import (
 from tests.profile_test_support import RecordingStorage
 
 type Action = Callable[[], Any]
+
+_PENDING = CatchRequestState.PENDING
+_INVALIDATED = CatchRequestState.INVALIDATED
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -197,31 +200,72 @@ def _start_session(scenario: PreviewScenario) -> Action:
     )
 
 
-_CONVENTION_READERS = [
-    pytest.param(_enroll, id="enroll"),
-    pytest.param(_select_convention, id="select-convention"),
-    pytest.param(_activate_suit, id="activate-suit"),
-    pytest.param(_start_session, id="start-session"),
-]
+def _request_is(state: CatchRequestState, label: str = "shared_other") -> bool:
+    return CatchRequest.objects.filter(
+        player__clerk_user_id=f"tag_{label}", state=state
+    ).exists()
+
+
+def _is_blocked() -> bool:
+    return CatchBlock.objects.exists()
+
+
+def _has_catch(label: str) -> bool:
+    return Catch.objects.filter(catcher_user__clerk_user_id=f"tag_{label}").exists()
+
+
+def _selected(label: str) -> bool:
+    return ConventionEnrollment.objects.filter(
+        user__clerk_user_id=f"tag_{label}", is_active=True
+    ).exists()
+
+
+def _suit_is_active() -> bool:
+    return FursuitActivation.objects.filter(
+        fursuit__owner__clerk_user_id="tag_shared_activate", is_active=True
+    ).exists()
+
+
+def _session_is_live() -> bool:
+    return FursuitCatchSession.objects.filter(
+        activation__fursuit__owner__clerk_user_id="tag_shared_session",
+        ended_at__isnull=True,
+    ).exists()
+
+
+_CONVENTION_READERS = {
+    "enroll": (_enroll, lambda: _selected("shared_enroll")),
+    "select-convention": (_select_convention, lambda: _selected("shared_select")),
+    "activate-suit": (_activate_suit, _suit_is_active),
+    "start-session": (_start_session, _session_is_live),
+}
+
+# Each action, and the check of the row that it writes.
+_ROUTINE_ACTIONS = {
+    "submit": (
+        _another_submission,
+        lambda: _request_is(_PENDING, "shared_second"),
+    ),
+    "submit-automatic": (
+        _another_automatic_catch,
+        lambda: _has_catch("shared_second"),
+    ),
+    "approve": (_approve, lambda: _has_catch("shared_other")),
+    "decline": (_decline, lambda: _request_is(CatchRequestState.DECLINED)),
+    "block": (_block, _is_blocked),
+    "undo": (_undo, lambda: _request_is(_PENDING)),
+    "restore": (_restore, lambda: _request_is(_PENDING)),
+    "unblock": (_unblock, lambda: not _is_blocked()),
+    "withdraw": (_withdraw, lambda: _request_is(CatchRequestState.WITHDRAWN)),
+    **_CONVENTION_READERS,
+}
 
 
 @pytest.mark.parametrize(
-    "prepare",
-    [
-        pytest.param(_another_submission, id="submit"),
-        pytest.param(_another_automatic_catch, id="submit-automatic"),
-        pytest.param(_approve, id="approve"),
-        pytest.param(_decline, id="decline"),
-        pytest.param(_block, id="block"),
-        pytest.param(_undo, id="undo"),
-        pytest.param(_restore, id="restore"),
-        pytest.param(_unblock, id="unblock"),
-        pytest.param(_withdraw, id="withdraw"),
-        *_CONVENTION_READERS,
-    ],
+    ("prepare", "is_done"), _ROUTINE_ACTIONS.values(), ids=_ROUTINE_ACTIONS.keys()
 )
 def test_a_routine_action_commits_while_a_submission_is_open(
-    prepare: Callable[[PreviewScenario], Action],
+    prepare: Callable[[PreviewScenario], Action], is_done: Callable[[], bool]
 ) -> None:
     """AC1, AC8, AC9: no action needs a stronger lock on a row that both share.
 
@@ -230,14 +274,15 @@ def test_a_routine_action_commits_while_a_submission_is_open(
     """
     scenario = _scenario("shared_open")
     action = prepare(scenario)
+    assert not is_done()
 
     with ThreadPoolExecutor(max_workers=1) as pool, transaction.atomic():
-        opened = _submit(scenario)()
-        assert opened.created
+        assert _submit(scenario)().created
         # The worker commits before this transaction ends, or it raises.
         pool.submit(run_worker, action, lock_timeout_ms=2_000).result(
             timeout=RESULT_SECONDS
         )
+        assert is_done()
 
     assert CatchRequest.objects.filter(player=scenario.catcher).count() == 1
 
@@ -375,9 +420,6 @@ def _delete_owner(scenario: PreviewScenario) -> Any:
     )
 
 
-_PENDING = CatchRequestState.PENDING
-_INVALIDATED = CatchRequestState.INVALIDATED
-
 _CHANGES = [
     pytest.param(_pause, _PENDING, id="pause"),
     pytest.param(_cancel, _INVALIDATED, id="cancel"),
@@ -475,7 +517,11 @@ def test_an_approval_waits_for_a_change_that_pauses_it(
     assert not Catch.objects.exists()
 
 
-@pytest.mark.parametrize("prepare", _CONVENTION_READERS)
+@pytest.mark.parametrize(
+    "prepare",
+    [prepare for prepare, _ in _CONVENTION_READERS.values()],
+    ids=_CONVENTION_READERS.keys(),
+)
 @pytest.mark.parametrize("change", [_pause, _cancel])
 def test_a_convention_reader_waits_for_a_pause_or_cancellation(
     prepare: Callable[[PreviewScenario], Action],
