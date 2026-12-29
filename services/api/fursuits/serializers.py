@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC
 from typing import Any, TypedDict, cast
 
 from drf_spectacular.types import OpenApiTypes
@@ -15,6 +16,7 @@ from rest_framework.exceptions import ErrorDetail
 from config.openapi_components import component_ref
 from fursuits.models import CatchApprovalMode, Fursuit
 from fursuits.normalization import FURSUIT_BIO_MAX_LENGTH
+from fursuits.stats import FursuitStats
 from media import service as media_service
 from media.images import ImageRejectionCode
 
@@ -47,6 +49,11 @@ FURSUIT_RESPONSE_SCHEMA: dict[str, object] = {
         "is_enabled",
         "catch_approval_mode",
     ],
+}
+
+FURSUIT_STATS_LIST_SCHEMA: dict[str, object] = {
+    "type": "array",
+    "items": component_ref("FursuitStats"),
 }
 
 FURSUIT_CREATE_REQUEST_SCHEMA: dict[str, object] = {
@@ -157,6 +164,28 @@ def fursuit_response_data(fursuit: Fursuit) -> FursuitResponseData:
         "photo_url": media_service.read_image_url(fursuit.photo_key),
         "is_enabled": fursuit.is_enabled,
         "catch_approval_mode": fursuit.catch_approval_mode,
+    }
+
+
+class FursuitStatsData(TypedDict):
+    fursuit_id: int
+    catch_count: int
+    session_count: int
+    last_session_started_at: str | None
+
+
+def fursuit_stats_data(stats: FursuitStats) -> FursuitStatsData:
+    """Project the numbers of one suit for its owner."""
+    last = stats.last_session_started_at
+    return {
+        "fursuit_id": stats.fursuit_id,
+        "catch_count": stats.catch_count,
+        "session_count": stats.session_count,
+        "last_session_started_at": (
+            None
+            if last is None
+            else last.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        ),
     }
 
 

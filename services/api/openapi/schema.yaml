@@ -2802,6 +2802,30 @@ paths:
                 required:
                 - expected_version
           description: expected_version is missing or not a non-negative integer.
+  /api/fursuits/stats/:
+    get:
+      operationId: fursuits_stats
+      description: Count the catches and catch sessions of each suit of the caller,
+        over all conventions, in ascending suit ID.
+      tags:
+      - fursuits
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FursuitStats'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '405':
+          description: Method not allowed.
+        '500':
+          description: An unexpected server error occurred.
   /api/me/:
     get:
       operationId: me_retrieve
@@ -4052,6 +4076,29 @@ components:
       required:
       - request
       - catch
+    FursuitStats:
+      type: object
+      additionalProperties: false
+      description: Numbers over all conventions. last_session_started_at is null when
+        the suit never had a catch session.
+      properties:
+        fursuit_id:
+          type: integer
+        catch_count:
+          type: integer
+          minimum: 0
+        session_count:
+          type: integer
+          minimum: 0
+        last_session_started_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - fursuit_id
+      - catch_count
+      - session_count
+      - last_session_started_at
     ReportPayload:
       type: object
       additionalProperties: false

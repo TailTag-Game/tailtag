@@ -376,6 +376,7 @@ Authenticated players use these owner-scoped endpoints:
 ```text
 POST  /api/fursuits/
 GET   /api/fursuits/
+GET   /api/fursuits/stats/
 GET   /api/fursuits/{id}/
 PATCH /api/fursuits/{id}/
 PUT   /api/fursuits/{id}/photo/
@@ -388,6 +389,12 @@ non-idempotent: each successful repeated request creates a distinct fursuit.
 The owner list is unpaginated and ordered by ascending ID. Missing and
 cross-owner detail IDs both return `404`; player endpoints never permit owner,
 enablement, or photo-key mutation.
+
+`GET /api/fursuits/stats/` returns one row for each suit of the caller, in
+ascending suit ID. A row has the number of catches, the number of catch
+sessions, and the start of the newest session, over all conventions. It names
+no catch and no catcher. The request runs one stats statement for any number
+of suits.
 
 Reads require authentication and remain available for incomplete or
 profile-disabled players. Writes require the existing, non-creating

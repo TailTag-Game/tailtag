@@ -367,6 +367,7 @@ def test_identity_authentication_adds_only_current_user_identity_route_alongside
         "/api/conventions/{convention_id}/fursuit-activations/{fursuit_id}/catch-credential/rotate/",
         "/api/conventions/{convention_id}/catch-credentials/resolve/",
         "/api/fursuits/",
+        "/api/fursuits/stats/",
         "/api/fursuits/{id}/",
         "/api/fursuits/{id}/photo/",
         "/api/fursuits/{id}/tag/",

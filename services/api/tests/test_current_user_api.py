@@ -190,6 +190,7 @@ def test_product_routes_remain_unversioned_and_do_not_add_public_user_surfaces(
         "/api/conventions/{convention_id}/fursuit-activations/{fursuit_id}/catch-credential/rotate/",
         "/api/conventions/{convention_id}/catch-credentials/resolve/",
         "/api/fursuits/",
+        "/api/fursuits/stats/",
         "/api/fursuits/{id}/",
         "/api/fursuits/{id}/photo/",
         "/api/fursuits/{id}/tag/",

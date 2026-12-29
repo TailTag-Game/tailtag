@@ -52,6 +52,7 @@ def test_profile_openapi_documents_exact_paths_methods_representation_and_media_
         "/api/conventions/{convention_id}/fursuit-activations/{fursuit_id}/catch-credential/rotate/",
         "/api/conventions/{convention_id}/catch-credentials/resolve/",
         "/api/fursuits/",
+        "/api/fursuits/stats/",
         "/api/fursuits/{id}/",
         "/api/fursuits/{id}/photo/",
         "/api/fursuits/{id}/tag/",
