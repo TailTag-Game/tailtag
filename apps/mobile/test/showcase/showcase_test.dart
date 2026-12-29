@@ -190,7 +190,7 @@ void main() {
         .map((section) => section.title)
         .toList();
     final inventory = _inventory();
-    expect(inventory, hasLength(19));
+    expect(inventory, hasLength(23));
     expect(sections..sort(), inventory..sort());
   });
 

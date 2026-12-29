@@ -32,7 +32,16 @@ class FocusRing extends StatefulWidget {
     required this.child,
     this.placement = FocusRingPlacement.inside,
     super.key,
-  });
+  }) : _aroundControl = true;
+
+  /// Creates the ring inside a control that a Material widget builds around
+  /// [child], for example a tab in a `TabBar`.
+  const new withinControl({required this.child, super.key})
+    : placement = FocusRingPlacement.inside,
+      _aroundControl = false;
+
+  /// Whether [child] has the control, or the control has [child].
+  final bool _aroundControl;
 
   /// One focusable control, for example a `ListTile`.
   final Widget child;
@@ -76,9 +85,15 @@ class _FocusRingState extends State<FocusRing> {
     final manager = FocusManager.instance;
     final visible =
         manager.highlightMode == FocusHighlightMode.traditional &&
-        // A control nested in the child's own control has that control as its
-        // parent, so it does not match.
-        identical(manager.primaryFocus?.parent, _node);
+        (widget._aroundControl
+            // A control nested in the child's own control has that control as
+            // its parent, so it does not match.
+            ? identical(manager.primaryFocus?.parent, _node)
+            : manager.primaryFocus != null &&
+                  identical(
+                    manager.primaryFocus,
+                    Focus.maybeOf(context, createDependency: false),
+                  ));
     if (visible != _visible && mounted) {
       setState(() => _visible = visible);
     }
@@ -87,27 +102,27 @@ class _FocusRingState extends State<FocusRing> {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
-    return Focus(
-      focusNode: _node,
-      includeSemantics: false,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: _visible
-            ? ShapeDecoration(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(TokenRadius.large),
-                  side: switch (widget.placement) {
-                    FocusRingPlacement.inside => BorderSide(
-                      color: color,
-                      width: focusRingWidth,
-                    ),
-                    FocusRingPlacement.outside => focusRingSide(color),
-                  },
-                ),
-              )
-            : const BoxDecoration(),
-        child: widget.child,
-      ),
+    final ring = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: _visible
+          ? ShapeDecoration(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(TokenRadius.large),
+                side: switch (widget.placement) {
+                  FocusRingPlacement.inside => BorderSide(
+                    color: color,
+                    width: focusRingWidth,
+                  ),
+                  FocusRingPlacement.outside => focusRingSide(color),
+                },
+              ),
+            )
+          : const BoxDecoration(),
+      child: widget.child,
     );
+    if (!widget._aroundControl) {
+      return ring;
+    }
+    return Focus(focusNode: _node, includeSemantics: false, child: ring);
   }
 }

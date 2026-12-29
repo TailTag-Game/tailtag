@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_tabs.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 
@@ -24,6 +25,7 @@ class ControlsPage extends StatelessWidget {
         _TextFieldSection(),
         _SwitchSection(),
         _ChipSection(),
+        _TabsSection(),
         _SegmentedButtonSection(),
       ],
     );
@@ -602,6 +604,34 @@ class _ChipSectionState extends State<_ChipSection> {
               FilterChip(label: Text("All"), selected: true, onSelected: null),
               FilterChip(label: Text("Lakeside Pawcon"), onSelected: null),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TabsSection extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ShowcaseSection(
+      title: "Tabs",
+      children: [
+        ShowcaseExample(
+          label:
+              "Live: tap a tab, or use Tab on a keyboard for the focus ring. "
+              "With large text, the tabs scroll sideways.",
+          bleed: true,
+          child: DefaultTabController(
+            length: 2,
+            child: TailTagTabs(
+              tabs: [
+                (label: "Received", count: 12),
+                (label: "Sent", count: null),
+              ],
+            ),
           ),
         ),
       ],

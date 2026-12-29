@@ -124,7 +124,7 @@ The app bundles both fonts and downloads none. For a character that a font does 
 
 The "Continue with Google" button keeps the platform system font, because Google sets its look. The printed tag image also keeps the platform system font, so its look does not change.
 
-The `typography` group holds the 15 text styles of the v1 style sheet. The sheet has a Baseline and an Emphasized weight for each style. `headlineSmall`, `titleLarge`, and `titleMedium` use the Emphasized weight, 700, so screen and card titles read clearly from a distance. The other styles use the Baseline weight. [Visual direction](components.md#visual-direction) lists the three parts that change the weight of their style.
+The `typography` group holds the 15 text styles of the v1 style sheet. The sheet has a Baseline and an Emphasized weight for each style. `headlineSmall`, `titleLarge`, and `titleMedium` use the Emphasized weight, 700, so screen and card titles read clearly from a distance. The other styles use the Baseline weight. [Visual direction](components.md#visual-direction) lists the four parts that change the weight of their style.
 
 ### Font files
 
@@ -227,7 +227,7 @@ These rules are the accessibility baseline. Shared widgets (#139) must meet them
 | Text scale | Core controls stay usable at 200% text scale |
 | Status | Color is never the only signal. See [Status needs more than color](#status-needs-more-than-color). |
 | Selected state | A selected or toggled control tells screen readers its state. Use a standard Material control, or set `selected` or `toggled` in `Semantics` on a custom control. |
-| Focus | The focus indicator color depends on the background. Use `primary` on `surface`, `surfaceDim`, `surfaceBright`, and the `surfaceContainer` roles. Use `inversePrimary` on `inverseSurface`, for example on a snackbar action. Buttons, icon buttons, chips, list rows, tappable cards, switch rows, and navigation destinations show a ring. The ring is `size.focusRing.width` wide. Text fields show a thicker border. [Focus ring](components.md#focus-ring) says where each ring sits. |
+| Focus | The focus indicator color depends on the background. Use `primary` on `surface`, `surfaceDim`, `surfaceBright`, and the `surfaceContainer` roles. Use `inversePrimary` on `inverseSurface`, for example on a snackbar action. Buttons, icon buttons, chips, list rows, tappable cards, switch rows, navigation destinations, and tabs show a ring. The ring is `size.focusRing.width` wide. Text fields show a thicker border. [Focus ring](components.md#focus-ring) says where each ring sits. |
 
 The `size.minTarget` minimum also covers the 44 pt minimum in the Apple guidelines.
 

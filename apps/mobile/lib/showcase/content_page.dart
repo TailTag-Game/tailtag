@@ -3,7 +3,10 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/grouped_list_card.dart";
+import "package:tailtag_mobile/core/ui/widgets/photo_tile.dart";
 import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
+import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -19,8 +22,11 @@ class ContentPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ShowcasePage(
       children: [
+        _SectionHeaderSection(),
         _CardSection(),
         _ListRowSection(),
+        _GroupedListCardSection(),
+        _PhotoTileSection(),
         _AvatarSection(),
         _BadgeSection(),
         _EmptyStateSection(),
@@ -34,6 +40,179 @@ class ContentPage extends StatelessWidget {
 const String _liveStatesNote =
     "Live: press and hold for the pressed layer. "
     "Use Tab on a keyboard for the focus ring.";
+
+class _SectionHeaderSection extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ShowcaseSection(
+      title: "Section header",
+      children: [
+        ShowcaseExample(
+          label: "Title only",
+          child: SectionHeader(title: "More conventions"),
+        ),
+        ShowcaseExample(
+          label: "With a count",
+          child: SectionHeader(title: "Waiting for you", count: 2),
+        ),
+        ShowcaseExample(
+          label: "With a text action",
+          child: SectionHeader(
+            title: "Recent catches",
+            actionLabel: "See all",
+            actionSemanticsLabel: "See all catches",
+            onAction: noop,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroupedListCardSection extends StatefulWidget {
+  const new();
+
+  @override
+  State<_GroupedListCardSection> createState() =>
+      _GroupedListCardSectionState();
+}
+
+class _GroupedListCardSectionState extends State<_GroupedListCardSection> {
+  bool _on = true;
+
+  @override
+  Widget build(BuildContext context) {
+    const approved = StatusBadge(tone: StatusTone.success, label: "Approved");
+    return ShowcaseSection(
+      title: "Grouped list card",
+      children: [
+        ShowcaseExample(
+          label: "Rows with round icons. $_liveStatesNote",
+          child: GroupedListCard(
+            children: [
+              const FocusRing(
+                child: ListTile(
+                  leading: RowIcon(Icons.key_outlined),
+                  title: Text("This phone"),
+                  subtitle: Text("Added 12 March 2026"),
+                  onTap: noop,
+                ),
+              ),
+              ListTile(
+                leading: const TailTagAvatar(
+                  name: "Ember Sky",
+                  kind: AvatarKind.player,
+                ),
+                title: const Text("Ember Sky"),
+                subtitle: StatusBadge.rowSubtitle(
+                  context,
+                  approved,
+                  subtitle: const Text("Caught Blaze"),
+                ),
+                trailing: StatusBadge.rowTrailing(context, approved),
+              ),
+            ],
+          ),
+        ),
+        ShowcaseExample(
+          label: "With a title and a switch row",
+          child: GroupedListCard(
+            title: "Catch approval",
+            children: [
+              FocusRing(
+                child: SwitchListTile(
+                  title: const Text("Approve catches automatically"),
+                  subtitle: const Text("New catches count at once."),
+                  value: _on,
+                  onChanged: (next) => setState(() => _on = next),
+                ),
+              ),
+              const FocusRing(
+                child: ListTile(
+                  title: Text("Catch requests"),
+                  subtitle: Text("Nothing to review"),
+                  trailing: Icon(Icons.chevron_right),
+                  onTap: noop,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoTileSection extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final images = ShowcaseImages.of(context);
+    const menu = IconButton(
+      tooltip: "More actions for Blaze",
+      icon: Icon(Icons.more_vert),
+      onPressed: noop,
+    );
+    // One tile in each row at a large text scale, as in the catch list.
+    final largeText =
+        MediaQuery.textScalerOf(context).scale(1) >
+        StatusBadge.maxBesideTitleTextScale;
+    Widget pair(Widget first, Widget second) => largeText
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TokenSpacing.md,
+            children: [first, second],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TokenSpacing.md,
+            children: [
+              Expanded(child: first),
+              Expanded(child: second),
+            ],
+          );
+    return ShowcaseSection(
+      title: "Photo tile",
+      children: [
+        ShowcaseExample(
+          label: "With a photo and a menu, and with no photo. $_liveStatesNote",
+          child: pair(
+            PhotoTile(
+              name: "Blaze",
+              detail: "Sat, 9:07 AM",
+              imageUrl: images.sample,
+              menu: menu,
+              onTap: noop,
+            ),
+            const PhotoTile(
+              name: longFursuitName,
+              detail: "Sat, 10:42 AM",
+              onTap: noop,
+            ),
+          ),
+        ),
+        ShowcaseExample(
+          label: "A photo that fails to load, and a suit that is not available",
+          child: pair(
+            PhotoTile(
+              name: "Missing Image",
+              detail: "Sun, 1:15 PM",
+              imageUrl: images.missing,
+              onTap: noop,
+            ),
+            const PhotoTile.unavailable(
+              name: "Unavailable suit",
+              detail: "Sun, 2:30 PM",
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _CardSection extends StatelessWidget {
   const new();

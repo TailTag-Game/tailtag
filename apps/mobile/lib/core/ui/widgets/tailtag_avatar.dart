@@ -26,6 +26,11 @@ enum AvatarSize {
   /// It has `radius.small` corners. Inside a card it sits `spacing.sm` from
   /// the card edge, so its corners follow the `radius.large` card corners.
   photo,
+
+  /// A square at the full width of its parent, with no corners of its own.
+  ///
+  /// A `PhotoTile` uses it to its edges, and the tile clips the corners.
+  tile,
 }
 
 /// The image of a player or a fursuit, with the image placeholder.
@@ -126,10 +131,12 @@ class TailTagAvatar extends StatelessWidget {
         contentFor(_decodeWidth(context, TokenSize.avatarLarge)),
         TokenSize.avatarLarge,
       ),
-      AvatarSize.photo => AspectRatio(
+      AvatarSize.photo || AvatarSize.tile => AspectRatio(
         aspectRatio: 1,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(TokenRadius.small),
+          borderRadius: BorderRadius.circular(
+            size == AvatarSize.tile ? TokenRadius.none : TokenRadius.small,
+          ),
           child: imageUrl == null
               ? placeholder
               : LayoutBuilder(

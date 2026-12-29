@@ -14,7 +14,7 @@ To add or change a component:
 
 1. Open one pull request that changes this file.
 2. If the change needs a new or changed token, change `tokens.json` and the design README in the same pull request.
-3. A new component must name at least two screens that use it, and its flows from [V0 flows](#v0-flows). If no flow needs a component, it does not go in this file.
+3. A new component must name at least two screens that use it, and its flows from [V0 flows](#v0-flows). [Tabs](#tabs) are the one exception. If no flow needs a component, it does not go in this file.
 4. The project owner approves and merges the pull request.
 
 gtrotsuka and RadiantCyrus can review a change before or after the merge. If a designer raises a concern after the merge, a new pull request revises or reverts the change.
@@ -23,7 +23,7 @@ gtrotsuka and RadiantCyrus can review a change before or after the merge. If a d
 
 Each component is a Material 3 widget that ships with Flutter. #139 styles it through a `ThemeData` component theme, for example `FilledButtonThemeData`. TailTag status colors go in a `ThemeExtension`. Spacing, radii, sizes, and elevations are Dart constants, so widgets can use them in `const` values.
 
-Material has no widget for six parts. Only these six are TailTag widgets:
+Material does not have these parts, or a theme cannot style them. Only these ten are TailTag widgets:
 
 1. The [avatar](#avatar) with its image placeholder
 2. The [empty state](#empty-state)
@@ -31,6 +31,10 @@ Material has no widget for six parts. Only these six are TailTag widgets:
 4. The [button](#button), for its variants and its loading state
 5. The [badge](#badge), because the chip theme cannot style a badge apart from a filter chip
 6. The [text field](#text-field), because a theme cannot put the label above the box
+7. The [section header](#section-header)
+8. The [grouped list card](#grouped-list-card)
+9. The [photo tile](#photo-tile)
+10. The [tabs](#tabs), for the focus ring and the scroll at large text
 
 Two helpers go with the list row and the other controls that Material cannot style. `RowIcon` is the round icon of a [list row](#list-row). `FocusRing` draws the focus ring that a theme cannot add. See [Focus ring](#focus-ring).
 
@@ -57,7 +61,7 @@ These rules apply to every component unless its section says otherwise.
 
 - Pressed: the Material pressed state layer shows over the component. A state layer is a see-through overlay in the content color.
 - Focused: keyboard, switch access, and screen reader focus use this state. The look depends on the component:
-  - Buttons, icon buttons, chips, list rows, tappable cards, switch rows, and navigation destinations show a [focus ring](#focus-ring).
+  - Buttons, icon buttons, chips, list rows, tappable cards, switch rows, navigation destinations, and tabs show a [focus ring](#focus-ring).
   - Text fields show a thicker `color.scheme.primary` border.
 - Disabled: the component uses the Material disabled colors, which are `color.scheme.onSurface` at reduced opacity. WCAG does not set a contrast minimum for disabled controls. A disabled control must not be the only way to explain why an action is not available.
 
@@ -70,6 +74,7 @@ The ring color follows the [focus rule](README.md#accessibility) in the design R
 | Button, icon button, chip | `size.focusRing.gap` outside the edge | The theme |
 | Tappable card | `size.focusRing.gap` outside the edge, with `radius.large` corners | `FocusRing` |
 | List row, switch row, navigation destination | Inside the edge, with `radius.large` corners | `FocusRing` |
+| Tab | Around the label, inside the tab, with `radius.large` corners | `FocusRing.withinControl`, which `TailTagTabs` uses |
 
 - The gap keeps a `color.scheme.primary` ring visible next to a primary or destructive fill, so every button variant uses the same ring color.
 - A row reaches the edge of its card, sheet, or screen, which cuts off an outer ring. So the ring of a row sits inside.
@@ -97,7 +102,7 @@ So controls are large, states show from a distance, and color is never the only 
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
 | Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, unselected segmented buttons, and bars use `color.scheme.surfaceContainer` in both themes. |
 | Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination has a `color.scheme.primaryContainer` fill with `color.scheme.primary` text and icons. A check mark or a bold label is the cue that does not depend on color. Image placeholders are gray. Status colors appear only in badges and banners. |
-| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.bodyLarge`, so a bold heading leads its rows. Card titles use `typography.titleLarge`. Empty state titles use `typography.titleMedium`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Three parts change the weight of their style. The [top app bar](#top-app-bar) title and the [dialog](#dialog) title have weight 400. The label of a selected [navigation destination](#bottom-navigation-bar) has weight 700. Other text uses the token styles only. |
+| Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.bodyLarge`, so a bold heading leads its rows. Card titles use `typography.titleLarge`. Empty state titles use `typography.titleMedium`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Four parts change the weight of their style. The [top app bar](#top-app-bar) title and the [dialog](#dialog) title have weight 400. The label of a selected [navigation destination](#bottom-navigation-bar) and the labels of [tabs](#tabs) have weight 700. Other text uses the token styles only. |
 | Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
 | Motion | Components use the Material default motion. The one exception is the animation that confirms a catch ([#577](https://github.com/TailTag-Game/tailtag/issues/577)). It plays only after the server answers, and reduced motion turns it off. |
 
@@ -130,8 +135,11 @@ The inventory has these components and no others.
 | [Button](#button) | `FilledButton`, `TextButton` | Yes: variants and loading state | F1 to F8, F10, F11 |
 | [Icon button](#icon-button) | `IconButton` | No | F2, F4 |
 | [Text field](#text-field) | `TextField` in a `FormField` | Yes: the label above the box | F1, F2, F4 |
+| [Section header](#section-header) | None | Yes | F3, F9 to F11 |
 | [Card](#card) | `Card` | No | F3, F4, F7, F8, F11 |
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
+| [Grouped list card](#grouped-list-card) | `Card` | Yes: the dividers and the title | F1, F5, F6, F10, F11 |
+| [Photo tile](#photo-tile) | `Card` | Yes | F4, F9 |
 | [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image` with the cached image provider | Yes | F2, F4, F8 to F11 |
 | [Badge](#badge) | `Chip` | Yes | F3, F5, F6, F8, F10, F11 |
 | [Chip](#chip) | `FilterChip` | No | F9 |
@@ -144,6 +152,7 @@ The inventory has these components and no others.
 | [Status banner](#status-banner) | None | Yes | F1 to F11 |
 | [Top app bar](#top-app-bar) | `AppBar` | No | F1 to F11 |
 | [Bottom navigation bar](#bottom-navigation-bar) | `NavigationBar` | No | F3 to F11 |
+| [Tabs](#tabs) | `TabBar` | Yes: the focus ring and the scroll at large text | F10, F11 |
 | [Segmented button](#segmented-button) | `SegmentedButton` | No | F10, F11 |
 | [Count badge](#count-badge) | `Badge` | No | F11 |
 
@@ -169,7 +178,6 @@ These parts are not shared components. The feature that uses them owns them, bec
 No flow needs these parts as a shared component. A later change can add one with the [change process](#source-of-truth-and-changes).
 
 - Skeletons. The design uses the [loading indicator](#loading-indicator) only.
-- Tabs. Use a [segmented button](#segmented-button) to switch views inside one section.
 - A navigation drawer.
 - Checkboxes, radio buttons, sliders, date pickers, search bars, and carousels.
 
@@ -271,6 +279,7 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | `primary` | `surfaceContainer` | Text | 18.46:1 | 4.5:1 | Pass | Selected navigation bar label |
 | `outline` | `surfaceContainer` | Component edge | 5.12:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
 | `onSurfaceVariant` | `primaryContainer` | Icon | 5.41:1 | 3:1 | Pass | Row icon and empty state icon |
+| `outlineVariant` | `surfaceContainerLowest` | Decorative divider | 1.37:1 | None | Decorative only | Divider in a grouped list card |
 | `primary` | `surfaceContainerLowest` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring in a card, sheet, or dialog |
 | `primary` | `surfaceContainer` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring of a navigation destination, and the focused text field border |
 | `primary` | `primaryContainer` | Focus indicator | 14.65:1 | 3:1 | Pass | Focus ring of a selected choice row |
@@ -285,6 +294,7 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | `outline` | `surfaceContainer` | Component edge | 4.87:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
 | `onSurfaceVariant` | `primaryContainer` | Icon | 5.92:1 | 3:1 | Pass | Row icon and empty state icon |
 | `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a card, dialog, or bottom sheet |
+| `outlineVariant` | `surfaceContainerHigh` | Decorative divider | 1.30:1 | None | Decorative only | Divider in a grouped list card |
 | `primary` | `surfaceContainer` | Focus indicator | 16.17:1 | 3:1 | Pass | Focus ring of a navigation destination, and the focused text field border |
 | `primary` | `primaryContainer` | Focus indicator | 11.29:1 | 3:1 | Pass | Focus ring of a selected choice row |
 | `primary` | `surfaceContainerHigh` | Focus indicator | 14.68:1 | 3:1 | Pass | Focus ring in a card, dialog, or bottom sheet |
@@ -504,6 +514,58 @@ Each field except the last uses the "next" keyboard action. The last field uses 
 - `spacing.lg` between fields
 - `size.minTarget`
 
+### Section header
+
+#### Use
+
+Use a section header above a group of content on a screen, for example "Recent catches" above a row of photos.
+
+Screens: home, convention picker, requests, and suit detail.
+
+Flows: F3, F9 to F11.
+
+#### Do not use
+
+- Do not use a section header for the title of a screen. Use the [top app bar](#top-app-bar).
+- Do not use its action for the main action of a screen. Use a primary [button](#button).
+
+#### Flutter widget
+
+The TailTag widget `SectionHeader`. Its action is a text [button](#button). The parent sets the space around it.
+
+#### Content limits
+
+- The title has one to four words. It wraps, and it never ends in an ellipsis.
+- An optional count follows the title, for example "Waiting for you · 2".
+- One optional text action, for example "See all". The action needs a label for the screen reader that names the section, because several sections can have the same action.
+
+#### Variants
+
+Title only, title with a count, and title with an action.
+
+#### States
+
+| State | Look | Behavior |
+|-------|------|----------|
+| Normal | Bold title at the start, action at the end | The action starts on tap. |
+| Pressed | Not applicable. The button has its own states. | Not applicable |
+| Focused | Not applicable. The button has its own states. | Not applicable |
+| Disabled | Not applicable | Not applicable |
+| Loading | Not applicable | Not applicable |
+| Error | Not applicable | Not applicable |
+
+#### Accessibility
+
+- The title is a header for the screen reader. It reads the count as part of the title, for example "Waiting for you, 2".
+- Touch target: the action follows the [button](#button) rules.
+- Focus: only the action takes focus.
+- 200% text scale: the title wraps next to the action.
+
+#### Tokens
+
+- `color.scheme.onSurface` for the title, `color.scheme.primary` for the action
+- `typography.titleMedium` for the title, `typography.labelLarge` for the action
+
 ### Card
 
 #### Use
@@ -514,7 +576,7 @@ Flows: F3 the active convention summary, F4 the fursuit detail header, F7 the fr
 
 #### Do not use
 
-- Do not use a card for the items of a long list. Use a [list row](#list-row).
+- Do not use a card for the items of a long list. Use a [list row](#list-row), or a [photo tile](#photo-tile) in a grid.
 - Do not put a card inside another card.
 - Do not use a card only as decoration.
 
@@ -585,7 +647,7 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 - Title: one name or label. A name follows the two-line rule in [Names and long text](#names-and-long-text).
 - Subtitle: optional. It wraps to two lines and then ends with an ellipsis.
 - Trailing: optional. One [badge](#badge), or one icon.
-- No dividers between rows. If a list needs dividers, they use `color.scheme.outlineVariant`, which is decorative only.
+- No dividers between rows, except in a [grouped list card](#grouped-list-card).
 
 #### Variants
 
@@ -627,6 +689,121 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 - `spacing.lg` side padding, `spacing.md` between parts
 - `size.icon.medium`, `size.minTarget`
 
+### Grouped list card
+
+#### Use
+
+Use a grouped list card for a short group of [list rows](#list-row) or [switches](#switch) that belong together, for example the settings of one suit.
+
+Screens: requests, suit detail, and passkeys.
+
+Flows: F1, F5, F6, F10, F11.
+
+#### Do not use
+
+- Do not use it for a list that loads more pages, because it builds every row at once. Use list rows with no card.
+- Do not put a card inside it.
+
+#### Flutter widget
+
+The TailTag widget `GroupedListCard`. It is a [card](#card) with a column of rows. Each row that a player can press sits in a `FocusRing`.
+
+#### Content limits
+
+- An optional title inside the card, in the style of a [section header](#section-header).
+- Rows follow the [list row](#list-row) rules.
+- A divider sits between two rows. It does not sit above the first row or below the last row.
+
+#### Variants
+
+With a title and without a title.
+
+#### States
+
+| State | Look | Behavior |
+|-------|------|----------|
+| Normal | The card look, with dividers that start and end `spacing.lg` from the edges | The rows have the actions. |
+| Pressed | Not applicable. The rows have their own states. | Not applicable |
+| Focused | Not applicable. The rows have their own states. | Not applicable |
+| Disabled | Not applicable | Not applicable |
+| Loading | Not applicable | Not applicable |
+| Error | Not applicable | Not applicable |
+
+#### Accessibility
+
+- The card has no role. Each row is its own semantics node.
+- The title is a header for the screen reader.
+- Touch target and focus: each row follows its own rules. The ring of a row sits inside the edge, so the card does not cut it off.
+- 200% text scale: the rows and the card grow taller.
+
+#### Tokens
+
+- The [card](#card) tokens for the fill, corners, and shadow
+- `color.scheme.outlineVariant` for the dividers, which are decorative
+- `typography.titleMedium` for the title
+- `spacing.lg` around the title and beside the dividers, `spacing.xs` below the title
+
+### Photo tile
+
+#### Use
+
+Use a photo tile for a fursuit in a grid or in a row of photos.
+
+Screens: home and the catch list.
+
+Flows: F4, F9.
+
+#### Do not use
+
+- Do not use a photo tile for a player. Use a [list row](#list-row) with an [avatar](#avatar).
+- Do not use it for the one fursuit that a screen is about. Use a large avatar or a card with a photo.
+
+#### Flutter widget
+
+The TailTag widget `PhotoTile`. It is a [card](#card) with an [avatar](#avatar) of the tile size, so it uses the same image cache and the same placeholder. The parent sets its width and must not fix its height, because the tile grows with its text.
+
+#### Content limits
+
+- A square photo that reaches the edges of the tile.
+- The name wraps to two lines and then ends with an ellipsis.
+- One detail, for example the catch time. It wraps and is never cut off.
+- One optional menu button at the lower end corner, for example to report the fursuit.
+
+#### Variants
+
+| Variant | Use |
+|---------|-----|
+| Fursuit | A fursuit that the player can open |
+| Not available | A fursuit that is no longer available. The name says so. The tile shows the paw icon and no photo, and it has no menu. |
+
+#### States
+
+| State | Look | Behavior |
+|-------|------|----------|
+| Normal | The photo. With no photo, the initials. | A tap opens the fursuit. |
+| Pressed | Pressed state layer over the part with no photo | Not applicable |
+| Focused | [Focus ring](#focus-ring) outside the edge | Enter or space opens the fursuit. |
+| Disabled | Not applicable | Not applicable |
+| Loading | The initials show until the photo loads. | No spinner shows. |
+| Error | The initials show if the photo fails and has no cached copy. | No error text shows. |
+
+#### Accessibility
+
+- The tile is one semantics node with the button role. Its label joins the name and the detail. The photo is excluded from semantics.
+- A tile that is not available has no role and no action.
+- The menu button is a separate control. It shows only its own focus ring.
+- Touch target: the tile and the menu button are each at least `size.minTarget` wide and high.
+- 200% text scale: the tile grows taller. Above a text scale of 1.3, a screen shows fewer tiles in one row, so no word breaks in the middle.
+
+#### Tokens
+
+- The [card](#card) tokens for the fill, corners, and shadow
+- `color.scheme.primaryContainer` and `color.scheme.onPrimaryContainer` for the placeholder
+- `color.scheme.onSurface` for the name, `color.scheme.onSurfaceVariant` for the detail
+- `typography.titleMedium` for the name, `typography.bodySmall` for the detail, `typography.headlineMedium` for the initials
+- `spacing.sm` above the name, `spacing.md` at the sides and below, `spacing.xs` between the name and the detail
+- `size.minTarget` for the space beside the menu button
+
 ### Avatar
 
 #### Use
@@ -660,6 +837,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 | Small | Circle, `size.avatar.small` | List rows |
 | Large | Circle, `size.avatar.large` | The profile header and the fursuit detail header |
 | Photo | Square with `radius.small` corners, the full width of its card less `spacing.sm` on each side | The catch preview (F8) |
+| Tile | Square with no corners of its own, the full width of the tile | Only inside a [photo tile](#photo-tile) |
 
 #### States
 
@@ -684,7 +862,7 @@ The widget takes an image URL, a name, and a kind: player or fursuit.
 #### Tokens
 
 - Placeholder: `color.scheme.primaryContainer` background, `color.scheme.onPrimaryContainer` initials and icon
-- `typography.titleMedium` for small initials, `typography.headlineMedium` for large and photo initials
+- `typography.titleMedium` for small initials, `typography.headlineMedium` for the other sizes
 - `radius.small` for the photo variant
 - `size.icon.medium` for the placeholder icon
 - `size.avatar.small` and `size.avatar.large` for the circle variants
@@ -1324,9 +1502,65 @@ One.
 - `typography.labelMedium`, in weight 700 for the selected label
 - `size.icon.medium`, `size.minTarget`
 
+### Tabs
+
+#### Use
+
+Use tabs to switch between two or three closely related views inside one screen, for example "Received" and "Sent". Tabs are the one component with a single screen, because they replace the shared [segmented button](#segmented-button).
+
+Screens: requests.
+
+Flows: F10, F11.
+
+#### Do not use
+
+- Do not use tabs for top-level navigation. Use the [bottom navigation bar](#bottom-navigation-bar).
+- Do not use tabs to filter a list. Use [chips](#chip).
+
+#### Flutter widget
+
+The TailTag widget `TailTagTabs`. It builds a Material `TabBar`, styled through `TabBarThemeData`. The widget adds the focus ring and the scroll at large text, which a theme cannot add.
+
+#### Content limits
+
+- Two tabs, or three tabs with no counts. Three tabs with counts do not fit a small phone.
+- Each label is one word. An optional count follows it, for example "Received · 2".
+
+#### Variants
+
+One.
+
+#### States
+
+| State | Look | Behavior |
+|-------|------|----------|
+| Normal | Bold label in `color.scheme.onSurfaceVariant`, with a thin divider under all tabs | A tap opens the view. |
+| Pressed | Pressed state layer on the tab | Not applicable |
+| Focused | [Focus ring](#focus-ring) around the label, inside the tab | Enter or space opens the view. |
+| Disabled | Not applicable | Not applicable |
+| Loading | Not applicable | Not applicable |
+| Error | Not applicable | Not applicable |
+| Selected | Label in `color.scheme.primary`, with a line under it | The screen reader reads "selected". |
+
+#### Accessibility
+
+- Each tab has the tab role and a selected state. The screen reader reads the count after the label, for example "Received, 2".
+- The line under the label is the non-color cue for selection.
+- Touch target: each tab is at least `size.minTarget` wide and high.
+- 200% text scale: up to a text scale of 1.3, the tabs share the width equally. Above it, the tabs take the width of their labels and scroll sideways, so no label is cut off.
+
+#### Tokens
+
+- `color.scheme.primary`, `color.scheme.onSurfaceVariant`
+- `color.scheme.outlineVariant` for the divider, which is decorative
+- `typography.titleSmall` in weight 700
+- `radius.large` for the pressed shape
+- `spacing.sm` beside a label, or `spacing.lg` when the tabs scroll
+- `size.minTarget`
+
 ### Segmented button
 
-Tabs will replace this component. #639 removes it when the Requests screen no longer uses it.
+[Tabs](#tabs) replace this component. #639 removes it when the Requests screen no longer uses it.
 
 #### Use
 
