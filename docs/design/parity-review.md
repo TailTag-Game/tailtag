@@ -1,6 +1,92 @@
-# V0 design and code parity review
+# Design and code parity review
 
-This file records the V0 review of the shared Flutter components against the design source. A parity review is a check that the code matches the approved design. It also records the V0 accessibility pass. #140 owns this review.
+This file records each review of the shared Flutter components against the design source. A parity review is a check that the code matches the approved design. The [v1 review](#v1-review) is the current one. The [V0 review](#v0-review) below it is history.
+
+## v1 review
+
+#636 owns this review.
+
+### v1 review setup
+
+| Item | Value |
+|------|-------|
+| Design source | The v1 component sheet, which is private, and [`components.md`](components.md) in the #636 pull requests |
+| Code | The showcase at `58322f3`. The app screens at `a1f8b89` (#656). |
+| Date | 12-28-2026 |
+| Phones | Pixel 11 (Android 17) and iPhone 17 Pro (iOS 27.2.1) |
+| Looks | Light and dark, at 100% and about 200% text scale |
+| Reviewer | The #636 implementation agent. The project owner approves this record in the pull request. |
+
+Before `58322f3`, the same day, the agent checked most of the showcase at `36e11ac`. The only later change puts one photo tile in each row at large text.
+
+### v1 component results
+
+Each component that the agent saw has the look that `components.md` describes. The sheet is in the dark theme only, so light uses the same color roles.
+
+The Pixel showed the four component tabs of the showcase in each look, with one exception. At 200% text, the agent did not see the snackbar, dialog, and bottom sheet buttons. The iPhone showed the controls and content tabs in each look, but a fast scroll passed some examples. It showed the feedback tab in dark at 100% only, and the bars tab in light at 200% only. `showcase_test.dart` builds each tab in each look.
+
+| Component | What the showcase showed | Mismatch |
+|-----------|--------------------------|----------|
+| Button | Normal, pressed, focused, disabled, and loading for each variant | None |
+| Icon button | Normal, pressed, focused, disabled | None |
+| Text field | Label above the box, helper text, counter, focused, error, disabled | None |
+| Section header | Title, count, and text action | None |
+| Card | With a button, tappable, and with long text | None |
+| List row | Navigation, info, disabled, and selected rows. Round row icon. | None |
+| Grouped list card | With and without a title. List rows and a switch row. | None |
+| Photo tile | Photo with a menu, no photo, failed photo, and not available | None |
+| Avatar | Image, initials, empty names, large, photo, and failed image | None |
+| Badge | Each variant, and an icon that the feature chooses | None |
+| Chip | Normal, selected, focused, disabled, and a long name | See [Long chip names](#long-chip-names) |
+| Dialog | The buttons that open it. A widget test checks the dialog. | None |
+| Bottom sheet | The buttons that open it. The app sheets passed the screen check. | None |
+| Snackbar | The button that shows it | None |
+| Switch | On, and disabled | None |
+| Loading indicator | Screen and small sizes, and pull to refresh at rest | None |
+| Empty state | With and without an action | None |
+| Status banner | Error, warning, and neutral | None |
+| Top app bar | Long title, two actions, overflow menu, and scrolled under | None |
+| Bottom navigation bar | Normal and selected | None |
+| Tabs | Equal widths, scroll at large text, and selected | None |
+| Segmented button | Normal, selected, and disabled | None |
+| Count badge | A number, and 99+ | None |
+
+### Differences from the v1 sheet
+
+The project owner decided these differences in #636. They are not mismatches.
+
+- Text fields, chips, secondary buttons, and switches that are off keep a thin edge, because a component edge needs 3:1.
+- Buttons are at least `size.minTarget` high. The sheet shows a height of 40 px.
+- Filter chips are pills, so they do not look like badges.
+- Each card uses the raised surface. The sheet also has a darker card, which is hard to see on a dark screen.
+- Avatars and photo tiles show initials. The sheet shows an icon.
+- The empty state keeps its body text and its action.
+- Dialogs have no icon.
+
+### Main screens in v1
+
+The check covers home, catches, requests, the suit list, suit detail, the tag screen, the account sheet, edit profile, sign-in methods, the convention picker, the report sheet, and the scanner. They pass on both phones in each look. The one text that is cut off is the title "Choose a convention" at large text, which #637 changes.
+
+- The suit forms and the delete account screen pass on the Pixel. They were not checked on the iPhone.
+- The welcome, email, code, profile setup, and terms screens need a sign-out. They were not checked on a phone. Widget tests cover them.
+
+### v1 keyboard walk
+
+The agent used a simulated USB keyboard on the Pixel. The app part ran at `a1f8b89`.
+
+- The focus ring shows on buttons, chips, cards, list rows, switch rows, photo tiles, tabs, and navigation destinations. This closes follow-up F-1 of the V0 review (#472).
+- Tab visits the whole page, also the part below the fold, before the navigation bar. This closes follow-up F-2 (#473).
+- A menu button in a card or a tile shows only its own ring.
+- On iOS, widget tests cover the ring and the focus order. No keyboard was used on the iPhone.
+- Android Switch Access was not checked. The project owner decided this on 12-28-2026.
+
+### Long chip names
+
+A filter chip with a name that almost fits on one line can lose its second line. In the showcase, "The Very Long Name Annual Mountain Fursuit Gathering" ends after "Fursuit" with no ellipsis at 100% text scale. The Material chip measures its label at the full width and then gives it less space. The cause is in the Material chip and not in the v1 look. #638 owns the convention filter.
+
+## V0 review
+
+This part records the V0 review of the shared Flutter components, with the V0 accessibility pass. #140 owns it.
 
 ## What was reviewed
 
