@@ -47,6 +47,10 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   /// The picker message, such as a refused camera, or null.
   String? _pickMessage;
 
+  /// Whether the photo choices, the picker, or the crop screen is open. The
+  /// form can show while the picker still loads the photo.
+  bool _picking = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -58,6 +62,7 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
       _name.text.trim().isNotEmpty &&
       state.photo != null &&
       !state.saving &&
+      !_picking &&
       state.created == null;
 
   void _save() {
@@ -70,13 +75,24 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   }
 
   Future<void> _pickPhoto() async {
+    if (_picking) {
+      return;
+    }
     closeSuitKeyboard();
-    final outcome = await pickPhoto(
-      context,
-      ref.read(photoSourceProvider),
-      cropper: ref.read(photoCropperProvider),
-      shape: PhotoCropShape.roundedSquare,
-    );
+    setState(() => _picking = true);
+    final PhotoPickOutcome outcome;
+    try {
+      outcome = await pickPhoto(
+        context,
+        ref.read(photoSourceProvider),
+        cropper: ref.read(photoCropperProvider),
+        shape: PhotoCropShape.roundedSquare,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _picking = false);
+      }
+    }
     if (!mounted) {
       return;
     }

@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
@@ -35,10 +36,11 @@ String _fursuit({
   String bio = "",
   bool enabled = true,
   String mode = "manual",
+  String photo = "1",
 }) =>
     '{"id": $id, "tailtag_id": "00000000-0000-4000-8000-00000000000$id", '
     '"name": "$name", "bio": ${jsonEncode(bio)}, '
-    '"photo_url": "https://media.test/$id.jpg", '
+    '"photo_url": "https://media.test/$id-$photo.jpg", '
     '"is_enabled": $enabled, "catch_approval_mode": "$mode"}';
 
 const _summary = "GET /api/catches/incoming-requests/summary/";
@@ -86,6 +88,14 @@ const _croppedPhoto = PickedPhoto(
   bytes: [0xFF, 0xD8, 0x05, 0x06, 0xFF, 0xD9],
   name: "suit-cropped.jpg",
 );
+
+/// A device picker that takes time to load the picked photo.
+final class _SlowPhotoSource implements PhotoSource {
+  final Completer<PickedPhoto?> answer = Completer();
+
+  @override
+  Future<PickedPhoto?> pick(PhotoOrigin origin) => answer.future;
+}
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -325,6 +335,34 @@ void main() {
       expect(find.text("Alpha"), findsOneWidget);
       expect(_count(app, _create), 1);
       expect(_count(app, _list), listReads + 1);
+    });
+
+    testWidgets("a suit that starts from the home opens in the home section, "
+        "with the bar, and Back returns to the home", (tester) async {
+      tester.view.physicalSize = const Size(1200, 5400);
+      addTearDown(tester.view.resetPhysicalSize);
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_create, ConventionReply(status: 201, body: _fursuit()));
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: network,
+        photoSource: FakePhotoSource()..results.add(_photo),
+      );
+      await app.tap("convention-show-tag");
+      await app.tap("show-tag-register");
+      expect(_top(app), AppPaths.registerSuit);
+      await tester.enterText(_key("register-name"), "Alpha");
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      await app.tap("register-save");
+
+      expect(_top(app), AppPaths.suit(5));
+      expect(_key("home-bar").hitTestable(), findsOneWidget);
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.home);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("Back does nothing while a new suit saves", (tester) async {
@@ -932,9 +970,115 @@ void main() {
       await tester.enterText(_key("edit-name"), "Bravo");
       await _pickPhoto(app);
       await app.tap("edit-save");
+      // The read shows the new name, so only the photo is not saved.
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsNothing);
+      expect(find.text(FursuitStrings.onlyPhotoNotSaved), findsOneWidget);
       await app.tap("edit-save");
 
       expect(_writes(app), [_update, _replacePhoto]);
+      expect(_top(app), AppPaths.suit(5));
+    });
+
+    testWidgets("a failed check after a lost response says so, and Check again "
+        "ends the warning when the name did land", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        later: [
+          (_update, ConventionReply.brokenConnection),
+          (_list, const ConventionReply(status: 500)),
+          (_list, _rows([_fursuit(name: "Bravo")])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo ");
+      await app.tap("edit-save");
+      expect(find.text(FursuitStrings.checkFailed), findsOneWidget);
+
+      await tester.tap(find.text(FursuitStrings.checkAgain));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+      expect(_writes(app), [_update]);
+    });
+
+    testWidgets("after a lost photo response, a new saved photo ends the "
+        "warning, and the same saved photo keeps it", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_replacePhoto, ConventionReply.brokenConnection),
+          (_list, _rows([_fursuit()])),
+          (_list, _rows([_fursuit(photo: "2")])),
+        ],
+      );
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsOneWidget);
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+
+      await tester.tap(find.text(FursuitStrings.checkAgain));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(_key("edit-photo-preview"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+      expect(_writes(app), [_replacePhoto]);
+    });
+
+    testWidgets("Save changes stays off while the picker loads a photo, so no "
+        "save can drop it", (tester) async {
+      final photos = _SlowPhotoSource();
+      final app = await _openEdit(tester, photoSource: photos);
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+
+      photos.answer.complete(_photo);
+      await app.settle();
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+    });
+
+    testWidgets("another active convention keeps the form and the save that "
+        "runs", (tester) async {
+      final saved = _fursuit(name: "Bravo");
+      final app = await _openEdit(
+        tester,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.stalled),
+          (_replacePhoto, ConventionReply(body: saved)),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+
+      // The player changed the convention on another device.
+      app.network.enqueueSelection(
+        ConventionReply.selection(
+          enrollmentJson(convention: conventionJson(id: 11, name: "Next Con")),
+        ),
+      );
+      await app.container.read(entryControllerProvider.notifier).refreshHome();
+      await app.settle();
+      expect(
+        _count(app, "GET /api/conventions/11/fursuit-activations/"),
+        greaterThan(0),
+      );
+      expect(_key("edit-photo-preview"), findsOneWidget);
+
+      app.network.releaseSuit(0, ConventionReply(body: saved));
+      await app.settle();
+      expect(_writes(app), [_update, _replacePhoto]);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
       expect(_top(app), AppPaths.suit(5));
     });
 

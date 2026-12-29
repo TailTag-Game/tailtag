@@ -57,19 +57,28 @@ class _SuitEditScreenState extends ConsumerState<SuitEditScreen> {
     });
   }
 
-  NotifierProvider<SuitsController, SuitsState> get _suits =>
+  /// The suits at the convention that was active when the form opened. The
+  /// photo, the name, and the bio do not depend on the convention. So another
+  /// active convention, for example from another device, must not drop the
+  /// changes of the owner or a save that runs.
+  late final NotifierProvider<SuitsController, SuitsState> _suits =
       suitsControllerProvider(widget.convention.id);
+
+  void _onSaved() {
+    final shown = suitsControllerProvider(widget.convention.id);
+    if (shown != _suits) {
+      // The screen below shows another convention, whose suits are older.
+      unawaited(ref.read(shown.notifier).read());
+    }
+    widget.onSaved();
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(_suits);
     final fursuit = state.fursuit(widget.fursuitId);
     if (fursuit != null) {
-      return _EditForm(
-        suits: _suits,
-        fursuit: fursuit,
-        onSaved: widget.onSaved,
-      );
+      return _EditForm(suits: _suits, fursuit: fursuit, onSaved: _onSaved);
     }
     final banner = suitsBanner(state, ref.read(_suits.notifier).read);
     return Scaffold(
@@ -96,15 +105,26 @@ class _SuitEditScreenState extends ConsumerState<SuitEditScreen> {
 
 /// How the last save of the form ended, when not every change landed.
 enum _SaveProblem {
-  /// The text did not land, or only the photo was sent and it did not land.
-  /// [SuitsState.banner] says why.
-  firstWrite,
+  /// The first request failed. [SuitsState.banner] says why.
+  failed,
 
-  /// The text is saved, and the server refused the photo or failed.
+  /// The text had no definite answer.
+  textUnknown,
+
+  /// Only the photo was sent, and it had no definite answer.
+  photoUnknown,
+
+  /// The text is saved, and the photo is not.
   onlyPhotoFailed,
 
   /// The text is saved, and the photo had no definite answer.
-  onlyPhotoUnknown,
+  onlyPhotoUnknown;
+
+  /// Whether a new read can show that the change did land.
+  bool get isUnknown => switch (this) {
+    textUnknown || photoUnknown || onlyPhotoUnknown => true,
+    failed || onlyPhotoFailed => false,
+  };
 }
 
 class _EditForm extends ConsumerStatefulWidget {
@@ -148,6 +168,14 @@ class _EditFormState extends ConsumerState<_EditForm> {
   _SaveProblem? _problem;
   bool _saving = false;
 
+  /// Whether the photo choices, the picker, or the crop screen is open. The
+  /// form can show while the picker still loads the photo.
+  bool _picking = false;
+
+  /// The last photo that the form sent, and the path of the saved photo
+  /// before it. The server gives each upload a new path.
+  ({PickedPhoto photo, String pathBefore})? _sentPhoto;
+
   @override
   void didUpdateWidget(_EditForm oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -183,6 +211,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   bool get _canSave =>
       !_saving &&
+      !_picking &&
       // The controller allows one write at a time for each suit.
       !ref.read(widget.suits).writes.containsKey(widget.fursuit.id) &&
       _name.text.trim().isNotEmpty &&
@@ -191,13 +220,24 @@ class _EditFormState extends ConsumerState<_EditForm> {
           _photo != null);
 
   Future<void> _pickPhoto() async {
+    if (_picking) {
+      return;
+    }
     closeSuitKeyboard();
-    final outcome = await pickPhoto(
-      context,
-      ref.read(photoSourceProvider),
-      cropper: ref.read(photoCropperProvider),
-      shape: PhotoCropShape.roundedSquare,
-    );
+    setState(() => _picking = true);
+    final PhotoPickOutcome outcome;
+    try {
+      outcome = await pickPhoto(
+        context,
+        ref.read(photoSourceProvider),
+        cropper: ref.read(photoCropperProvider),
+        shape: PhotoCropShape.roundedSquare,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _picking = false);
+      }
+    }
     if (!mounted) {
       return;
     }
@@ -238,7 +278,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
         return;
       }
       if (result is! SuitWriteDone) {
-        _stop(result, textSaved: false);
+        _stop(result, textSaved: false, photoSent: false);
         return;
       }
       // The server can normalize the text. The fields show its values, so
@@ -250,12 +290,13 @@ class _EditFormState extends ConsumerState<_EditForm> {
       }
     }
     if (photo != null) {
+      _sentPhoto = (photo: photo, pathBefore: widget.fursuit.photoUrl.path);
       final result = await controller.replacePhoto(id, photo);
       if (!mounted) {
         return;
       }
       if (result is! SuitWriteDone) {
-        _stop(result, textSaved: sendsText);
+        _stop(result, textSaved: sendsText, photoSent: true);
         return;
       }
     }
@@ -263,15 +304,63 @@ class _EditFormState extends ConsumerState<_EditForm> {
       _saving = false;
       _photo = null;
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(FursuitStrings.suitSaved)));
+    _saySaved();
     widget.onSaved();
+  }
+
+  void _saySaved() => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(const SnackBar(content: Text(FursuitStrings.suitSaved)));
+
+  /// Compares the form with the suit that a new read gave, after a request
+  /// with no definite answer. If the change did land, the warning ends, and
+  /// only a part that was not sent stays to save. If not, the warning stays,
+  /// because a slow request can still land.
+  void _settle(SuitsState state) {
+    final problem = _problem;
+    final suit = state.fursuit(widget.fursuit.id);
+    if (problem == null ||
+        !problem.isUnknown ||
+        suit == null ||
+        state.reading ||
+        state.readFailure != null) {
+      return;
+    }
+    if (problem == _SaveProblem.textUnknown) {
+      // The server trims the text.
+      if (_name.text.trim() != suit.name || _bio.text.trim() != suit.bio) {
+        return;
+      }
+      _name.text = suit.name;
+      _bio.text = suit.bio;
+      setState(
+        () => _problem = _photo == null ? null : _SaveProblem.onlyPhotoFailed,
+      );
+    } else {
+      final sent = _sentPhoto;
+      if (sent == null || suit.photoUrl.path == sent.pathBefore) {
+        return;
+      }
+      setState(() {
+        _problem = null;
+        // A photo that the owner picked after that one stays.
+        if (identical(_photo, sent.photo)) {
+          _photo = null;
+        }
+      });
+    }
+    if (_problem == null && _photo == null) {
+      _saySaved();
+    }
   }
 
   /// Ends a save that did not land with [result]. The form keeps the text and
   /// the photo of the owner, and it sends nothing again by itself.
-  void _stop(SuitWriteResult result, {required bool textSaved}) {
+  void _stop(
+    SuitWriteResult result, {
+    required bool textSaved,
+    required bool photoSent,
+  }) {
     final messages = result is SuitWriteFieldError
         ? result.messages
         : const <String, String>{};
@@ -282,11 +371,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
       _photoMessage = messages["photo"];
       _problem = switch (result) {
         SuitWriteUnknown() when textSaved => _SaveProblem.onlyPhotoUnknown,
+        SuitWriteUnknown() when photoSent => _SaveProblem.photoUnknown,
+        SuitWriteUnknown() => _SaveProblem.textUnknown,
         _ when textSaved => _SaveProblem.onlyPhotoFailed,
         SuitWriteFieldError() => null,
-        _ => _SaveProblem.firstWrite,
+        _ => _SaveProblem.failed,
       };
     });
+    // The read after an unknown answer can already be done.
+    _settle(ref.read(widget.suits));
     // A banner scrolls the form to its top. Without one, the first refused
     // part scrolls into view.
     if (_problem == null) {
@@ -301,31 +394,36 @@ class _EditFormState extends ConsumerState<_EditForm> {
   }
 
   StatusBanner? _banner(SuitsState state) {
-    final (tone, message, unknown) = switch (_problem) {
-      null => (null, null, false),
+    final problem = _problem;
+    final unknown = problem != null && problem.isUnknown;
+    final text = switch (problem) {
+      null => null,
+      // The read after the unknown answer failed too.
+      _ when unknown && !state.reading && state.readFailure != null => (
+        StatusTone.warning,
+        FursuitStrings.checkFailed,
+      ),
+      _SaveProblem.failed => suitWriteMessage(state),
+      _SaveProblem.textUnknown || _SaveProblem.photoUnknown => (
+        StatusTone.warning,
+        FursuitStrings.writeUnknownOutcome,
+      ),
       _SaveProblem.onlyPhotoFailed => (
         StatusTone.error,
         FursuitStrings.onlyPhotoNotSaved,
-        false,
       ),
       _SaveProblem.onlyPhotoUnknown => (
         StatusTone.warning,
         FursuitStrings.onlyPhotoUnknown,
-        true,
-      ),
-      _SaveProblem.firstWrite => (
-        suitWriteMessage(state)?.$1,
-        suitWriteMessage(state)?.$2,
-        state.banner == SuitsBanner.unknownOutcome,
       ),
     };
-    if (tone == null || message == null) {
+    if (text == null) {
       return null;
     }
     return StatusBanner(
       key: const Key("edit-banner"),
-      tone: tone,
-      message: message,
+      tone: text.$1,
+      message: text.$2,
       // It only reads the suit. "Save changes" is the one way to send.
       actionLabel: unknown ? FursuitStrings.checkAgain : null,
       actionLoading: state.reading,
@@ -338,6 +436,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(widget.suits);
+    ref.listen(widget.suits, (previous, next) {
+      if ((previous?.reading ?? false) && !next.reading) {
+        _settle(next);
+      }
+    });
     final banner = _banner(state);
     return PopScope(
       // Back does nothing while a save runs, and otherwise discards the

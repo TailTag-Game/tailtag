@@ -80,6 +80,11 @@ abstract final class FursuitStrings {
       "Your other changes are saved, but we could not confirm the photo. "
       "Check the suit before you try again.";
 
+  /// The edit form banner when the read after an unknown answer failed.
+  static const checkFailed =
+      "We could not confirm the change, and we could not check the suit. "
+      "Check your connection, then check again.";
+
   /// The action of an edit form banner that reads the suit again. It never
   /// sends a change.
   static const checkAgain = "Check again";
