@@ -279,7 +279,7 @@ Source: #501, #502 G5.
 
 Each request action runs in one database transaction:
 
-1. Lock rows in this order, taking only the rows that the action needs: PlayerProfile, Convention, ConventionEnrollment, Fursuit, FursuitActivation, tag record, FursuitCatchSession, CatchRequest, block record, Catch.
+1. Lock rows in this order, taking only the rows that the action needs: PlayerProfile, User, Convention, ConventionEnrollment, Fursuit, FursuitActivation, tag record, FursuitCatchSession, CatchRequest, block record, Catch.
 2. Read one database time with `SELECT clock_timestamp()` after the locks. Do not use `now()`, which returns the transaction start time, or the application clock.
 3. Check the state, eligibility, and window with that time.
 4. Write the result.
@@ -289,6 +289,10 @@ This extends the existing lock order in [the catch credential spec](2026-09-01-v
 The action uses that one time value for `requested_at`, `approved_at`, `declined_at`, the window check, the undo check, and the cooldown and limit checks.
 
 Submission always locks the submitting player's PlayerProfile row first. That lock serializes the per-player limit and the cooldown for that player.
+
+Only account deletion locks the User row in this order (#663). It locks PlayerProfile, User, Fursuit, and FursuitActivation before it deletes the rows. The request actions do not lock User directly. A new report also locks its reporter's User row directly. At commit, its foreign key check needs the Fursuit or PlayerProfile row that the report names. PostgreSQL makes the foreign key checks at commit, so an action that adds a row for a player needs that player's User row at that time. A deletion that locks User first makes a deadlock with that action.
+
+Decline locks the Fursuit row before the CatchRequest row, with and without a block. A new block needs the Fursuit row at commit, and the owner's account deletion holds that row before it deletes the requests (#663). Decline uses `FOR NO KEY UPDATE` for this row, because a report of the suit must be able to commit at the same time.
 
 ### Deadline tie
 

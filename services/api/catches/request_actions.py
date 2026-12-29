@@ -138,6 +138,14 @@ def decline(owner: User, request_id: int, *, block: bool) -> ActionResult:
     with transaction.atomic():
         _lock_profiles({target.player_id})
         convention = _lock_convention(target)
+        # A new block needs the suit row at commit, for the foreign key check. The
+        # owner's account deletion locks the suit before the request, so this
+        # action does too (#663). The weaker lock still conflicts with that
+        # deletion. It lets a report that names the suit commit, because the
+        # report holds the player's user row, which the block needs.
+        Fursuit.objects.select_for_update(no_key=True).filter(
+            pk=target.fursuit_id
+        ).first()
         request = _lock_request(target, convention)
         _trio_blocks(target).select_for_update().first()
         now = _action_time(convention)
