@@ -156,14 +156,24 @@ class _PhotoTileSection extends StatelessWidget {
       icon: Icon(Icons.more_vert),
       onPressed: noop,
     );
-    Widget pair(Widget first, Widget second) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: TokenSpacing.md,
-      children: [
-        Expanded(child: first),
-        Expanded(child: second),
-      ],
-    );
+    // One tile in each row at a large text scale, as in the catch list.
+    final largeText =
+        MediaQuery.textScalerOf(context).scale(1) >
+        StatusBadge.maxBesideTitleTextScale;
+    Widget pair(Widget first, Widget second) => largeText
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TokenSpacing.md,
+            children: [first, second],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TokenSpacing.md,
+            children: [
+              Expanded(child: first),
+              Expanded(child: second),
+            ],
+          );
     return ShowcaseSection(
       title: "Photo tile",
       children: [

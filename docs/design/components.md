@@ -793,7 +793,7 @@ The TailTag widget `PhotoTile`. It is a [card](#card) with an [avatar](#avatar) 
 - A tile that is not available has no role and no action.
 - The menu button is a separate control. It shows only its own focus ring.
 - Touch target: the tile and the menu button are each at least `size.minTarget` wide and high.
-- 200% text scale: the tile grows taller. The screen can show fewer tiles in one row.
+- 200% text scale: the tile grows taller. Above a text scale of 1.3, a screen shows fewer tiles in one row, so no word breaks in the middle.
 
 #### Tokens
 
