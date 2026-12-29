@@ -138,6 +138,17 @@ def decline(owner: User, request_id: int, *, block: bool) -> ActionResult:
     with transaction.atomic():
         _lock_profiles({target.player_id})
         convention = _lock_convention(target)
+        # A new block needs the suit row at commit, for the foreign key check. The
+        # owner's account deletion locks the suit before the request, so this
+        # action does too (#663).
+        #
+        # FOR NO KEY UPDATE still conflicts with the FOR UPDATE of that deletion.
+        # It does not conflict with the KEY SHARE lock that a report of the suit
+        # takes at commit. Plain FOR UPDATE makes a deadlock: the report waits for
+        # the suit, and the block waits for the user row that the report holds.
+        Fursuit.objects.select_for_update(no_key=True).filter(
+            pk=target.fursuit_id
+        ).first()
         request = _lock_request(target, convention)
         _trio_blocks(target).select_for_update().first()
         now = _action_time(convention)

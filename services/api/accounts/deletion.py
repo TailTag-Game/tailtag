@@ -210,14 +210,42 @@ def _log_unexpected(error: Exception) -> None:
     )
 
 
+class _ProfileAppeared(Exception):
+    """A profile was created after the deletion looked for one to lock."""
+
+
 def _commit_deletion(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
     """Delete the rows and save what is left to do, in one transaction.
 
-    Returns the unfinished record, or None when nothing is left to do. ``durable``
-    makes sure that the commit happened before any outside step starts. Foreign
-    keys are deferred, so a row that a concurrent request added fails the commit.
+    Returns the unfinished record, or None when nothing is left to do.
+    """
+    while True:
+        try:
+            return _commit_deletion_once(clerk_user_id)
+        except _ProfileAppeared:
+            # The next pass finds the committed profile and locks it first.
+            continue
+
+
+def _commit_deletion_once(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
+    """Run one deletion transaction.
+
+    ``durable`` makes sure that the commit happened before any outside step starts.
+    Foreign keys are deferred, so a row that a concurrent request added fails the
+    commit.
+
+    The profile lock comes before the user lock (#663). An action that adds a
+    catch, request, block, enrollment, or suit locks the player's profile first and
+    needs the user row at commit, for the foreign key check. The other order makes
+    a deadlock with that action.
     """
     with transaction.atomic(durable=True):
+        # Only the profile row: the join must not lock the user row here.
+        profile = (
+            PlayerProfile.objects.select_for_update(of=("self",))
+            .filter(user__clerk_user_id=clerk_user_id)
+            .first()
+        )
         user = (
             User.objects.select_for_update().filter(clerk_user_id=clerk_user_id).first()
         )
@@ -229,8 +257,15 @@ def _commit_deletion(clerk_user_id: str) -> UnfinishedAccountDeletion | None:
             ).first()
         if is_deletion_blocked(user):
             raise AccountDeletionBlocked()
+        # The user lock stops a new profile, so this answer stays true.
+        if profile is None and PlayerProfile.objects.filter(user=user).exists():
+            raise _ProfileAppeared()
 
-        image_keys = _delete_rows(user)
+        # An avatar replacement commits its new key under the profile lock. One
+        # that commits first is read here. One that commits later finds no profile
+        # and removes its own new object.
+        avatar_key = None if profile is None else profile.avatar_key
+        image_keys = _delete_rows(user, avatar_key=avatar_key)
         record_deleted_subject(clerk_user_id)
         return UnfinishedAccountDeletion.objects.create(
             clerk_user_id=clerk_user_id, image_keys=image_keys
@@ -246,22 +281,13 @@ def is_deletion_blocked(user: User) -> bool:
     return StagingResetIdentity.objects.filter(Q(owner=user) | Q(catcher=user)).exists()
 
 
-def _delete_rows(user: User) -> list[str]:
+def _delete_rows(user: User, *, avatar_key: str | None) -> list[str]:
     """Delete every row that the account owns and return its image keys.
 
     Rows of other players that point at the account's suits go too: their
-    catches, requests, and blocks of those suits (#555 G4, G5).
+    catches, requests, and blocks of those suits (#555 G4, G5). The caller holds
+    the profile and user locks.
     """
-    # Read the avatar key under the profile row lock. An avatar replacement
-    # commits its new key under the same lock, so a replacement that commits
-    # first is read here, and one that commits later finds no profile and
-    # removes its own new object.
-    avatar_key = (
-        PlayerProfile.objects.select_for_update()
-        .filter(user=user)
-        .values_list("avatar_key", flat=True)
-        .first()
-    )
     # Plain FOR UPDATE, not FOR NO KEY UPDATE: it stops a new session,
     # credential, or request that references these rows during the purge.
     # Suit photo keys are read from these locked rows.
