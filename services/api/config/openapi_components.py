@@ -315,6 +315,27 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
         },
         "required": ["request", "catch"],
     },
+    # #647: how often players caught each suit of the owner.
+    "FursuitStats": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": (
+            "Numbers over all conventions. last_session_started_at is null when "
+            "the suit never had a catch session."
+        ),
+        "properties": {
+            "fursuit_id": {"type": "integer"},
+            "catch_count": {"type": "integer", "minimum": 0},
+            "session_count": {"type": "integer", "minimum": 0},
+            "last_session_started_at": {**_TIME, "nullable": True},
+        },
+        "required": [
+            "fursuit_id",
+            "catch_count",
+            "session_count",
+            "last_session_started_at",
+        ],
+    },
     # #567: player reports.
     "ReportPayload": {
         "type": "object",
