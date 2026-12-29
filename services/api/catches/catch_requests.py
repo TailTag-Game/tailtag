@@ -22,7 +22,6 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import cast
 
 from django.db import IntegrityError, transaction
 
@@ -93,8 +92,6 @@ class _Discovery:
     tag_id: int
     fursuit_id: int
     owner_id: int
-    player_profile_id: int | None
-    owner_profile_id: int | None
 
 
 def submit_catch_request(user: User, *, payload: str) -> SubmissionResult:
@@ -117,25 +114,22 @@ def submit_catch_request(user: User, *, payload: str) -> SubmissionResult:
         return existing
 
 
-def lock_catch_profiles(
-    *, player_profile_id: int | None, owner_profile_id: int | None
-) -> dict[int, PlayerProfile]:
+def lock_catch_profiles(*, player_id: int, owner_id: int) -> dict[int, PlayerProfile]:
     """Lock both profiles of a catch, and return them by user.
 
     The player's lock is exclusive, because it serializes that player's cooldown
     and limit. The owner's lock is shared, because a catch only reads that row.
-    The two modes need two statements. They follow pk order, so two players who
-    catch each other's suits cannot deadlock.
+    The two modes need two statements. They follow pk order, which is user order,
+    so two players who catch each other's suits cannot deadlock.
     """
     profiles: dict[int, PlayerProfile] = {}
-    pks = {pk for pk in (player_profile_id, owner_profile_id) if pk is not None}
-    for pk in sorted(pks):
-        row = PlayerProfile.objects.filter(pk=pk)
+    for user_id in sorted({player_id, owner_id}):
+        row = PlayerProfile.objects.filter(pk=user_id)
         profile = (
-            row.select_for_update() if pk == player_profile_id else shared_lock(row)
+            row.select_for_update() if user_id == player_id else shared_lock(row)
         ).first()
         if profile is not None:
-            profiles[profile.user_id] = profile
+            profiles[user_id] = profile
     return profiles
 
 
@@ -168,7 +162,7 @@ def _discover(user: User, payload: str) -> _Discovery:
         raise CatchRequestCatcherIneligibleError(Reason.CATCHER_INELIGIBLE)
     enrollment = (
         ConventionEnrollment.objects.filter(user=user, is_active=True)
-        .select_related("convention", "user__player_profile")
+        .select_related("convention")
         .first()
     )
     if enrollment is None:
@@ -183,27 +177,17 @@ def _discover(user: User, payload: str) -> _Discovery:
         raise CatchRequestTargetUnavailableError(Reason.PAYLOAD_INVALID) from None
     row = (
         FursuitTag.objects.filter(token=token)
-        .values_list(
-            "pk",
-            "fursuit_id",
-            "fursuit__owner_id",
-            "fursuit__owner__player_profile__pk",
-        )
+        .values_list("pk", "fursuit_id", "fursuit__owner_id")
         .first()
     )
     if row is None:
         raise CatchRequestTargetUnavailableError(Reason.CREDENTIAL_UNKNOWN)
-    tag_id, fursuit_id, owner_id, owner_profile_id = row
-    profile = cast(
-        "PlayerProfile | None", getattr(enrollment.user, "player_profile", None)
-    )
+    tag_id, fursuit_id, owner_id = row
     return _Discovery(
         convention_id=enrollment.convention_id,
         tag_id=tag_id,
         fursuit_id=fursuit_id,
         owner_id=owner_id,
-        player_profile_id=None if profile is None else profile.pk,
-        owner_profile_id=owner_profile_id,
     )
 
 
@@ -212,10 +196,7 @@ def _submit(user: User, found: _Discovery) -> SubmissionResult:
     with transaction.atomic():
         # Contract lock order. Only the rows that this action needs. Never write a
         # row here that has a shared lock.
-        profiles = lock_catch_profiles(
-            player_profile_id=found.player_profile_id,
-            owner_profile_id=found.owner_profile_id,
-        )
+        profiles = lock_catch_profiles(player_id=player_id, owner_id=found.owner_id)
         convention = shared_lock(
             Convention.objects.filter(pk=found.convention_id)
         ).first()

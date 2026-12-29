@@ -96,9 +96,7 @@ class ActionResult:
 class _Target:
     request_id: int
     player_id: int
-    player_profile_id: int | None
     owner_id: int
-    owner_profile_id: int | None
     fursuit_id: int
     convention_id: int
 
@@ -112,8 +110,7 @@ def approve(owner: User, request_id: int) -> ActionResult:
     target = _find(owner, request_id, _Party.OWNER)
     with transaction.atomic():
         profiles = lock_catch_profiles(
-            player_profile_id=target.player_profile_id,
-            owner_profile_id=target.owner_profile_id,
+            player_id=target.player_id, owner_id=target.owner_id
         )
         convention = _lock_convention(target)
         fursuit = shared_lock(Fursuit.objects.filter(pk=target.fursuit_id)).first()
@@ -284,16 +281,12 @@ def _find(user: User, request_id: int, party: _Party) -> _Target:
         else rows.filter(player=user)
     )
     row = rows.values_list(
-        "player_id",
-        "player__player_profile__pk",
-        "fursuit__owner_id",
-        "fursuit__owner__player_profile__pk",
-        "fursuit_id",
-        "convention_id",
+        "player_id", "fursuit__owner_id", "fursuit_id", "convention_id"
     ).first()
     if row is None:
         raise RequestNotFoundError
-    return _Target(request_id, *row)
+    player_id, owner_id, fursuit_id, convention_id = row
+    return _Target(request_id, player_id, owner_id, fursuit_id, convention_id)
 
 
 def _lock_player_profile(target: _Target) -> None:
