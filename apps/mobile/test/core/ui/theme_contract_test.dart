@@ -267,6 +267,26 @@ void main() {
             focusRing,
           )),
         ),
+        "tabs have bold labels and a primary line under the selected one": (
+          () => (
+            theme.tabBarTheme.labelStyle,
+            theme.tabBarTheme.unselectedLabelStyle,
+            theme.tabBarTheme.labelColor,
+            theme.tabBarTheme.unselectedLabelColor,
+            theme.tabBarTheme.indicatorSize,
+            (theme.tabBarTheme.indicator! as UnderlineTabIndicator)
+                .borderSide
+                .color,
+          ),
+          equals((
+            TokenTypography.titleSmall.copyWith(fontWeight: FontWeight.w700),
+            TokenTypography.titleSmall.copyWith(fontWeight: FontWeight.w700),
+            scheme.primary,
+            scheme.onSurfaceVariant,
+            TabBarIndicatorSize.label,
+            scheme.primary,
+          )),
+        ),
         "count badges use high-contrast error colors": (
           () => (theme.badgeTheme.backgroundColor, theme.badgeTheme.textColor),
           equals((scheme.error, scheme.onError)),

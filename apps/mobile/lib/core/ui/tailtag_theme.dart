@@ -397,6 +397,10 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   );
   const buttonText = WidgetStatePropertyAll(TokenTypography.labelLarge);
 
+  final tabLabel = TokenTypography.titleSmall.copyWith(
+    fontWeight: FontWeight.w700,
+  );
+
   OutlineInputBorder inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(TokenRadius.medium),
@@ -685,6 +689,23 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
           return outline;
         }),
       ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      // Both labels are bold. The line under the selected label is the cue
+      // that does not depend on color.
+      labelStyle: tabLabel,
+      unselectedLabelStyle: tabLabel,
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      indicatorSize: TabBarIndicatorSize.label,
+      indicator: UnderlineTabIndicator(
+        // The Material line width. Stroke widths have no token.
+        borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+      dividerColor: scheme.outlineVariant,
+      dividerHeight: 1,
+      labelPadding: EdgeInsets.zero,
+      splashBorderRadius: BorderRadius.circular(TokenRadius.large),
     ),
     badgeTheme: BadgeThemeData(
       backgroundColor: scheme.error,
