@@ -208,6 +208,20 @@ def test_a_catcher_deletion_and_a_racing_action_never_deadlock(
     assert not User.objects.filter(pk=scenario.catcher.pk).exists()
 
 
+def test_a_deletion_waits_for_the_profile_before_it_locks_the_user() -> None:
+    """AC2: a deletion that waits for the profile holds no User lock."""
+    scenario = create_preview_scenario("deletion_lock_order")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            PlayerProfile.objects.select_for_update().get(
+                pk=scenario.catcher_profile.pk
+            )
+            deletion = _start_blocked(pool, _delete(scenario.catcher))
+            User.objects.select_for_update(nowait=True).get(pk=scenario.catcher.pk)
+        assert deletion.result(timeout=_RESULT_SECONDS) == _DELETED
+
+
 @pytest.mark.parametrize("deletion_first", [False, True])
 def test_an_owner_deletion_and_a_racing_block_never_deadlock(
     *, deletion_first: bool
