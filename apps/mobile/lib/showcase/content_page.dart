@@ -226,7 +226,7 @@ class _StatSection extends StatelessWidget {
       title: "Stat",
       children: [
         ShowcaseExample(
-          label: "Boxed, on the screen surface",
+          label: "Boxed and centered, on the screen surface",
           child: StatRow(
             children: [
               Stat(label: "Catches", value: "24"),
@@ -250,7 +250,7 @@ class _StatSection extends StatelessWidget {
           ),
         ),
         ShowcaseExample(
-          label: "Plain, inside a card",
+          label: "Plain and at the start, inside a card",
           child: Card(
             child: Padding(
               padding: EdgeInsets.all(TokenSpacing.lg),

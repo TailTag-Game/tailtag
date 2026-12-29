@@ -172,7 +172,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 | Floating "Scan" button, catch count card, and large centered message | F8, F9 | #638 owns them. Only the catch list has a floating action button. |
 | Request card with its buttons | F11 | #639 owns it. |
 | Suit card | F4, F5, F7 | Only the suit list uses it. It is a tappable [card](#card) with a small [avatar](#avatar), the name, and the status [badge](#badge). Below a divider it has two plain [stats](#stat), "Catches" and "Last session". Its QR button is an [icon button](#icon-button) with a round `color.scheme.primaryContainer` fill of `size.minTarget`, and its tooltip names the suit. Above a text scale of 1.3, the QR button moves below the name. A suit that staff disabled has no QR button. |
-| Add card | F4 | Only the suit list uses it. It is a tappable [card](#card) after the last suit card, with a plus in a `RowIcon` and "Add a suit". An empty list shows the [empty state](#empty-state) and no add card. |
+| Add card | F4 | Only the suit list uses it. It is a tappable [card](#card) after the last suit card, with a plus in a `RowIcon` in the center and "Add a suit" below it. The "Add a photo" card of the add form has the same layout. An empty list shows the [empty state](#empty-state) and no add card. |
 | Session note | F6 | Only the suit detail uses it. It says why the last catch session ended without the owner. It is a box in `color.scheme.surfaceContainerHighest` with `radius.medium` corners and a clock icon. It sits below the "Out for catching" row, with no divider between them. |
 | QR code card | F7 | Only the TailTag screen uses it. It is a [card](#card) in pure white in both themes, and it holds only the QR code in black. Scanners need this contrast, so the card does not use a color role. The name and the tag version are below it. |
 | Small group labels in the account sheet | F2 | #641 owns them. |
@@ -839,8 +839,8 @@ The TailTag widget `Stat`. `StatRow` puts two or three stats side by side with e
 
 | Variant | Use |
 |---------|-----|
-| Boxed | The value above the label, in a [card](#card) of its own. Use it on the screen surface. |
-| Plain | The label above the value, with no box. Use it inside a card. |
+| Boxed | The value above the label, both in the center of a [card](#card) of their own. They stay in the center when the boxes stack. Use it on the screen surface. |
+| Plain | The label above the value, both at the start, with no box. Use it inside a card. |
 
 #### States
 

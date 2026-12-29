@@ -135,6 +135,34 @@ void main() {
     await expectRing("register-photo");
   });
 
+  testWidgets("the add card has its icon in the center with the text below it, "
+      "as the photo box of the add form", (tester) async {
+    final app = await openSuitsOnPhone(tester);
+
+    void expectCentered(String key, IconData icon, String label) {
+      final box = tester.getRect(_key(key));
+      final iconAt = tester.getRect(
+        find.descendant(of: _key(key), matching: find.byIcon(icon)),
+      );
+      final labelAt = tester.getRect(
+        find.descendant(of: _key(key), matching: find.text(label)),
+      );
+      expect(iconAt.center.dx, moreOrLessEquals(box.center.dx));
+      expect(labelAt.center.dx, moreOrLessEquals(box.center.dx));
+      expect(labelAt.top, greaterThan(iconAt.bottom));
+    }
+
+    expectCentered("suits-add-card", Icons.add, FursuitStrings.registerSuit);
+    final size = tester.getSize(_key("suits-add-card"));
+    await app.tap("suits-add-card");
+    expectCentered(
+      "register-photo",
+      Icons.photo_camera_outlined,
+      FursuitStrings.addPhoto,
+    );
+    expect(tester.getSize(_key("register-photo")), size);
+  });
+
   testWidgets("the screen reader reads each card as one button, and the QR "
       "button names its suit", (tester) async {
     final semantics = tester.ensureSemantics();

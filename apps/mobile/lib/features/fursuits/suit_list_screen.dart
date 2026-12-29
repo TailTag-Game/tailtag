@@ -7,7 +7,6 @@ import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
-import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -166,7 +165,15 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
                         ? () => widget.onOpenTag(fursuit.id)
                         : null,
                   ),
-                _AddCard(onTap: widget.onRegister),
+                Padding(
+                  padding: _cardInset,
+                  child: SuitAddBox(
+                    boxKey: const Key("suits-add-card"),
+                    icon: Icons.add,
+                    label: FursuitStrings.registerSuit,
+                    onTap: widget.onRegister,
+                  ),
+                ),
               ],
             ],
           ),
@@ -275,48 +282,6 @@ class _SuitCard extends StatelessWidget {
                       state: stats,
                       fursuitId: fursuit.id,
                       onCard: true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The card after the last suit that opens the add form.
-class _AddCard extends StatelessWidget {
-  const new({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: _cardInset,
-      child: FocusRing(
-        placement: FocusRingPlacement.outside,
-        child: Card(
-          child: Semantics(
-            container: true,
-            button: true,
-            child: InkWell(
-              key: const Key("suits-add-card"),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(TokenSpacing.lg),
-                child: Row(
-                  spacing: TokenSpacing.md,
-                  children: [
-                    const RowIcon(Icons.add),
-                    Expanded(
-                      child: Text(
-                        FursuitStrings.registerSuit,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
                     ),
                   ],
                 ),

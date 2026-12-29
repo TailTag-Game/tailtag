@@ -4,10 +4,12 @@ import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 
 /// The look of a [Stat].
 enum StatVariant {
-  /// The value above the label, in a box of its own on the screen surface.
+  /// The value above the label, both in the center of a box of their own on
+  /// the screen surface.
   boxed,
 
-  /// The label above the value, with no box. Use it inside a card.
+  /// The label above the value, both at the start, with no box. Use it inside
+  /// a card.
   plain,
 }
 
@@ -48,12 +50,15 @@ class Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final boxed = variant == StatVariant.boxed;
+    final textAlign = boxed ? TextAlign.center : TextAlign.start;
     final valueText = Text(
       value ?? dash,
+      textAlign: textAlign,
       style: boxed ? theme.textTheme.titleLarge : theme.textTheme.titleMedium,
     );
     final labelText = Text(
       label,
+      textAlign: textAlign,
       style: theme.textTheme.labelMedium?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -63,7 +68,12 @@ class Stat extends StatelessWidget {
       child: ExcludeSemantics(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: boxed
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          crossAxisAlignment: boxed
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           spacing: TokenSpacing.xs,
           children: boxed ? [valueText, labelText] : [labelText, valueText],
         ),

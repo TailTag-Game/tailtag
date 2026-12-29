@@ -4,12 +4,11 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
-import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
-import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 
 /// Closes the keyboard. A sheet, the picker, and the next screen must not
 /// open over it.
@@ -87,7 +86,12 @@ class SuitPhotoField extends StatelessWidget {
       spacing: TokenSpacing.sm,
       children: [
         if (picked == null && savedUrl == null)
-          _AddPhotoBox(boxKey: Key(fieldKey), onTap: onPick)
+          SuitAddBox(
+            boxKey: Key(fieldKey),
+            icon: Icons.photo_camera_outlined,
+            label: FursuitStrings.addPhoto,
+            onTap: onPick,
+          )
         else ...[
           Center(
             child: picked == null
@@ -126,46 +130,6 @@ class SuitPhotoField extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _AddPhotoBox extends StatelessWidget {
-  const new({required this.boxKey, required this.onTap});
-
-  final Key boxKey;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusRing(
-      placement: FocusRingPlacement.outside,
-      child: Card(
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            key: boxKey,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: TokenSpacing.lg,
-                vertical: TokenSpacing.xxxl,
-              ),
-              child: Column(
-                spacing: TokenSpacing.sm,
-                children: [
-                  const RowIcon(Icons.photo_camera_outlined),
-                  Text(
-                    FursuitStrings.addPhoto,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -176,6 +176,12 @@ void main() {
           valueFirst,
           reason: variant.name,
         );
+        if (variant == StatVariant.plain) {
+          expect(
+            tester.getTopLeft(find.text("7")).dx,
+            tester.getTopLeft(find.text("Catches")).dx,
+          );
+        }
         expect(
           find.byType(Card),
           variant == StatVariant.boxed ? findsOneWidget : findsNothing,
@@ -183,8 +189,67 @@ void main() {
       }
     });
 
+    testWidgets("the labels of plain stats line up when one value wraps", (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _narrow(
+          const StatRow(
+            children: [
+              Stat(label: "Catches", value: "2", variant: StatVariant.plain),
+              Stat(
+                label: "Last out",
+                value: "Dec 25, 2025, 10:30 PM",
+                variant: StatVariant.plain,
+              ),
+            ],
+          ),
+          width: 300,
+        ),
+      );
+      expect(
+        tester.getSize(find.textContaining("10:30")).height,
+        greaterThan(tester.getSize(find.text("2")).height),
+      );
+      expect(
+        tester.getTopLeft(find.text("Catches")).dy,
+        tester.getTopLeft(find.text("Last out")).dy,
+      );
+    });
+
     testWidgets("boxes in a row have equal sizes, and they stack at 200% text "
-        "scale on a small phone", (tester) async {
+        "scale on a small phone, with centered text in both", (tester) async {
+      void expectCentered() {
+        for (final (label, value) in [
+          ("Catches", "2"),
+          ("Sessions", "1"),
+          ("Last out", "Dec 5, 2025"),
+        ]) {
+          final box = tester.getRect(
+            find.ancestor(of: find.text(label), matching: find.byType(Card)),
+          );
+          final texts = tester
+              .getRect(find.text(value))
+              .expandToInclude(tester.getRect(find.text(label)));
+          for (final text in [value, label]) {
+            expect(
+              tester.getCenter(find.text(text)).dx,
+              moreOrLessEquals(box.center.dx, epsilon: 0.5),
+              reason: text,
+            );
+            expect(
+              tester.widget<Text>(find.text(text)).textAlign,
+              TextAlign.center,
+            );
+          }
+          expect(
+            texts.center.dy,
+            moreOrLessEquals(box.center.dy, epsilon: 0.5),
+            reason: label,
+          );
+        }
+      }
+
       useScreen(tester, smallPhone);
       Widget row(double scale) => themed(
         const SingleChildScrollView(
@@ -205,6 +270,7 @@ void main() {
           .map((item) => tester.getSize(find.byType(Card).at(item.$1)))
           .toSet();
       expect(sizes, hasLength(1));
+      expectCentered();
 
       await tester.pumpWidget(row(2));
       expect(tester.takeException(), isNull);
@@ -212,6 +278,7 @@ void main() {
         tester.getTopLeft(find.byType(Card).at(1)).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(find.byType(Card).at(0)).dy),
       );
+      expectCentered();
     });
   });
 
