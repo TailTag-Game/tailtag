@@ -12,6 +12,7 @@ import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
@@ -63,19 +64,21 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
   void _readSoon() {
     scheduleMicrotask(() {
       if (mounted) {
-        unawaited(
-          ref
-              .read(suitsControllerProvider(widget.convention.id).notifier)
-              .read(),
-        );
+        unawaited(_read());
       }
     });
   }
+
+  Future<void> _read() => Future.wait([
+    ref.read(suitsControllerProvider(widget.convention.id).notifier).read(),
+    ref.read(suitStatsProvider.notifier).read(),
+  ]);
 
   @override
   Widget build(BuildContext context) {
     final provider = suitsControllerProvider(widget.convention.id);
     final state = ref.watch(provider);
+    final stats = ref.watch(suitStatsProvider);
     final controller = ref.read(provider.notifier);
     final fursuits = state.fursuits;
     final hasSuits = fursuits != null && fursuits.isNotEmpty;
@@ -94,7 +97,7 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: controller.read,
+          onRefresh: _read,
           child: ListView(
             key: const Key("suit-list"),
             physics: const AlwaysScrollableScrollPhysics(),
@@ -156,6 +159,7 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
                 for (final fursuit in fursuits)
                   _SuitCard(
                     fursuit: fursuit,
+                    stats: stats,
                     badge: badgeFor(state.activations[fursuit.id]),
                     onTap: () => widget.onOpenSuit(fursuit.id),
                     onOpenTag: fursuit.isEnabled
@@ -181,12 +185,14 @@ const EdgeInsets _cardInset = EdgeInsets.symmetric(
 class _SuitCard extends StatelessWidget {
   const new({
     required this.fursuit,
+    required this.stats,
     required this.badge,
     required this.onTap,
     required this.onOpenTag,
   });
 
   final Fursuit fursuit;
+  final SuitStatsState stats;
   final SuitBadge badge;
   final VoidCallback onTap;
   final VoidCallback? onOpenTag;
@@ -215,7 +221,8 @@ class _SuitCard extends StatelessWidget {
       child: FocusRing(
         placement: FocusRingPlacement.outside,
         child: Card(
-          // One semantics node joins the name, the badge, and the press. The
+          // One semantics node joins the name, the badge, the counts, and the
+          // press. The
           // QR button keeps its own node.
           child: Semantics(
             container: true,
@@ -263,6 +270,12 @@ class _SuitCard extends StatelessWidget {
                         alignment: AlignmentDirectional.centerEnd,
                         child: qrButton,
                       ),
+                    Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                    SuitStats(
+                      state: stats,
+                      fursuitId: fursuit.id,
+                      onCard: true,
+                    ),
                   ],
                 ),
               ),

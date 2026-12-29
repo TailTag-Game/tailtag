@@ -13,6 +13,7 @@ import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
@@ -20,9 +21,10 @@ import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart"
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
-/// One suit: its photo, name, bio, and badge with the button that shows its
-/// tag, then its participation and catch session at the selected convention,
-/// then its catch approval parts (#512). The pencil opens the edit form.
+/// One suit: its photo, name, bio, badge, and counts with the button that
+/// shows its tag, then its participation and catch session at the selected
+/// convention, then its catch approval parts (#512). The pencil opens the
+/// edit form.
 class SuitDetailScreen extends ConsumerStatefulWidget {
   /// Creates the screen for suit [fursuitId] at [convention].
   const new({
@@ -73,6 +75,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
     scheduleMicrotask(() {
       if (mounted) {
         unawaited(_controller.read());
+        unawaited(_readStats());
         // The counts decide whether the approval parts show, so this screen
         // reads them even while they are hidden (#512 AC30).
         unawaited(ref.read(pendingSummaryProvider.notifier).read());
@@ -82,6 +85,8 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
 
   SuitsController get _controller =>
       ref.read(suitsControllerProvider(widget.convention.id).notifier);
+
+  Future<void> _readStats() => ref.read(suitStatsProvider.notifier).read();
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
@@ -107,7 +112,14 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
       widget.fursuitId,
       active: next,
     );
-    if (done && !next && mounted) {
+    if (!mounted) {
+      return;
+    }
+    if (done) {
+      // A confirmed change can add a session.
+      unawaited(_readStats());
+    }
+    if (done && !next) {
       _snack(FursuitStrings.sessionStopped);
     }
   }
@@ -122,6 +134,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(suitsControllerProvider(widget.convention.id));
+    final stats = ref.watch(suitStatsProvider);
     final fursuit = state.fursuit(widget.fursuitId);
     final banner = suitsBanner(state, _controller.read);
     return Scaffold(
@@ -151,6 +164,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
             // to refresh reads them too (#512 AC30).
             onRefresh: () => Future.wait([
               _controller.read(),
+              _readStats(),
               ref.read(pendingSummaryProvider.notifier).read(),
             ]),
             child: ListView(
@@ -173,7 +187,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                     ),
                   )
                 else if (fursuit != null)
-                  ..._content(context, state, fursuit),
+                  ..._content(context, state, stats, fursuit),
               ],
             ),
           ),
@@ -185,6 +199,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   List<Widget> _content(
     BuildContext context,
     SuitsState state,
+    SuitStatsState stats,
     Fursuit fursuit,
   ) {
     final textTheme = Theme.of(context).textTheme;
@@ -236,6 +251,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                 key: const Key("suit-badge"),
               ),
             ),
+            SuitStats(state: stats, fursuitId: fursuit.id),
             const SizedBox(height: TokenSpacing.xs),
             // The tag read creates the first tag, so this screen never reads
             // it.

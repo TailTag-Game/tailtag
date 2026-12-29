@@ -97,6 +97,25 @@ abstract final class FursuitStrings {
   /// The detail screen text when the suit is not in the list.
   static const suitMissing = "This suit was not found.";
 
+  /// The label of the number of catches.
+  static const catches = "Catches";
+
+  /// The label of the number of catch sessions.
+  static const sessions = "Sessions";
+
+  /// The label of the day of the newest catch session, on the suit screen.
+  static const lastOut = "Last out";
+
+  /// The label of the time of the newest catch session, on the suit card.
+  static const lastSession = "Last session";
+
+  /// What the screen reader reads for a count that the app could not read.
+  static const countUnavailable = "Not available";
+
+  /// What the screen reader reads for the last session of a suit that never
+  /// had one.
+  static const neverOut = "Never";
+
   /// The badge of a suit that does not participate.
   static const badgeNotParticipating = "Not participating";
 
@@ -251,6 +270,23 @@ abstract final class FursuitStrings {
 
   /// The tag version marker on the screen and the badge.
   static String tagVersion(int version) => "Tag $version";
+
+  /// The day of [value] in device local time. Another year also shows the
+  /// year.
+  static String day(BuildContext context, DateTime value, DateTime now) {
+    final local = MaterialLocalizations.of(context);
+    final at = value.toLocal();
+    return at.year == now.toLocal().year
+        ? local.formatShortMonthDay(at)
+        : local.formatShortDate(at);
+  }
+
+  /// The day and the time of [value] in device local time.
+  static String dayAndTime(BuildContext context, DateTime value, DateTime now) {
+    final clock = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(value.toLocal()));
+    return "${day(context, value, now)}, $clock";
+  }
 
   /// A time of [value] in device local time. A time on another day also
   /// shows the date.

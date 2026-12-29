@@ -11,6 +11,7 @@ import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
+import "package:tailtag_mobile/core/ui/widgets/stat.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
@@ -24,6 +25,7 @@ const _create = "POST /api/fursuits/";
 const _activations = "GET /api/conventions/10/fursuit-activations/";
 const _participation = "PUT /api/conventions/10/fursuit-activations/5/";
 const _session = "PUT /api/conventions/10/fursuit-activations/5/catch-session/";
+const _stats = "GET /api/fursuits/stats/";
 const _update = "PATCH /api/fursuits/5/";
 const _replacePhoto = "PUT /api/fursuits/5/photo/";
 
@@ -57,6 +59,16 @@ String _sessionJson({
       '"ended_at": ${time(ended)}, '
       '"end_reason": ${reason == null ? "null" : '"$reason"'}}';
 }
+
+String _statsJson({
+  int id = 5,
+  int catches = 0,
+  int sessions = 0,
+  DateTime? last,
+}) =>
+    '{"fursuit_id": $id, "catch_count": $catches, '
+    '"session_count": $sessions, "last_session_started_at": '
+    '${last == null ? "null" : '"${last.toUtc().toIso8601String()}"'}}';
 
 String _activation({
   bool active = true,
@@ -1203,6 +1215,151 @@ void main() {
       expect(_key("suits-register"), findsOneWidget);
       expect(_key("suits-summary"), findsNothing);
       expect(_key("suits-add-card"), findsNothing);
+    });
+  });
+
+  group("counts (#647)", () {
+    /// The stat with [label] and [value] inside the widget with [key].
+    Finder stat(String key, String label, String value) => find.descendant(
+      of: _key(key),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Stat && widget.label == label && widget.value == value,
+      ),
+    );
+
+    testWidgets("the card and the suit screen show the counts, and zero shows "
+        "as 0", (tester) async {
+      final now = DateTime.now();
+      final last = DateTime(now.year, 1, 1, 19, 30);
+      final rows = _rows([
+        _statsJson(catches: 3, last: last),
+        _statsJson(id: 6, catches: 9, sessions: 9, last: last),
+      ]);
+      final app = await _openSuit(
+        tester,
+        later: [(_stats, rows), (_stats, rows)],
+      );
+
+      expect(stat("suit-detail", "Catches", "3"), findsOneWidget);
+      expect(stat("suit-detail", "Sessions", "0"), findsOneWidget);
+      expect(stat("suit-detail", "Last out", "Jan 1"), findsOneWidget);
+
+      await tester.pageBack();
+      await app.settle();
+      expect(stat("suit-row-5", "Catches", "3"), findsOneWidget);
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 7:30 PM"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("a date in another year shows the year", (tester) async {
+      final rows = _rows([
+        _statsJson(sessions: 1, last: DateTime(2024, 12, 5)),
+      ]);
+      await _openSuit(tester, later: [(_stats, rows), (_stats, rows)]);
+
+      expect(stat("suit-detail", "Last out", "Dec 5, 2024"), findsOneWidget);
+    });
+
+    testWidgets("a count that loads, a count that failed, and a suit that was "
+        "never out each show a dash with their own screen reader text", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Finder dashes() => find.descendant(
+        of: _key("suit-detail"),
+        matching: find.text(Stat.dash),
+      );
+      final app = await _openSuit(
+        tester,
+        later: [
+          (_stats, ConventionReply.stalled),
+          (_stats, ConventionReply.stalled),
+          (_stats, _rows([_statsJson()])),
+        ],
+      );
+      expect(dashes(), findsNWidgets(3));
+      expect(find.bySemanticsLabel("Catches, Loading"), findsOneWidget);
+      expect(find.bySemanticsLabel("Last out, Loading"), findsOneWidget);
+
+      // The failed read shows no banner, and the switches work.
+      app.network.releaseSuit(1, const ConventionReply(status: 500));
+      await app.settle();
+      expect(dashes(), findsNWidgets(3));
+      for (final label in ["Catches", "Sessions", "Last out"]) {
+        expect(find.bySemanticsLabel("$label, Not available"), findsOneWidget);
+      }
+      expect(_key("suits-banner"), findsNothing);
+      expect(_switchEnabled(tester, "suit-participation"), isTrue);
+
+      await tester.fling(_key("suit-name"), const Offset(0, 500), 1000);
+      await app.settle();
+      expect(dashes(), findsOneWidget);
+      expect(find.bySemanticsLabel("Catches, 0"), findsOneWidget);
+      expect(find.bySemanticsLabel("Sessions, 0"), findsOneWidget);
+      expect(find.bySemanticsLabel("Last out, Never"), findsOneWidget);
+
+      // The answer to the first read comes last, and the app drops it.
+      app.network.releaseSuit(0, _rows([_statsJson(catches: 7)]));
+      await app.settle();
+      expect(find.bySemanticsLabel("Catches, 0"), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets("the counts read again after a confirmed session change and "
+        "on a return to the app, and a failed read keeps them", (tester) async {
+      final app = await _openSuit(
+        tester,
+        activation: [_activation()],
+        later: [
+          (_stats, _rows([_statsJson()])),
+          (_stats, _rows([_statsJson()])),
+          (
+            _session,
+            ConventionReply(
+              body: _sessionJson(
+                active: false,
+                ended: DateTime.now(),
+                reason: "owner",
+              ),
+            ),
+          ),
+          (_stats, _rows([_statsJson(sessions: 1, last: DateTime.now())])),
+          (_stats, const ConventionReply(status: 500)),
+          (_session, ConventionReply.brokenConnection),
+        ],
+      );
+      expect(stat("suit-detail", "Sessions", "0"), findsOneWidget);
+      final reads = _count(app, _stats);
+
+      await app.tap("suit-session");
+      expect(_count(app, _stats), reads + 1);
+      expect(stat("suit-detail", "Sessions", "1"), findsOneWidget);
+
+      app.container.read(foregroundSignalProvider.notifier).fire();
+      await app.settle();
+      expect(_count(app, _stats), reads + 2);
+      expect(stat("suit-detail", "Sessions", "1"), findsOneWidget);
+
+      // A change with no answer is not confirmed.
+      await app.tap("suit-session");
+      expect(_count(app, _stats), reads + 2);
+    });
+
+    testWidgets("the counts read again when the owner comes back to the "
+        "section", (tester) async {
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_list, _rows([_fursuit()]))
+        ..enqueueSuit(_stats, _rows([_statsJson()]))
+        ..enqueueSuit(_stats, _rows([_statsJson(catches: 1)]));
+      final app = await _openSuits(tester, network);
+      expect(stat("suit-row-5", "Catches", "0"), findsOneWidget);
+
+      await app.tap("nav-requests");
+      await app.tap("nav-suits");
+      expect(stat("suit-row-5", "Catches", "1"), findsOneWidget);
     });
   });
 

@@ -4,9 +4,11 @@ import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/stat.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 
@@ -88,6 +90,70 @@ StatusBanner? suitsBanner(SuitsState state, VoidCallback onTryAgain) {
     actionLoading: state.reading,
     onAction: onTryAgain,
   );
+}
+
+/// The counts of suit [fursuitId]: boxes on the suit screen, or two plain
+/// values [onCard] of the suit list.
+///
+/// A count that the app does not have shows a dash. The screen reader says
+/// whether it loads, failed, or does not exist (#640 G3).
+class SuitStats extends StatelessWidget {
+  /// Creates the counts.
+  const new({
+    required this.state,
+    required this.fursuitId,
+    this.onCard = false,
+    super.key,
+  });
+
+  /// The counts of every suit. The screen watches them, and not this widget,
+  /// because the counts end when nothing watches them, and a screen that
+  /// still loads its suits shows no counts.
+  final SuitStatsState state;
+
+  /// The suit's server ID.
+  final int fursuitId;
+
+  /// Whether the counts sit on a suit card.
+  final bool onCard;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = state.stats[fursuitId];
+    final now = DateTime.now();
+    final last = stats?.lastSessionStartedAt;
+    final missing = state.reading
+        ? UiStrings.loading
+        : FursuitStrings.countUnavailable;
+    final variant = onCard ? StatVariant.plain : StatVariant.boxed;
+    return StatRow(
+      children: [
+        Stat(
+          label: FursuitStrings.catches,
+          value: stats?.catchCount.toString(),
+          missingLabel: missing,
+          variant: variant,
+        ),
+        if (!onCard)
+          Stat(
+            label: FursuitStrings.sessions,
+            value: stats?.sessionCount.toString(),
+            missingLabel: missing,
+            variant: variant,
+          ),
+        Stat(
+          label: onCard ? FursuitStrings.lastSession : FursuitStrings.lastOut,
+          value: last == null
+              ? null
+              : onCard
+              ? FursuitStrings.dayAndTime(context, last, now)
+              : FursuitStrings.day(context, last, now),
+          missingLabel: stats == null ? missing : FursuitStrings.neverOut,
+          variant: variant,
+        ),
+      ],
+    );
+  }
 }
 
 /// The screen loading indicator, after the loading delay.

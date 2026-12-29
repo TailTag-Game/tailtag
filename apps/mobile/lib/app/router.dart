@@ -31,6 +31,7 @@ import "package:tailtag_mobile/features/fursuits/suit_detail_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_edit_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_list_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_register_screen.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/fursuits/tag_screen.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_screen.dart";
@@ -732,6 +733,10 @@ class _HomeShell extends ConsumerWidget {
       case AppPaths.home || AppPaths.suits:
         if (ref.read(pendingSummaryProvider.exists)) {
           unawaited(ref.read(pendingSummaryProvider.notifier).read());
+        }
+        // An approval in another section can add a catch to a suit.
+        if (path == AppPaths.suits && ref.read(suitStatsProvider.exists)) {
+          unawaited(ref.read(suitStatsProvider.notifier).read());
         }
       case AppPaths.catches:
         ref

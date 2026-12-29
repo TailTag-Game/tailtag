@@ -28,6 +28,10 @@ const Map<String, List<String>> _fonts = {
 
 const _photo = PickedPhoto(bytes: [0xFF, 0xD8, 0xFF, 0xD9], name: "suit.jpg");
 
+/// When the suit was last out. The year is not the current one, so the date
+/// has its longest form.
+final DateTime _lastOut = DateTime(2024, 12, 25, 22, 30);
+
 Finder _key(String key) => find.byKey(Key(key));
 
 /// The app on the suit list, on a phone 360 px wide. The suit has a bio, and
@@ -66,6 +70,9 @@ Future<AppHarness> _openSuits(
       '"expires_at": "${expired.toIso8601String()}", '
       '"ended_at": "${expired.toIso8601String()}", '
       '"end_reason": "expired"}}';
+  final stats =
+      '{"fursuit_id": 5, "catch_count": 24, "session_count": 3, '
+      '"last_session_started_at": "${_lastOut.toUtc().toIso8601String()}"}';
   final network = ScriptedNetwork([200]);
   for (var i = 0; i < 6; i++) {
     network
@@ -73,7 +80,8 @@ Future<AppHarness> _openSuits(
       ..enqueueSuit(
         "GET /api/conventions/10/fursuit-activations/",
         ConventionReply.list([activation]),
-      );
+      )
+      ..enqueueSuit("GET /api/fursuits/stats/", ConventionReply.list([stats]));
   }
   network.enqueueSuit(
     "GET /api/fursuits/5/tag/",
@@ -229,7 +237,9 @@ void main() {
     expect(
       tester.getSemantics(_key("suit-row-5")),
       isSemantics(
-        label: "Midnight Velvet\n${FursuitStrings.badgeParticipating}",
+        label:
+            "Midnight Velvet\n${FursuitStrings.badgeParticipating}\n"
+            "Catches, 24\nLast session, Dec 25, 2024, 10:30 PM",
         isButton: true,
         hasTapAction: true,
       ),

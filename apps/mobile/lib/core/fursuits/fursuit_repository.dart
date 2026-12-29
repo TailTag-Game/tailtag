@@ -50,6 +50,30 @@ final class FursuitRepository {
     };
   }
 
+  /// The counts of the player's suits over all conventions, one row for each
+  /// suit (#647).
+  Future<List<FursuitStats>> listStats({ApiCancellation? cancellation}) async {
+    final response = await _transport.execute(
+      operationId: "fursuitsStats",
+      cancellation: cancellation,
+      // A null time means "never out", so the key must be present.
+      requiredItemKeys: const ["last_session_started_at"],
+      call: (token) => _transport.fursuits.fursuitsStats(cancellation: token),
+    );
+    return switch (response) {
+      api.FursuitsStatsResponse200(:final body) => [
+        for (final item in body)
+          FursuitStats(
+            fursuitId: item.fursuitId,
+            catchCount: item.catchCount,
+            sessionCount: item.sessionCount,
+            lastSessionStartedAt: item.lastSessionStartedAt,
+          ),
+      ],
+      api.FursuitsStatsResponse() => throw const ApiUnexpectedFailure(),
+    };
+  }
+
   /// Registers a suit with [name], [photo], and optional [bio].
   Future<Fursuit> createFursuit({
     required String name,
