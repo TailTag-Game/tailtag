@@ -46,6 +46,14 @@ void main() {
         ).listFursuits(),
       ),
       (
+        // Without the key, the app cannot say "never out" (#647).
+        label: "a stats row with no last_session_started_at key",
+        read: () => _answering(
+          200,
+          '[{"fursuit_id": 5, "catch_count": 1, "session_count": 1}]',
+        ).listStats(),
+      ),
+      (
         // A current tag with no payload would show an empty code.
         label: "a current tag with no payload",
         read: () => _answering(

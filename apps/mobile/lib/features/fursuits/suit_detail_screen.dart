@@ -4,17 +4,16 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
-import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
-import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
-import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
-import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/grouped_list_card.dart";
+import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
+import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
@@ -22,14 +21,16 @@ import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart"
 import "package:tailtag_mobile/features/reviews/review_entries.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
-/// One suit: its photo and name, then its participation and catch session
-/// at the selected convention, then its catch approval parts (#512), then
-/// the row that opens its tag.
+/// One suit: its photo, name, bio, badge, and counts with the button that
+/// shows its tag, then its participation and catch session at the selected
+/// convention, then its catch approval parts (#512). The pencil opens the
+/// edit form.
 class SuitDetailScreen extends ConsumerStatefulWidget {
   /// Creates the screen for suit [fursuitId] at [convention].
   const new({
     required this.convention,
     required this.fursuitId,
+    required this.onEdit,
     required this.onOpenTag,
     required this.onOpenReview,
     super.key,
@@ -40,6 +41,9 @@ class SuitDetailScreen extends ConsumerStatefulWidget {
 
   /// The suit's server ID.
   final int fursuitId;
+
+  /// Opens the edit form of the suit.
+  final VoidCallback onEdit;
 
   /// Opens the tag screen of the suit.
   final VoidCallback onOpenTag;
@@ -71,6 +75,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
     scheduleMicrotask(() {
       if (mounted) {
         unawaited(_controller.read());
+        unawaited(_readStats());
         // The counts decide whether the approval parts show, so this screen
         // reads them even while they are hidden (#512 AC30).
         unawaited(ref.read(pendingSummaryProvider.notifier).read());
@@ -80,6 +85,8 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
 
   SuitsController get _controller =>
       ref.read(suitsControllerProvider(widget.convention.id).notifier);
+
+  Future<void> _readStats() => ref.read(suitStatsProvider.notifier).read();
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
@@ -101,10 +108,17 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   }
 
   Future<void> _toggleSession(bool next) async {
+    // The owner can go back before the answer. The list shows the counts too,
+    // so they must not depend on this screen.
+    final stats = ref.read(suitStatsProvider.notifier);
     final done = await _controller.setCatchSession(
       widget.fursuitId,
       active: next,
     );
+    if (done) {
+      // A confirmed change can add a session.
+      unawaited(stats.read());
+    }
     if (done && !next && mounted) {
       _snack(FursuitStrings.sessionStopped);
     }
@@ -117,103 +131,10 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
     );
   }
 
-  Future<void> _changePhoto() async {
-    final outcome = await pickPhoto(
-      context,
-      ref.read(photoSourceProvider),
-      cropper: ref.read(photoCropperProvider),
-      shape: PhotoCropShape.roundedSquare,
-    );
-    if (!mounted) {
-      return;
-    }
-    switch (outcome) {
-      case PhotoPickCancelled():
-        return;
-      case PhotoPickProblem(:final message):
-        _snack(message);
-      case PhotoPicked(:final photo):
-        final result = await _controller.replacePhoto(widget.fursuitId, photo);
-        if (!mounted) {
-          return;
-        }
-        switch (result) {
-          case SuitWriteDone():
-            _snack(FursuitStrings.photoSaved);
-          case SuitWriteFieldError(:final message):
-            _snack(message);
-          case SuitWriteFailed() || SuitWriteUnknown():
-            break;
-        }
-    }
-  }
-
-  Future<void> _changeName(Fursuit fursuit) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => _RenameSheet(
-        initialName: fursuit.name,
-        onSave: (name) => _controller.rename(widget.fursuitId, name),
-      ),
-    );
-    if (saved == true && mounted) {
-      _snack(FursuitStrings.nameSaved);
-    }
-  }
-
-  Future<void> _editBio(Fursuit fursuit) async {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    final hadBio = fursuit.bio.isNotEmpty;
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => _BioSheet(
-        initialBio: fursuit.bio,
-        onSave: (bio) => _controller.updateBio(widget.fursuitId, bio),
-      ),
-    );
-    if (saved == true && mounted) {
-      final updated = ref
-          .read(suitsControllerProvider(widget.convention.id))
-          .fursuit(widget.fursuitId);
-      final cleared = hadBio && (updated?.bio.isEmpty ?? false);
-      _snack(cleared ? FursuitStrings.bioRemoved : FursuitStrings.bioSaved);
-    }
-  }
-
-  Future<void> _openEditMenu(Fursuit fursuit) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => _SuitEditSheet(
-        conventionId: widget.convention.id,
-        fursuitId: fursuit.id,
-        hasBio: fursuit.bio.isNotEmpty,
-        onChangeName: () {
-          Navigator.of(sheetContext).pop();
-          unawaited(_changeName(fursuit));
-        },
-        onEditBio: () {
-          Navigator.of(sheetContext).pop();
-          unawaited(_editBio(fursuit));
-        },
-        onChangePhoto: () {
-          Navigator.of(sheetContext).pop();
-          unawaited(_changePhoto());
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(suitsControllerProvider(widget.convention.id));
+    final stats = ref.watch(suitStatsProvider);
     final fursuit = state.fursuit(widget.fursuitId);
     final banner = suitsBanner(state, _controller.read);
     return Scaffold(
@@ -226,10 +147,10 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
         actions: [
           if (fursuit != null)
             IconButton(
-              key: const Key("suit-edit-menu"),
-              icon: Icon(Icons.adaptive.more),
+              key: const Key("suit-edit"),
+              icon: const Icon(Icons.edit_outlined),
               tooltip: FursuitStrings.editSuit,
-              onPressed: () => unawaited(_openEditMenu(fursuit)),
+              onPressed: widget.onEdit,
             ),
         ],
       ),
@@ -243,6 +164,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
             // to refresh reads them too (#512 AC30).
             onRefresh: () => Future.wait([
               _controller.read(),
+              _readStats(),
               ref.read(pendingSummaryProvider.notifier).read(),
             ]),
             child: ListView(
@@ -265,7 +187,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                     ),
                   )
                 else if (fursuit != null)
-                  ..._content(context, state, fursuit),
+                  ..._content(context, state, stats, fursuit),
               ],
             ),
           ),
@@ -277,6 +199,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   List<Widget> _content(
     BuildContext context,
     SuitsState state,
+    SuitStatsState stats,
     Fursuit fursuit,
   ) {
     final textTheme = Theme.of(context).textTheme;
@@ -321,17 +244,14 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                 key: const Key("suit-bio"),
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium,
-              )
-            else
-              Align(
-                child: TailTagButton(
-                  key: const Key("suit-add-bio"),
-                  label: FursuitStrings.addBio,
-                  variant: TailTagButtonVariant.secondaryText,
-                  onPressed: busy ? null : () => unawaited(_editBio(fursuit)),
-                ),
               ),
-            Align(child: suitBadge(badgeFor(activation))),
+            Align(
+              child: suitBadge(
+                badgeFor(activation),
+                key: const Key("suit-badge"),
+              ),
+            ),
+            SuitStats(state: stats, fursuitId: fursuit.id),
             const SizedBox(height: TokenSpacing.xs),
             // The tag read creates the first tag, so this screen never reads
             // it.
@@ -352,53 +272,35 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
         ),
       ),
       _inset(
-        Card(
-          margin: EdgeInsets.zero,
-          semanticContainer: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: TokenSpacing.sm),
-            child: Column(
+        GroupedListCard(
+          title: FursuitStrings.atConvention(convention.name),
+          children: [
+            FocusRing(
+              child: SwitchListTile(
+                key: const Key("suit-participation"),
+                secondary: _rowIcon(context, Icons.pets_outlined),
+                value: participating,
+                onChanged: busy || participationReason != null
+                    ? null
+                    : (next) => unawaited(_toggleParticipation(next)),
+                title: const Text(FursuitStrings.participating),
+                subtitle: switchSubtitle(
+                  pending: write == SuitWrite.participation,
+                  text: participationReason == null
+                      ? FursuitStrings.participationHelp
+                      : disabledReasonText(participationReason),
+                ),
+              ),
+            ),
+            // The session note belongs to its switch, so no divider sits
+            // between them.
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TokenSpacing.lg,
-                    TokenSpacing.sm,
-                    TokenSpacing.lg,
-                    TokenSpacing.xs,
-                  ),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      FursuitStrings.atConvention(convention.name),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium,
-                    ),
-                  ),
-                ),
-                FocusRing(
-                  child: SwitchListTile(
-                    key: const Key("suit-participation"),
-                    value: participating,
-                    onChanged: busy || participationReason != null
-                        ? null
-                        : (next) => unawaited(_toggleParticipation(next)),
-                    title: Text(
-                      FursuitStrings.participatingAt(convention.name),
-                    ),
-                    subtitle: switchSubtitle(
-                      pending: write == SuitWrite.participation,
-                      text: participationReason == null
-                          ? FursuitStrings.participationHelp
-                          : disabledReasonText(participationReason),
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
                 FocusRing(
                   child: SwitchListTile(
                     key: const Key("suit-session"),
+                    secondary: _rowIcon(context, Icons.qr_code_2),
                     value: catchable,
                     onChanged: busy || sessionReason != null
                         ? null
@@ -419,92 +321,65 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                   ),
                 ),
                 if (note != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TokenSpacing.lg,
-                      TokenSpacing.xs,
-                      TokenSpacing.lg,
-                      TokenSpacing.sm,
-                    ),
-                    child: Text(
-                      switch (note.kind) {
-                        SessionNoteKind.timedOut =>
-                          FursuitStrings.sessionTimedOut(
-                            FursuitStrings.time(context, note.at, now),
-                          ),
-                        SessionNoteKind.staffEnded =>
-                          FursuitStrings.sessionStaffEnded(
-                            FursuitStrings.time(context, note.at, now),
-                          ),
-                      },
-                      key: const Key("suit-session-note"),
-                      style: textTheme.bodyMedium,
-                    ),
+                  _SessionNote(
+                    text: switch (note.kind) {
+                      SessionNoteKind.timedOut =>
+                        FursuitStrings.sessionTimedOut(
+                          FursuitStrings.time(context, note.at, now),
+                        ),
+                      SessionNoteKind.staffEnded =>
+                        FursuitStrings.sessionStaffEnded(
+                          FursuitStrings.time(context, note.at, now),
+                        ),
+                    },
                   ),
               ],
             ),
-          ),
+          ],
         ),
       ),
       // The approval parts hide while the server has no catch review
       // (#512 AC27).
       if (reviewAvailable(ref))
         _inset(
-          Card(
-            margin: EdgeInsets.zero,
-            semanticContainer: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: TokenSpacing.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TokenSpacing.lg,
-                      TokenSpacing.sm,
-                      TokenSpacing.lg,
-                      TokenSpacing.xs,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        ReviewStrings.approvalSection,
-                        style: textTheme.titleMedium,
-                      ),
-                    ),
+          GroupedListCard(
+            title: ReviewStrings.approvalSection,
+            children: [
+              // The server accepts a mode change for a disabled suit too,
+              // so the switch stays enabled (#512 AC7).
+              FocusRing(
+                child: SwitchListTile(
+                  key: const Key("suit-approval"),
+                  value: fursuit.approvalMode == CatchApprovalMode.automatic,
+                  onChanged: busy
+                      ? null
+                      : (next) => unawaited(_setApproval(next)),
+                  title: const Text(ReviewStrings.automatic),
+                  subtitle: switchSubtitle(
+                    pending: write == SuitWrite.approval,
+                    text: fursuit.approvalMode == CatchApprovalMode.automatic
+                        ? ReviewStrings.automaticHelp
+                        : ReviewStrings.manualHelp,
                   ),
-                  // The server accepts a mode change for a disabled suit too,
-                  // so the switch stays enabled (#512 AC7).
-                  FocusRing(
-                    child: SwitchListTile(
-                      key: const Key("suit-approval"),
-                      value:
-                          fursuit.approvalMode == CatchApprovalMode.automatic,
-                      onChanged: busy
-                          ? null
-                          : (next) => unawaited(_setApproval(next)),
-                      title: const Text(ReviewStrings.automatic),
-                      subtitle: switchSubtitle(
-                        pending: write == SuitWrite.approval,
-                        text:
-                            fursuit.approvalMode == CatchApprovalMode.automatic
-                            ? ReviewStrings.automaticHelp
-                            : ReviewStrings.manualHelp,
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  ReviewEntry.suit(
-                    fursuitId: fursuit.id,
-                    onOpen: widget.onOpenReview,
-                  ),
-                ],
+                ),
               ),
-            ),
+              ReviewEntry.suit(
+                fursuitId: fursuit.id,
+                onOpen: widget.onOpenReview,
+              ),
+            ],
           ),
         ),
     ];
   }
+
+  /// The round icon of a switch row. At a large text scale the row has no
+  /// icon, so that no word of its text breaks in the middle.
+  static Widget? _rowIcon(BuildContext context, IconData icon) =>
+      MediaQuery.textScalerOf(context).scale(1) >
+          StatusBadge.maxBesideTitleTextScale
+      ? null
+      : RowIcon(icon);
 
   static Widget _inset(Widget child) => Padding(
     padding: const EdgeInsets.fromLTRB(
@@ -517,71 +392,61 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   );
 }
 
-class _SuitEditSheet extends ConsumerWidget {
-  const new({
-    required this.conventionId,
-    required this.fursuitId,
-    required this.hasBio,
-    required this.onChangeName,
-    required this.onEditBio,
-    required this.onChangePhoto,
-  });
+/// Why the newest catch session ended without the owner, in a box with a clock
+/// icon.
+class _SessionNote extends StatelessWidget {
+  const new({required this.text});
 
-  final int conventionId;
-  final int fursuitId;
-  final bool hasBio;
-  final VoidCallback onChangeName;
-  final VoidCallback onEditBio;
-  final VoidCallback onChangePhoto;
+  final String text;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final write = ref
-        .watch(suitsControllerProvider(conventionId))
-        .writes[fursuitId];
-    final busy = write != null;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          TokenSpacing.sm,
-          0,
-          TokenSpacing.sm,
-          TokenSpacing.lg,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final style = theme.textTheme.bodyMedium?.copyWith(color: color);
+    // The icon is centered on the first line of text at any text scale.
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
+        (style?.height ?? 1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TokenSpacing.lg,
+        TokenSpacing.xs,
+        TokenSpacing.lg,
+        TokenSpacing.lg,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(TokenRadius.medium),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FocusRing(
-              child: ListTile(
-                key: const Key("suit-change-name"),
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text(FursuitStrings.changeName),
-                enabled: !busy,
-                onTap: busy ? null : onChangeName,
-              ),
-            ),
-            FocusRing(
-              child: ListTile(
-                key: const Key("suit-edit-bio"),
-                leading: const Icon(Icons.notes_outlined),
-                title: Text(
-                  hasBio ? FursuitStrings.editBio : FursuitStrings.addBio,
+        child: Padding(
+          padding: const EdgeInsets.all(TokenSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TokenSpacing.sm,
+            children: [
+              SizedBox(
+                height: lineHeight,
+                child: Icon(
+                  Icons.schedule_outlined,
+                  size: TokenSize.iconSmall,
+                  color: color,
                 ),
-                enabled: !busy,
-                onTap: busy ? null : onEditBio,
               ),
-            ),
-            FocusRing(
-              child: ListTile(
-                key: const Key("suit-change-photo"),
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text(FursuitStrings.changePhoto),
-                enabled: !busy,
-                onTap: busy ? null : onChangePhoto,
+              // Its own node, so it reads after its switch.
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: Text(
+                    text,
+                    key: const Key("suit-session-note"),
+                    style: style,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -610,226 +475,6 @@ class _DeactivateDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],
-    );
-  }
-}
-
-class _RenameSheet extends StatefulWidget {
-  const new({required this.initialName, required this.onSave});
-
-  final String initialName;
-  final Future<SuitWriteResult> Function(String name) onSave;
-
-  @override
-  State<_RenameSheet> createState() => _RenameSheetState();
-}
-
-class _RenameSheetState extends State<_RenameSheet> {
-  late final TextEditingController _name = TextEditingController(
-    text: widget.initialName,
-  );
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final result = await widget.onSave(_name.text);
-    if (!mounted) {
-      return;
-    }
-    switch (result) {
-      case SuitWriteDone():
-        Navigator.of(context).pop(true);
-      case SuitWriteFieldError(:final message):
-        setState(() {
-          _saving = false;
-          _error = message;
-        });
-      case SuitWriteUnknown():
-        // The name was not sent again. The sheet keeps it for a new try
-        // after the owner checks the current state.
-        setState(() {
-          _saving = false;
-          _error = FursuitStrings.writeUnknownOutcome;
-        });
-      case SuitWriteFailed():
-        // The screen banner says why.
-        Navigator.of(context).pop(false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_saving,
-      // The sheet scrolls, so the field and the button stay reachable at a
-      // large text scale with the keyboard open.
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            TokenSpacing.xl,
-            0,
-            TokenSpacing.xl,
-            TokenSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TokenSpacing.lg,
-            children: [
-              ValueListenableBuilder(
-                valueListenable: _name,
-                builder: (context, value, _) => TailTagTextField(
-                  key: const Key("rename-field"),
-                  label: FursuitStrings.nameLabel,
-                  controller: _name,
-                  enabled: !_saving,
-                  autofocus: true,
-                  maxLength: 50,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.done,
-                  errorText: _error,
-                  onSubmitted: value.text.trim().isEmpty || _saving
-                      ? null
-                      : (_) => unawaited(_save()),
-                ),
-              ),
-              ValueListenableBuilder(
-                valueListenable: _name,
-                builder: (context, value, _) => TailTagButton(
-                  key: const Key("rename-save"),
-                  label: FursuitStrings.save,
-                  loading: _saving,
-                  onPressed: value.text.trim().isEmpty || _saving
-                      ? null
-                      : () => unawaited(_save()),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BioSheet extends StatefulWidget {
-  const new({required this.initialBio, required this.onSave});
-
-  final String initialBio;
-  final Future<SuitWriteResult> Function(String bio) onSave;
-
-  @override
-  State<_BioSheet> createState() => _BioSheetState();
-}
-
-class _BioSheetState extends State<_BioSheet> {
-  late final TextEditingController _bio = TextEditingController(
-    text: widget.initialBio,
-  );
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _bio.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final result = await widget.onSave(_bio.text);
-    if (!mounted) {
-      return;
-    }
-    switch (result) {
-      case SuitWriteDone():
-        Navigator.of(context).pop(true);
-      case SuitWriteFieldError(:final message):
-        setState(() {
-          _saving = false;
-          _error = message;
-        });
-      case SuitWriteUnknown():
-        setState(() {
-          _saving = false;
-          _error = FursuitStrings.writeUnknownOutcome;
-        });
-      case SuitWriteFailed():
-        Navigator.of(context).pop(false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return PopScope(
-      canPop: !_saving,
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            TokenSpacing.xl,
-            0,
-            TokenSpacing.xl,
-            TokenSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TokenSpacing.lg,
-            children: [
-              ValueListenableBuilder(
-                valueListenable: _bio,
-                builder: (context, value, _) => TailTagTextField(
-                  key: const Key("bio-field"),
-                  label: FursuitStrings.bioLabel,
-                  controller: _bio,
-                  enabled: !_saving,
-                  autofocus: true,
-                  inputFormatters: const [
-                    CodePointLimitFormatter(fursuitBioMaxLength),
-                  ],
-                  buildCounter:
-                      (
-                        context, {
-                        required currentLength,
-                        required isFocused,
-                        maxLength,
-                      }) => Text(
-                        "${value.text.runes.length}/$fursuitBioMaxLength",
-                        style: textTheme.bodySmall,
-                      ),
-                  minLines: 3,
-                  maxLines: 6,
-                  textCapitalization: TextCapitalization.sentences,
-                  helperText: widget.initialBio.isNotEmpty
-                      ? FursuitStrings.bioClearHint
-                      : null,
-                  errorText: _error,
-                ),
-              ),
-              TailTagButton(
-                key: const Key("bio-save"),
-                label: FursuitStrings.save,
-                loading: _saving,
-                onPressed: _saving ? null : () => unawaited(_save()),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

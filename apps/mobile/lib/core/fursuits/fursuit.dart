@@ -41,6 +41,31 @@ final class Fursuit {
   final CatchApprovalMode approvalMode;
 }
 
+/// How often players caught a suit and its owner took it out, over all
+/// conventions (#647).
+final class FursuitStats {
+  /// Creates the counts.
+  const new({
+    required this.fursuitId,
+    required this.catchCount,
+    required this.sessionCount,
+    required this.lastSessionStartedAt,
+  });
+
+  /// The suit's server ID.
+  final int fursuitId;
+
+  /// The number of catches.
+  final int catchCount;
+
+  /// The number of catch sessions.
+  final int sessionCount;
+
+  /// When the newest catch session started, or null when the suit never had
+  /// one.
+  final DateTime? lastSessionStartedAt;
+}
+
 /// Why a catch session ended, as the server reports it.
 enum CatchSessionEndReason {
   /// The owner stopped it.

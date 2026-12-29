@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:typed_data";
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
@@ -7,18 +6,18 @@ import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/fursuits/photo_crop_math.dart";
 import "package:tailtag_mobile/core/fursuits/photo_picker.dart";
-import "package:tailtag_mobile/core/ui/code_point_limit.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_text_field.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/register_controller.dart";
+import "package:tailtag_mobile/features/fursuits/suit_form.dart";
 
-/// The form that registers a suit with a name and a required photo.
+/// The form that adds a suit with a required photo, a name, and an optional
+/// bio.
 class SuitRegisterScreen extends ConsumerStatefulWidget {
   /// Creates the form.
   const new({
@@ -41,9 +40,16 @@ class SuitRegisterScreen extends ConsumerStatefulWidget {
 class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _bio = TextEditingController();
+  final GlobalKey _photoPart = GlobalKey();
+  final GlobalKey _namePart = GlobalKey();
+  final GlobalKey _bioPart = GlobalKey();
 
   /// The picker message, such as a refused camera, or null.
   String? _pickMessage;
+
+  /// Whether the photo choices, the picker, or the crop screen is open. The
+  /// form can show while the picker still loads the photo.
+  bool _picking = false;
 
   @override
   void dispose() {
@@ -52,23 +58,15 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
     super.dispose();
   }
 
-  /// Closes the keyboard. A sheet, the picker, and the next screen must not
-  /// open over it.
-  ///
-  /// It unfocuses the focused field itself. Unfocusing the screen's scope
-  /// would keep the field in the scope's focus history, so the field would
-  /// take focus back, and the keyboard would open again, when the sheet
-  /// closes or the screen changes.
-  void _closeKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
-
   bool _canSave(RegisterState state) =>
       _name.text.trim().isNotEmpty &&
       state.photo != null &&
       !state.saving &&
+      !_picking &&
       state.created == null;
 
   void _save() {
-    _closeKeyboard();
+    closeSuitKeyboard();
     unawaited(
       ref
           .read(registerControllerProvider.notifier)
@@ -77,13 +75,24 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    _closeKeyboard();
-    final outcome = await pickPhoto(
-      context,
-      ref.read(photoSourceProvider),
-      cropper: ref.read(photoCropperProvider),
-      shape: PhotoCropShape.roundedSquare,
-    );
+    if (_picking) {
+      return;
+    }
+    closeSuitKeyboard();
+    setState(() => _picking = true);
+    final PhotoPickOutcome outcome;
+    try {
+      outcome = await pickPhoto(
+        context,
+        ref.read(photoSourceProvider),
+        cropper: ref.read(photoCropperProvider),
+        shape: PhotoCropShape.roundedSquare,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _picking = false);
+      }
+    }
     if (!mounted) {
       return;
     }
@@ -110,126 +119,91 @@ class _SuitRegisterScreenState extends ConsumerState<SuitRegisterScreen> {
           previous?.banner != RegisterBanner.unknownOutcome) {
         widget.onOutcomeUnknown();
       }
+      // The first refused part, from top to bottom.
+      final refused = switch (next) {
+        RegisterState(photoError: _?) => _photoPart,
+        RegisterState(nameError: _?) => _namePart,
+        RegisterState(bioError: _?) => _bioPart,
+        _ => null,
+      };
+      if (refused != null && previous != null && previous.saving) {
+        showSuitFormPart(refused);
+      }
     });
-    final photo = state.photo;
-    final photoMessage = state.photoError ?? _pickMessage;
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text(FursuitStrings.registerSuit)),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(TokenSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TokenSpacing.lg,
-            children: [
-              ?_banner(state),
-              Center(
-                child: photo != null
-                    ? ClipOval(
-                        child: Image.memory(
-                          Uint8List.fromList(photo.bytes),
-                          key: const Key("register-photo-preview"),
-                          width: TokenSize.avatarLarge,
-                          height: TokenSize.avatarLarge,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
-                          errorBuilder: (context, error, stackTrace) =>
-                              TailTagAvatar(
-                                name: _name.text,
-                                kind: AvatarKind.fursuit,
-                                size: AvatarSize.large,
-                              ),
-                        ),
-                      )
-                    : ValueListenableBuilder(
-                        valueListenable: _name,
-                        builder: (context, value, _) => TailTagAvatar(
-                          name: value.text,
-                          kind: AvatarKind.fursuit,
-                          size: AvatarSize.large,
-                        ),
-                      ),
+    final banner = _banner(state);
+    return PopScope(
+      // Back does nothing while a save runs. The suit can exist afterward,
+      // so the form stays to show the result.
+      canPop: !state.saving,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const CloseButton(),
+          title: const Text(FursuitStrings.registerSuit),
+        ),
+        body: SafeArea(
+          child: BannerScrollTop(
+            banner: banner,
+            child: SingleChildScrollView(
+              primary: true,
+              padding: const EdgeInsets.all(TokenSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TokenSpacing.lg,
+                children: [
+                  ?banner,
+                  ValueListenableBuilder(
+                    key: _photoPart,
+                    valueListenable: _name,
+                    builder: (context, value, _) => SuitPhotoField(
+                      fieldKey: "register-photo",
+                      picked: state.photo,
+                      name: value.text,
+                      message: state.photoError ?? _pickMessage,
+                      onPick: state.saving
+                          ? null
+                          : () => unawaited(_pickPhoto()),
+                    ),
+                  ),
+                  SuitNameField(
+                    key: _namePart,
+                    fieldKey: const Key("register-name"),
+                    controller: _name,
+                    enabled: !state.saving,
+                    errorText: state.nameError,
+                    // "Done" saves when the form is complete. Otherwise it
+                    // only closes the keyboard.
+                    onDone: () {
+                      if (_canSave(ref.read(registerControllerProvider))) {
+                        _save();
+                      }
+                    },
+                  ),
+                  SuitBioField(
+                    key: _bioPart,
+                    fieldKey: const Key("register-bio"),
+                    controller: _bio,
+                    enabled: !state.saving,
+                    errorText: state.bioError,
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: _name,
+                    builder: (context, value, _) => TailTagButton(
+                      key: const Key("register-save"),
+                      label: FursuitStrings.addSuit,
+                      loading: state.saving,
+                      onPressed: _canSave(state) ? _save : null,
+                    ),
+                  ),
+                ],
               ),
-              TailTagButton(
-                key: const Key("register-photo"),
-                label: photo == null
-                    ? FursuitStrings.addPhoto
-                    : FursuitStrings.changePhoto,
-                icon: Icons.photo_camera_outlined,
-                variant: TailTagButtonVariant.secondary,
-                onPressed: state.saving ? null : () => unawaited(_pickPhoto()),
-              ),
-              if (photoMessage != null)
-                Text(
-                  photoMessage,
-                  key: const Key("register-photo-message"),
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodySmall?.copyWith(color: scheme.error),
-                ),
-              TailTagTextField(
-                key: const Key("register-name"),
-                label: FursuitStrings.nameLabel,
-                controller: _name,
-                enabled: !state.saving,
-                maxLength: 50,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                errorText: state.nameError,
-                // "Done" saves when the form is complete. Otherwise it only
-                // closes the keyboard.
-                onSubmitted: (_) {
-                  if (_canSave(ref.read(registerControllerProvider))) {
-                    _save();
-                  }
-                },
-                onTapOutside: (_) => _closeKeyboard(),
-              ),
-              ValueListenableBuilder(
-                valueListenable: _bio,
-                builder: (context, value, _) => TailTagTextField(
-                  key: const Key("register-bio"),
-                  label: FursuitStrings.bioLabel,
-                  controller: _bio,
-                  enabled: !state.saving,
-                  inputFormatters: const [
-                    CodePointLimitFormatter(fursuitBioMaxLength),
-                  ],
-                  buildCounter:
-                      (
-                        context, {
-                        required currentLength,
-                        required isFocused,
-                        maxLength,
-                      }) => Text(
-                        "${value.text.runes.length}/$fursuitBioMaxLength",
-                        style: textTheme.bodySmall,
-                      ),
-                  minLines: 3,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  errorText: state.bioError,
-                  onTapOutside: (_) => _closeKeyboard(),
-                ),
-              ),
-              ValueListenableBuilder(
-                valueListenable: _name,
-                builder: (context, value, _) => TailTagButton(
-                  key: const Key("register-save"),
-                  label: FursuitStrings.save,
-                  loading: state.saving,
-                  onPressed: _canSave(state) ? _save : null,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  static Widget? _banner(RegisterState state) {
+  static StatusBanner? _banner(RegisterState state) {
     final banner = state.banner;
     if (banner == null) {
       return null;

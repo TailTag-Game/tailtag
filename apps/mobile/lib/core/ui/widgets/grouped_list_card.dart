@@ -20,7 +20,10 @@ class GroupedListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = this.title;
+    // The title and each row have their own semantics node. Without them, the
+    // screen reader joins the title with a row that the player can press.
     return Card(
+      semanticContainer: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,7 +36,10 @@ class GroupedListCard extends StatelessWidget {
                 TokenSpacing.lg,
                 TokenSpacing.xs,
               ),
-              child: SectionHeader(title: title),
+              child: Semantics(
+                container: true,
+                child: SectionHeader(title: title),
+              ),
             ),
           for (final (index, row) in children.indexed) ...[
             if (index > 0)
@@ -43,7 +49,7 @@ class GroupedListCard extends StatelessWidget {
                 endIndent: TokenSpacing.lg,
                 color: Theme.of(context).colorScheme.outlineVariant,
               ),
-            row,
+            Semantics(container: true, child: row),
           ],
         ],
       ),

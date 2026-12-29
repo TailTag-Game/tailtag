@@ -7,13 +7,15 @@ import "package:tailtag_mobile/core/ui/widgets/grouped_list_card.dart";
 import "package:tailtag_mobile/core/ui/widgets/photo_tile.dart";
 import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
+import "package:tailtag_mobile/core/ui/widgets/stat.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/showcase/showcase_images.dart";
 import "package:tailtag_mobile/showcase/showcase_parts.dart";
 
-/// Showcase tab for cards, list rows, avatars, badges, and the empty state.
+/// Showcase tab for cards, list rows, stats, avatars, badges, and the empty
+/// state.
 class ContentPage extends StatelessWidget {
   /// Creates the tab.
   const new({super.key});
@@ -27,6 +29,7 @@ class ContentPage extends StatelessWidget {
         _ListRowSection(),
         _GroupedListCardSection(),
         _PhotoTileSection(),
+        _StatSection(),
         _AvatarSection(),
         _BadgeSection(),
         _EmptyStateSection(),
@@ -206,6 +209,65 @@ class _PhotoTileSection extends StatelessWidget {
             const PhotoTile.unavailable(
               name: "Unavailable suit",
               detail: "Sun, 2:30 PM",
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatSection extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ShowcaseSection(
+      title: "Stat",
+      children: [
+        ShowcaseExample(
+          label: "Boxed and centered, on the screen surface",
+          child: StatRow(
+            children: [
+              Stat(label: "Catches", value: "24"),
+              Stat(label: "Sessions", value: "0"),
+              Stat(label: "Last out", value: "Dec 5"),
+            ],
+          ),
+        ),
+        ShowcaseExample(
+          label: "Boxed, with a missing value",
+          child: StatRow(
+            children: [
+              Stat(label: "Catches", value: null, missingLabel: "Loading"),
+              Stat(
+                label: "Sessions",
+                value: null,
+                missingLabel: "Not available",
+              ),
+              Stat(label: "Last out", value: null, missingLabel: "Never"),
+            ],
+          ),
+        ),
+        ShowcaseExample(
+          label: "Plain and at the start, inside a card",
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(TokenSpacing.lg),
+              child: StatRow(
+                children: [
+                  Stat(
+                    label: "Catches",
+                    value: "24",
+                    variant: StatVariant.plain,
+                  ),
+                  Stat(
+                    label: "Last session",
+                    value: "Dec 5, 7:30 PM",
+                    variant: StatVariant.plain,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

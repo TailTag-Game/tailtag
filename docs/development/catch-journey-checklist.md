@@ -118,9 +118,9 @@ Journey 1 uses P as the owner on the Pixel and I as the player on the iPhone. It
 
 | Row | Role | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| J-01 | Owner | Open Suits. Tap "Register suit". Enter a synthetic name. In journey 1, tap "Choose photo" and pick a synthetic image, so that K-01 still starts with no camera permission on the Pixel. In journey 2, tap "Take photo". Save. | The suit shows in My suits with its photo. On the iPhone, the photo is a HEIC camera photo. | AC11 |
-| J-02 | Owner | Open the suit. Turn on "Participating at C3". Turn on "Out for catching". | The row says "Out until" a time. The suit shows as catchable. | AC11 |
-| J-03 | Owner | Tap "Show tag". Tap "Share tag image". Print it at actual size. | The share sheet opens. The printer prints the badge. | AC12 |
+| J-01 | Owner | Open Suits. Tap "Add a suit". Enter a synthetic name. In journey 1, tap "Choose photo" and pick a synthetic image, so that K-01 still starts with no camera permission on the Pixel. In journey 2, tap "Take photo". Save. | The suit shows in My suits with its photo. On the iPhone, the photo is a HEIC camera photo. | AC11 |
+| J-02 | Owner | Open the suit. Turn on "Participating" under "At C3". Turn on "Out for catching". | The row says "Out until" a time. The suit shows as catchable. | AC11 |
+| J-03 | Owner | Tap "Show TailTag". Tap "Share tag image". Print it at actual size. | The share sheet opens. The printer prints the badge. | AC12 |
 | J-04 | Player | Tap "Scan a TailTag". Point the camera at the print from arm's length, in normal indoor light. | A haptic tap. The preview shows the suit photo, the suit name, and C3. | AC13 |
 | J-05 | Player | In journey 1, double-tap "Catch {name}". In journey 2, run N-01 instead. Tap "See my requests". | "Catch sent. {name}'s owner will review it by the end of {date}." Requests shows one row, "Waiting for review", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
 | J-06 | Owner | Return to the home. Tap the review row. | The home row shows the pending count. Review catches shows the request as "Waiting for review" with the player name and handle. | AC13 |
@@ -147,7 +147,7 @@ These rows leave one pending request and one declined request at C3 for the clos
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| C-00 | Both | P registers S-P2 on the Pixel, and I registers S-I2 on the iPhone. Each owner turns on "Participating at C3" and "Out for catching" for the new suit and opens its tag. | Each new suit says "Out until" a time. | AC28 |
+| C-00 | Both | P registers S-P2 on the Pixel, and I registers S-I2 on the iPhone. Each owner turns on "Participating" and "Out for catching" for the new suit and opens its tag. | Each new suit says "Out until" a time. | AC28 |
 | C-01 | iOS | I scans the S-P2 tag screen on the Pixel and taps "Catch {name}". | "Catch sent." I has a pending request for S-P2 at C3. P leaves it pending. | AC28 |
 | C-02 | Both | P scans the S-I2 tag screen on the iPhone and sends the catch. I declines that request in Review catches and waits 15 seconds. | The row says "Declined" and offers Restore. | AC28 |
 
@@ -174,7 +174,7 @@ P is the owner on the Pixel, and I is the player on the iPhone. These rows use S
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| T-01 | Android | Change convention and enter C2. Open S-P1. Turn on "Participating at C2" and "Out for catching". Open the tag. | The session runs at C2. The tag version is the same as in J-03. | AC18 |
+| T-01 | Android | Change convention and enter C2. Open S-P1. Turn on "Participating" under "At C2" and "Out for catching". Open the tag. | The session runs at C2. The tag version is the same as in J-03. | AC18 |
 | T-02 | iOS | Change convention and enter C2. Run N-07: turn on Network Link Conditioner with the "Very Bad Network" profile. Scan the S-P1 print and tap "Catch {name}". If the result is the unknown outcome, tap "Check again" until a result shows. Turn off Network Link Conditioner. | "Catch sent." or an unknown outcome and then "Catch sent." Requests shows one pending row for S-P1 at C2. | AC18, AC44 |
 | T-03 | Android | On the tag screen, tap "Replace tag" and confirm. | "Tag replaced. Print the new one." The tag version goes up by 1. The suit still says "Out until" a time. | AC19, AC20 |
 | T-04 | iOS | Scan the old print. | "This TailTag can't be caught right now." | AC19 |
@@ -184,7 +184,7 @@ P is the owner on the Pixel, and I is the player on the iPhone. These rows use S
 
 ### Outcomes, pair 1
 
-P is the owner on the Pixel, and I is the player on the iPhone. Both select C1. P turns on "Participating at C1" and "Out for catching" for S-P2 and opens its tag. I scans that tag screen.
+P is the owner on the Pixel, and I is the player on the iPhone. Both select C1. P turns on "Participating" under "At C1" and "Out for catching" for S-P2 and opens its tag. I scans that tag screen.
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ Delete the screenshot from the phone and the laptop after Q-01.
 
 ### Outcomes, pair 2
 
-I is the owner on the iPhone, and P is the player on the Pixel. Both select C1. I turns on "Participating at C1" and "Out for catching" for S-I2 and opens its tag. P scans that tag screen.
+I is the owner on the iPhone, and P is the player on the Pixel. Both select C1. I turns on "Participating" under "At C1" and "Out for catching" for S-I2 and opens its tag. P scans that tag screen.
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
@@ -208,7 +208,7 @@ I is the owner on the iPhone, and P is the player on the Pixel. Both select C1. 
 | O-08 | Both | P scans the S-I2 tag screen and keeps the preview open. I opens Review catches and declines. Within 10 seconds, P taps "Catch {name}". | "You can try again in 0:0x." with a countdown. | AC25 |
 | O-09 | Both | After the countdown, P sends the catch again. I taps Decline and chooses "Decline and block". P scans S-I2. | "Player blocked." The row says "Blocked". P sees "This TailTag can't be caught right now." | AC26 |
 | O-10 | Both | I taps "Remove block". P scans S-I2 and taps "Catch {name}". | "Block removed." P sees a wait of about 10 minutes, such as "You can try again in 9:52." The pass does not wait it out. | AC25, AC26 |
-| O-11 | Both | I opens S-I1 and turns on "Participating at C1" and "Out for catching". P scans the S-I1 tag screen and sends the catch. | "Catch sent." The request for S-I1 is pending. | AC33 |
+| O-11 | Both | I opens S-I1 and turns on "Participating" under "At C1" and "Out for catching". P scans the S-I1 tag screen and sends the catch. | "Catch sent." The request for S-I1 is pending. | AC33 |
 
 ### Disabled states
 
@@ -219,9 +219,9 @@ These rows use the O-11 request for S-I1. The operator restores each change in t
 | F-01 | Both | The operator sets C1 to Paused. Both phones pull to refresh. The operator sets C1 to Active. | P sees "Catching isn't open at QA Con A right now." I sees "You can't approve this right now." on the request. The pause ends the S-I1 session. | AC33 |
 | F-02 | Both | The operator disables the P profile. Both phones pull to refresh. The operator enables it, and P taps Refresh. | I sees "You can't approve this right now." The Pixel shows the account-unavailable screen, then returns to the C1 home. | AC34 |
 | F-03 | iOS | The operator turns off `is_enabled` on S-I1. I pulls to refresh. The operator turns it on. | I sees "You can't approve this right now." on the request. The suit says "TailTag staff disabled this suit." | AC35 |
-| F-04 | iOS | I opens S-I1 and turns off "Participating at C1". I confirms Stop. I opens Review catches. | "Stop participating?" with the end-session reason. The request still offers Approve with no paused text. | AC36 |
+| F-04 | iOS | I opens S-I1 and turns off "Participating" under "At C1". I confirms Stop. I opens Review catches. | "Stop participating?" with the end-session reason. The request still offers Approve with no paused text. | AC36 |
 | O-12 | Both | The operator opens the O-11 request in Catch requests, checks "Invalidate this pending or declined request", and saves. Both phones pull to refresh. | P and I see "No longer available". | AC27 |
-| O-13 | Both | I turns on "Participating at C1", "Out for catching", and "Approve catches automatically" for S-I1. After 10 seconds, P scans S-I1 and sends the catch. | "You caught {name}! It's in your collection." | AC21 |
+| O-13 | Both | I turns on "Participating" under "At C1", "Out for catching", and "Approve catches automatically" for S-I1. After 10 seconds, P scans S-I1 and sends the catch. | "You caught {name}! It's in your collection." | AC21 |
 
 ### Closure and deletion
 

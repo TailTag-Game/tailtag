@@ -28,8 +28,10 @@ import "package:tailtag_mobile/features/conventions/convention_home_screen.dart"
 import "package:tailtag_mobile/features/conventions/convention_picker_screen.dart";
 import "package:tailtag_mobile/features/conventions/show_tag_sheet.dart";
 import "package:tailtag_mobile/features/fursuits/suit_detail_screen.dart";
+import "package:tailtag_mobile/features/fursuits/suit_edit_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_list_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_register_screen.dart";
+import "package:tailtag_mobile/features/fursuits/suit_stats_controller.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/fursuits/tag_screen.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_screen.dart";
@@ -111,11 +113,14 @@ abstract final class AppPaths {
   /// The suit list, above the home.
   static const suits = "/fursuits";
 
-  /// The register form, above the suit list.
+  /// The add form, full screen above the bar (#640).
   static const registerSuit = "/fursuits/new";
 
   /// The suit screen of suit [id], above the suit list.
   static String suit(int id) => "/fursuits/$id";
+
+  /// The edit form of suit [id], full screen above the bar (#640).
+  static String editSuit(int id) => "/fursuits/$id/edit";
 
   /// The review screen of every suit, above the suit list (#512 AC1).
   static const review = "/fursuits/review";
@@ -150,15 +155,15 @@ const List<String> _sectionPaths = [
   AppPaths.suits,
 ];
 
-/// Whether [location] is a suit screen or a suit's tag screen. A suit ID
-/// must fit in an `int`.
+/// Whether [location] is a suit screen, a suit's edit form, or its tag
+/// screen. A suit ID must fit in an `int`.
 bool _isSuitPath(String location) {
   if (location == AppPaths.suits ||
       location == AppPaths.registerSuit ||
       location == AppPaths.review) {
     return true;
   }
-  final match = RegExp(r"^/fursuits/([1-9][0-9]*)(/tag)?$")
+  final match = RegExp(r"^/fursuits/([1-9][0-9]*)(/edit|/tag)?$")
       .firstMatch(location);
   return match != null && int.tryParse(match.group(1)!) != null;
 }
@@ -502,8 +507,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                       ),
                     ),
                   ),
+                  // The add and edit forms cover the bar (#640 G7).
                   GoRoute(
                     path: "new",
+                    parentNavigatorKey: rootKey,
                     builder: (context, state) => _SuitsRoute(
                       builder: (convention) => SuitRegisterScreen(
                         onCreated: (fursuit) {
@@ -530,6 +537,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                         builder: (convention) => SuitDetailScreen(
                           convention: convention,
                           fursuitId: id,
+                          onEdit: () => context.push(AppPaths.editSuit(id)),
                           onOpenTag: () => context.push(AppPaths.suitTag(id)),
                           onOpenReview: () =>
                               context.push(AppPaths.reviewSuit(id)),
@@ -537,6 +545,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                       );
                     },
                     routes: [
+                      GoRoute(
+                        path: "edit",
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) {
+                          final id = int.parse(state.pathParameters["id"]!);
+                          return _SuitsRoute(
+                            builder: (convention) => SuitEditScreen(
+                              convention: convention,
+                              fursuitId: id,
+                              onSaved: () => context.pop(),
+                            ),
+                          );
+                        },
+                      ),
                       // The large QR code needs the whole screen (#511 G15).
                       GoRoute(
                         path: "tag",
@@ -711,6 +733,10 @@ class _HomeShell extends ConsumerWidget {
       case AppPaths.home || AppPaths.suits:
         if (ref.read(pendingSummaryProvider.exists)) {
           unawaited(ref.read(pendingSummaryProvider.notifier).read());
+        }
+        // An approval in another section can add a catch to a suit.
+        if (path == AppPaths.suits && ref.read(suitStatsProvider.exists)) {
+          unawaited(ref.read(suitStatsProvider.notifier).read());
         }
       case AppPaths.catches:
         ref

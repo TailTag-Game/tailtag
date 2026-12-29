@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
@@ -11,6 +12,8 @@ import "package:tailtag_mobile/core/fursuits/photo_cropper.dart";
 import "package:tailtag_mobile/core/fursuits/photo_source.dart";
 import "package:tailtag_mobile/core/fursuits/photo_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
+import "package:tailtag_mobile/core/ui/widgets/stat.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
@@ -23,7 +26,8 @@ const _create = "POST /api/fursuits/";
 const _activations = "GET /api/conventions/10/fursuit-activations/";
 const _participation = "PUT /api/conventions/10/fursuit-activations/5/";
 const _session = "PUT /api/conventions/10/fursuit-activations/5/catch-session/";
-const _rename = "PATCH /api/fursuits/5/";
+const _stats = "GET /api/fursuits/stats/";
+const _update = "PATCH /api/fursuits/5/";
 const _replacePhoto = "PUT /api/fursuits/5/photo/";
 
 String _fursuit({
@@ -32,10 +36,11 @@ String _fursuit({
   String bio = "",
   bool enabled = true,
   String mode = "manual",
+  String photo = "1",
 }) =>
     '{"id": $id, "tailtag_id": "00000000-0000-4000-8000-00000000000$id", '
     '"name": "$name", "bio": ${jsonEncode(bio)}, '
-    '"photo_url": "https://media.test/$id.jpg", '
+    '"photo_url": "https://media.test/$id-$photo.jpg", '
     '"is_enabled": $enabled, "catch_approval_mode": "$mode"}';
 
 const _summary = "GET /api/catches/incoming-requests/summary/";
@@ -57,6 +62,16 @@ String _sessionJson({
       '"end_reason": ${reason == null ? "null" : '"$reason"'}}';
 }
 
+String _statsJson({
+  int id = 5,
+  int catches = 0,
+  int sessions = 0,
+  DateTime? last,
+}) =>
+    '{"fursuit_id": $id, "catch_count": $catches, '
+    '"session_count": $sessions, "last_session_started_at": '
+    '${last == null ? "null" : '"${last.toUtc().toIso8601String()}"'}}';
+
 String _activation({
   bool active = true,
   bool eligible = true,
@@ -73,6 +88,14 @@ const _croppedPhoto = PickedPhoto(
   bytes: [0xFF, 0xD8, 0x05, 0x06, 0xFF, 0xD9],
   name: "suit-cropped.jpg",
 );
+
+/// A device picker that takes time to load the picked photo.
+final class _SlowPhotoSource implements PhotoSource {
+  final Completer<PickedPhoto?> answer = Completer();
+
+  @override
+  Future<PickedPhoto?> pick(PhotoOrigin origin) => answer.future;
+}
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -145,6 +168,62 @@ Future<AppHarness> _openSuit(
   expect(_top(app), AppPaths.suit(5));
   return app;
 }
+
+/// The app on the edit form of suit 5. See [_openSuit].
+Future<AppHarness> _openEdit(
+  WidgetTester tester, {
+  String fursuit = "",
+  List<(String, ConventionReply)> later = const [],
+  PhotoSource? photoSource,
+  PhotoCropper? photoCropper,
+  int lists = 4,
+}) async {
+  final app = await _openSuit(
+    tester,
+    fursuit: fursuit,
+    later: later,
+    photoSource: photoSource,
+    photoCropper: photoCropper,
+    lists: lists,
+  );
+  await app.tap("suit-edit");
+  expect(_top(app), AppPaths.editSuit(5));
+  return app;
+}
+
+/// Picks the next queued photo in the edit form.
+Future<void> _pickPhoto(AppHarness app) async {
+  await app.tap("edit-photo");
+  await app.tap("photo-choose");
+}
+
+/// The body of each text request, in order.
+List<Object?> _updates(AppHarness app) => [
+  for (final item in app.network.suitRequests)
+    if (item.request == _update) jsonDecode(item.body),
+];
+
+/// Each change of suit 5 that the app sent, in order.
+List<String> _writes(AppHarness app) => [
+  for (final item in app.network.suitRequests)
+    if (item.request == _update || item.request == _replacePhoto) item.request,
+];
+
+String _text(WidgetTester tester, String key) => tester
+    .widget<EditableText>(
+      find.descendant(of: _key(key), matching: find.byType(EditableText)),
+    )
+    .controller
+    .text;
+
+bool _buttonEnabled(WidgetTester tester, String key) =>
+    tester.widget<TailTagButton>(_key(key)).onPressed != null;
+
+/// The badge of the suit screen says [label].
+void _expectBadge(String label) => expect(
+  find.descendant(of: _key("suit-badge"), matching: find.text(label)),
+  findsOneWidget,
+);
 
 int _count(AppHarness app, String request) =>
     app.network.suitRequests.where((item) => item.request == request).length;
@@ -258,6 +337,62 @@ void main() {
       expect(_count(app, _list), listReads + 1);
     });
 
+    testWidgets("a suit that starts from the home opens in the home section, "
+        "with the bar, and Back returns to the home", (tester) async {
+      tester.view.physicalSize = const Size(1200, 5400);
+      addTearDown(tester.view.resetPhysicalSize);
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_create, ConventionReply(status: 201, body: _fursuit()));
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: network,
+        photoSource: FakePhotoSource()..results.add(_photo),
+      );
+      await app.tap("convention-show-tag");
+      await app.tap("show-tag-register");
+      expect(_top(app), AppPaths.registerSuit);
+      await tester.enterText(_key("register-name"), "Alpha");
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      await app.tap("register-save");
+
+      expect(_top(app), AppPaths.suit(5));
+      expect(_key("home-bar").hitTestable(), findsOneWidget);
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.home);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("Back does nothing while a new suit saves", (tester) async {
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_create, ConventionReply.stalled);
+      final app = await _openSuits(
+        tester,
+        network,
+        photoSource: FakePhotoSource()..results.add(_photo),
+      );
+      await app.tap("suits-register");
+      await tester.enterText(_key("register-name"), "Alpha");
+      await app.tap("register-photo");
+      await app.tap("photo-choose");
+      await app.tap("register-save");
+      await tester.tap(find.byType(CloseButton));
+      await tester.binding.handlePopRoute();
+      await app.settle();
+      expect(_top(app), AppPaths.registerSuit);
+
+      network.releaseSuit(0, ConventionReply(status: 201, body: _fursuit()));
+      await app.settle();
+      expect(_top(app), AppPaths.suit(5));
+      // The suit screen is back inside the section, above the list.
+      expect(_key("home-bar").hitTestable(), findsOneWidget);
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.suits);
+    });
+
     testWidgets("a refused camera shows a message, and the library still "
         "works", (tester) async {
       final photos = FakePhotoSource()
@@ -352,33 +487,31 @@ void main() {
           const PhotoCropFailed(),
           const PhotoCropped(_croppedPhoto),
         ]);
-      final app = await _openSuit(
+      final app = await _openEdit(
         tester,
         photoSource: photos,
         photoCropper: cropper,
         later: [(_replacePhoto, ConventionReply(body: _fursuit()))],
       );
 
-      // Cancel: no upload.
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-photo");
-      await app.tap("photo-choose");
+      // Cancel: no upload, and nothing to save.
+      await _pickPhoto(app);
       expect(_count(app, _replacePhoto), 0);
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
 
-      // Failure: snackbar shown and no upload.
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-photo");
-      await app.tap("photo-choose");
+      // Failure: a message, no upload, and nothing to save.
+      await _pickPhoto(app);
       expect(_count(app, _replacePhoto), 0);
       expect(find.text(PhotoStrings.pickFailed), findsOneWidget);
-      // Wait for the snackbar to clear so it does not cover the bottom sheet.
-      await tester.pump(const Duration(seconds: 5));
-      await app.settle();
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
 
-      // Confirm: uploads the cropped bytes.
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-photo");
-      await app.tap("photo-choose");
+      // Confirm: the save uploads the cropped bytes, and no text.
+      await _pickPhoto(app);
+      expect(find.text(PhotoStrings.pickFailed), findsNothing);
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(_count(app, _replacePhoto), 0);
+      await app.tap("edit-save");
+      expect(_count(app, _update), 0);
       expect(cropper.calls.map((call) => call.shape), [
         PhotoCropShape.roundedSquare,
         PhotoCropShape.roundedSquare,
@@ -396,7 +529,8 @@ void main() {
         putRequest.body,
         isNot(contains(String.fromCharCodes(_photo.bytes))),
       );
-      expect(find.text(FursuitStrings.photoSaved), findsOneWidget);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_top(app), AppPaths.suit(5));
     });
   });
 
@@ -415,7 +549,7 @@ void main() {
           (_activations, _rows([_activation()])),
         ],
       );
-      expect(find.text(FursuitStrings.badgeNotParticipating), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeNotParticipating);
       expect(_switchEnabled(tester, "suit-session"), isFalse);
 
       await app.tap("suit-participation");
@@ -425,7 +559,7 @@ void main() {
       );
       expect(put.body, '{"is_active":true}');
       expect(_switchValue(tester, "suit-participation"), isTrue);
-      expect(find.text(FursuitStrings.badgeParticipating), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeParticipating);
       expect(_switchEnabled(tester, "suit-session"), isTrue);
     });
 
@@ -485,12 +619,12 @@ void main() {
       );
 
       await app.tap("suit-session");
-      expect(find.text(FursuitStrings.badgeCatchable), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeCatchable);
       expect(find.textContaining("Out until"), findsOneWidget);
 
       await app.tap("suit-session");
       expect(find.text(FursuitStrings.sessionStopped), findsOneWidget);
-      expect(find.text(FursuitStrings.badgeParticipating), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeParticipating);
       expect(_key("suit-session-note"), findsNothing);
       expect(
         app.network.suitRequests
@@ -528,7 +662,7 @@ void main() {
       await app.settle();
 
       expect(_switchValue(tester, "suit-session"), isTrue);
-      expect(find.text(FursuitStrings.badgeCatchable), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeCatchable);
 
       // The live session leaves a 12-hour expiry timer. Disposing the
       // container cancels it before the test checks for pending timers.
@@ -581,34 +715,203 @@ void main() {
     testWidgets("a new name sends only the name and shows the saved one", (
       tester,
     ) async {
-      final app = await _openSuit(
+      final app = await _openEdit(
         tester,
-        later: [(_rename, ConventionReply(body: _fursuit(name: "Bravo")))],
+        fursuit: _fursuit(bio: "Blue dragon."),
+        later: [
+          (
+            _update,
+            ConventionReply(
+              body: _fursuit(name: "Bravo", bio: "Blue dragon."),
+            ),
+          ),
+        ],
       );
 
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-name");
-      await tester.enterText(_key("rename-field"), "Bravo");
-      await app.tap("rename-save");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await app.tap("edit-save");
 
       final patch = app.network.suitRequests.singleWhere(
-        (item) => item.request == _rename,
+        (item) => item.request == _update,
       );
       expect(patch.body, '{"name":"Bravo"}');
-      expect(find.text(FursuitStrings.nameSaved), findsOneWidget);
+      expect(_count(app, _replacePhoto), 0);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_top(app), AppPaths.suit(5));
       expect(tester.widget<Text>(_key("suit-name")).data, "Bravo");
     });
 
-    testWidgets("the rename sheet scrolls to its button at 200% text scale "
+    testWidgets("a new name, bio, and photo send one text request with both "
+        "values, and then the photo", (tester) async {
+      final saved = _fursuit(name: "Bravo", bio: "Red fox.");
+      final app = await _openEdit(
+        tester,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.stalled),
+          (_replacePhoto, ConventionReply(body: saved)),
+        ],
+      );
+
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await tester.enterText(_key("edit-bio"), "Red fox.");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      // The photo waits for the answer to the text.
+      expect(_writes(app), [_update]);
+      app.network.releaseSuit(0, ConventionReply(body: saved));
+      await app.settle();
+
+      expect(_updates(app), [
+        {"name": "Bravo", "bio": "Red fox."},
+      ]);
+      expect(_writes(app), [_update, _replacePhoto]);
+      expect(_top(app), AppPaths.suit(5));
+      expect(find.text("Red fox."), findsOneWidget);
+    });
+
+    testWidgets("Save changes is on only while a part differs from the saved "
+        "suit and the name is not blank", (tester) async {
+      await _openEdit(tester, fursuit: _fursuit(bio: "Blue dragon."));
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+
+      for (final (field, text, enabled) in [
+        ("edit-name", "Bravo", true),
+        ("edit-name", "  ", false),
+        ("edit-name", "Alpha", false),
+        ("edit-bio", "", true),
+        ("edit-bio", "Blue dragon.", false),
+      ]) {
+        await tester.enterText(_key(field), text);
+        await tester.pump();
+        expect(
+          _buttonEnabled(tester, "edit-save"),
+          enabled,
+          reason: '$field "$text"',
+        );
+      }
+    });
+
+    testWidgets("a refused name and bio each show their message under the "
+        "field, and the photo is not sent", (tester) async {
+      final app = await _openEdit(
+        tester,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (
+            _update,
+            const ConventionReply(
+              status: 400,
+              body: '{"name": ["Bad name."], "bio": ["Bad bio."]}',
+            ),
+          ),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await tester.enterText(_key("edit-bio"), "Red fox.");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+
+      for (final (field, message) in [
+        ("edit-name", "Bad name."),
+        ("edit-bio", "Bad bio."),
+      ]) {
+        expect(
+          find.descendant(of: _key(field), matching: find.text(message)),
+          findsOneWidget,
+        );
+      }
+      expect(_writes(app), [_update]);
+      expect(_key("edit-banner"), findsNothing);
+      expect(_key("edit-photo-preview"), findsOneWidget);
+
+      // An edit clears the message of its own field only.
+      await tester.enterText(_key("edit-name"), "Brave");
+      await tester.pump();
+      expect(find.text("Bad name."), findsNothing);
+      expect(find.text("Bad bio."), findsOneWidget);
+    });
+
+    final photoFailures =
+        <
+          ({
+            String label,
+            ConventionReply answer,
+            String banner,
+            String? message,
+          })
+        >[
+          (
+            label: "a server error",
+            answer: const ConventionReply(status: 500),
+            banner: FursuitStrings.onlyPhotoNotSaved,
+            message: null,
+          ),
+          (
+            label: "a refused photo",
+            answer: const ConventionReply(
+              status: 400,
+              body: '{"photo": ["Use a smaller photo."]}',
+            ),
+            banner: FursuitStrings.onlyPhotoNotSaved,
+            message: "Use a smaller photo.",
+          ),
+          (
+            label: "a lost photo response",
+            answer: ConventionReply.brokenConnection,
+            banner: FursuitStrings.onlyPhotoUnknown,
+            message: null,
+          ),
+        ];
+    for (final c in photoFailures) {
+      testWidgets("after the text saved, ${c.label} keeps the form open with "
+          "the photo, and the next save sends only the photo", (tester) async {
+        // The server trims the name, so the field must take its value.
+        final saved = _fursuit(name: "Bravo");
+        final app = await _openEdit(
+          tester,
+          lists: 2,
+          photoSource: FakePhotoSource()..results.add(_photo),
+          later: [
+            (_update, ConventionReply(body: saved)),
+            (_replacePhoto, c.answer),
+            (_list, _rows([saved])),
+            (_list, _rows([saved])),
+            (_replacePhoto, ConventionReply(body: saved)),
+          ],
+        );
+        await tester.enterText(_key("edit-name"), "Bravo ");
+        await _pickPhoto(app);
+        await app.tap("edit-save");
+
+        expect(_top(app), AppPaths.editSuit(5));
+        expect(find.text(c.banner), findsOneWidget);
+        if (c.message case final message?) {
+          expect(find.text(message), findsOneWidget);
+        }
+        expect(_text(tester, "edit-name"), "Bravo");
+        expect(_key("edit-photo-preview"), findsOneWidget);
+        expect(_writes(app), [_update, _replacePhoto]);
+        expect(find.text(FursuitStrings.suitSaved), findsNothing);
+
+        await app.tap("edit-save");
+
+        expect(_writes(app), [_update, _replacePhoto, _replacePhoto]);
+        expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+        expect(_top(app), AppPaths.suit(5));
+        expect(tester.widget<Text>(_key("suit-name")).data, "Bravo");
+      });
+    }
+
+    testWidgets("the edit form scrolls to its button at 200% text scale "
         "with the keyboard open", (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final app = await _openSuit(
+      final app = await _openEdit(
         tester,
-        later: [(_rename, ConventionReply(body: _fursuit(name: "Bravo")))],
+        later: [(_update, ConventionReply(body: _fursuit(name: "Bravo")))],
       );
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-name");
+      await tester.enterText(_key("edit-name"), "Bravo");
       // A short phone screen with the keyboard taking half of it.
       tester.view
         ..physicalSize = const Size(1080, 1500)
@@ -617,29 +920,386 @@ void main() {
       await app.settle();
 
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(_key("rename-save"));
-      await app.tap("rename-save");
-      expect(_count(app, _rename), 1);
+      await tester.ensureVisible(_key("edit-save"));
+      await app.tap("edit-save");
+      expect(_count(app, _update), 1);
     });
 
-    testWidgets("a lost rename response keeps the typed name, reads again, "
-        "and never resends", (tester) async {
-      final app = await _openSuit(
+    testWidgets("a lost text response keeps the typed text and the photo, "
+        "reads again, and never resends", (tester) async {
+      final app = await _openEdit(
         tester,
-        later: [(_rename, ConventionReply.brokenConnection)],
+        lists: 6,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [(_update, ConventionReply.brokenConnection)],
       );
       final reads = _count(app, _list);
 
-      await app.tap("suit-edit-menu");
-      await app.tap("suit-change-name");
-      await tester.enterText(_key("rename-field"), "Bravo");
-      await app.tap("rename-save");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
 
-      expect(_key("rename-field"), findsOneWidget);
-      expect(find.text("Bravo"), findsOneWidget);
-      expect(find.text(FursuitStrings.writeUnknownOutcome), findsWidgets);
-      expect(_count(app, _rename), 1);
+      expect(_top(app), AppPaths.editSuit(5));
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsOneWidget);
+      expect(_writes(app), [_update]);
       expect(_count(app, _list), reads + 1);
+
+      // The banner action only reads.
+      await tester.tap(find.text(FursuitStrings.checkAgain));
+      await app.settle();
+      expect(_writes(app), [_update]);
+      expect(_count(app, _list), reads + 2);
+      expect(_text(tester, "edit-name"), "Bravo");
+    });
+
+    testWidgets("after a lost response of a name that did land, the next save "
+        "sends only the photo", (tester) async {
+      final saved = _fursuit(name: "Bravo");
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.brokenConnection),
+          (_list, _rows([saved])),
+          (_replacePhoto, ConventionReply(body: saved)),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      // The read shows the new name, so only the photo is not saved.
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsNothing);
+      expect(find.text(FursuitStrings.onlyPhotoNotSaved), findsOneWidget);
+      await app.tap("edit-save");
+
+      expect(_writes(app), [_update, _replacePhoto]);
+      expect(_top(app), AppPaths.suit(5));
+    });
+
+    testWidgets("a failed check after a lost response says so, and Check again "
+        "ends the warning when the name did land", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        later: [
+          (_update, ConventionReply.brokenConnection),
+          (_list, const ConventionReply(status: 500)),
+          (_list, _rows([_fursuit(name: "Bravo")])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo ");
+      await app.tap("edit-save");
+      expect(find.text(FursuitStrings.checkFailed), findsOneWidget);
+
+      await tester.tap(find.text(FursuitStrings.checkAgain));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+      expect(_writes(app), [_update]);
+    });
+
+    for (final (landed, label) in [
+      (false, "keeps the warning when the name did not land"),
+      (true, "ends the warning and keeps the later text when it did land"),
+    ]) {
+      testWidgets("after a lost name, typing the old name again $label", (
+        tester,
+      ) async {
+        final app = await _openEdit(
+          tester,
+          lists: 3,
+          later: [
+            (_update, ConventionReply.brokenConnection),
+            (_list, _rows([_fursuit(name: landed ? "Bravo" : "Alpha")])),
+          ],
+        );
+        await tester.enterText(_key("edit-name"), "Bravo");
+        await app.tap("edit-save");
+        await tester.enterText(_key("edit-name"), "Alpha");
+        await tester.tap(find.text(FursuitStrings.checkAgain));
+        await app.settle();
+
+        expect(
+          find.text(FursuitStrings.writeUnknownOutcome),
+          landed ? findsNothing : findsOneWidget,
+        );
+        // The later text is never reported as saved.
+        expect(find.text(FursuitStrings.suitSaved), findsNothing);
+        expect(_text(tester, "edit-name"), "Alpha");
+        expect(_buttonEnabled(tester, "edit-save"), landed);
+        expect(_writes(app), [_update]);
+      });
+    }
+
+    testWidgets("after a lost response, text that the server normalized "
+        "counts as saved", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        later: [
+          (_update, ConventionReply.brokenConnection),
+          (_list, _rows([_fursuit(name: "Bravo Two", bio: "First\n\nSecond")])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), " Bravo   Two ");
+      await tester.enterText(_key("edit-bio"), "First\n\n\n\nSecond\n");
+      await app.tap("edit-save");
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_text(tester, "edit-name"), "Bravo Two");
+      expect(_text(tester, "edit-bio"), "First\n\nSecond");
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+    });
+
+    testWidgets("a name that changes while a lost photo is checked is not "
+        "reported as saved", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_replacePhoto, ConventionReply.brokenConnection),
+          (_list, ConventionReply.stalled),
+        ],
+      );
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      app.network.releaseSuit(0, _rows([_fursuit(photo: "2")]));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(_key("edit-photo-preview"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsNothing);
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+      expect(_writes(app), [_replacePhoto]);
+    });
+
+    testWidgets("after a lost photo response, a new saved photo ends the "
+        "warning, and the same saved photo keeps it", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_replacePhoto, ConventionReply.brokenConnection),
+          (_list, _rows([_fursuit()])),
+          (_list, _rows([_fursuit(photo: "2")])),
+        ],
+      );
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      expect(find.text(FursuitStrings.writeUnknownOutcome), findsOneWidget);
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+
+      await tester.tap(find.text(FursuitStrings.checkAgain));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(_key("edit-photo-preview"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+      expect(_writes(app), [_replacePhoto]);
+    });
+
+    testWidgets("Save changes stays off while the picker loads a photo, so no "
+        "save can drop it", (tester) async {
+      final photos = _SlowPhotoSource();
+      final app = await _openEdit(tester, photoSource: photos);
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+
+      photos.answer.complete(_photo);
+      await app.settle();
+      expect(_key("edit-photo-preview"), findsOneWidget);
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+    });
+
+    testWidgets("another active convention keeps the form and the save that "
+        "runs", (tester) async {
+      final saved = _fursuit(name: "Bravo");
+      final app = await _openEdit(
+        tester,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.stalled),
+          (_replacePhoto, ConventionReply(body: saved)),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+
+      // The player changed the convention on another device.
+      app.network.enqueueSelection(
+        ConventionReply.selection(
+          enrollmentJson(convention: conventionJson(id: 11, name: "Next Con")),
+        ),
+      );
+      await app.container.read(entryControllerProvider.notifier).refreshHome();
+      await app.settle();
+      expect(
+        _count(app, "GET /api/conventions/11/fursuit-activations/"),
+        greaterThan(0),
+      );
+      expect(_key("edit-photo-preview"), findsOneWidget);
+
+      app.network.releaseSuit(0, ConventionReply(body: saved));
+      await app.settle();
+      expect(_writes(app), [_update, _replacePhoto]);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_top(app), AppPaths.suit(5));
+    });
+
+    testWidgets("when the active convention changed and only the text saved, "
+        "the suit screen below shows the saved text", (tester) async {
+      final saved = _fursuit(name: "Bravo");
+      final app = await _openEdit(
+        tester,
+        // Two reads on open, and two for the next convention.
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.stalled),
+          (_replacePhoto, const ConventionReply(status: 500)),
+          for (var i = 0; i < 4; i++) (_list, _rows([saved])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      app.network.enqueueSelection(
+        ConventionReply.selection(
+          enrollmentJson(convention: conventionJson(id: 11, name: "Next Con")),
+        ),
+      );
+      await app.container.read(entryControllerProvider.notifier).refreshHome();
+      await app.settle();
+      app.network.releaseSuit(0, ConventionReply(body: saved));
+      await app.settle();
+      expect(find.text(FursuitStrings.onlyPhotoNotSaved), findsOneWidget);
+
+      await tester.pageBack();
+      await app.settle();
+      expect(
+        find.text(FursuitStrings.atConvention("Next Con")),
+        findsOneWidget,
+      );
+      expect(tester.widget<Text>(_key("suit-name")).data, "Bravo");
+    });
+
+    testWidgets("a failed text request says why, keeps the form, and sends no "
+        "photo", (tester) async {
+      final app = await _openEdit(
+        tester,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [(_update, const ConventionReply(status: 403))],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+
+      expect(find.text(FursuitStrings.notEligible), findsOneWidget);
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_writes(app), [_update]);
+    });
+
+    testWidgets("Back discards the changes with no question, and does nothing "
+        "while a save runs", (tester) async {
+      final app = await _openEdit(
+        tester,
+        later: [(_update, ConventionReply.stalled)],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.suit(5));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_writes(app), isEmpty);
+
+      await app.tap("suit-edit");
+      expect(_text(tester, "edit-name"), "Alpha");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await app.tap("edit-save");
+      await tester.pageBack();
+      await tester.binding.handlePopRoute();
+      await app.settle();
+      expect(_top(app), AppPaths.editSuit(5));
+
+      app.network.releaseSuit(
+        0,
+        ConventionReply(body: _fursuit(name: "Bravo")),
+      );
+      await app.settle();
+      expect(_top(app), AppPaths.suit(5));
+    });
+
+    testWidgets("a read while the form is open updates only the parts that "
+        "the owner did not change", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        later: [
+          (_list, _rows([_fursuit(name: "Charlie", bio: "New bio.")])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      app.container.read(foregroundSignalProvider.notifier).fire();
+      await app.settle();
+
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_text(tester, "edit-bio"), "New bio.");
+    });
+
+    testWidgets("Save changes stays off while another change of the suit "
+        "runs", (tester) async {
+      final app = await _openSuit(
+        tester,
+        later: [
+          (_update, ConventionReply.stalled),
+          (_update, ConventionReply(body: _fursuit(name: "Bravo"))),
+        ],
+      );
+      await app.tap("suit-approval");
+      await app.tap("suit-edit");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await tester.pump();
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+
+      app.network.releaseSuit(0, ConventionReply(body: _fursuit()));
+      await app.settle();
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+    });
+
+    testWidgets("the forms cover the navigation bar, and the suit screen "
+        "shows it", (tester) async {
+      final app = await _openSuit(tester);
+      final bar = _key("home-bar").hitTestable();
+      expect(bar, findsOneWidget);
+
+      await app.tap("suit-edit");
+      expect(bar, findsNothing);
+      await tester.pageBack();
+      await app.settle();
+      expect(bar, findsOneWidget);
+
+      await tester.pageBack();
+      await app.settle();
+      await app.tap("suits-register");
+      expect(bar, findsNothing);
+      await tester.tap(find.byType(CloseButton));
+      await app.settle();
+      expect(_top(app), AppPaths.suits);
+      expect(bar, findsOneWidget);
     });
   });
 
@@ -655,7 +1315,7 @@ void main() {
       );
       final app = await _openSuit(
         tester,
-        later: [(_rename, ConventionReply(body: _fursuit(mode: "automatic")))],
+        later: [(_update, ConventionReply(body: _fursuit(mode: "automatic")))],
         summaries: List.filled(6, counts),
       );
       expect(find.text(ReviewStrings.manualHelp), findsOneWidget);
@@ -664,7 +1324,7 @@ void main() {
       await app.tap("suit-approval");
 
       final patch = app.network.suitRequests.singleWhere(
-        (item) => item.request == _rename,
+        (item) => item.request == _update,
       );
       expect(patch.body, '{"catch_approval_mode":"automatic"}');
       expect(_switchValue(tester, "suit-approval"), isTrue);
@@ -683,14 +1343,14 @@ void main() {
         "never resends", (tester) async {
       final app = await _openSuit(
         tester,
-        later: [(_rename, ConventionReply.brokenConnection)],
+        later: [(_update, ConventionReply.brokenConnection)],
       );
       final reads = _count(app, _list);
 
       await app.tap("suit-approval");
 
       expect(_switchValue(tester, "suit-approval"), isFalse);
-      expect(_count(app, _rename), 1);
+      expect(_count(app, _update), 1);
       expect(_count(app, _list), reads + 1);
       expect(_key("suits-banner"), findsOneWidget);
     });
@@ -702,7 +1362,7 @@ void main() {
         tester,
         lists: 2,
         later: [
-          (_rename, ConventionReply.brokenConnection),
+          (_update, ConventionReply.brokenConnection),
           (_list, ConventionReply.stalled),
         ],
       );
@@ -764,6 +1424,276 @@ void main() {
       await app.settle();
       expect(_key("suits-review"), findsNothing);
       expect(_key("suit-row-5"), findsOneWidget);
+    });
+  });
+
+  group("suit list", () {
+    testWidgets("the line above the cards counts the suits and those that "
+        "participate, and both add controls open the add form", (tester) async {
+      final network = ScriptedNetwork([200]);
+      for (var i = 0; i < 4; i++) {
+        network
+          ..enqueueSuit(
+            _list,
+            _rows([_fursuit(), _fursuit(id: 6, name: "Bravo")]),
+          )
+          ..enqueueSuit(_activations, _rows([_activation()]));
+      }
+      final app = await _openSuits(tester, network);
+
+      expect(find.text("2 suits, 1 participating at Test Con"), findsOneWidget);
+      expect(
+        tester.getTopLeft(_key("suits-add-card")).dy,
+        greaterThan(tester.getBottomLeft(_key("suit-row-6")).dy),
+      );
+      for (final control in ["suits-register", "suits-add-card"]) {
+        await app.tap(control);
+        expect(_top(app), AppPaths.registerSuit);
+        await tester.tap(find.byType(CloseButton));
+        await app.settle();
+        expect(_top(app), AppPaths.suits);
+      }
+    });
+
+    testWidgets("a suit that the server does not allow does not count as "
+        "participating", (tester) async {
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_list, _rows([_fursuit()]))
+        ..enqueueSuit(_activations, _rows([_activation(eligible: false)]));
+      await _openSuits(tester, network);
+
+      expect(find.text("1 suit, 0 participating at Test Con"), findsOneWidget);
+    });
+
+    testWidgets("an empty list shows only the empty state with its action", (
+      tester,
+    ) async {
+      await _openSuits(tester, ScriptedNetwork([200]));
+
+      expect(_key("suits-empty"), findsOneWidget);
+      expect(_key("suits-register"), findsOneWidget);
+      expect(_key("suits-summary"), findsNothing);
+      expect(_key("suits-add-card"), findsNothing);
+    });
+  });
+
+  group("counts (#647)", () {
+    /// The stat with [label] and [value] inside the widget with [key].
+    Finder stat(String key, String label, String value) => find.descendant(
+      of: _key(key),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Stat && widget.label == label && widget.value == value,
+      ),
+    );
+
+    testWidgets("the card and the suit screen show the counts, and zero shows "
+        "as 0", (tester) async {
+      final now = DateTime.now();
+      final last = DateTime(now.year, 1, 1, 19, 30);
+      final rows = _rows([
+        _statsJson(catches: 3, last: last),
+        _statsJson(id: 6, catches: 9, sessions: 9, last: last),
+      ]);
+      final app = await _openSuit(
+        tester,
+        later: [(_stats, rows), (_stats, rows)],
+      );
+
+      expect(stat("suit-detail", "Catches", "3"), findsOneWidget);
+      expect(stat("suit-detail", "Sessions", "0"), findsOneWidget);
+      expect(stat("suit-detail", "Last out", "Jan 1"), findsOneWidget);
+
+      await tester.pageBack();
+      await app.settle();
+      expect(stat("suit-row-5", "Catches", "3"), findsOneWidget);
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 7:30 PM"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("a date in another year shows the year", (tester) async {
+      final rows = _rows([
+        _statsJson(sessions: 1, last: DateTime(2024, 12, 5)),
+      ]);
+      await _openSuit(tester, later: [(_stats, rows), (_stats, rows)]);
+
+      expect(stat("suit-detail", "Last out", "Dec 5, 2024"), findsOneWidget);
+    });
+
+    testWidgets("a count that loads, a count that failed, and a suit that was "
+        "never out each show a dash with their own screen reader text", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Finder dashes() => find.descendant(
+        of: _key("suit-detail"),
+        matching: find.text(Stat.dash),
+      );
+      final app = await _openSuit(
+        tester,
+        later: [
+          (_stats, ConventionReply.stalled),
+          (_stats, ConventionReply.stalled),
+          (_stats, _rows([_statsJson()])),
+        ],
+      );
+      expect(dashes(), findsNWidgets(3));
+      expect(find.bySemanticsLabel("Catches, Loading"), findsOneWidget);
+      expect(find.bySemanticsLabel("Last out, Loading"), findsOneWidget);
+
+      // The failed read shows no banner, and the switches work.
+      app.network.releaseSuit(1, const ConventionReply(status: 500));
+      await app.settle();
+      expect(dashes(), findsNWidgets(3));
+      for (final label in ["Catches", "Sessions", "Last out"]) {
+        expect(find.bySemanticsLabel("$label, Not available"), findsOneWidget);
+      }
+      expect(_key("suits-banner"), findsNothing);
+      expect(_switchEnabled(tester, "suit-participation"), isTrue);
+
+      await tester.fling(_key("suit-name"), const Offset(0, 500), 1000);
+      await app.settle();
+      expect(dashes(), findsOneWidget);
+      expect(find.bySemanticsLabel("Catches, 0"), findsOneWidget);
+      expect(find.bySemanticsLabel("Sessions, 0"), findsOneWidget);
+      expect(find.bySemanticsLabel("Last out, Never"), findsOneWidget);
+
+      // The answer to the first read comes last, and the app drops it.
+      app.network.releaseSuit(0, _rows([_statsJson(catches: 7)]));
+      await app.settle();
+      expect(find.bySemanticsLabel("Catches, 0"), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets("the counts read again after a confirmed session change and "
+        "on a return to the app, and a failed read keeps them", (tester) async {
+      final app = await _openSuit(
+        tester,
+        activation: [_activation()],
+        later: [
+          (_stats, _rows([_statsJson()])),
+          (_stats, _rows([_statsJson()])),
+          (
+            _session,
+            ConventionReply(
+              body: _sessionJson(
+                active: false,
+                ended: DateTime.now(),
+                reason: "owner",
+              ),
+            ),
+          ),
+          (_stats, _rows([_statsJson(sessions: 1, last: DateTime.now())])),
+          (_stats, const ConventionReply(status: 500)),
+          (_session, ConventionReply.brokenConnection),
+        ],
+      );
+      expect(stat("suit-detail", "Sessions", "0"), findsOneWidget);
+      final reads = _count(app, _stats);
+
+      await app.tap("suit-session");
+      expect(_count(app, _stats), reads + 1);
+      expect(stat("suit-detail", "Sessions", "1"), findsOneWidget);
+
+      app.container.read(foregroundSignalProvider.notifier).fire();
+      await app.settle();
+      expect(_count(app, _stats), reads + 2);
+      expect(stat("suit-detail", "Sessions", "1"), findsOneWidget);
+
+      // A change with no answer is not confirmed.
+      await app.tap("suit-session");
+      expect(_count(app, _stats), reads + 2);
+    });
+
+    testWidgets("a session that is confirmed after the owner went back still "
+        "updates the counts of the list", (tester) async {
+      final now = DateTime.now();
+      final app = await _openSuit(
+        tester,
+        activation: [_activation()],
+        later: [
+          (_stats, _rows([_statsJson()])),
+          (_stats, _rows([_statsJson()])),
+          (_session, ConventionReply.stalled),
+          (
+            _stats,
+            _rows([_statsJson(sessions: 1, last: DateTime(now.year, 1, 1, 9))]),
+          ),
+        ],
+      );
+      final reads = _count(app, _stats);
+      await app.tap("suit-session");
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.suits);
+
+      app.network.releaseSuit(
+        0,
+        ConventionReply(
+          body: _sessionJson(
+            active: false,
+            ended: DateTime.now(),
+            reason: "owner",
+          ),
+        ),
+      );
+      await app.settle();
+
+      expect(_count(app, _stats), reads + 1);
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 9:00 AM"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("times follow the 24-hour setting of the phone", (
+      tester,
+    ) async {
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+      addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
+      final last = DateTime(DateTime.now().year, 1, 1, 19, 30);
+      final rows = _rows([_statsJson(sessions: 1, last: last)]);
+      final app = await _openSuit(
+        tester,
+        activation: [
+          _activation(
+            session: _sessionJson(
+              active: false,
+              started: last.subtract(const Duration(hours: 12)),
+              expires: last,
+              ended: last,
+              reason: "expired",
+            ),
+          ),
+        ],
+        later: [(_stats, rows), (_stats, rows)],
+      );
+      expect(
+        tester.widget<Text>(_key("suit-session-note")).data,
+        contains("19:30"),
+      );
+      await tester.pageBack();
+      await app.settle();
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 19:30"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("the counts read again when the owner comes back to the "
+        "section", (tester) async {
+      final network = ScriptedNetwork([200])
+        ..enqueueSuit(_list, _rows([_fursuit()]))
+        ..enqueueSuit(_stats, _rows([_statsJson()]))
+        ..enqueueSuit(_stats, _rows([_statsJson(catches: 1)]));
+      final app = await _openSuits(tester, network);
+      expect(stat("suit-row-5", "Catches", "0"), findsOneWidget);
+
+      await app.tap("nav-requests");
+      await app.tap("nav-suits");
+      expect(stat("suit-row-5", "Catches", "1"), findsOneWidget);
     });
   });
 
@@ -847,7 +1777,7 @@ void main() {
         find.textContaining("Your last session timed out at"),
         findsOneWidget,
       );
-      expect(find.text(FursuitStrings.badgeParticipating), findsOneWidget);
+      _expectBadge(FursuitStrings.badgeParticipating);
     });
 
     testWidgets("the suit screen stays usable at 200% text scale", (
@@ -878,7 +1808,7 @@ void main() {
         containsAllInOrder([
           contains(FursuitStrings.showTailTag),
           contains("At Test Con"),
-          contains("Participating at Test Con"),
+          contains(FursuitStrings.participationHelp),
           contains(FursuitStrings.outForCatching),
         ]),
       );
@@ -1012,62 +1942,52 @@ void main() {
         tester.widget<Text>(_key("suit-bio")).data,
         "Blue dragon.\nHigh fives!",
       );
-      expect(_key("suit-add-bio"), findsNothing);
     });
 
-    testWidgets("suit detail shows Add bio when empty, edits and clears bio "
-        "via the bio sheet, and surfaces inline errors", (tester) async {
+    testWidgets("the edit form sets and clears a bio, sends only the bio, and "
+        "shows an inline error", (tester) async {
       final app = await _openSuit(tester);
       expect(_key("suit-bio"), findsNothing);
-      expect(_key("suit-add-bio"), findsOneWidget);
 
-      // Edit via inline Add bio prompt; first try gets a field error.
+      // The first try gets a field error.
       app.network
         ..enqueueSuit(
-          _rename,
+          _update,
           const ConventionReply(
             status: 400,
             body: '{"bio": ["Enter plain text for the bio."]}',
           ),
         )
         ..enqueueSuit(
-          _rename,
+          _update,
           ConventionReply(body: _fursuit(bio: "Coffee-powered lynx.")),
         );
-      await app.tap("suit-add-bio");
-      await tester.enterText(_key("bio-field"), "Coffee-powered lynx.");
-      await app.tap("bio-save");
+      await app.tap("suit-edit");
+      expect(find.text(FursuitStrings.bioClearHint), findsNothing);
+      await tester.enterText(_key("edit-bio"), "A" * 310);
+      await app.settle();
+      expect(find.text("300/300"), findsOneWidget);
+      await tester.enterText(_key("edit-bio"), "Coffee-powered lynx.");
+      await app.tap("edit-save");
       expect(find.text("Enter plain text for the bio."), findsOneWidget);
 
-      await app.tap("bio-save");
-      expect(find.text(FursuitStrings.bioSaved), findsOneWidget);
+      await app.tap("edit-save");
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
       expect(
         tester.widget<Text>(_key("suit-bio")).data,
         "Coffee-powered lynx.",
       );
-      expect(_key("suit-add-bio"), findsNothing);
 
-      // Open overflow edit menu -> Edit bio -> clear to empty string.
-      app.network.enqueueSuit(_rename, ConventionReply(body: _fursuit()));
-      await app.tap("suit-edit-menu");
-      expect(
-        find.descendant(
-          of: _key("suit-edit-bio"),
-          matching: find.text(FursuitStrings.editBio),
-        ),
-        findsOneWidget,
-      );
-      await app.tap("suit-edit-bio");
-      await tester.enterText(_key("bio-field"), "");
-      await app.tap("bio-save");
+      // An empty bio clears the saved one.
+      app.network.enqueueSuit(_update, ConventionReply(body: _fursuit()));
+      await app.tap("suit-edit");
+      expect(find.text(FursuitStrings.bioClearHint), findsOneWidget);
+      await tester.enterText(_key("edit-bio"), "");
+      await app.tap("edit-save");
 
-      final patches = app.network.suitRequests
-          .where((item) => item.request == _rename)
-          .toList();
-      expect(jsonDecode(patches.last.body), {"bio": ""});
-      expect(find.text(FursuitStrings.bioRemoved), findsOneWidget);
+      expect(_updates(app).last, {"bio": ""});
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
       expect(_key("suit-bio"), findsNothing);
-      expect(_key("suit-add-bio"), findsOneWidget);
     });
 
     testWidgets("a bio field error restarts an overlapped read so expiry "
@@ -1078,7 +1998,7 @@ void main() {
         later: [
           (_list, ConventionReply.stalled),
           (
-            _rename,
+            _update,
             const ConventionReply(
               status: 400,
               body: '{"bio": ["Enter plain text for the bio."]}',
@@ -1089,8 +2009,8 @@ void main() {
       );
       final readsBefore = _count(app, _list);
 
-      await app.tap("suit-add-bio");
-      await tester.enterText(_key("bio-field"), "Bad\tbio");
+      await app.tap("suit-edit");
+      await tester.enterText(_key("edit-bio"), "Bad\tbio");
 
       // Start a refresh read that stalls in flight, then submit a bio edit
       // that fails with a field error while that read is running.
@@ -1100,7 +2020,7 @@ void main() {
       await tester.pump();
       expect(_count(app, _list), readsBefore + 1);
 
-      await app.tap("bio-save");
+      await app.tap("edit-save");
       expect(find.text("Enter plain text for the bio."), findsOneWidget);
       // The overlapped read was dropped, so a fresh read replaces it.
       expect(_count(app, _list), readsBefore + 2);
