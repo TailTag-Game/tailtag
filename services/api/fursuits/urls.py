@@ -8,6 +8,7 @@ from fursuits.views import (
     FursuitDetailView,
     FursuitListCreateView,
     FursuitPhotoView,
+    FursuitStatsView,
     FursuitTagReplaceView,
     FursuitTagView,
 )
@@ -17,6 +18,7 @@ fursuit_list_view.should_append_slash = False  # pyright: ignore[reportAttribute
 
 urlpatterns: list[URLPattern] = [
     path("", fursuit_list_view, name="fursuit-list"),
+    path("stats/", FursuitStatsView.as_view(), name="fursuit-stats"),
     path("<int:id>/", FursuitDetailView.as_view(), name="fursuit-detail"),
     path("<int:id>/photo/", FursuitPhotoView.as_view(), name="fursuit-photo"),
     path("<int:id>/tag/", FursuitTagView.as_view(), name="fursuit-tag"),

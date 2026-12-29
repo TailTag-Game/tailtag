@@ -5,15 +5,20 @@ abstract final class FursuitStrings {
   /// The home button and the list title.
   static const mySuits = "My suits";
 
-  /// The register button and the register screen title.
-  static const registerSuit = "Register suit";
+  /// The title of the add form, and the controls that open it.
+  static const registerSuit = "Add a suit";
+
+  /// The line above the suit cards.
+  static String summary(int suits, int participating, String convention) =>
+      "$suits ${suits == 1 ? "suit" : "suits"}, "
+      "$participating participating at $convention";
 
   /// The empty list title.
   static const emptyTitle = "No suits yet";
 
   /// The empty list body.
   static const emptyBody =
-      "Register a suit to take part in conventions and get caught.";
+      "Add a suit to take part in conventions and get caught.";
 
   /// The name field label.
   static const nameLabel = "Suit name";
@@ -21,28 +26,16 @@ abstract final class FursuitStrings {
   /// The bio field label.
   static const bioLabel = "Bio (optional)";
 
-  /// The helper text in the bio edit sheet when a bio is already saved.
+  /// The helper text in the edit form when a bio is already saved.
   static const bioClearHint = "Leave blank to remove.";
 
-  /// The photo field label.
-  static const photoLabel = "Photo";
-
-  /// The photo field button when the form has no photo.
-  static const addPhoto = "Add photo";
+  /// The photo box when the add form has no photo.
+  static const addPhoto = "Add a photo";
 
   /// The photo button when the suit or form has a photo.
   static const changePhoto = "Change photo";
 
-  /// The name button on the suit screen.
-  static const changeName = "Change name";
-
-  /// The bio action when the suit has no bio yet.
-  static const addBio = "Add bio";
-
-  /// The bio action when the suit already has a bio.
-  static const editBio = "Edit bio";
-
-  /// The edit overflow menu tooltip on the suit screen.
+  /// The pencil on the suit screen and the title of the edit form.
   static const editSuit = "Edit suit";
 
   /// The overflow menu tooltip on the tag screen.
@@ -51,17 +44,17 @@ abstract final class FursuitStrings {
   /// The primary action on the suit screen that opens the TailTag display.
   static const showTailTag = "Show TailTag";
 
-  /// The warning status badge label on the tag screen when not catchable.
-  static const notOutForCatchingBadge = "Not out for catching";
-
-  /// The banner action on the tag screen to manage a suit that is not out.
+  /// The notice action on the tag screen to manage a suit that is not out.
   static const manageSuit = "Manage suit";
 
   /// The subtitle of the Replace tag row in the tag overflow sheet.
   static const replaceTagWarning = "Old printed and saved tags stop working.";
 
-  /// The save button.
-  static const save = "Save";
+  /// The save button of the add form.
+  static const addSuit = "Add suit";
+
+  /// The save button of the edit form.
+  static const saveChanges = "Save changes";
 
   /// The cancel button of a sheet or dialog.
   static const cancel = "Cancel";
@@ -76,6 +69,26 @@ abstract final class FursuitStrings {
       "We could not confirm the change. Check the current state before you "
       "try again.";
 
+  /// The edit form banner after the text saved and the photo failed.
+  static const onlyPhotoNotSaved =
+      "Your other changes are saved, but the photo did not save. Save again "
+      "to send only the photo.";
+
+  /// The edit form banner after the text saved and the photo had no definite
+  /// answer.
+  static const onlyPhotoUnknown =
+      "Your other changes are saved, but we could not confirm the photo. "
+      "Check the suit before you try again.";
+
+  /// The edit form banner when the read after an unknown answer failed.
+  static const checkFailed =
+      "We could not confirm the change, and we could not check the suit. "
+      "Check your connection, then check again.";
+
+  /// The action of an edit form banner that reads the suit again. It never
+  /// sends a change.
+  static const checkAgain = "Check again";
+
   /// The banner when the API refused the token of an active session.
   static const apiAccess =
       "TailTag could not confirm your account. Try again, or sign out and "
@@ -88,6 +101,25 @@ abstract final class FursuitStrings {
 
   /// The detail screen text when the suit is not in the list.
   static const suitMissing = "This suit was not found.";
+
+  /// The label of the number of catches.
+  static const catches = "Catches";
+
+  /// The label of the number of catch sessions.
+  static const sessions = "Sessions";
+
+  /// The label of the day of the newest catch session, on the suit screen.
+  static const lastOut = "Last out";
+
+  /// The label of the time of the newest catch session, on the suit card.
+  static const lastSession = "Last session";
+
+  /// What the screen reader reads for a count that the app could not read.
+  static const countUnavailable = "Not available";
+
+  /// What the screen reader reads for the last session of a suit that never
+  /// had one.
+  static const neverOut = "Never";
 
   /// The badge of a suit that does not participate.
   static const badgeNotParticipating = "Not participating";
@@ -104,9 +136,8 @@ abstract final class FursuitStrings {
   /// The section title on the suit screen.
   static String atConvention(String convention) => "At $convention";
 
-  /// The participation switch title.
-  static String participatingAt(String convention) =>
-      "Participating at $convention";
+  /// The participation switch title. The card title names the convention.
+  static const participating = "Participating";
 
   /// The participation switch subtitle while it can change.
   static const participationHelp =
@@ -156,39 +187,25 @@ abstract final class FursuitStrings {
   static const sessionStopped =
       "Catch session ended. Requests already sent stay for you to review.";
 
-  /// The snackbar after a name change.
-  static const nameSaved = "Name saved";
+  /// The snackbar after the edit form saved every change.
+  static const suitSaved = "Suit saved";
 
-  /// The snackbar after a bio save.
-  static const bioSaved = "Bio saved";
+  /// The title of the tag screen.
+  static const myTailTag = "My TailTag";
 
-  /// The snackbar after a bio is cleared.
-  static const bioRemoved = "Bio removed";
-
-  /// The snackbar after a photo change.
-  static const photoSaved = "Photo saved";
-
-  /// The tag section title on the suit screen.
-  static const tagSection = "TailTag";
-
-  /// The row that opens the tag screen.
-  static const showTag = "Show tag";
-
-  /// The subtitle of the "Show tag" row.
-  static const showTagHelp = "Print it once. It works at every convention.";
-
-  /// The explanation on the tag screen.
-  static String tagExplain(String name) =>
-      "This tag works at every convention. Players can catch $name only "
-      "while it is out for catching.";
+  /// The QR button on the card of suit [name]. Several cards have one, so the
+  /// name tells them apart.
+  static String showTagOf(String name) => "Show tag for $name";
 
   /// The tag screen status line of a catchable suit.
   static String outForCatchingAt(String convention) =>
       "Out for catching at $convention";
 
-  /// The tag screen status line of a suit that is not catchable.
-  static String notOutForCatchingAt(String convention) =>
-      "Not out for catching at $convention";
+  /// The tag screen notice of a suit that is not catchable. When the owner
+  /// cannot turn catching on, the [reason] shows in place of the advice.
+  static String outForCatchingOff(String name, {String? reason}) =>
+      "Out for catching is off. "
+      "${reason ?? "Turn it on in $name's settings so catches count."}";
 
   /// The share button on the tag screen.
   static const shareTagImage = "Share tag image";
@@ -260,13 +277,36 @@ abstract final class FursuitStrings {
   /// The tag version marker on the screen and the badge.
   static String tagVersion(int version) => "Tag $version";
 
+  /// The day of [value] in device local time. Another year also shows the
+  /// year.
+  static String day(BuildContext context, DateTime value, DateTime now) {
+    final local = MaterialLocalizations.of(context);
+    final at = value.toLocal();
+    return at.year == now.toLocal().year
+        ? local.formatShortMonthDay(at)
+        : local.formatShortDate(at);
+  }
+
+  /// The day and the time of [value] in device local time.
+  static String dayAndTime(BuildContext context, DateTime value, DateTime now) {
+    return "${day(context, value, now)}, ${_clock(context, value.toLocal())}";
+  }
+
+  /// The clock time of [local], in the 12-hour or 24-hour form that the phone
+  /// uses.
+  static String _clock(BuildContext context, DateTime local) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(local),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+
   /// A time of [value] in device local time. A time on another day also
   /// shows the date.
   static String time(BuildContext context, DateTime value, DateTime now) {
     final local = MaterialLocalizations.of(context);
     final at = value.toLocal();
     final today = now.toLocal();
-    final clock = local.formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    final clock = _clock(context, at);
     if (at.year == today.year &&
         at.month == today.month &&
         at.day == today.day) {

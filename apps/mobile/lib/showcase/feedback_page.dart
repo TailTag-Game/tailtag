@@ -567,7 +567,7 @@ class _FormSheetState extends State<_FormSheet> {
       return;
     }
     Navigator.of(context).pop();
-    showSnack(context, "Fursuit saved");
+    showSnack(context, "Suit saved");
   }
 
   @override

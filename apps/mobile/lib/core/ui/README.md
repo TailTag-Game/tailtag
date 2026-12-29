@@ -27,7 +27,7 @@ This folder holds the TailTag theme and the shared widgets. A shared widget is a
 - Wrap each list row, card, switch row, and navigation destination that a player can press in `FocusRing`. See [Focus ring](../../../../../docs/design/components.md#focus-ring).
 - On a screen with a bottom navigation bar, put the body and the bar in separate focus groups. See [Focus order](../../../../../docs/design/components.md#focus-order).
 - Use `StatusBadge` for a status label. In a `ListTile`, place it with `StatusBadge.rowTrailing` and `StatusBadge.rowSubtitle`.
-- Use `TailTagAvatar`, `EmptyState`, `StatusBanner`, `SectionHeader`, `GroupedListCard`, `PhotoTile`, and `TailTagTabs` for those parts.
+- Use `TailTagAvatar`, `EmptyState`, `StatusBanner`, `SectionHeader`, `GroupedListCard`, `PhotoTile`, `Stat`, and `TailTagTabs` for those parts. Put two or three stats in a `StatRow`.
 - For a server error, call `genericErrorFor`. If it returns an error, show it in a `StatusBanner`. If it returns null, the feature decides what to show.
 - Wrap a loading indicator in `DelayedVisibility`, so a fast response does not flash.
 - For padding and gaps, use the `Token` constants, for example `TokenSpacing.lg`. Do not write a literal size or color.

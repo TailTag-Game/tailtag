@@ -572,6 +572,13 @@ void main() {
       (stage: ready, from: AppPaths.suit(12), sent: false, to: null),
       (stage: ready, from: "/fursuits/0", sent: false, to: "/"),
       (stage: ready, from: AppPaths.suitTag(12), sent: false, to: null),
+      (stage: ready, from: AppPaths.editSuit(12), sent: false, to: null),
+      (
+        stage: picker,
+        from: AppPaths.editSuit(12),
+        sent: false,
+        to: "/conventions",
+      ),
       (stage: ready, from: "/fursuits/12/tags", sent: false, to: "/"),
       (
         stage: picker,

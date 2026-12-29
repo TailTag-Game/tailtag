@@ -23,7 +23,7 @@ gtrotsuka and RadiantCyrus can review a change before or after the merge. If a d
 
 Each component is a Material 3 widget that ships with Flutter. #139 styles it through a `ThemeData` component theme, for example `FilledButtonThemeData`. TailTag status colors go in a `ThemeExtension`. Spacing, radii, sizes, and elevations are Dart constants, so widgets can use them in `const` values.
 
-Material does not have these parts, or a theme cannot style them. Only these ten are TailTag widgets:
+Material does not have these parts, or a theme cannot style them. Only these eleven are TailTag widgets:
 
 1. The [avatar](#avatar) with its image placeholder
 2. The [empty state](#empty-state)
@@ -35,6 +35,7 @@ Material does not have these parts, or a theme cannot style them. Only these ten
 8. The [grouped list card](#grouped-list-card)
 9. The [photo tile](#photo-tile)
 10. The [tabs](#tabs), for the focus ring and the scroll at large text
+11. The [stat](#stat)
 
 Two helpers go with the list row and the other controls that Material cannot style. `RowIcon` is the round icon of a [list row](#list-row). `FocusRing` draws the focus ring that a theme cannot add. See [Focus ring](#focus-ring).
 
@@ -117,7 +118,7 @@ These flows are the known consumers of the components. Each component names its 
 | F1 | Sign-in | Signs in with an email code through Clerk. The app then loads the TailTag user. | Clerk sign-in, then `GET /api/me/` |
 | F2 | Profile | Sets a display name and handle, and adds or removes an avatar photo. | `GET`, `PUT`, and `PATCH /api/profile/`. `PUT` and `DELETE /api/profile/avatar/` |
 | F3 | Conventions | Browses conventions, enrolls in one, and picks the active convention. | `GET /api/conventions/`. `GET /api/conventions/{id}/`. `GET` and `POST /api/conventions/enrollments/`. `GET` and `PUT /api/conventions/active/` |
-| F4 | Fursuits | Creates and edits a fursuit, and adds its photo. | `GET` and `POST /api/fursuits/`. `GET` and `PATCH /api/fursuits/{id}/`. `PUT /api/fursuits/{id}/photo/` |
+| F4 | Fursuits | Creates and edits a fursuit, adds its photo, and sees its counts. | `GET` and `POST /api/fursuits/`. `GET` and `PATCH /api/fursuits/{id}/`. `PUT /api/fursuits/{id}/photo/`. `GET /api/fursuits/stats/` |
 | F5 | Activation | Turns a fursuit on or off for a convention. | `GET /api/conventions/{convention_id}/fursuit-activations/`. `PUT /api/conventions/{convention_id}/fursuit-activations/{fursuit_id}/` |
 | F6 | Catch session | Marks a fursuit as out and catchable, or not. | `PUT /api/conventions/{convention_id}/fursuit-activations/{fursuit_id}/catch-session/` |
 | F7 | Tag | Shows the fursuit tag as a QR code, shares a tag image to print, and replaces the tag. | `GET /api/fursuits/{fursuit_id}/tag/`. `POST /api/fursuits/{fursuit_id}/tag/replace/` |
@@ -140,6 +141,7 @@ The inventory has these components and no others.
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
 | [Grouped list card](#grouped-list-card) | `Card` | Yes: the dividers and the title | F1, F5, F6, F10, F11 |
 | [Photo tile](#photo-tile) | `Card` | Yes | F4, F9 |
+| [Stat](#stat) | `Card` for the boxed variant | Yes | F4 |
 | [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image` with the cached image provider | Yes | F2, F4, F8 to F11 |
 | [Badge](#badge) | `Chip` | Yes | F3, F5, F6, F8, F10, F11 |
 | [Chip](#chip) | `FilterChip` | No | F9 |
@@ -164,12 +166,15 @@ These parts are not shared components. The feature that uses them owns them, bec
 |------|------------|--------|
 | QR code display | F7 | One consumer. It draws the code with `barcode_widget`. |
 | QR scanner view | F8 | One consumer. It reads codes with `mobile_scanner` and asks for the camera with `permission_handler`. It has its own camera permission screens. |
-| Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
+| Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F4, the add form first shows a full-width card with a camera icon and "Add a photo". After a pick, and in the edit form, the photo shows in a circle above a "Change photo" text button. In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
-| Convention card, day bar, stat, and the two QR buttons on home | F3 | #637 owns them. The stat shows a number and its label. It joins the inventory when a second screen uses it. |
+| Convention card, day bar, and the two QR buttons on home | F3 | #637 owns them. |
 | Floating "Scan" button, catch count card, and large centered message | F8, F9 | #638 owns them. Only the catch list has a floating action button. |
 | Request card with its buttons | F11 | #639 owns it. |
-| Suit card, add card, session note, and QR code card | F4 to F7 | #640 owns them. |
+| Suit card | F4, F5, F7 | Only the suit list uses it. It is a tappable [card](#card) with a small [avatar](#avatar), the name, and the status [badge](#badge). Below a divider it has two plain [stats](#stat), "Catches" and "Last session". Its QR button is an [icon button](#icon-button) with a round `color.scheme.primaryContainer` fill of `size.minTarget`, and its tooltip names the suit. Above a text scale of 1.3, the QR button moves below the name. A suit that staff disabled has no QR button. |
+| Add card | F4 | Only the suit list uses it. It is a tappable [card](#card) after the last suit card, with a plus in a `RowIcon` in the center and "Add a suit" below it. The "Add a photo" card of the add form has the same layout. An empty list shows the [empty state](#empty-state) and no add card. |
+| Session note | F6 | Only the suit detail uses it. It says why the last catch session ended without the owner. It is a box in `color.scheme.surfaceContainerHighest` with `radius.medium` corners and a clock icon. It sits below the "Out for catching" row, with no divider between them. |
+| QR code card | F7 | Only the TailTag screen uses it. It is a [card](#card) in pure white in both themes, and it holds only the QR code in black. Scanners need this contrast, so the card does not use a color role. The name and the tag version are below it. |
 | Small group labels in the account sheet | F2 | One consumer. The labels "Account" and "About" use `typography.labelMedium` in `color.scheme.onSurfaceVariant`, and they line up with the row icons. The screen reader reads each label as a header. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
 
@@ -418,7 +423,7 @@ Flows: F2 and F4 edit the photo, and the top app bar actions in every flow.
 
 #### Variants
 
-Standard only. There are no filled or tonal icon buttons.
+Standard only. There are no filled or tonal icon buttons. The round QR button on the suit card is the one exception. See [Feature-owned parts](#feature-owned-parts).
 
 #### States
 
@@ -804,6 +809,64 @@ The TailTag widget `PhotoTile`. It is a [card](#card) with an [avatar](#avatar) 
 - `spacing.sm` above the name, `spacing.md` at the sides and below, `spacing.xs` between the name and the detail
 - `size.minTarget` for the space beside the menu button
 
+### Stat
+
+#### Use
+
+Use a stat for a number, or another short value, with its label. For example, "2" with "Catches".
+
+Screens: suit list and suit detail. #637 uses it again on home.
+
+Flows: F4.
+
+#### Do not use
+
+- Do not use a stat for the state of an item. Use a [badge](#badge).
+- Do not use a stat for a number that waits for the player. Use a [count badge](#count-badge).
+
+#### Flutter widget
+
+The TailTag widget `Stat`. `StatRow` puts two or three stats side by side with equal widths.
+
+#### Content limits
+
+- The label has one or two words, for example "Last out".
+- The value is a number or a short date. It wraps, and it never ends in an ellipsis.
+- Zero shows as "0".
+- A value that the app does not have shows a dash. The feature must give a screen reader text that says why, for example "Loading", "Not available", or "Never".
+
+#### Variants
+
+| Variant | Use |
+|---------|-----|
+| Boxed | The value above the label, both in the center of a [card](#card) of their own. They stay in the center when the boxes stack. Use it on the screen surface. |
+| Plain | The label above the value, both at the start, with no box. Use it inside a card. |
+
+#### States
+
+| State | Look | Behavior |
+|-------|------|----------|
+| Normal | The value and the label | No action |
+| Pressed | Not applicable | Not applicable |
+| Focused | Not applicable | Not applicable |
+| Disabled | Not applicable | Not applicable |
+| Loading | A dash in place of the value | The screen reader reads that the value loads. No spinner shows. |
+| Error | A dash in place of the value | The screen reader reads that the value is not available. No banner shows. |
+
+#### Accessibility
+
+- The screen reader reads the label first and then the value, for example "Catches, 2". For a missing value, it reads the reason, for example "Catches, loading".
+- A boxed stat is one semantics node. A plain stat joins the node of the card around it.
+- Touch target and focus: not applicable. A stat has no action.
+- 200% text scale: above a text scale of 1.3, the stats of a `StatRow` stack, so no word breaks in the middle.
+
+#### Tokens
+
+- The [card](#card) tokens for the box
+- `color.scheme.onSurface` for the value, `color.scheme.onSurfaceVariant` for the label
+- `typography.titleLarge` for a boxed value, `typography.titleMedium` for a plain value, `typography.labelMedium` for the label
+- `spacing.md` for the padding of the box, `spacing.xs` between the value and the label, `spacing.sm` between two stats
+
 ### Avatar
 
 #### Use
@@ -1106,7 +1169,7 @@ Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 
 
 Use a snackbar for a short message after an action succeeds.
 
-Flows: F2 "Profile saved", F4 "Fursuit saved", F6 "Catch session ended. Requests already sent stay for you to review.", F7 "Tag replaced. Print the new one.", F10 "Catch withdrawn.", F11 "Catch approved." and "Catch declined." with "Undo".
+Flows: F2 "Profile saved", F4 "Suit saved", F6 "Catch session ended. Requests already sent stay for you to review.", F7 "Tag replaced. Print the new one.", F10 "Catch withdrawn.", F11 "Catch approved." and "Catch declined." with "Undo".
 
 #### Do not use
 
@@ -1174,6 +1237,7 @@ Flows: F5 a fursuit is active at a convention, F6 a fursuit is out for catching,
 
 - The title says what is true when the switch is on, for example "Out for catching".
 - The optional subtitle says what the setting does. It wraps to two lines.
+- An optional round icon (`RowIcon`) at the start. Above a text scale of 1.3, the row shows no icon, so no word breaks in the middle.
 
 #### Variants
 
@@ -1452,7 +1516,7 @@ Small only.
 
 #### Use
 
-Use a bottom navigation bar to move between the top-level sections of the app. The convention home stage has four sections, in this order: "Home", "Catches" (F9), "Requests" (F10, F11), and "Suits" (F4 to F7, F11). The scanner (F8) and the tag screen (F7) open full screen above the bar. A change to the sections follows the [change process](#source-of-truth-and-changes).
+Use a bottom navigation bar to move between the top-level sections of the app. The convention home stage has four sections, in this order: "Home", "Catches" (F9), "Requests" (F10, F11), and "Suits" (F4 to F7, F11). The scanner (F8), the tag screen (F7), and the forms that add and edit a suit (F4) open full screen above the bar. A change to the sections follows the [change process](#source-of-truth-and-changes).
 
 Flows: every flow that has a top-level section.
 

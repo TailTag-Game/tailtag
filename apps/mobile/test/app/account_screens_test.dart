@@ -215,6 +215,19 @@ void main() {
       );
     }
     _expectHeader(tester, PasskeyStrings.listHeading);
+    // The title, each passkey, and each remove action are separate stops.
+    final spoken = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.getSemanticsData() case final data)
+          if (data.label.isEmpty) data.tooltip else data.label,
+    ];
+    expect(spoken.skipWhile((text) => text != PasskeyStrings.listHeading), [
+      PasskeyStrings.listHeading,
+      "iCloud Keychain\nAdded Nov 1, 2026. Not used yet.",
+      PasskeyStrings.removeLabel("iCloud Keychain"),
+      "Google Password Manager\nAdded Nov 2, 2026. Not used yet.",
+      PasskeyStrings.removeLabel("Google Password Manager"),
+    ]);
     semantics.dispose();
   });
 

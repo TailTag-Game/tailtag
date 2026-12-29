@@ -10,10 +10,12 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/fursuits/tag_badge.dart";
@@ -39,8 +41,8 @@ class TagScreen extends ConsumerStatefulWidget {
   /// The suit's server ID.
   final int fursuitId;
 
-  /// Opens the suit detail screen when the player taps Manage suit from the
-  /// not-catchable warning banner.
+  /// Opens the suit detail screen from the notice that the suit is not out
+  /// for catching.
   final VoidCallback? onManageSuit;
 
   @override
@@ -159,11 +161,7 @@ class _TagScreenState extends ConsumerState<TagScreen> {
     final busy = state.replacing || state.sharing;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          fursuit?.name ?? FursuitStrings.tagSection,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: const Text(FursuitStrings.myTailTag),
         actions: [
           if (hasCurrentTag)
             IconButton(
@@ -254,85 +252,80 @@ class _TagScreenState extends ConsumerState<TagScreen> {
   ) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final catchable =
-        ref.watch(_suits).activations[fursuit.id]?.isCatchable ?? false;
+    final activation = ref.watch(_suits).activations[fursuit.id];
+    final catchable = activation?.isCatchable ?? false;
+    final blocked = sessionBlock(fursuit, widget.convention, activation);
     final convention = widget.convention.name;
     final busy = state.replacing || state.sharing;
     return [
+      // A code needs dark bars on a light ground to scan, so the card is pure
+      // white in both themes. It holds only the code.
       Card(
+        key: const Key("tag-qr-card"),
+        color: Colors.white,
         child: Padding(
-          padding: const EdgeInsets.all(TokenSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TokenSpacing.md,
-            children: [
-              LayoutBuilder(
-                builder: (context, box) => Semantics(
-                  key: const Key("tag-qr"),
-                  label: FursuitStrings.qrLabel(fursuit.name),
-                  image: true,
+          padding: const EdgeInsets.all(TokenSpacing.sm),
+          child: LayoutBuilder(
+            builder: (context, box) => Semantics(
+              key: const Key("tag-qr"),
+              label: FursuitStrings.qrLabel(fursuit.name),
+              image: true,
+              child: Center(
+                child: TagQr(
+                  payload: tag.payload!,
                   // In landscape the whole code must still fit on screen.
-                  child: Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(TokenRadius.small),
-                      child: TagQr(
-                        payload: tag.payload!,
-                        size: math.min(
-                          box.maxWidth,
-                          MediaQuery.sizeOf(context).height * 0.5,
-                        ),
-                      ),
-                    ),
+                  size: math.min(
+                    box.maxWidth,
+                    MediaQuery.sizeOf(context).height * 0.5,
                   ),
                 ),
               ),
-              Text(
-                fursuit.name,
-                key: const Key("tag-name"),
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge,
-              ),
-              Text(
-                FursuitStrings.tagVersion(tag.version),
-                key: const Key("tag-version"),
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              Align(
-                child: StatusBadge(
-                  key: const Key("tag-status"),
-                  tone: catchable ? StatusTone.success : StatusTone.warning,
-                  label: catchable
-                      ? FursuitStrings.badgeCatchable
-                      : FursuitStrings.notOutForCatchingBadge,
-                ),
-              ),
-              if (catchable)
-                Text(
-                  FursuitStrings.outForCatchingAt(convention),
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
-      if (!catchable) ...[
-        const SizedBox(height: TokenSpacing.lg),
+      const SizedBox(height: TokenSpacing.lg),
+      Text(
+        fursuit.name,
+        key: const Key("tag-name"),
+        textAlign: TextAlign.center,
+        style: textTheme.titleLarge,
+      ),
+      const SizedBox(height: TokenSpacing.xs),
+      Text(
+        FursuitStrings.tagVersion(tag.version),
+        key: const Key("tag-version"),
+        textAlign: TextAlign.center,
+        style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: TokenSpacing.lg),
+      if (catchable) ...[
+        const Align(
+          child: StatusBadge(
+            key: Key("tag-status"),
+            tone: StatusTone.success,
+            label: FursuitStrings.badgeCatchable,
+          ),
+        ),
+        const SizedBox(height: TokenSpacing.xs),
+        Text(
+          FursuitStrings.outForCatchingAt(convention),
+          textAlign: TextAlign.center,
+          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ] else
         StatusBanner(
           key: const Key("tag-not-catchable-banner"),
-          tone: StatusTone.warning,
-          message: FursuitStrings.notOutForCatchingAt(convention),
+          tone: StatusTone.neutral,
+          message: FursuitStrings.outForCatchingOff(
+            fursuit.name,
+            reason: blocked == null ? null : disabledReasonText(blocked),
+          ),
           actionLabel: widget.onManageSuit == null
               ? null
               : FursuitStrings.manageSuit,
           onAction: widget.onManageSuit,
         ),
-      ],
       const SizedBox(height: TokenSpacing.xl),
       TailTagButton(
         key: _shareKey,
@@ -357,11 +350,30 @@ class _TagScreenState extends ConsumerState<TagScreen> {
     TagScreenState state,
     Fursuit fursuit,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     return [
-      Text(
-        FursuitStrings.tagRevoked(fursuit.name),
-        key: const Key("tag-revoked"),
-        style: Theme.of(context).textTheme.bodyLarge,
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(TokenSpacing.xl),
+          child: Column(
+            spacing: TokenSpacing.md,
+            children: [
+              const RowIcon(Icons.qr_code_2),
+              Text(
+                fursuit.name,
+                key: const Key("tag-name"),
+                textAlign: TextAlign.center,
+                style: textTheme.titleLarge,
+              ),
+              Text(
+                FursuitStrings.tagRevoked(fursuit.name),
+                key: const Key("tag-revoked"),
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
       ),
       const SizedBox(height: TokenSpacing.xl),
       TailTagButton(
