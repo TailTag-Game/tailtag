@@ -108,18 +108,18 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   }
 
   Future<void> _toggleSession(bool next) async {
+    // The owner can go back before the answer. The list shows the counts too,
+    // so they must not depend on this screen.
+    final stats = ref.read(suitStatsProvider.notifier);
     final done = await _controller.setCatchSession(
       widget.fursuitId,
       active: next,
     );
-    if (!mounted) {
-      return;
-    }
     if (done) {
       // A confirmed change can add a session.
-      unawaited(_readStats());
+      unawaited(stats.read());
     }
-    if (done && !next) {
+    if (done && !next && mounted) {
       _snack(FursuitStrings.sessionStopped);
     }
   }

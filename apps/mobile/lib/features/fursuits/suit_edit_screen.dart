@@ -64,13 +64,14 @@ class _SuitEditScreenState extends ConsumerState<SuitEditScreen> {
   late final NotifierProvider<SuitsController, SuitsState> _suits =
       suitsControllerProvider(widget.convention.id);
 
-  void _onSaved() {
+  /// Reads the suits of the screen below again after a change landed, also
+  /// when another part of the save did not. It does so only if that screen
+  /// shows another convention, because its suits are then older.
+  void _onLanded() {
     final shown = suitsControllerProvider(widget.convention.id);
     if (shown != _suits) {
-      // The screen below shows another convention, whose suits are older.
       unawaited(ref.read(shown.notifier).read());
     }
-    widget.onSaved();
   }
 
   @override
@@ -78,7 +79,12 @@ class _SuitEditScreenState extends ConsumerState<SuitEditScreen> {
     final state = ref.watch(_suits);
     final fursuit = state.fursuit(widget.fursuitId);
     if (fursuit != null) {
-      return _EditForm(suits: _suits, fursuit: fursuit, onSaved: _onSaved);
+      return _EditForm(
+        suits: _suits,
+        fursuit: fursuit,
+        onLanded: _onLanded,
+        onSaved: widget.onSaved,
+      );
     }
     final banner = suitsBanner(state, ref.read(_suits.notifier).read);
     return Scaffold(
@@ -131,6 +137,7 @@ class _EditForm extends ConsumerStatefulWidget {
   const new({
     required this.suits,
     required this.fursuit,
+    required this.onLanded,
     required this.onSaved,
   });
 
@@ -140,6 +147,10 @@ class _EditForm extends ConsumerStatefulWidget {
   /// a change to send.
   final Fursuit fursuit;
 
+  /// Called after the text, the photo, or both are saved.
+  final VoidCallback onLanded;
+
+  /// Closes the form after every change is saved.
   final VoidCallback onSaved;
 
   @override
@@ -172,22 +183,44 @@ class _EditFormState extends ConsumerState<_EditForm> {
   /// form can show while the picker still loads the photo.
   bool _picking = false;
 
+  /// The server values that the fields follow. A field whose text equals its
+  /// value here has no change of the owner. Null means that the field was sent
+  /// and has no definite answer, so its text belongs to the owner.
+  String? _followedName;
+  String? _followedBio;
+
+  /// The text of the last request, for a new read to confirm. A null part was
+  /// not sent.
+  ({String? name, String? bio})? _sentText;
+
   /// The last photo that the form sent, and the path of the saved photo
   /// before it. The server gives each upload a new path.
   ({PickedPhoto photo, String pathBefore})? _sentPhoto;
+
+  @override
+  void initState() {
+    super.initState();
+    _followedName = widget.fursuit.name;
+    _followedBio = widget.fursuit.bio;
+  }
 
   @override
   void didUpdateWidget(_EditForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A new read can bring a new name or bio. A field that the owner did not
     // change follows it. A changed field keeps the owner's text.
-    final old = oldWidget.fursuit;
     final next = widget.fursuit;
-    if (_name.text == old.name && next.name != old.name) {
-      _setSoon(_name, next.name);
+    if (_followedName case final followed?) {
+      if (_name.text == followed && next.name != followed) {
+        _setSoon(_name, next.name);
+      }
+      _followedName = next.name;
     }
-    if (_bio.text == old.bio && next.bio != old.bio) {
-      _setSoon(_bio, next.bio);
+    if (_followedBio case final followed?) {
+      if (_bio.text == followed && next.bio != followed) {
+        _setSoon(_bio, next.bio);
+      }
+      _followedBio = next.bio;
     }
   }
 
@@ -273,6 +306,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
     });
     final sendsText = name != null || bio != null;
     if (sendsText) {
+      _sentText = (name: name, bio: bio);
       final result = await controller.updateText(id, name: name, bio: bio);
       if (!mounted) {
         return;
@@ -287,6 +321,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
       if (saved != null) {
         _name.text = saved.name;
         _bio.text = saved.bio;
+        _followedName = saved.name;
+        _followedBio = saved.bio;
       }
     }
     if (photo != null) {
@@ -305,17 +341,33 @@ class _EditFormState extends ConsumerState<_EditForm> {
       _photo = null;
     });
     _saySaved();
-    widget.onSaved();
+    widget
+      ..onLanded()
+      ..onSaved();
   }
 
   void _saySaved() => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(const SnackBar(content: Text(FursuitStrings.suitSaved)));
 
-  /// Compares the form with the suit that a new read gave, after a request
-  /// with no definite answer. If the change did land, the warning ends, and
-  /// only a part that was not sent stays to save. If not, the warning stays,
-  /// because a slow request can still land.
+  /// Whether the owner changed the text after the last known server values.
+  bool get _textChanged =>
+      _name.text != _followedName || _bio.text != _followedBio;
+
+  /// [name] as the server stores it. The server also applies Unicode NFC. The
+  /// app does not, so a name that NFC changes never matches here. That only
+  /// keeps the warning.
+  static String _asStoredName(String name) =>
+      name.trim().split(RegExp(r"\s+")).join(" ");
+
+  /// [bio] as the server stores it, with the same limit as [_asStoredName].
+  static String _asStoredBio(String bio) =>
+      bio.trim().replaceAll(RegExp(r"\n{3,}"), "\n\n");
+
+  /// Compares what the form sent with the suit that a new read gave, after a
+  /// request with no definite answer. If the change did land, the warning
+  /// ends, and later edits of the owner stay as changes to save. If not, the
+  /// warning stays, because a slow request can still land.
   void _settle(SuitsState state) {
     final problem = _problem;
     final suit = state.fursuit(widget.fursuit.id);
@@ -327,14 +379,30 @@ class _EditFormState extends ConsumerState<_EditForm> {
       return;
     }
     if (problem == _SaveProblem.textUnknown) {
-      // The server trims the text.
-      if (_name.text.trim() != suit.name || _bio.text.trim() != suit.bio) {
+      final sent = _sentText;
+      final name = sent?.name;
+      final bio = sent?.bio;
+      if (sent == null ||
+          (name != null && _asStoredName(name) != suit.name) ||
+          (bio != null && _asStoredBio(bio) != suit.bio)) {
         return;
       }
-      _name.text = suit.name;
-      _bio.text = suit.bio;
+      if (name != null) {
+        _followedName = suit.name;
+        if (_name.text == name) {
+          _name.text = suit.name;
+        }
+      }
+      if (bio != null) {
+        _followedBio = suit.bio;
+        if (_bio.text == bio) {
+          _bio.text = suit.bio;
+        }
+      }
       setState(
-        () => _problem = _photo == null ? null : _SaveProblem.onlyPhotoFailed,
+        () => _problem = _photo == null || _textChanged
+            ? null
+            : _SaveProblem.onlyPhotoFailed,
       );
     } else {
       final sent = _sentPhoto;
@@ -349,7 +417,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
         }
       });
     }
-    if (_problem == null && _photo == null) {
+    widget.onLanded();
+    if (_problem == null && _photo == null && !_textChanged) {
       _saySaved();
     }
   }
@@ -378,6 +447,17 @@ class _EditFormState extends ConsumerState<_EditForm> {
         _ => _SaveProblem.failed,
       };
     });
+    if (textSaved) {
+      widget.onLanded();
+    }
+    if (_problem == _SaveProblem.textUnknown) {
+      if (_sentText?.name != null) {
+        _followedName = null;
+      }
+      if (_sentText?.bio != null) {
+        _followedBio = null;
+      }
+    }
     // The read after an unknown answer can already be done.
     _settle(ref.read(widget.suits));
     // A banner scrolls the form to its top. Without one, the first refused

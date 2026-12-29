@@ -15,6 +15,7 @@ import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
+import "package:tailtag_mobile/features/fursuits/suit_status.dart";
 import "package:tailtag_mobile/features/fursuits/suit_widgets.dart";
 import "package:tailtag_mobile/features/fursuits/suits_controller.dart";
 import "package:tailtag_mobile/features/fursuits/tag_badge.dart";
@@ -251,8 +252,9 @@ class _TagScreenState extends ConsumerState<TagScreen> {
   ) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final catchable =
-        ref.watch(_suits).activations[fursuit.id]?.isCatchable ?? false;
+    final activation = ref.watch(_suits).activations[fursuit.id];
+    final catchable = activation?.isCatchable ?? false;
+    final blocked = sessionBlock(fursuit, widget.convention, activation);
     final convention = widget.convention.name;
     final busy = state.replacing || state.sharing;
     return [
@@ -315,7 +317,10 @@ class _TagScreenState extends ConsumerState<TagScreen> {
         StatusBanner(
           key: const Key("tag-not-catchable-banner"),
           tone: StatusTone.neutral,
-          message: FursuitStrings.outForCatchingOff(fursuit.name),
+          message: FursuitStrings.outForCatchingOff(
+            fursuit.name,
+            reason: blocked == null ? null : disabledReasonText(blocked),
+          ),
           actionLabel: widget.onManageSuit == null
               ? null
               : FursuitStrings.manageSuit,

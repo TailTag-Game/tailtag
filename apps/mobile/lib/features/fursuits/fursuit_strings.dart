@@ -201,10 +201,11 @@ abstract final class FursuitStrings {
   static String outForCatchingAt(String convention) =>
       "Out for catching at $convention";
 
-  /// The tag screen notice of a suit that is not catchable.
-  static String outForCatchingOff(String name) =>
-      "Out for catching is off. Turn it on in $name's settings so catches "
-      "count.";
+  /// The tag screen notice of a suit that is not catchable. When the owner
+  /// cannot turn catching on, the [reason] shows in place of the advice.
+  static String outForCatchingOff(String name, {String? reason}) =>
+      "Out for catching is off. "
+      "${reason ?? "Turn it on in $name's settings so catches count."}";
 
   /// The share button on the tag screen.
   static const shareTagImage = "Share tag image";
@@ -288,10 +289,16 @@ abstract final class FursuitStrings {
 
   /// The day and the time of [value] in device local time.
   static String dayAndTime(BuildContext context, DateTime value, DateTime now) {
-    final clock = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(value.toLocal()));
-    return "${day(context, value, now)}, $clock";
+    return "${day(context, value, now)}, ${_clock(context, value.toLocal())}";
   }
+
+  /// The clock time of [local], in the 12-hour or 24-hour form that the phone
+  /// uses.
+  static String _clock(BuildContext context, DateTime local) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(local),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
 
   /// A time of [value] in device local time. A time on another day also
   /// shows the date.
@@ -299,7 +306,7 @@ abstract final class FursuitStrings {
     final local = MaterialLocalizations.of(context);
     final at = value.toLocal();
     final today = now.toLocal();
-    final clock = local.formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    final clock = _clock(context, at);
     if (at.year == today.year &&
         at.month == today.month &&
         at.day == today.day) {

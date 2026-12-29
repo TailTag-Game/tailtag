@@ -1004,6 +1004,85 @@ void main() {
       expect(_writes(app), [_update]);
     });
 
+    for (final (landed, label) in [
+      (false, "keeps the warning when the name did not land"),
+      (true, "ends the warning and keeps the later text when it did land"),
+    ]) {
+      testWidgets("after a lost name, typing the old name again $label", (
+        tester,
+      ) async {
+        final app = await _openEdit(
+          tester,
+          lists: 3,
+          later: [
+            (_update, ConventionReply.brokenConnection),
+            (_list, _rows([_fursuit(name: landed ? "Bravo" : "Alpha")])),
+          ],
+        );
+        await tester.enterText(_key("edit-name"), "Bravo");
+        await app.tap("edit-save");
+        await tester.enterText(_key("edit-name"), "Alpha");
+        await tester.tap(find.text(FursuitStrings.checkAgain));
+        await app.settle();
+
+        expect(
+          find.text(FursuitStrings.writeUnknownOutcome),
+          landed ? findsNothing : findsOneWidget,
+        );
+        // The later text is never reported as saved.
+        expect(find.text(FursuitStrings.suitSaved), findsNothing);
+        expect(_text(tester, "edit-name"), "Alpha");
+        expect(_buttonEnabled(tester, "edit-save"), landed);
+        expect(_writes(app), [_update]);
+      });
+    }
+
+    testWidgets("after a lost response, text that the server normalized "
+        "counts as saved", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        later: [
+          (_update, ConventionReply.brokenConnection),
+          (_list, _rows([_fursuit(name: "Bravo Two", bio: "First\n\nSecond")])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), " Bravo   Two ");
+      await tester.enterText(_key("edit-bio"), "First\n\n\n\nSecond\n");
+      await app.tap("edit-save");
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
+      expect(_text(tester, "edit-name"), "Bravo Two");
+      expect(_text(tester, "edit-bio"), "First\n\nSecond");
+      expect(_buttonEnabled(tester, "edit-save"), isFalse);
+    });
+
+    testWidgets("a name that changes while a lost photo is checked is not "
+        "reported as saved", (tester) async {
+      final app = await _openEdit(
+        tester,
+        lists: 2,
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_replacePhoto, ConventionReply.brokenConnection),
+          (_list, ConventionReply.stalled),
+        ],
+      );
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      await tester.enterText(_key("edit-name"), "Bravo");
+      app.network.releaseSuit(0, _rows([_fursuit(photo: "2")]));
+      await app.settle();
+
+      expect(_key("edit-banner"), findsNothing);
+      expect(_key("edit-photo-preview"), findsNothing);
+      expect(find.text(FursuitStrings.suitSaved), findsNothing);
+      expect(_text(tester, "edit-name"), "Bravo");
+      expect(_buttonEnabled(tester, "edit-save"), isTrue);
+      expect(_writes(app), [_replacePhoto]);
+    });
+
     testWidgets("after a lost photo response, a new saved photo ends the "
         "warning, and the same saved photo keeps it", (tester) async {
       final app = await _openEdit(
@@ -1080,6 +1159,42 @@ void main() {
       expect(_writes(app), [_update, _replacePhoto]);
       expect(find.text(FursuitStrings.suitSaved), findsOneWidget);
       expect(_top(app), AppPaths.suit(5));
+    });
+
+    testWidgets("when the active convention changed and only the text saved, "
+        "the suit screen below shows the saved text", (tester) async {
+      final saved = _fursuit(name: "Bravo");
+      final app = await _openEdit(
+        tester,
+        // Two reads on open, and two for the next convention.
+        photoSource: FakePhotoSource()..results.add(_photo),
+        later: [
+          (_update, ConventionReply.stalled),
+          (_replacePhoto, const ConventionReply(status: 500)),
+          for (var i = 0; i < 4; i++) (_list, _rows([saved])),
+        ],
+      );
+      await tester.enterText(_key("edit-name"), "Bravo");
+      await _pickPhoto(app);
+      await app.tap("edit-save");
+      app.network.enqueueSelection(
+        ConventionReply.selection(
+          enrollmentJson(convention: conventionJson(id: 11, name: "Next Con")),
+        ),
+      );
+      await app.container.read(entryControllerProvider.notifier).refreshHome();
+      await app.settle();
+      app.network.releaseSuit(0, ConventionReply(body: saved));
+      await app.settle();
+      expect(find.text(FursuitStrings.onlyPhotoNotSaved), findsOneWidget);
+
+      await tester.pageBack();
+      await app.settle();
+      expect(
+        find.text(FursuitStrings.atConvention("Next Con")),
+        findsOneWidget,
+      );
+      expect(tester.widget<Text>(_key("suit-name")).data, "Bravo");
     });
 
     testWidgets("a failed text request says why, keeps the form, and sends no "
@@ -1490,6 +1605,81 @@ void main() {
       // A change with no answer is not confirmed.
       await app.tap("suit-session");
       expect(_count(app, _stats), reads + 2);
+    });
+
+    testWidgets("a session that is confirmed after the owner went back still "
+        "updates the counts of the list", (tester) async {
+      final now = DateTime.now();
+      final app = await _openSuit(
+        tester,
+        activation: [_activation()],
+        later: [
+          (_stats, _rows([_statsJson()])),
+          (_stats, _rows([_statsJson()])),
+          (_session, ConventionReply.stalled),
+          (
+            _stats,
+            _rows([_statsJson(sessions: 1, last: DateTime(now.year, 1, 1, 9))]),
+          ),
+        ],
+      );
+      final reads = _count(app, _stats);
+      await app.tap("suit-session");
+      await tester.pageBack();
+      await app.settle();
+      expect(_top(app), AppPaths.suits);
+
+      app.network.releaseSuit(
+        0,
+        ConventionReply(
+          body: _sessionJson(
+            active: false,
+            ended: DateTime.now(),
+            reason: "owner",
+          ),
+        ),
+      );
+      await app.settle();
+
+      expect(_count(app, _stats), reads + 1);
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 9:00 AM"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("times follow the 24-hour setting of the phone", (
+      tester,
+    ) async {
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+      addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
+      final last = DateTime(DateTime.now().year, 1, 1, 19, 30);
+      final rows = _rows([_statsJson(sessions: 1, last: last)]);
+      final app = await _openSuit(
+        tester,
+        activation: [
+          _activation(
+            session: _sessionJson(
+              active: false,
+              started: last.subtract(const Duration(hours: 12)),
+              expires: last,
+              ended: last,
+              reason: "expired",
+            ),
+          ),
+        ],
+        later: [(_stats, rows), (_stats, rows)],
+      );
+      expect(
+        tester.widget<Text>(_key("suit-session-note")).data,
+        contains("19:30"),
+      );
+      await tester.pageBack();
+      await app.settle();
+      expect(
+        stat("suit-row-5", "Last session", "Jan 1, 19:30"),
+        findsOneWidget,
+      );
     });
 
     testWidgets("the counts read again when the owner comes back to the "

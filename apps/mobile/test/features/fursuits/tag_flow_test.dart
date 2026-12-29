@@ -201,6 +201,53 @@ void main() {
       app.container.dispose();
     });
 
+    for (final (label, status, participates, reason) in [
+      ("a closed convention", "paused", true, FursuitStrings.conventionClosed),
+      (
+        "a suit that does not participate",
+        "active",
+        false,
+        FursuitStrings.participateFirst,
+      ),
+    ]) {
+      testWidgets("$label gives its reason in the notice, and not the advice "
+          "to turn catching on", (tester) async {
+        tester.view.physicalSize = const Size(1200, 7200);
+        addTearDown(tester.view.resetPhysicalSize);
+        final row = _activation()
+            .replaceFirst('"is_active": true', '"is_active": $participates')
+            .replaceFirst(
+              '"is_eligible": true',
+              '"is_eligible": ${status == "active"}',
+            );
+        final network =
+            ScriptedNetwork.withConventions(
+                [200],
+                [ProfileReply.complete],
+                selections: [
+                  ConventionReply.selection(
+                    enrollmentJson(convention: conventionJson(status: status)),
+                  ),
+                ],
+              )
+              ..enqueueSuit(_list, ConventionReply.list([_fursuit()]))
+              ..enqueueSuit(_activations, ConventionReply.list([row]))
+              ..enqueueSuit(_readTag, _tag(1));
+        final app = await pumpApp(
+          tester,
+          session: FakeAuthSession(initial: const AuthSignedIn()),
+          network: network,
+        );
+        await app.tap("nav-suits");
+        await app.tap("suit-qr-5");
+
+        expect(find.text("Out for catching is off. $reason"), findsOneWidget);
+        expect(find.textContaining("Turn it on"), findsNothing);
+        expect(find.text(FursuitStrings.manageSuit), findsOneWidget);
+        expect(_key("tag-status"), findsNothing);
+      });
+    }
+
     for (final brightness in Brightness.values) {
       testWidgets("the code is black on pure white in the ${brightness.name} "
           "theme", (tester) async {
