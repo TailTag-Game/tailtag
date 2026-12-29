@@ -84,13 +84,12 @@ Passkeys do not work on Android emulators.
 ## Join the convention and add a suit
 
 1. In "Choose a convention", pick "TailTag Dry Run" and tap "Join and enter".
-2. Open "Suits" and tap "Add fursuit". Enter a name and add a photo.
-3. Open the suit. Turn on "Participating at TailTag Dry Run", then turn on
-   "Out for catching". The row says "Out until" a time. A catch session lasts
+2. Open "Suits" and tap "Add a suit". Add a photo and enter a name.
+3. Open the suit. Turn on "Participating", then turn on "Out for catching". The row says "Out until" a time. A catch session lasts
    12 hours. When it ends, turn on "Out for catching" again.
 4. Leave "Approve catches automatically" off, so that you approve each catch
    yourself.
-5. Tap "Show tag". The app shows your suit's TailTag.
+5. Tap "Show TailTag". The app shows your suit's TailTag.
 
 You need no help from the owner for these steps. If you get stuck, report it.
 

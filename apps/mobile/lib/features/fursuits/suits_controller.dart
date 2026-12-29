@@ -38,11 +38,8 @@ enum SuitWrite {
   /// Catch session start or stop.
   session,
 
-  /// A new name.
-  name,
-
-  /// A new or cleared bio (#574).
-  bio,
+  /// A new name, a new or cleared bio (#574), or both.
+  text,
 
   /// A new photo.
   photo,
@@ -123,7 +120,7 @@ final class SuitsState {
   );
 }
 
-/// The result of a write that a sheet or form waits for.
+/// The result of a write that a form waits for.
 sealed class SuitWriteResult {
   const new();
 }
@@ -134,16 +131,16 @@ final class SuitWriteDone extends SuitWriteResult {
   const new();
 }
 
-/// The server refused the value with a field [message].
+/// The server refused one or more values with a message for each field.
 final class SuitWriteFieldError extends SuitWriteResult {
   /// Creates the result.
-  const new(this.message);
+  const new(this.messages);
 
-  /// The server's message for the field.
-  final String message;
+  /// The server's first message for each refused field, by its API name.
+  final Map<String, String> messages;
 }
 
-/// The write failed, and the screen banner says why.
+/// The write failed, and [SuitsState.banner] says why.
 final class SuitWriteFailed extends SuitWriteResult {
   /// Creates the result.
   const new();
@@ -273,27 +270,23 @@ final class SuitsController extends Notifier<SuitsState> {
     return result is SuitWriteDone;
   }
 
-  /// Changes the name of suit [fursuitId].
-  Future<SuitWriteResult> rename(int fursuitId, String name) =>
-      _write(fursuitId, SuitWrite.name, (scope) async {
-        final fursuit = await ref
-            .read(fursuitRepositoryProvider)
-            .renameFursuit(
-              fursuitId,
-              name: name,
-              cancellation: scope.cancellation,
-            );
-        return () => _replace(fursuit);
-      }, field: "name");
-
-  /// Sets or clears the bio of suit [fursuitId].
-  Future<SuitWriteResult> updateBio(int fursuitId, String bio) =>
-      _write(fursuitId, SuitWrite.bio, (scope) async {
-        final fursuit = await ref
-            .read(fursuitRepositoryProvider)
-            .updateBio(fursuitId, bio: bio, cancellation: scope.cancellation);
-        return () => _replace(fursuit);
-      }, field: "bio");
+  /// Changes the [name], the [bio], or both of suit [fursuitId] in one
+  /// request. A null value is not sent.
+  Future<SuitWriteResult> updateText(
+    int fursuitId, {
+    String? name,
+    String? bio,
+  }) => _write(fursuitId, SuitWrite.text, (scope) async {
+    final fursuit = await ref
+        .read(fursuitRepositoryProvider)
+        .updateText(
+          fursuitId,
+          name: name,
+          bio: bio,
+          cancellation: scope.cancellation,
+        );
+    return () => _replace(fursuit);
+  }, fields: {if (name != null) "name", if (bio != null) "bio"});
 
   /// Sets the approval mode of suit [fursuitId]. A change applies only to
   /// new requests, so pending requests stay pending.
@@ -322,7 +315,7 @@ final class SuitsController extends Notifier<SuitsState> {
               cancellation: scope.cancellation,
             );
         return () => _replace(fursuit);
-      }, field: "photo");
+      }, fields: const {"photo"});
 
   /// Adds a suit that the server just created, so its screen can show it
   /// at once. The suit screen reads the server state when it opens.
@@ -354,7 +347,7 @@ final class SuitsController extends Notifier<SuitsState> {
     int fursuitId,
     SuitWrite kind,
     Future<void Function()> Function(PlayerScope scope) send, {
-    String? field,
+    Set<String> fields = const {},
   }) async {
     if (state.writes.containsKey(fursuitId)) {
       return const SuitWriteFailed();
@@ -403,7 +396,7 @@ final class SuitsController extends Notifier<SuitsState> {
       return await _afterFailedWrite(
         scope,
         failure,
-        field,
+        fields,
         droppedRead: droppedRead,
       );
     }
@@ -412,7 +405,7 @@ final class SuitsController extends Notifier<SuitsState> {
   Future<SuitWriteResult> _afterFailedWrite(
     PlayerScope scope,
     ApiFailure failure,
-    String? field, {
+    Set<String> fields, {
     required bool droppedRead,
   }) async {
     switch (failure) {
@@ -423,12 +416,14 @@ final class SuitsController extends Notifier<SuitsState> {
         unawaited(read());
         return const SuitWriteUnknown();
       case ApiValidationFailure(:final fieldErrors):
-        final fieldMessage = field == null ? null : _first(fieldErrors[field]);
-        if (fieldMessage != null) {
+        final fieldMessages = {
+          for (final field in fields) field: ?_first(fieldErrors[field]),
+        };
+        if (fieldMessages.isNotEmpty) {
           if (droppedRead) {
             unawaited(read());
           }
-          return SuitWriteFieldError(fieldMessage);
+          return SuitWriteFieldError(fieldMessages);
         }
         final message = fieldErrors.values.map(_first).nonNulls.firstOrNull;
         state = message == null

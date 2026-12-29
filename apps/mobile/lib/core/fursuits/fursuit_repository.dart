@@ -83,10 +83,13 @@ final class FursuitRepository {
     };
   }
 
-  /// Changes the name of suit [id]. It never sends the bio or approval mode.
-  Future<Fursuit> renameFursuit(
+  /// Changes the [name], the [bio], or both of suit [id] in one request. It
+  /// sends only the values that are not null, and never the approval mode. An
+  /// empty bio clears it.
+  Future<Fursuit> updateText(
     int id, {
-    required String name,
+    String? name,
+    String? bio,
     ApiCancellation? cancellation,
   }) async {
     final response = await _transport.execute(
@@ -94,35 +97,7 @@ final class FursuitRepository {
       cancellation: cancellation,
       call: (token) => _transport.fursuits.fursuitsUpdate(
         id: id,
-        body: api.ApiFursuitsIdPatchBodyBodyModel(name: name),
-        cancellation: token,
-      ),
-    );
-    return switch (response) {
-      api.FursuitsUpdateResponse200(:final body) => _fursuit(
-        body.id,
-        body.name,
-        body.bio,
-        body.photoUrl,
-        body.isEnabled,
-        body.catchApprovalMode,
-      ),
-      api.FursuitsUpdateResponse() => throw const ApiUnexpectedFailure(),
-    };
-  }
-
-  /// Sets or clears the bio of suit [id]. Sending empty text clears it.
-  Future<Fursuit> updateBio(
-    int id, {
-    required String bio,
-    ApiCancellation? cancellation,
-  }) async {
-    final response = await _transport.execute(
-      operationId: "fursuitsUpdate",
-      cancellation: cancellation,
-      call: (token) => _transport.fursuits.fursuitsUpdate(
-        id: id,
-        body: api.ApiFursuitsIdPatchBodyBodyModel(bio: bio),
+        body: api.ApiFursuitsIdPatchBodyBodyModel(name: name, bio: bio),
         cancellation: token,
       ),
     );

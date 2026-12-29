@@ -7,7 +7,6 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
-import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
@@ -148,17 +147,11 @@ void main() {
 
       expect(_count(app, _readTag), 1);
       expect(_qrPayload(tester), fakePayload);
-      final qrClip = tester.widget<ClipRRect>(
-        find.descendant(of: _key("tag-qr"), matching: find.byType(ClipRRect)),
-      );
-      expect(qrClip.borderRadius, BorderRadius.circular(TokenRadius.small));
+      expect(tester.widget<Text>(_key("tag-name")).data, "Alpha");
       expect(find.text(FursuitStrings.tagVersion(1)), findsWidgets);
-      expect(_key("tag-status"), findsOneWidget);
-      expect(find.text(FursuitStrings.notOutForCatchingBadge), findsOneWidget);
-      expect(
-        find.text(FursuitStrings.notOutForCatchingAt("Test Con")),
-        findsOneWidget,
-      );
+      // One notice says that the suit is not out, and no badge repeats it.
+      expect(find.textContaining("Out for catching is off"), findsOneWidget);
+      expect(_key("tag-status"), findsNothing);
       expect(find.text(FursuitStrings.manageSuit), findsOneWidget);
       expect(find.text(FursuitStrings.printActualSize), findsOneWidget);
     });
@@ -207,6 +200,36 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       app.container.dispose();
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets("the code is black on pure white in the ${brightness.name} "
+          "theme", (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await _openTag(tester, _tag(1));
+
+        final code = tester.widget<BarcodeWidget>(
+          find.descendant(
+            of: _key("tag-qr"),
+            matching: find.byType(BarcodeWidget),
+          ),
+        );
+        expect(Theme.of(tester.element(_key("tag-qr"))).brightness, brightness);
+        expect(code.color, const Color(0xFF000000));
+        expect(code.backgroundColor, const Color(0xFFFFFFFF));
+        final card = tester.widget<Material>(
+          find
+              .descendant(
+                of: _key("tag-qr-card"),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(card.color, const Color(0xFFFFFFFF));
+        // Material 3 tints a raised surface only through this color.
+        expect(card.surfaceTintColor, Colors.transparent);
+      });
+    }
 
     testWidgets("a disabled suit cannot open its tag and says why", (
       tester,
@@ -578,11 +601,10 @@ void main() {
       expect(
         labels,
         containsAllInOrder([
-          allOf(
-            contains(FursuitStrings.qrLabel("Alpha")),
-            contains(FursuitStrings.tagVersion(1)),
-          ),
-          contains(FursuitStrings.notOutForCatchingAt("Test Con")),
+          contains(FursuitStrings.qrLabel("Alpha")),
+          "Alpha",
+          FursuitStrings.tagVersion(1),
+          contains(FursuitStrings.outForCatchingOff("Alpha")),
           contains(FursuitStrings.shareTagImage),
         ]),
       );

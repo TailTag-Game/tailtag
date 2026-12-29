@@ -42,49 +42,48 @@ String disabledReasonText(DisabledReason reason) => switch (reason) {
   DisabledReason.cannotParticipate => FursuitStrings.cannotParticipate,
 };
 
+/// The tone and text of the last write that did not land, or null.
+(StatusTone, String)? suitWriteMessage(SuitsState state) =>
+    switch (state.banner) {
+      null => null,
+      SuitsBanner.unknownOutcome => (
+        StatusTone.warning,
+        FursuitStrings.writeUnknownOutcome,
+      ),
+      SuitsBanner.apiAccess => (StatusTone.error, FursuitStrings.apiAccess),
+      SuitsBanner.notEligible => (StatusTone.error, FursuitStrings.notEligible),
+      SuitsBanner.refused => (
+        StatusTone.error,
+        state.serverMessage ?? GenericError.unknown.message,
+      ),
+      SuitsBanner.writeFailed => (
+        StatusTone.error,
+        (switch (state.writeFailure) {
+                  null => null,
+                  final failure => genericErrorFor(failure),
+                } ??
+                GenericError.unknown)
+            .message,
+      ),
+    };
+
 /// The one banner of a suit screen, or null. A read failure replaces any
 /// other banner.
 StatusBanner? suitsBanner(SuitsState state, VoidCallback onTryAgain) {
   final failure = state.readFailure;
-  if (failure != null) {
-    return StatusBanner(
-      key: const Key("suits-banner"),
-      tone: StatusTone.error,
-      message: (genericErrorFor(failure) ?? GenericError.unknown).message,
-      actionLabel: UiStrings.tryAgain,
-      actionLoading: state.reading,
-      onAction: onTryAgain,
-    );
-  }
-  final banner = state.banner;
-  if (banner == null) {
+  final message = failure == null
+      ? suitWriteMessage(state)
+      : (
+          StatusTone.error,
+          (genericErrorFor(failure) ?? GenericError.unknown).message,
+        );
+  if (message == null) {
     return null;
   }
-  final (tone, message) = switch (banner) {
-    SuitsBanner.unknownOutcome => (
-      StatusTone.warning,
-      FursuitStrings.writeUnknownOutcome,
-    ),
-    SuitsBanner.apiAccess => (StatusTone.error, FursuitStrings.apiAccess),
-    SuitsBanner.notEligible => (StatusTone.error, FursuitStrings.notEligible),
-    SuitsBanner.refused => (
-      StatusTone.error,
-      state.serverMessage ?? GenericError.unknown.message,
-    ),
-    SuitsBanner.writeFailed => (
-      StatusTone.error,
-      (switch (state.writeFailure) {
-                null => null,
-                final failure => genericErrorFor(failure),
-              } ??
-              GenericError.unknown)
-          .message,
-    ),
-  };
   return StatusBanner(
     key: const Key("suits-banner"),
-    tone: tone,
-    message: message,
+    tone: message.$1,
+    message: message.$2,
     actionLabel: UiStrings.tryAgain,
     actionLoading: state.reading,
     onAction: onTryAgain,

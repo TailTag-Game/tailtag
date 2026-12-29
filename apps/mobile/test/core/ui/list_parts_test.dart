@@ -7,6 +7,7 @@ import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/grouped_list_card.dart";
 import "package:tailtag_mobile/core/ui/widgets/photo_tile.dart";
 import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
+import "package:tailtag_mobile/core/ui/widgets/stat.dart";
 
 import "../../support/image_cache_test_support.dart";
 import "support/ui_test_app.dart";
@@ -93,6 +94,125 @@ void main() {
       tester.getRect(find.byType(Divider).first).top,
       greaterThanOrEqualTo(tester.getRect(find.text("One")).bottom),
     );
+  });
+
+  testWidgets("a grouped list card reads its title, then each row as one "
+      "control", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        GroupedListCard(
+          title: "Catch approval",
+          children: [
+            SwitchListTile(
+              title: const Text("Automatic"),
+              value: true,
+              onChanged: (_) {},
+            ),
+            ListTile(
+              title: const Text("Requests"),
+              subtitle: const Text("Nothing to review"),
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(
+      tester.semantics
+          .simulatedAccessibilityTraversal()
+          .map((node) => node.getSemanticsData().label)
+          .where((label) => label.isNotEmpty),
+      ["Catch approval", "Automatic", "Requests\nNothing to review"],
+    );
+    expect(
+      tester.getSemantics(find.text("Catch approval")),
+      isSemantics(isHeader: true, hasTapAction: false),
+    );
+    semantics.dispose();
+  });
+
+  group("Stat", () {
+    testWidgets("zero shows as 0, and each missing value shows a dash with its "
+        "own screen reader text", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          const StatRow(
+            children: [
+              Stat(label: "Catches", value: "0"),
+              Stat(label: "Sessions", value: null, missingLabel: "Loading"),
+              Stat(label: "Last out", value: null, missingLabel: "Never"),
+            ],
+          ),
+        ),
+      );
+      expect(find.text("0"), findsOneWidget);
+      expect(find.text(Stat.dash), findsNWidgets(2));
+      for (final label in [
+        "Catches, 0",
+        "Sessions, Loading",
+        "Last out, Never",
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets("boxed puts the value first and plain puts the label first", (
+      tester,
+    ) async {
+      for (final (variant, valueFirst) in [
+        (StatVariant.boxed, true),
+        (StatVariant.plain, false),
+      ]) {
+        await tester.pumpWidget(
+          themed(Stat(label: "Catches", value: "7", variant: variant)),
+        );
+        expect(
+          tester.getTopLeft(find.text("7")).dy <
+              tester.getTopLeft(find.text("Catches")).dy,
+          valueFirst,
+          reason: variant.name,
+        );
+        expect(
+          find.byType(Card),
+          variant == StatVariant.boxed ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
+    testWidgets("boxes in a row have equal sizes, and they stack at 200% text "
+        "scale on a small phone", (tester) async {
+      useScreen(tester, smallPhone);
+      Widget row(double scale) => themed(
+        const SingleChildScrollView(
+          child: StatRow(
+            children: [
+              Stat(label: "Catches", value: "2"),
+              Stat(label: "Sessions", value: "1"),
+              Stat(label: "Last out", value: "Dec 5, 2025"),
+            ],
+          ),
+        ),
+        textScale: scale,
+      );
+      await tester.pumpWidget(row(1));
+      final sizes = tester
+          .widgetList(find.byType(Card))
+          .indexed
+          .map((item) => tester.getSize(find.byType(Card).at(item.$1)))
+          .toSet();
+      expect(sizes, hasLength(1));
+
+      await tester.pumpWidget(row(2));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.byType(Card).at(1)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byType(Card).at(0)).dy),
+      );
+    });
   });
 
   group("PhotoTile", () {
