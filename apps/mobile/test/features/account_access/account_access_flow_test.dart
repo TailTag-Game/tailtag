@@ -62,7 +62,7 @@ void main() {
   testWidgets("a new player creates an account by email and reaches the "
       "identity bootstrap", (tester) async {
     final app = await _emailEntry(tester, network: ScriptedNetwork([200]));
-    expect(find.text(AccountAccessStrings.createAccount), findsOneWidget);
+    expect(find.text(AccountAccessStrings.createTitle), findsOneWidget);
 
     await tester.enterText(_key("access-email"), "not an email");
     await app.tap("access-send-code");
@@ -116,13 +116,13 @@ void main() {
             failure: const AuthAccountExistsFailure(),
             mode: AccessMode.createAccount,
             switchLabel: AccountAccessStrings.signInInstead,
-            switchedTitle: AccountAccessStrings.signIn,
+            switchedTitle: AccountAccessStrings.signInTitle,
           ),
           (
             failure: const AuthAccountNotFoundFailure(),
             mode: AccessMode.signIn,
             switchLabel: AccountAccessStrings.createInstead,
-            switchedTitle: AccountAccessStrings.createAccount,
+            switchedTitle: AccountAccessStrings.createTitle,
           ),
           (
             failure: const AuthRateLimitedFailure(),
@@ -169,6 +169,69 @@ void main() {
         );
       });
     }
+  });
+
+  testWidgets("the link at the end opens the other email screen, keeps the "
+      "typed address, and sends nothing", (tester) async {
+    final app = await _emailEntry(tester);
+    expect(find.text(AccountAccessStrings.createTitle), findsOneWidget);
+    expect(find.text(AccountAccessStrings.haveAccount), findsOneWidget);
+    // The player accepts the terms in a later step (#641 G3).
+    expect(find.textContaining("agree"), findsNothing);
+    await tester.enterText(_key("access-email"), "finn@");
+    await app.tap("access-send-code");
+    expect(find.text(AccountAccessStrings.emailInvalid), findsOneWidget);
+
+    await app.tap("access-switch-mode");
+
+    expect(app.path, AppPaths.email);
+    expect(find.text(AccountAccessStrings.signInTitle), findsOneWidget);
+    expect(find.text(AccountAccessStrings.signInBody), findsOneWidget);
+    expect(find.text(AccountAccessStrings.newPlayer), findsOneWidget);
+    expect(find.text(AccountAccessStrings.emailInvalid), findsNothing);
+    expect(_fieldText(tester, "access-email"), "finn@");
+
+    await tester.enterText(_key("access-email"), _email);
+    await app.tap("access-switch-mode");
+    expect(find.text(AccountAccessStrings.createTitle), findsOneWidget);
+    expect(_fieldText(tester, "access-email"), _email);
+    expect(app.session.accessCalls, 0);
+
+    await app.tap("access-send-code");
+    expect(app.session.startEmailSignUpCalls, [_email]);
+  });
+
+  testWidgets("the email and code screens have a heading in the body and only "
+      "the back arrow in the app bar", (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await _emailEntry(tester, mode: AccessMode.signIn);
+
+    void expectHeading(String text) {
+      final bar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(bar.title, isNull);
+      expect(bar.actions, isNull);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(text)),
+        isSemantics(isHeader: true, namesRoute: true, label: text),
+      );
+    }
+
+    expectHeading(AccountAccessStrings.signInTitle);
+    await app.tap("access-switch-mode");
+    expectHeading(AccountAccessStrings.createTitle);
+    await tester.enterText(_key("access-email"), _email);
+    await app.tap("access-send-code");
+    expectHeading(AccountAccessStrings.codeTitle);
+    semantics.dispose();
+  });
+
+  testWidgets("the phone can fill in the code in one field", (tester) async {
+    await _codeEntry(tester);
+
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.autofillHints, [AutofillHints.oneTimeCode]);
+    expect(field.keyboardType, TextInputType.number);
   });
 
   testWidgets("code failures keep code entry, and resend runs only on "
@@ -288,6 +351,16 @@ void main() {
             },
           ),
           (
+            label: "sign-in with a passkey failure",
+            platform: TargetPlatform.android,
+            open: (tester) async {
+              final app = await _emailEntry(tester, mode: AccessMode.signIn);
+              app.session.passkeySignInFailure =
+                  const AuthAccountNotFoundFailure();
+              await app.tap("access-passkey");
+            },
+          ),
+          (
             label: "code entry",
             open: _codeEntry,
             platform: TargetPlatform.android,
@@ -324,10 +397,15 @@ void main() {
           ),
         ];
 
-    for (final s in screens) {
-      testWidgets(s.label, (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final (s, brightness) in [
+      for (final screen in screens)
+        for (final brightness in Brightness.values) (screen, brightness),
+    ]) {
+      testWidgets("${s.label}, ${brightness.name}", (tester) async {
+        tester.platformDispatcher
+          ..textScaleFactorTestValue = 2
+          ..platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
         final semantics = tester.ensureSemantics();
 
         await s.open(tester);

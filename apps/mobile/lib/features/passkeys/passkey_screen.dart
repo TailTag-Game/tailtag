@@ -7,6 +7,8 @@ import "package:tailtag_mobile/core/auth/passkey.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/grouped_list_card.dart";
+import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/passkeys/passkey_controller.dart";
@@ -152,22 +154,21 @@ class PasskeyScreen extends ConsumerWidget {
                   key: const Key("passkeys-empty"),
                   style: textTheme.bodyMedium,
                 )
-              else if (passkeys != null) ...[
-                Semantics(
-                  header: true,
-                  child: Text(
-                    PasskeyStrings.listHeading,
-                    style: textTheme.titleMedium,
-                  ),
+              else if (passkeys != null)
+                GroupedListCard(
+                  title: PasskeyStrings.listHeading,
+                  children: [
+                    for (final passkey in passkeys)
+                      _PasskeyRow(
+                        passkey: passkey,
+                        onRemove: state.canChange
+                            ? () => unawaited(
+                                _confirmRemove(context, ref, passkey),
+                              )
+                            : null,
+                      ),
+                  ],
                 ),
-                for (final passkey in passkeys)
-                  _PasskeyRow(
-                    passkey: passkey,
-                    onRemove: state.canChange
-                        ? () => unawaited(_confirmRemove(context, ref, passkey))
-                        : null,
-                  ),
-              ],
             ],
           ),
         ),
@@ -221,8 +222,7 @@ class _PasskeyRow extends StatelessWidget {
     final localizations = MaterialLocalizations.of(context);
     final lastUsedAt = passkey.lastUsedAt;
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.key),
+      leading: const RowIcon(Icons.key_outlined),
       title: Text(passkey.name),
       subtitle: Text(
         PasskeyStrings.rowDetail(

@@ -57,7 +57,7 @@ abstract final class AppPaths {
   /// Email entry, a child of [access].
   static const email = "/access/email";
 
-  /// Code entry after an email attempt, a child of [email].
+  /// Code entry after an email or passkey attempt, a child of [email].
   static const code = "/access/email/code";
 
   /// Code entry after a provider attempt, such as Google, a child of
@@ -192,7 +192,7 @@ String pathForStage(EntryStage stage) => switch (stage) {
 /// Each stage allows only its own screens. Any other location, including a
 /// deep link to protected content, goes to the stage's screen. Code entry
 /// also needs a sent code, and each code screen needs a code from its own
-/// kind of attempt: email or provider ([viaProvider]).
+/// screen: the email screen, or the account screen ([viaProvider]).
 @visibleForTesting
 String? redirectFor(
   EntryStage stage,
@@ -254,7 +254,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         refresh.value,
         state.uri.path,
         codeSent: flow.codeSent,
-        viaProvider: flow.viaProvider,
+        // The email screen runs the passkey attempt, so its code opens
+        // above that screen.
+        viaProvider: flow.codeProvider?.isProvider ?? false,
       );
     },
     routes: [
@@ -604,6 +606,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, ref, _) {
             final stage = ref.watch(entryControllerProvider);
             return EditProfileScreen(
+              onChangePhoto: () => context.push(AppPaths.profilePhoto),
               profile: switch (stage) {
                 EntryConventionPicker(:final profile) => profile,
                 EntryConventionHome(:final profile) => profile,

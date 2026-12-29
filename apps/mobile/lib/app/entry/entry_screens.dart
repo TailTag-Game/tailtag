@@ -50,6 +50,12 @@ abstract final class EntryStrings {
   /// The sign-out action.
   static const signOut = "Sign out";
 
+  /// The label of the account sheet group with the account items (#641).
+  static const accountGroup = "Account";
+
+  /// The label of the account sheet group with the app items (#641).
+  static const aboutGroup = "About";
+
   /// The account sheet item that opens account deletion (#555).
   static const deleteAccount = "Delete account";
 

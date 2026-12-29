@@ -17,7 +17,7 @@ const _on = ConventionReply(
 );
 
 final Finder _button = find.byKey(const Key("access-passkey"));
-final Finder _note = find.byKey(const Key("access-passkeys-unavailable"));
+final Finder _anyText = find.textContaining("asskey");
 final Finder _manage = find.byKey(const Key("sign-in-methods-passkeys"));
 
 Future<void> _foreground(AppHarness app) async {
@@ -49,6 +49,8 @@ void main() {
         session: FakeAuthSession(),
         network: network,
       );
+      expect(network.flagReads, 1, reason: "The app reads the flag at start.");
+      await app.tap("access-sign-in");
       expect(_button, findsOneWidget);
       expect(network.flagReads, 1);
 
@@ -57,7 +59,7 @@ void main() {
 
       expect(network.flagReads, 2);
       expect(_button, findsNothing);
-      expect(_note, findsNothing);
+      expect(_anyText, findsNothing);
 
       network.flags = _on;
       await _foreground(app);
@@ -83,26 +85,48 @@ void main() {
 
     network.releaseFlags(0, _on);
     await app.settle();
+    await app.tap("access-sign-in");
 
     expect(_button, findsNothing);
   });
 
-  testWidgets("passkeys stay hidden, note included, until a read succeeds", (
-    tester,
-  ) async {
+  testWidgets("a device with no passkey support shows no button and no note, "
+      "with the flag off or on", (tester) async {
     final session = FakeAuthSession()
       ..availability = PasskeyAvailability.unavailable;
     final network = ScriptedNetwork()
       ..flags = const ConventionReply(status: 500);
     final app = await pumpApp(tester, session: session, network: network);
+    await app.tap("access-sign-in");
     expect(network.flagReads, 1);
-    expect(_note, findsNothing);
+    expect(_anyText, findsNothing);
     expect(_button, findsNothing);
 
     network.flags = _on;
     await _foreground(app);
 
-    expect(_note, findsOneWidget);
+    expect(network.flagReads, 2);
+    expect(_anyText, findsNothing);
+    expect(_button, findsNothing);
+  });
+
+  testWidgets("the passkey sign-in stays hidden until a read succeeds", (
+    tester,
+  ) async {
+    final network = ScriptedNetwork()
+      ..flags = const ConventionReply(status: 500);
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(),
+      network: network,
+    );
+    await app.tap("access-sign-in");
+    expect(_button, findsNothing);
+
+    network.flags = _on;
+    await _foreground(app);
+
+    expect(_button, findsOneWidget);
   });
 
   testWidgets("with the flag off, the sign-in methods show no passkey text and "

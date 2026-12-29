@@ -45,7 +45,7 @@ class AccountMenuButton extends StatelessWidget {
   /// disabled (#555).
   final VoidCallback? onDeleteAccount;
 
-  /// Opens the Edit profile screen, or null to hide the item (#570). Only the
+  /// Opens the Edit profile screen, or null to hide the pencil (#570). Only the
   /// convention picker and the home pass it.
   final VoidCallback? onOpenEditProfile;
 
@@ -71,6 +71,9 @@ class AccountMenuButton extends StatelessWidget {
       context: context,
       showDragHandle: true,
       useSafeArea: true,
+      // The sheet takes the height of its items, so the last ones show without
+      // a scroll on most phones.
+      isScrollControlled: true,
       builder: (sheetContext) => _AccountSheet(
         profile: _hasIdentity ? profile : null,
         onOpenEditProfile: onOpenEditProfile == null
@@ -140,6 +143,12 @@ class AccountMenuButton extends StatelessWidget {
   }
 }
 
+/// The sheet that [AccountMenuButton] opens (#641).
+///
+/// The player comes first, and a press there opens Edit profile. Then come the
+/// "Account" and "About" groups, and "Sign out" and "Delete account" last. An
+/// item with no callback does not show, except the two that wait while the
+/// screen below is busy.
 class _AccountSheet extends ConsumerWidget {
   const new({
     required this.profile,
@@ -161,10 +170,8 @@ class _AccountSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final current = profile;
-    final displayName = current?.displayName?.trim();
-    final handle = current?.handle?.trim();
     final reportCode = ReportCodeScope.maybeOf(context);
+    final error = Theme.of(context).colorScheme.error;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -177,40 +184,10 @@ class _AccountSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (current != null) ...[
-              ListTile(
-                key: const Key("account-sheet-identity"),
-                leading: TailTagAvatar(
-                  name: displayName ?? handle ?? "",
-                  kind: AvatarKind.player,
-                  imageUrl: current.avatarUrl?.toString(),
-                ),
-                title: Text(
-                  displayName != null && displayName.isNotEmpty
-                      ? displayName
-                      : "@${handle ?? ""}",
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle:
-                    displayName != null &&
-                        displayName.isNotEmpty &&
-                        handle != null &&
-                        handle.isNotEmpty
-                    ? Text("@$handle")
-                    : null,
-              ),
-              const Divider(height: TokenSpacing.md),
-            ],
-            if (onOpenEditProfile != null)
-              FocusRing(
-                child: ListTile(
-                  key: const Key("entry-edit-profile"),
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text(EditProfileStrings.editProfile),
-                  onTap: onOpenEditProfile,
-                ),
-              ),
+            // A home or picker with no loaded profile still offers the edit.
+            if (profile != null || onOpenEditProfile != null)
+              _IdentityRow(profile: profile, onEdit: onOpenEditProfile),
+            const _GroupLabel(EntryStrings.accountGroup),
             if (onOpenProfilePhoto != null)
               FocusRing(
                 child: ListTile(
@@ -229,6 +206,7 @@ class _AccountSheet extends ConsumerWidget {
                 onTap: onOpenSignInMethods,
               ),
             ),
+            const _GroupLabel(EntryStrings.aboutGroup),
             FocusRing(
               child: ListTile(
                 key: const Key("entry-privacy-policy"),
@@ -237,37 +215,12 @@ class _AccountSheet extends ConsumerWidget {
                 onTap: () => unawaited(openPrivacyPolicy(context, ref)),
               ),
             ),
-            FocusRing(
-              child: ListTile(
-                key: const Key("entry-sign-out"),
-                leading: const Icon(Icons.logout_outlined),
-                title: const Text(EntryStrings.signOut),
-                onTap: onSignOut,
-              ),
-            ),
-            FocusRing(
-              child: ListTile(
-                key: const Key("entry-delete-account"),
-                leading: Icon(
-                  Icons.delete_forever_outlined,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                title: Text(
-                  EntryStrings.deleteAccount,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                enabled: onDeleteAccount != null,
-                onTap: onDeleteAccount,
-              ),
-            ),
-            if (reportCode != null) ...[
-              const Divider(height: TokenSpacing.md),
+            if (reportCode != null)
               ListTile(
                 key: const Key("entry-report-code"),
                 leading: const Icon(Icons.support_outlined),
                 title: SelectableText(ReportCodeStrings.line(reportCode)),
               ),
-            ],
             if (diagnosticsTestErrorEnabled)
               FocusRing(
                 child: ListTile(
@@ -281,8 +234,7 @@ class _AccountSheet extends ConsumerWidget {
                       throw StateError("TailTag diagnostics test error"),
                 ),
               ),
-            if (onOpenAuthProof != null) ...[
-              const Divider(height: TokenSpacing.md),
+            if (onOpenAuthProof != null)
               FocusRing(
                 child: ListTile(
                   key: const Key("entry-auth-proof"),
@@ -291,8 +243,105 @@ class _AccountSheet extends ConsumerWidget {
                   onTap: onOpenAuthProof,
                 ),
               ),
-            ],
+            const Divider(height: TokenSpacing.lg),
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-sign-out"),
+                leading: const Icon(Icons.logout_outlined),
+                title: const Text(EntryStrings.signOut),
+                onTap: onSignOut,
+              ),
+            ),
+            FocusRing(
+              child: ListTile(
+                key: const Key("entry-delete-account"),
+                leading: Icon(Icons.delete_forever_outlined, color: error),
+                title: Text(
+                  EntryStrings.deleteAccount,
+                  style: TextStyle(color: error),
+                ),
+                enabled: onDeleteAccount != null,
+                onTap: onDeleteAccount,
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The player's photo, display name, and handle. A press opens Edit profile
+/// when [onEdit] is not null, and a pencil then shows.
+class _IdentityRow extends StatelessWidget {
+  const new({required this.profile, required this.onEdit});
+
+  final PlayerProfile? profile;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = profile?.displayName?.trim() ?? "";
+    final handle = profile?.handle?.trim() ?? "";
+    final names = [
+      if (displayName.isNotEmpty) displayName,
+      if (handle.isNotEmpty) "@$handle",
+    ];
+    return FocusRing(
+      child: ListTile(
+        key: const Key("account-sheet-identity"),
+        leading: TailTagAvatar(
+          name: displayName.isNotEmpty ? displayName : handle,
+          kind: AvatarKind.player,
+          imageUrl: profile?.avatarUrl?.toString(),
+        ),
+        title: Text(
+          names.firstOrNull ?? EditProfileStrings.editProfile,
+          style: Theme.of(context).textTheme.titleMedium,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: names.length > 1 ? Text(names.last) : null,
+        trailing: onEdit == null
+            ? null
+            : Icon(
+                Icons.edit_outlined,
+                key: const Key("entry-edit-profile"),
+                // The screen reader reads it after the names.
+                semanticLabel: names.isEmpty
+                    ? null
+                    : EditProfileStrings.editProfile,
+              ),
+        onTap: onEdit,
+      ),
+    );
+  }
+}
+
+/// The small gray label above a group of items.
+class _GroupLabel extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      // The label lines up with the icons of the rows.
+      padding: const EdgeInsets.fromLTRB(
+        TokenSpacing.lg,
+        TokenSpacing.md,
+        TokenSpacing.lg,
+        TokenSpacing.xs,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

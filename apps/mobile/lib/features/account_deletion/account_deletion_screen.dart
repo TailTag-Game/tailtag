@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/privacy/privacy_policy.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/account_deletion/account_deletion_controller.dart";
@@ -56,10 +57,7 @@ class AccountDeletionScreen extends ConsumerWidget {
             children: [
               Text(AccountDeletionStrings.intro, style: textTheme.bodyLarge),
               const SizedBox(height: TokenSpacing.lg),
-              Text(
-                AccountDeletionStrings.deletesHeading,
-                style: textTheme.titleMedium,
-              ),
+              const SectionHeader(title: AccountDeletionStrings.deletesHeading),
               const SizedBox(height: TokenSpacing.sm),
               for (final item in AccountDeletionStrings.deletes)
                 Padding(

@@ -15,11 +15,26 @@ abstract final class AccountAccessStrings {
       "Your TailTag account was deleted. It can take about a day before you "
       "can create a new one.";
 
-  /// The account-creation choice and the title of its email screen.
+  /// The account-creation choice, and the link to it on the sign-in screen.
   static const createAccount = "Create account";
 
-  /// The sign-in choice and the title of its email screen.
+  /// The sign-in choice, and the link to it on the account-creation screen.
   static const signIn = "Sign in";
+
+  /// The heading of the account-creation screen.
+  static const createTitle = "Create your account";
+
+  /// The heading of the sign-in screen.
+  static const signInTitle = "Welcome back";
+
+  /// The text under the sign-in heading.
+  static const signInBody = "Sign in to pick up where you left off.";
+
+  /// The text before the link from account creation to sign-in.
+  static const haveAccount = "Already have an account?";
+
+  /// The text before the link from sign-in to account creation.
+  static const newPlayer = "New to TailTag?";
 
   /// The divider between the email choices and the provider choices.
   static const or = "or";
@@ -33,10 +48,6 @@ abstract final class AccountAccessStrings {
 
   /// The passkey action.
   static const signInWithPasskey = "Sign in with a passkey";
-
-  /// The note when passkeys do not work on this device.
-  static const passkeysUnavailable =
-      "Passkeys are not available on this device.";
 
   /// The email field label.
   static const emailLabel = "Email";
@@ -86,8 +97,8 @@ abstract final class AccountAccessStrings {
   /// The switch from sign-in to account creation.
   static const createInstead = "Create an account instead";
 
-  /// The account-screen banner text for [failure] after the provider
-  /// [action] failed. Only an unavailable provider has its own text.
+  /// The banner text for [failure] after the Google, Apple, or passkey
+  /// [action] failed. Only some failures have their own text.
   static String providerFailureMessage(
     AccessAction action,
     AuthFailure failure,

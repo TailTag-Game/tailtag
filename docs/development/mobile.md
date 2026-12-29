@@ -726,8 +726,11 @@ A passkey is an account credential that the device password manager stores.
 Players add a passkey after they sign in another way. They can then sign in
 with it later. Adding one is optional.
 
-- "Sign in with a passkey" ends the provider section of the account screen.
-  The system sheet can also offer a passkey from another device.
+- "Sign in with a passkey" is on the sign-in screen, below "Send code". The
+  account screen and the account-creation screen do not have it. The system
+  sheet can also offer a passkey from another device.
+- If a passkey attempt needs an email code, code entry opens above the sign-in
+  screen. Back returns to that screen, and the typed address stays.
 - "Manage passkeys" on the [sign-in methods](#sign-in-methods) screen opens the
   passkey screen. The screen is its own entry stage. It needs no profile and no
   convention. Close returns to the sign-in methods.
@@ -751,8 +754,9 @@ with it later. Adding one is optional.
 | Android | The device runs Android 9 (API 28) or later, and Clerk has passkey sign-in on. Passkeys do not work on Android emulators. |
 | iOS | Clerk has passkey sign-in on. Every supported iOS version can use passkeys. |
 
-When passkeys are unavailable, the account screen shows a note instead of the
-button. The passkey screen hides Add but still lists and removes passkeys.
+When passkeys are unavailable, the sign-in screen shows no passkey button and no
+note. The passkey screen says that they are unavailable. It hides Add but still
+lists and removes passkeys.
 
 #### Server passkey flag
 
@@ -767,8 +771,8 @@ is a display control only. Clerk still decides whether it accepts a passkey.
 - Until a read succeeds, the app treats the flag as off. A failed read, a
   timeout, or a body without the value also counts as off. The app saves no
   flag value on the phone.
-- When the flag is off, the account screen shows no passkey button and no
-  note. The sign-in methods screen has no passkey section.
+- When the flag is off, the sign-in screen shows no passkey button. The sign-in
+  methods screen has no passkey section.
 - If the passkey screen is open when a read returns off, the screen stays
   open. After the player closes it, no passkey option shows.
 - The flag starts off in a local database. To see passkey options in a local
@@ -877,7 +881,7 @@ These rules cover the delete request:
   The app never deletes the Clerk user itself. See
   [account deletion](../operations/account-deletion.md#clerk-delete-self-stays-off).
 
-The sign-in screen, the account menu, and the deletion screen link to the
+The account screen, the account menu, and the deletion screen link to the
 privacy policy ([#562](https://github.com/TailTag-Game/tailtag/issues/562)).
 `lib/core/privacy/privacy_policy.dart` builds the URL from
 `TAILTAG_API_BASE_URL` plus `/privacy/` and opens it with `url_launcher` in the

@@ -7,7 +7,8 @@ abstract final class AvatarStrings {
   /// The onboarding button when the player has no photo yet.
   static const addPhoto = "Add photo";
 
-  /// The onboarding button after a saved photo.
+  /// The onboarding button after a saved photo, and the Edit profile button
+  /// that opens the avatar screen.
   static const changePhoto = "Change photo";
 
   /// The helper text under the onboarding control.

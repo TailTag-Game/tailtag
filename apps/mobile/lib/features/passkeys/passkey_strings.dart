@@ -14,8 +14,7 @@ abstract final class PasskeyStrings {
       "A passkey lets you sign in to TailTag with your fingerprint, face, or "
       "screen lock. Adding one is optional.";
 
-  /// The note when passkeys do not work here. The account screen uses it
-  /// too.
+  /// The note when passkeys do not work here.
   static const unavailable = "Passkeys are not available on this device.";
 
   /// The add action.
