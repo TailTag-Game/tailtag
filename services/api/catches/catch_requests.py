@@ -11,6 +11,10 @@ Two implementation choices from the #505 refinement apply here:
   gets its own request or catch back even when the target changed since.
 - The PlayerProfile tier comes first and locks the catcher and owner profiles
   in pk order. Two players who catch each other's suits cannot deadlock.
+
+A submission writes only its own request and catch. It takes an exclusive lock on
+the catcher's profile and shared locks on every other row that its checks read, so
+players can submit at one convention, or for one suit, at the same time (#662).
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast
 
 from django.db import IntegrityError, transaction
 
@@ -34,6 +39,7 @@ from catches.tag_preview import (
     TagPreviewTargetUnavailableError,
     TagPreviewUnavailableError,
 )
+from config.shared_lock import shared_lock
 from conventions.models import (
     Convention,
     ConventionEnrollment,
@@ -87,6 +93,8 @@ class _Discovery:
     tag_id: int
     fursuit_id: int
     owner_id: int
+    player_profile_id: int | None
+    owner_profile_id: int | None
 
 
 def submit_catch_request(user: User, *, payload: str) -> SubmissionResult:
@@ -107,6 +115,28 @@ def submit_catch_request(user: User, *, payload: str) -> SubmissionResult:
         if existing is None:
             raise
         return existing
+
+
+def lock_catch_profiles(
+    *, player_profile_id: int | None, owner_profile_id: int | None
+) -> dict[int, PlayerProfile]:
+    """Lock both profiles of a catch, and return them by user.
+
+    The player's lock is exclusive, because it serializes that player's cooldown
+    and limit. The owner's lock is shared, because a catch only reads that row.
+    The two modes need two statements. They follow pk order, so two players who
+    catch each other's suits cannot deadlock.
+    """
+    profiles: dict[int, PlayerProfile] = {}
+    pks = {pk for pk in (player_profile_id, owner_profile_id) if pk is not None}
+    for pk in sorted(pks):
+        row = PlayerProfile.objects.filter(pk=pk)
+        profile = (
+            row.select_for_update() if pk == player_profile_id else shared_lock(row)
+        ).first()
+        if profile is not None:
+            profiles[profile.user_id] = profile
+    return profiles
 
 
 def approve_request_in_transaction(
@@ -138,7 +168,7 @@ def _discover(user: User, payload: str) -> _Discovery:
         raise CatchRequestCatcherIneligibleError(Reason.CATCHER_INELIGIBLE)
     enrollment = (
         ConventionEnrollment.objects.filter(user=user, is_active=True)
-        .select_related("convention")
+        .select_related("convention", "user__player_profile")
         .first()
     )
     if enrollment is None:
@@ -153,63 +183,72 @@ def _discover(user: User, payload: str) -> _Discovery:
         raise CatchRequestTargetUnavailableError(Reason.PAYLOAD_INVALID) from None
     row = (
         FursuitTag.objects.filter(token=token)
-        .values_list("pk", "fursuit_id", "fursuit__owner_id")
+        .values_list(
+            "pk",
+            "fursuit_id",
+            "fursuit__owner_id",
+            "fursuit__owner__player_profile__pk",
+        )
         .first()
     )
     if row is None:
         raise CatchRequestTargetUnavailableError(Reason.CREDENTIAL_UNKNOWN)
-    tag_id, fursuit_id, owner_id = row
+    tag_id, fursuit_id, owner_id, owner_profile_id = row
+    profile = cast(
+        "PlayerProfile | None", getattr(enrollment.user, "player_profile", None)
+    )
     return _Discovery(
         convention_id=enrollment.convention_id,
         tag_id=tag_id,
         fursuit_id=fursuit_id,
         owner_id=owner_id,
+        player_profile_id=None if profile is None else profile.pk,
+        owner_profile_id=owner_profile_id,
     )
 
 
 def _submit(user: User, found: _Discovery) -> SubmissionResult:
     player_id = user.pk
     with transaction.atomic():
-        # Contract lock order. Only the rows that this action needs.
-        profiles = {
-            profile.user_id: profile
-            for profile in PlayerProfile.objects.select_for_update()
-            .filter(user_id__in={player_id, found.owner_id})
-            .order_by("pk")
-        }
-        convention = (
-            Convention.objects.select_for_update()
-            .filter(pk=found.convention_id)
-            .first()
+        # Contract lock order. Only the rows that this action needs. Never write a
+        # row here that has a shared lock.
+        profiles = lock_catch_profiles(
+            player_profile_id=found.player_profile_id,
+            owner_profile_id=found.owner_profile_id,
         )
+        convention = shared_lock(
+            Convention.objects.filter(pk=found.convention_id)
+        ).first()
         enrollments = {
             enrollment.user_id: enrollment
-            for enrollment in ConventionEnrollment.objects.select_for_update()
-            .filter(
-                user_id__in={player_id, found.owner_id},
-                convention_id=found.convention_id,
-            )
-            .order_by("pk")
+            for enrollment in shared_lock(
+                ConventionEnrollment.objects.filter(
+                    user_id__in={player_id, found.owner_id},
+                    convention_id=found.convention_id,
+                )
+            ).order_by("pk")
         }
-        fursuit = (
-            Fursuit.objects.select_for_update().filter(pk=found.fursuit_id).first()
-        )
+        fursuit = shared_lock(Fursuit.objects.filter(pk=found.fursuit_id)).first()
         activation = (
-            FursuitActivation.objects.select_for_update()
-            .filter(
-                fursuit_id=found.fursuit_id,
-                convention_id=found.convention_id,
-                is_active=True,
+            shared_lock(
+                FursuitActivation.objects.filter(
+                    fursuit_id=found.fursuit_id,
+                    convention_id=found.convention_id,
+                    is_active=True,
+                )
             )
             .order_by("pk")
             .first()
         )
-        tag = FursuitTag.objects.select_for_update().filter(pk=found.tag_id).first()
+        tag = shared_lock(FursuitTag.objects.filter(pk=found.tag_id)).first()
         session = (
             None
             if activation is None
-            else FursuitCatchSession.objects.select_for_update()
-            .filter(activation_id=activation.pk, ended_at__isnull=True)
+            else shared_lock(
+                FursuitCatchSession.objects.filter(
+                    activation_id=activation.pk, ended_at__isnull=True
+                )
+            )
             .order_by("pk")
             .first()
         )

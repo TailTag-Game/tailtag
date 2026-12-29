@@ -11,6 +11,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from accounts.models import User
+from config.shared_lock import shared_lock
 from conventions.models import (
     Convention,
     ConventionEnrollment,
@@ -243,9 +244,8 @@ def _start_fursuit_catch_session(
             or not profile.is_enabled
         ):
             raise ConventionParticipationIneligibleError()
-        convention = (
-            Convention.objects.select_for_update().filter(pk=convention_id).first()
-        )
+        # Shared (#662): this action only reads the convention.
+        convention = shared_lock(Convention.objects.filter(pk=convention_id)).first()
         if convention is None:
             raise Convention.DoesNotExist()
         enrollment = (
