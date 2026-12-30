@@ -558,7 +558,7 @@ or forward-recovery decision.
 | `MEDIA_STORAGE_ACCESS_KEY_ID` | Minimum-scope private-bucket object credential identifier. Manage it only on the Environment page. |
 | `MEDIA_STORAGE_SECRET_ACCESS_KEY` | Matching minimum-scope private-bucket object credential secret. Never display or record it. |
 | `SENTRY_DSN` | Optional Sentry ingest credential for the Development and Staging Sentry project. When unset, the API runs without error reporting. Set it on the Environment page and never copy its value into repository artifacts, issues, or chat. See [backend logging and request correlation](../operations/backend-logging.md). |
-| `SENTRY_TRACES_SAMPLE_RATE` | Optional Sentry tracing sample rate from `0` to `1`. When unset or empty, no transactions are sent. Any other value stops API startup. Development and Staging use `1.0` while traffic is low. It is configuration, not a secret. See [backend service signals](../operations/backend-service-signals.md). |
+| `SENTRY_TRACES_SAMPLE_RATE` | Optional Sentry tracing sample rate from `0` to `1`. When unset or empty, no transactions are sent. Any other value stops API startup. Development uses `1.0`, and Staging uses `0.1` to save API CPU (#499). It is configuration, not a secret. See [backend service signals](../operations/backend-service-signals.md). |
 | `PORT` | The Blueprint sets `8000` for the container. Do not duplicate it as a TailTag-owned Django setting. |
 | Other Render platform variables | Render owns them. Do not duplicate them by hand unless an approved design explicitly requires it. |
 

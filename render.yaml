@@ -244,8 +244,10 @@ projects:
                 sync: false
               - key: SENTRY_DSN
                 sync: false
+              # Rate 0.1 saves about 14% of the API CPU of a catch request. A
+              # Blueprint sync undoes a temporary change to 1.0 (#499).
               - key: SENTRY_TRACES_SAMPLE_RATE
-                value: "1.0"
+                value: "0.1"
               # The catch request flow (#508). The gate retires the v1 catch
               # path. Cleanup ignores the gate, so the cron job does not set it.
               - key: CATCH_REQUESTS_ENABLED

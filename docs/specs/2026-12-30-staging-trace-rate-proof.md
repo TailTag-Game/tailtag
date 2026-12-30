@@ -1,0 +1,63 @@
+# Lower Sentry trace rate on Staging: proof
+
+Issue: [#499](https://github.com/TailTag-Game/tailtag/issues/499). The issue holds the acceptance criteria and the decisions.
+
+Checkpoint: 12-30-2026. The local measurement (AC1) is complete. The Staging runs (AC2, AC3, AC4, AC7, AC8, and AC9) are not done yet.
+
+The trace rate is the share of requests that send their timed steps to Sentry. Staging changes from 1.0 to 0.1. Development stays at 1.0.
+
+## API CPU for each request (AC1)
+
+Each value is the median CPU time of the API container for one request. The range is a 95% bootstrap range, which shows how exact the median ratio is.
+
+| Request | Rate 1.0 | Rate 0.25 | Rate 0.1 | No tracing | Sentry off |
+| --- | --- | --- | --- | --- | --- |
+| Preview | 6.29 ms | 5.69 ms | 5.09 ms | 5.44 ms | 4.36 ms |
+| Submit, new catch | 10.94 ms | 9.82 ms | 9.58 ms | 10.10 ms | 8.09 ms |
+| Submit, repeat | 8.88 ms | 8.00 ms | 7.56 ms | 7.46 ms | 6.10 ms |
+| Catch history | 3.40 ms | 3.32 ms | 2.79 ms | 2.78 ms | 2.18 ms |
+
+| Request | Rate 0.1 compared with 1.0 | Sentry off compared with 1.0 |
+| --- | --- | --- |
+| Preview | 0.87 (0.78 to 0.89) | 0.68 (0.63 to 0.78) |
+| Submit, new catch | 0.85 (0.80 to 0.90) | 0.71 (0.66 to 0.76) |
+| Submit, repeat | 0.86 (0.80 to 0.88) | 0.67 (0.64 to 0.69) |
+| Catch history | 0.85 (0.79 to 0.91) | 0.57 (0.55 to 0.65) |
+
+- At rate 1.0, all of Sentry uses 29% to 43% of the API CPU of these requests. A rate of 0.1 saves 13% to 15%.
+- Rate 0.1 costs about the same as no tracing. A lower rate saves almost nothing more.
+- The rest of the Sentry cost does not depend on the trace rate. This test does not show its cause.
+
+Four other Sentry features were turned off one at a time at rate 0.1: signal spans, breadcrumbs, sessions, and metrics. None of them saved CPU that the test could measure.
+
+## Throughput at the speed of Staging
+
+The CPU limits of the containers were set so that the times were near the Staging times. Each ratio compares a setting with rate 1.0 in the same round.
+
+| Test | Rounds | Measurement | Rate 0.1 | Sentry off |
+| --- | --- | --- | --- | --- |
+| Nonstop rush, 47 players, two instances | 10 | Submissions per second | 1.34 (1.16 to 1.49) | 1.43 (1.31 to 1.87) |
+| Burst, 48 players, one instance | 17 | Submit p95 | 0.87 (0.69 to 1.04) | 0.58 (0.53 to 0.83) |
+
+The p95 is the time that 95% of the requests do not exceed. For the burst at rate 0.1, the range includes 1, so the test does not prove an effect. All 19,984 submissions of these tests succeeded.
+
+An earlier local test in [#499](https://github.com/TailTag-Game/tailtag/issues/499) has a column with the name "Tracing off". Sentry was fully off there, so that column shows more than a lower trace rate can save.
+
+## Why the rate is 0.1
+
+- Enough traces: the nightly simulations of 12-30-2026 sent about 1,400 submissions and 1,370 previews. They also read the catch history and the request list more than 700 times each. One tenth of that is about 140 traces for each of the first two, and 70 to 80 for each list.
+- Sentry quota: Staging sends about 17 spans for each request. A span is one timed step. The [workload assumptions](2026-10-22-gcp-hosting-comparison.md) expect 1.2 to 2.8 million requests for a convention. That is 20 to 47 million spans at rate 1.0, and 2 to 4.7 million at 0.1. The [Sentry plan](https://sentry.io/pricing/) includes 5 million each month.
+
+Approve and decline get only a few traces in one run, so one run cannot measure them.
+
+## Method
+
+- The production image of `services/api` at `d238c8c` ran in Docker with production settings, three workers, and PostgreSQL 18.6. A local server received the Sentry data.
+- The CPU value comes from the CPU counter of the container. It does not include the database or the test client.
+- The CPU test used three separate copies of the setup and 19 rounds. In each round, the settings ran in random order, and each copy used one database.
+- For the speed of Staging, each API container had 0.22 CPU and the database had 0.14 CPU. Other tests ran on the same computer during these rounds, so the ranges are wide.
+- The computer is faster than Staging, so use the ratios and not the times.
+
+## Staging runs
+
+Not done yet. This section will hold the API CPU before and after the change, the server time of each endpoint, and the three bursts.
