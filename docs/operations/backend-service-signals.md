@@ -87,15 +87,47 @@ whatever the client sent.
 Tracing is controlled by `SENTRY_TRACES_SAMPLE_RATE`, a number from `0` to `1`.
 When it is unset or empty, no transactions are sent, but the request metric and
 error events still are. Any other value stops API startup with an error that
-names the variable. Development and Staging use `1.0` while traffic is low. The
-rate is revisited with retention and cost in
-[#215](https://github.com/TailTag-Game/tailtag/issues/215).
+names the variable. `render.yaml` sets the rate of each environment:
+
+| Environment | Rate | Reason |
+| --- | --- | --- |
+| Development | `1.0` | Traffic is low. |
+| Staging | `0.1` | It saves about 14% of the API CPU of a catch request compared with `1.0` ([#499 proof](../specs/2026-12-30-staging-trace-rate-proof.md)). |
+
+At `0.1`, Sentry gets about one of ten requests. In a quiet period, a route can
+have no transaction at all, and the slow request alert and dashboard have little
+data. The request metric and error events stay complete. To examine every
+request, follow
+[Trace every Staging request](#trace-every-staging-request).
 
 The sampler ignores a client's `sentry-trace` sampling flag, and the API drops
 client `sentry-trace` and `baggage` headers before the SDK sees them
 ([#260](https://github.com/TailTag-Game/tailtag/issues/260)). Clients cannot
 choose the `trace_id` of their requests or influence sampling. Use `request_id`,
 which the API always generates, as the authoritative request key.
+
+### Trace every Staging request
+
+Some measurements need every request, for example the lock waits of
+[#662](../specs/2026-12-29-shared-catch-locks-proof.md#lock-wait-of-operator-saves-ac17).
+Set the rate to `1.0` only for the measurement. Each change deploys Staging, so
+follow [Change Staging](scheduled-simulations.md#change-staging) both times. It
+also says when to disarm and arm the simulation schedule.
+
+1. On the **Environment** page of `tailtag-api-stg` in the Render Dashboard, set
+   `SENTRY_TRACES_SAMPLE_RATE` to `1.0`, and deploy the change.
+2. Do a [controlled promotion](../development/staging.md#deploys-outside-the-promotion)
+   of the intended commit.
+3. Do the measurement. Do not run a Blueprint sync before it ends, because the
+   sync sets the rate back to `0.1`.
+4. In Sentry, make sure that no spans were dropped during the measurement. Spike
+   protection can drop spans during a rush at `1.0`.
+5. On the same **Environment** page, set the rate back to `0.1`, and deploy the
+   change.
+6. Do a controlled promotion again.
+
+Do not compare the CPU or the response times of a run at `1.0` with a run at
+`0.1`.
 
 ## Server errors
 

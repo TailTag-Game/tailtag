@@ -313,8 +313,11 @@ before committing it; in particular, no Sentry or Render URLs.
 - Thresholds are counts tuned for low traffic. At very low traffic a real fault
   can stay below a threshold; at field-beta traffic the same count may fire too
   easily.
-- Latency comes from sampled transactions. If Staging's
-  `SENTRY_TRACES_SAMPLE_RATE` is unset, D5 and M3 go blank.
+- Latency comes from sampled transactions. Staging traces about one of ten
+  requests, so in a quiet period D5 and M3 have few transactions or none. A
+  small number of slow requests can then stay hidden. If Staging's
+  `SENTRY_TRACES_SAMPLE_RATE` is unset, D5 and M3 go blank. See
+  [latency](backend-service-signals.md#latency).
 - The configuration is built by hand, so it can drift from this guide. Nothing
   checks it automatically.
 - Development is not monitored. Production does not exist yet; it gets its own
