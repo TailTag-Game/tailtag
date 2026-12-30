@@ -85,7 +85,7 @@ retired. See [Controlled Staging promotion (#202)](#controlled-staging-promotion
 The simulation host can have a schedule
 ([#336](https://github.com/TailTag-Game/tailtag/issues/336)). Before a
 promotion, disarm it and make sure that no run is active. After the promotion,
-run a smoke test, and then arm the schedule again.
+wait 5 minutes, run a smoke test, and then arm the schedule again.
 [Change Staging](../operations/scheduled-simulations.md#change-staging) has the
 commands. Use the same order for a reset, a reseed, a Blueprint sync, a restart,
 and a variable change.

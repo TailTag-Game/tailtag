@@ -109,8 +109,9 @@ Use this order for a promotion, a reset, a reseed, a Blueprint sync, a restart, 
 1. Disarm the schedule.
 2. Make sure that `nightly` and `smoke` are both inactive. If one is active, wait, or stop it.
 3. Make the change. If a Blueprint sync [deploys Staging](../development/staging.md#deploys-outside-the-promotion), do a controlled promotion too.
-4. Run a smoke test. It must pass.
-5. Arm the schedule.
+4. If the change starts a new API instance, wait 5 minutes. The old instance can still answer after a deploy is live. A smoke test that reaches it stops with `identity_mismatch` and can leave a recovery hold.
+5. Run a smoke test. It must pass.
+6. Arm the schedule.
 
 Do not change Staging from 08:00 to 10:30 UTC, unless you disarmed the schedule first.
 
