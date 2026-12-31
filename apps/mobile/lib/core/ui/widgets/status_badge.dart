@@ -89,18 +89,28 @@ class StatusBadge extends StatelessWidget {
   }
 
   Widget _chip(BuildContext context, StatusStyle style, IconData? badgeIcon) {
+    final text = Text(
+      label,
+      maxLines: _isLargeText(context) ? 2 : 1,
+      softWrap: _isLargeText(context),
+    );
     return Chip(
-      label: Text(
-        label,
-        maxLines: _isLargeText(context) ? 2 : 1,
-        softWrap: _isLargeText(context),
-      ),
-      avatar: badgeIcon == null
-          ? null
-          : Icon(
-              badgeIcon,
-              color: style.onContainer,
-              size: TokenSize.iconSmall,
+      // The icon is a part of the label and not the avatar of the chip. A chip
+      // measures its label before it takes off the width of the avatar, so a
+      // label that nearly fits wraps and loses its second line (#639).
+      label: badgeIcon == null
+          ? text
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TokenSpacing.xs,
+              children: [
+                Icon(
+                  badgeIcon,
+                  color: style.onContainer,
+                  size: TokenSize.iconSmall,
+                ),
+                Flexible(child: text),
+              ],
             ),
       // `color` wins over the chip theme, which colors filter chips.
       color: WidgetStatePropertyAll(style.container),
@@ -109,14 +119,11 @@ class StatusBadge extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TokenRadius.small),
       ),
-      // `spacing.xs` at each side, and `spacing.xs` between the icon and the
-      // label.
+      // `spacing.xs` at each side.
       padding: const EdgeInsets.symmetric(horizontal: TokenSpacing.xs),
       labelStyle: Theme.of(context).textTheme.labelLarge
           ?.copyWith(color: style.onContainer),
-      labelPadding: EdgeInsetsDirectional.only(
-        start: badgeIcon == null ? 0 : TokenSpacing.xs,
-      ),
+      labelPadding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );

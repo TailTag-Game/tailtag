@@ -2,8 +2,12 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
+import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
+import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/features/catches/catch_strings.dart";
+import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
@@ -74,6 +78,23 @@ ConventionReply _count(int count) => ConventionReply(
 
 Finder _key(String key) => find.byKey(Key(key));
 
+/// The tab with [label], with or without a count.
+Finder _tab(String label) => find.descendant(
+  of: _key("requests-tabs"),
+  matching: find.textContaining(label),
+);
+
+Future<void> _openTab(AppHarness app, String label) async {
+  await app.tester.tap(_tab(label));
+  await app.settle();
+}
+
+/// Opens the three-dot menu [menu] and presses its item [item].
+Future<void> _pick(AppHarness app, String menu, String item) async {
+  await app.tap(menu);
+  await app.tap(item);
+}
+
 /// The app on the review screen, opened from the home row. The selected
 /// convention is 10. [lists] answer the list reads in order. The home row
 /// needs a count above 0, so every summary read answers [pending].
@@ -114,14 +135,14 @@ Future<AppHarness> _openReview(
   await onHome?.call(app);
   await app.tap("home-review");
   expect(app.path, AppPaths.requests);
-  expect(find.byKey(const Key("requests-segment")), findsOneWidget);
+  expect(_key("requests-tabs"), findsOneWidget);
   return app;
 }
 
 void main() {
-  testWidgets("requests group by convention with waiting ones first, and "
-      "only the newest row of a player and suit offers Restore or Remove "
-      "block", (tester) async {
+  testWidgets("waiting requests come first, then reviewed ones, each by "
+      "convention, and only the newest row of a player and suit offers "
+      "Restore or Remove block", (tester) async {
     await _openReview(
       tester,
       [
@@ -150,22 +171,29 @@ void main() {
 
     final tops = [
       for (final key in [
-        "review-group-10",
+        "review-waiting",
+        "review-waiting-10",
         "review-row-2",
         "review-row-5",
+        "review-waiting-11",
+        "review-row-1",
+        "review-reviewed",
+        "review-reviewed-10",
         "review-row-3",
         "review-row-4",
-        "review-group-11",
-        "review-row-1",
       ])
         tester.getTopLeft(_key(key)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
-    expect(find.text(ReviewStrings.toReviewPart), findsNWidgets(2));
-    expect(find.text(ReviewStrings.decidedPart), findsOneWidget);
+    // Each count covers every convention.
+    expect(find.text("${ReviewStrings.waitingGroup} · 3"), findsOneWidget);
+    expect(find.text("${CatchStrings.reviewedGroup} · 2"), findsOneWidget);
+    expect(_key("review-reviewed-11"), findsNothing);
+    expect(_key("review-convention-10"), findsNothing);
+    // Each convention in each group shows its deadline.
     expect(
       find.text(ReviewStrings.reviewUntil("Thu, Nov 12")),
-      findsNWidgets(2),
+      findsNWidgets(3),
     );
     expect(find.text("@sam · Alpha"), findsNWidgets(2));
     expect(find.text(ReviewStrings.priorDeclines(2)), findsOneWidget);
@@ -205,7 +233,7 @@ void main() {
     );
 
     await app.tap("review-approve-2");
-    expect(find.text("Waiting for review"), findsOneWidget);
+    expect(find.text("Pending"), findsOneWidget);
     expect(find.text(ReviewStrings.approved), findsNothing);
 
     app.network.releaseCatch(0, _approval(_owner(id: 2, state: "approved")));
@@ -407,13 +435,8 @@ void main() {
         ..enqueueCatch(_action(2, "undo-decline"), _one(_owner(id: 2))),
     );
 
+    // One press sends the decline (#639 G2).
     await app.tap("review-decline-2");
-    expect(find.text(ReviewStrings.declineAndBlock), findsOneWidget);
-    expect(
-      find.text(ReviewStrings.blockHelp("Alpha", "Test Con")),
-      findsOneWidget,
-    );
-    await app.tap("review-decline-plain");
 
     expect(
       app.network.catchRequests
@@ -426,7 +449,7 @@ void main() {
     await app.settle();
 
     expect(app.network.catchCount(_action(2, "undo-decline")), 1);
-    expect(find.text("Waiting for review"), findsOneWidget);
+    expect(find.text("Pending"), findsOneWidget);
     // The undo time and the controller's keep-alive end.
     await tester.pump(const Duration(seconds: 11));
   });
@@ -445,8 +468,12 @@ void main() {
       ),
     );
 
-    await app.tap("review-decline-2");
-    await app.tap("review-decline-block");
+    await app.tap("report-menu-review-2");
+    expect(
+      find.text(ReviewStrings.blockHelp("Alpha", "Test Con")),
+      findsOneWidget,
+    );
+    await app.tap("review-decline-block-2");
 
     expect(
       app.network.catchRequests
@@ -458,6 +485,194 @@ void main() {
     expect(_key("review-undo"), findsNothing);
     expect(_key("review-blocked-2"), findsOneWidget);
     expect(_key("review-restore-2"), findsOneWidget);
+  });
+
+  testWidgets("Block player on a declined request adds the block, and its "
+      "message replaces Undo (#639)", (tester) async {
+    final app = await _openReview(
+      tester,
+      [
+        _rows([_owner(id: 2)]),
+        _rows([_owner(id: 2, state: "declined")]),
+        _rows([_owner(id: 2, state: "declined", blocked: true)]),
+      ],
+      setUp: (network) => network
+        ..enqueueCatch(
+          _action(2, "decline"),
+          _one(_owner(id: 2, state: "declined")),
+        )
+        ..enqueueCatch(
+          _action(2, "decline"),
+          _one(_owner(id: 2, state: "declined", blocked: true)),
+        ),
+    );
+    await app.tap("review-decline-2");
+    expect(_key("review-undo"), findsOneWidget);
+
+    await _pick(app, "report-menu-review-2", "review-block-2");
+
+    expect(
+      [
+        for (final item in app.network.catchRequests)
+          if (item.request == _action(2, "decline")) item.body,
+      ],
+      ['{"block":false}', '{"block":true}'],
+    );
+    expect(find.text(ReviewStrings.blockedDone), findsOneWidget);
+    expect(_key("review-undo"), findsNothing);
+    expect(_key("review-restore-2"), findsOneWidget);
+    expect(_key("review-unblock-2"), findsOneWidget);
+
+    // The player is blocked now, so only the report action is left.
+    await app.tap("report-menu-review-2");
+    expect(_key("review-block-2"), findsNothing);
+    expect(find.text(ReportStrings.reportPlayer), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets("a double press on the three dots does not decline and block "
+      "(#639)", (tester) async {
+    final app = await _openReview(tester, [
+      _rows([_owner(id: 2)]),
+    ]);
+    final dots = tester.getCenter(_key("report-menu-review-2"));
+
+    await tester.tapAt(dots);
+    await app.settle();
+    expect(_key("review-decline-block-2"), findsOneWidget);
+    await tester.tapAt(dots);
+    await app.settle();
+
+    expect(_key("review-decline-block-2"), findsNothing);
+    expect(app.network.catchCount(_action(2, "decline")), 0);
+  });
+
+  testWidgets("the menu offers no block on an older or an approved request, "
+      "and only the block for a player that is not available (#639)", (
+    tester,
+  ) async {
+    final app = await _openReview(tester, [
+      _rows([
+        _owner(id: 5, playerAvailable: false),
+        _owner(id: 4, state: "approved", handle: "kai"),
+        _owner(id: 3),
+        _owner(id: 2, state: "declined"),
+      ]),
+    ]);
+
+    for (final id in [2, 4]) {
+      await app.tap("report-menu-review-$id");
+      expect(find.text(ReportStrings.reportPlayer), findsOneWidget);
+      expect(find.text(ReviewStrings.blockPlayer), findsNothing);
+      expect(find.text(ReviewStrings.declineAndBlock), findsNothing);
+      await tester.tapAt(const Offset(1, 1));
+      await app.settle();
+    }
+
+    await app.tap("review-menu-5");
+    expect(_key("review-decline-block-5"), findsOneWidget);
+    expect(find.text(ReportStrings.reportPlayer), findsNothing);
+  });
+
+  testWidgets("while one action runs, every other action is off (#639)", (
+    tester,
+  ) async {
+    final app = await _openReview(
+      tester,
+      [
+        _rows([
+          _owner(id: 2),
+          _owner(id: 3, handle: "kai"),
+          _owner(id: 4, state: "declined", handle: "ash", blocked: true),
+        ]),
+      ],
+      setUp: (network) =>
+          network.enqueueCatch(_action(2, "approve"), ConventionReply.stalled),
+    );
+    await app.tap("review-approve-2");
+
+    for (final key in [
+      "review-decline-2",
+      "review-approve-3",
+      "review-decline-3",
+      "review-restore-4",
+      "review-unblock-4",
+    ]) {
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.descendant(
+                of: _key(key),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+        reason: key,
+      );
+    }
+    await _pick(app, "report-menu-review-3", "review-decline-block-3");
+    expect(app.network.catchCount(_action(3, "decline")), 0);
+    app.network.releaseCatch(0, _approval(_owner(id: 2, state: "approved")));
+    await app.settle();
+  });
+
+  testWidgets("Decline and Approve have equal widths and a wide gap, and "
+      "stack in the same order at large text (#639)", (tester) async {
+    final app = await _openReview(tester, [
+      _rows([_owner(id: 2)]),
+    ]);
+    tester.view.physicalSize = const Size(1080, 2400);
+    await app.settle();
+    var decline = tester.getRect(_key("review-decline-2"));
+    var approve = tester.getRect(_key("review-approve-2"));
+    expect(approve.left - decline.right, TokenSpacing.lg);
+    expect(approve.width, decline.width);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await app.settle();
+    decline = tester.getRect(_key("review-decline-2"));
+    approve = tester.getRect(_key("review-approve-2"));
+    expect(approve.top - decline.bottom, TokenSpacing.lg);
+    expect(approve.width, decline.width);
+  });
+
+  testWidgets("each tab counts its waiting requests, and Sent has its count "
+      "before it opens (#639)", (tester) async {
+    String sent(int id, String state) =>
+        '{"id": $id, "fursuit": {"id": 9, '
+        '"tailtag_id": "00000000-0000-4000-8000-000000000009", '
+        '"available": true, "name": "Beta", "photo_url": null}, '
+        '"convention_id": 10, "state": "$state", '
+        '"requested_at": "2026-11-09T15:00:00Z", '
+        '"review_deadline_at": "2026-11-13T05:00:00Z"}';
+    const sentList = "GET /api/catches/requests/";
+    final app = await _openReview(
+      tester,
+      [
+        _rows([_owner(id: 2)]),
+      ],
+      setUp: (network) => network.enqueueCatch(
+        sentList,
+        _rows([sent(6, "pending"), sent(7, "pending"), sent(8, "approved")]),
+      ),
+    );
+
+    expect(_key("review-row-2"), findsOneWidget);
+    expect(find.text("Received · 2"), findsOneWidget);
+    expect(find.text("Sent · 2"), findsOneWidget);
+    expect(app.network.catchCount(sentList), 1);
+
+    // A return to the app reads only the list that shows (#572).
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(app.network.catchCount(sentList), 1);
+
+    // The queue is empty now, so the next read answers no request.
+    await _openTab(app, CatchStrings.requestsSent);
+    expect(find.text("Sent"), findsOneWidget);
+    expect(app.network.catchCount(sentList), 2);
   });
 
   testWidgets("Undo closes 10 seconds after the app sent the decline, even "
@@ -473,7 +688,6 @@ void main() {
     );
 
     await app.tap("review-decline-2");
-    await app.tap("review-decline-plain");
     // [AppHarness.tap] settles for about 1.6 seconds after the tap. The
     // answer arrives about 3 seconds after the app sent the decline.
     await tester.pump(const Duration(milliseconds: 1400));
@@ -514,7 +728,6 @@ void main() {
     );
 
     await app.tap("review-decline-2");
-    await app.tap("review-decline-plain");
     await tester.tap(_key("review-undo"));
     await app.settle();
 
@@ -549,7 +762,7 @@ void main() {
 
     await app.tap("review-restore-4");
     expect(find.text(ReviewStrings.restored), findsOneWidget);
-    expect(find.text("Waiting for review"), findsOneWidget);
+    expect(find.text("Pending"), findsOneWidget);
     // The list read after the restore gives the new count.
     expect(find.text(ReviewStrings.priorDeclines(1)), findsNothing);
 
@@ -589,6 +802,12 @@ void main() {
     await app.settle();
 
     expect(find.text(ReviewStrings.serviceOff), findsOneWidget);
+    expect(find.text("Catch requests"), findsOneWidget);
+
+    app.container.read(routerProvider).go(AppPaths.requestsReceived);
+    await app.settle();
+    expect(_key("requests-tabs"), findsNothing);
+    expect(_key("requests-list"), findsOneWidget);
   });
 
   testWidgets("the home row and nav badge hide when nothing waits", (
@@ -636,10 +855,10 @@ void main() {
     expect(find.text("3"), findsOneWidget);
 
     await app.tap("nav-requests");
-    expect(find.text("Received (3)"), findsOneWidget);
+    expect(find.text("Received · 3"), findsOneWidget);
     expect(find.text("Sam"), findsOneWidget);
 
-    await app.tap("requests-tab-sent");
+    await _openTab(app, CatchStrings.requestsSent);
     expect(_key("requests-list"), findsOneWidget);
   });
 
@@ -716,7 +935,6 @@ void main() {
       ),
     );
     await app.tap("review-decline-2");
-    await app.tap("review-decline-plain");
     expect(_key("review-undo"), findsOneWidget);
 
     app.session.emit(const AuthSignedOut());
@@ -728,7 +946,7 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   });
 
-  testWidgets("the home row and the decline sheet stay usable at 200% text "
+  testWidgets("the home row and the card menu stay usable at 200% text "
       "scale", (tester) async {
     final semantics = tester.ensureSemantics();
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -758,11 +976,8 @@ void main() {
       },
     );
 
-    await app.tap("review-decline-2");
-    expectHoldsText(tester, _key("review-decline-plain"), [
-      find.text(ReviewStrings.decline).last,
-    ]);
-    expectHoldsText(tester, _key("review-decline-block"), [
+    await app.tap("report-menu-review-2");
+    expectHoldsText(tester, _key("review-decline-block-2"), [
       find.text(ReviewStrings.declineAndBlock),
       find.text(ReviewStrings.blockHelp("Alpha", "Test Con")),
     ]);
@@ -772,11 +987,11 @@ void main() {
         (node) => node.getSemanticsData().label,
       ),
       containsAllInOrder([
-        contains(ReviewStrings.decline),
         allOf(
-          contains(ReviewStrings.declineAndBlock),
+          contains(ReviewStrings.declineAndBlockFor("Sam", "Alpha")),
           contains(ReviewStrings.blockHelp("Alpha", "Test Con")),
         ),
+        contains(ReportStrings.reportNamed("@sam")),
       ]),
     );
     semantics.dispose();
@@ -810,11 +1025,11 @@ void main() {
         startsWith("Test Con"),
         allOf(
           startsWith("Sam, @sam, Alpha, Test Con, "),
-          contains("Waiting for review, Declined 1 time before here, Blocked"),
+          contains("Pending, Declined 1 time before here, Blocked"),
         ),
-        contains(ReviewStrings.approveFor("Sam")),
-        contains(ReviewStrings.declineFor("Sam")),
-        contains(ReviewStrings.removeBlockFor("Sam")),
+        contains("Decline Sam's catch of Alpha"),
+        contains("Approve Sam's catch of Alpha"),
+        contains("Remove block of Sam for Alpha"),
       ]),
     );
     semantics.dispose();
@@ -836,7 +1051,7 @@ void main() {
 
     expect(_key("review-row-2"), findsOneWidget);
 
-    await app.tap("requests-tab-sent");
+    await _openTab(app, CatchStrings.requestsSent);
     expect(_key("requests-empty"), findsOneWidget);
 
     await app.tap("nav-home");
@@ -844,6 +1059,142 @@ void main() {
 
     expect(_key("review-row-2"), findsOneWidget);
     expect(_key("requests-empty"), findsNothing);
+  });
+
+  testWidgets("the default tab stays after the owner reviews the last waiting "
+      "request, also when the owner opens the section again (#639)", (
+    tester,
+  ) async {
+    final convention = conventionJson(reviewOpen: true);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [
+        ConventionReply.selection(enrollmentJson(convention: convention)),
+      ],
+    );
+    for (var i = 0; i < 8; i++) {
+      network.enqueueEnrollments(
+        ConventionReply.list([enrollmentJson(convention: convention)]),
+      );
+    }
+    // The home and the opened section read the count before the approval.
+    // Every later summary read answers 0.
+    network
+      ..enqueueCatch(_summary, _count(1))
+      ..enqueueCatch(_summary, _count(1))
+      ..enqueueCatch(_summary, _count(1))
+      ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+      ..enqueueCatch(_list, _rows([_owner(id: 2, state: "approved")]))
+      ..enqueueCatch(
+        _action(2, "approve"),
+        _approval(_owner(id: 2, state: "approved")),
+      );
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+    // The section opens with no tab in its link.
+    await app.tap("nav-requests");
+    expect(_key("review-row-2"), findsOneWidget);
+    while (app.network.catchCount(_summary) < 3) {
+      await app.container.read(pendingSummaryProvider.notifier).read();
+    }
+
+    await app.tap("review-approve-2");
+
+    expect(app.container.read(pendingSummaryProvider).summary?.pendingCount, 0);
+    expect(_key("review-row-2"), findsOneWidget);
+    expect(_key("requests-list"), findsNothing);
+
+    // A press on the icon of the open section, and a return to it.
+    app.network
+      ..enqueueCatch(_list, _rows([_owner(id: 2, state: "approved")]))
+      ..enqueueCatch(_list, _rows([_owner(id: 2, state: "approved")]));
+    await app.tap("nav-requests");
+    expect(_key("review-row-2"), findsOneWidget);
+    await app.tap("nav-home");
+    await app.tap("nav-requests");
+    expect(_key("review-row-2"), findsOneWidget);
+  });
+
+  testWidgets("a press on Sent counts as a choice before the count is known "
+      "(#639)", (tester) async {
+    final convention = conventionJson(reviewOpen: true);
+    final network = ScriptedNetwork.withConventions(
+      [200],
+      const [],
+      selections: [
+        ConventionReply.selection(enrollmentJson(convention: convention)),
+      ],
+    );
+    // The first summary reads fail, so the count stays unknown.
+    for (var i = 0; i < 6; i++) {
+      network.enqueueCatch(_summary, ConventionReply.brokenConnection);
+    }
+    final app = await pumpApp(
+      tester,
+      session: FakeAuthSession(initial: const AuthSignedIn()),
+      network: network,
+    );
+    await app.tap("nav-requests");
+    expect(_key("requests-list"), findsOneWidget);
+    await _openTab(app, CatchStrings.requestsSent);
+
+    while (app.container.read(pendingSummaryProvider).summary == null) {
+      network.enqueueCatch(_summary, _count(1));
+      await app.container.read(pendingSummaryProvider.notifier).read();
+    }
+    await app.settle();
+
+    expect(_tab("Received \u00b7"), findsOneWidget);
+    expect(_key("requests-list"), findsOneWidget);
+  });
+
+  testWidgets("while Received shows, a return to the app and to the section "
+      "keeps the withdrawal banner of Sent for the player (#543, #639)", (
+    tester,
+  ) async {
+    const sentList = "GET /api/catches/requests/";
+    const sent =
+        '{"id": 6, "fursuit": {"id": 9, '
+        '"tailtag_id": "00000000-0000-4000-8000-000000000009", '
+        '"available": true, "name": "Beta", "photo_url": null}, '
+        '"convention_id": 10, "state": "pending", '
+        '"requested_at": "2026-11-09T15:00:00Z", '
+        '"review_deadline_at": "2026-11-13T05:00:00Z"}';
+    final app = await _openReview(
+      tester,
+      [
+        for (var i = 0; i < 6; i++) _rows([_owner(id: 2)]),
+      ],
+      setUp: (network) => network
+        ..enqueueCatch(sentList, _rows([sent]))
+        ..enqueueCatch(sentList, _rows([sent]))
+        ..enqueueCatch(sentList, ConventionReply.brokenConnection)
+        ..enqueueCatch(sentList, _rows([sent]))
+        ..enqueueCatch(
+          "POST /api/catches/requests/6/withdraw/",
+          ConventionReply.brokenConnection,
+        ),
+    );
+    await _openTab(app, CatchStrings.requestsSent);
+    await app.tap("request-withdraw-6");
+    await app.tap("withdraw-confirm");
+    expect(app.network.catchCount(sentList), 3);
+    expect(find.text(CatchStrings.withdrawUnknown), findsNothing);
+
+    await _openTab(app, CatchStrings.requestsReceived);
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    await app.tap("nav-home");
+    await app.tap("nav-requests");
+    expect(app.network.catchCount(sentList), 3);
+
+    await _openTab(app, CatchStrings.requestsSent);
+    expect(app.network.catchCount(sentList), 4);
+    expect(find.text(CatchStrings.withdrawUnknown), findsOneWidget);
   });
 
   testWidgets("Requests Received keeps its list across Sent/Received switches "
@@ -862,13 +1213,13 @@ void main() {
     expect(find.text("Sam"), findsOneWidget);
     expect(app.network.catchCount(_list), 1);
 
-    await app.tap("requests-tab-sent");
+    await _openTab(app, CatchStrings.requestsSent);
     app.container.read(foregroundSignalProvider.notifier).fire();
     await app.settle();
     expect(app.network.catchCount(_list), 1);
 
     app.network.enqueueCatch(_list, ConventionReply.stalled);
-    await app.tap("requests-tab-received");
+    await _openTab(app, CatchStrings.requestsReceived);
 
     expect(find.text("Sam"), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -1003,12 +1354,12 @@ void main() {
       await app.tap("review-approve-2");
       expect(find.text(ReviewStrings.unknown), findsNothing);
 
-      await app.tap("requests-tab-sent");
-      await app.tap("requests-tab-received");
+      await _openTab(app, CatchStrings.requestsSent);
+      await _openTab(app, CatchStrings.requestsReceived);
       expect(find.text(ReviewStrings.unknown), findsOneWidget);
 
-      await app.tap("requests-tab-sent");
-      await app.tap("requests-tab-received");
+      await _openTab(app, CatchStrings.requestsSent);
+      await _openTab(app, CatchStrings.requestsReceived);
       expect(find.text(ReviewStrings.unknown), findsNothing);
 
       // Picker cancel keeps reviewControllerProvider(null); convention change

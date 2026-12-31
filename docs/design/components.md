@@ -101,7 +101,7 @@ So controls are large, states show from a distance, and color is never the only 
 |-------|------|
 | Size | A control that the player presses fills `size.minTarget` with its visible shape, not only with an invisible touch area. A button is at least `size.minTarget` high. |
 | Shape | A pill (stadium shape) means "press me". Buttons, chips, the switch, and the navigation bar indicator are pills. Containers have rounded corners, and a larger container has a larger radius: badges `radius.small`, text fields `radius.medium`, cards and banners `radius.large`, dialogs and sheets `radius.extraLarge`. |
-| Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, unselected segmented buttons, and bars use `color.scheme.surfaceContainer` in both themes. |
+| Surfaces | The screen is `color.scheme.surface`. A raised surface is `color.scheme.surfaceContainerLowest`, which is white, in light and `color.scheme.surfaceContainerHigh` in dark. Cards, dialogs, and bottom sheets use it. Text fields, unselected chips, and bars use `color.scheme.surfaceContainer` in both themes. |
 | Color | `color.scheme.primary` owns the main action. It is near-black in light and near-white in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. The edge tells it from a disabled button, because both fills are gray. A selected chip or navigation destination has a `color.scheme.primaryContainer` fill with `color.scheme.primary` text and icons. A check mark or a bold label is the cue that does not depend on color. Image placeholders are gray. Status colors appear only in badges and banners. |
 | Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.bodyLarge`, so a bold heading leads its rows. Card titles use `typography.titleLarge`. Empty state titles use `typography.titleMedium`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Four parts change the weight of their style. The [top app bar](#top-app-bar) title and the [dialog](#dialog) title have weight 400. The label of a selected [navigation destination](#bottom-navigation-bar) and the labels of [tabs](#tabs) have weight 700. Other text uses the token styles only. |
 | Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
@@ -139,7 +139,7 @@ The inventory has these components and no others.
 | [Section header](#section-header) | None | Yes | F1, F3, F9 to F11 |
 | [Card](#card) | `Card` | No | F3, F4, F7, F8, F11 |
 | [List row](#list-row) | `ListTile` | No | F2 to F5, F9 to F11 |
-| [Grouped list card](#grouped-list-card) | `Card` | Yes: the dividers and the title | F1, F5, F6, F10, F11 |
+| [Grouped list card](#grouped-list-card) | `Card` | Yes: the dividers and the title | F1, F5, F6, F11 |
 | [Photo tile](#photo-tile) | `Card` | Yes | F4, F9 |
 | [Stat](#stat) | `Card` for the boxed variant | Yes | F4 |
 | [Avatar](#avatar) | `ClipOval`, `ClipRRect`, and `Image` with the cached image provider | Yes | F2, F4, F8 to F11 |
@@ -155,7 +155,6 @@ The inventory has these components and no others.
 | [Top app bar](#top-app-bar) | `AppBar` | No | F1 to F11 |
 | [Bottom navigation bar](#bottom-navigation-bar) | `NavigationBar` | No | F3 to F11 |
 | [Tabs](#tabs) | `TabBar` | Yes: the focus ring and the scroll at large text | F10, F11 |
-| [Segmented button](#segmented-button) | `SegmentedButton` | No | F10, F11 |
 | [Count badge](#count-badge) | `Badge` | No | F11 |
 
 ### Feature-owned parts
@@ -174,7 +173,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 | Tile row on home | F3, F4, F9 | "Recent catches" and "My suits" each show up to 10 [photo tiles](#photo-tile) in a row that scrolls sideways. Two full tiles and a part of the next one show. Above a text scale of 1.3, one full tile and a part of the next one show. A row that did not load shows a card with a short message and "Try again" in its place, and no status banner. |
 | Convention icon in the picker | F3 | Only the picker uses it. It is a calendar icon in a rounded square of `size.avatar.small` with `radius.small` corners, in the colors of a row icon. |
 | Floating "Scan" button, catch count card, and large centered message | F8, F9 | #638 owns them. Only the catch list has a floating action button. |
-| Request card with its buttons | F11 | #639 owns it. |
+| Request card with its buttons | F10, F11 | Only requests and the review list of a suit use it. It is a [card](#card) with the suit [avatar](#avatar), a `typography.titleMedium` title, and `typography.bodyMedium` lines in `color.scheme.onSurfaceVariant`. The status [badge](#badge) sits below them. A waiting request has a warning badge with a clock. An approved request has a success badge with a check. A declined request has an error badge with a cross. A withdrawn or unavailable request has a neutral badge with its own icon. A blocked player adds a second warning badge, "Blocked". "Decline" and "Approve" have equal widths and a `spacing.lg` gap, because fursuiters press them in paws. Above a text scale of 1.3, they stack in the same order. "Restore", "Remove block", and "Withdraw" are secondary [buttons](#button) at the end of the card. The three-dot menu has the report action. For the owner, it can also have the block action with its help text, on a waiting or declined request. The list builds one card at a time, because it can be long, so the cards do not sit in a [grouped list card](#grouped-list-card). |
 | Suit card | F4, F5, F7 | Only the suit list uses it. It is a tappable [card](#card) with a small [avatar](#avatar), the name, and the status [badge](#badge). Below a divider it has two plain [stats](#stat), "Catches" and "Last session". Its QR button is an [icon button](#icon-button) with a round `color.scheme.primaryContainer` fill of `size.minTarget`, and its tooltip names the suit. Above a text scale of 1.3, the QR button moves below the name. A suit that staff disabled has no QR button. |
 | Add card | F4 | Only the suit list uses it. It is a tappable [card](#card) after the last suit card, with a plus in a `RowIcon` in the center and "Add a suit" below it. The "Add a photo" card of the add form has the same layout. An empty list shows the [empty state](#empty-state) and no add card. |
 | Session note | F6 | Only the suit detail uses it. It says why the last catch session ended without the owner. It is a box in `color.scheme.surfaceContainerHighest` with `radius.medium` corners and a clock icon. It sits below the "Out for catching" row, with no divider between them. |
@@ -261,9 +260,10 @@ A convention name can have up to 255 characters. The app shows it but does not e
 
 ### Confirmation
 
-- A confirmation [dialog](#dialog) shows only before these two actions.
+- A confirmation [dialog](#dialog) shows only before these three actions.
   - Tag replacement (F7). It makes every printed and saved copy of the old tag stop working for good.
   - Fursuit deactivation at a convention (F5). It ends the catch session, so players cannot catch the fursuit there until the owner turns it on again.
+  - Withdrawal of a catch request (F10). The player cannot undo it.
 - The confirm button uses the destructive [button](#button) variant.
 - Other actions run at once and show a [snackbar](#snackbar). For example, ending a catch session runs at once, because the player can start it again.
 - Dialogs are for decisions. Bottom sheets are for choices and short forms.
@@ -286,7 +286,7 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | `primary` | `surfaceContainerLowest` | Text | 18.46:1 | 4.5:1 | Pass | Text button label and selected title in a dialog, sheet, or card |
 | `error` | `surfaceContainerLowest` | Text | 5.44:1 | 4.5:1 | Pass | Text field label and error text inside a card, sheet, or dialog |
 | `primary` | `surfaceContainer` | Text | 18.46:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainer` | Component edge | 5.12:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `outline` | `surfaceContainer` | Component edge | 5.12:1 | 3:1 | Pass | Text field and chip edge |
 | `onSurfaceVariant` | `primaryContainer` | Icon | 5.41:1 | 3:1 | Pass | Row icon and empty state icon |
 | `outlineVariant` | `surfaceContainerLowest` | Decorative divider | 1.37:1 | None | Decorative only | Divider in a grouped list card |
 | `primary` | `surfaceContainerLowest` | Focus indicator | 18.46:1 | 3:1 | Pass | Focus ring in a card, sheet, or dialog |
@@ -300,7 +300,7 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 | `primary` | `surfaceContainerHigh` | Text | 14.68:1 | 4.5:1 | Pass | Text button label and selected title in a card, dialog, or bottom sheet |
 | `error` | `surfaceContainerHigh` | Text | 5.88:1 | 4.5:1 | Pass | Text field label and error text inside a card, dialog, or bottom sheet |
 | `primary` | `surfaceContainer` | Text | 16.17:1 | 4.5:1 | Pass | Selected navigation bar label |
-| `outline` | `surfaceContainer` | Component edge | 4.87:1 | 3:1 | Pass | Text field, chip, and segmented button edge |
+| `outline` | `surfaceContainer` | Component edge | 4.87:1 | 3:1 | Pass | Text field and chip edge |
 | `onSurfaceVariant` | `primaryContainer` | Icon | 5.92:1 | 3:1 | Pass | Row icon and empty state icon |
 | `outline` | `surfaceContainerHigh` | Component edge | 4.42:1 | 3:1 | Pass | Component edge inside a card, dialog, or bottom sheet |
 | `outlineVariant` | `surfaceContainerHigh` | Decorative divider | 1.30:1 | None | Decorative only | Divider in a grouped list card |
@@ -311,7 +311,7 @@ The [contrast table](README.md#contrast-table) in the design README covers the t
 These pairs come from the design README contrast tables and also cover new uses in this file:
 
 - `onPrimaryContainer` on `primaryContainer` (14.65:1 in light, 11.29:1 in dark): the secondary button, the selected choice row, and the image placeholders. `primary` has the same value as `onPrimaryContainer`, so this ratio also covers the selected chip and the selected navigation destination.
-- `onPrimary` on `primary` (18.46:1 in light, 17.30:1 in dark): the primary button and the selected segment.
+- `onPrimary` on `primary` (18.46:1 in light, 17.30:1 in dark): the primary button.
 
 The secondary button fill, `primaryContainer`, has a 1.11:1 ratio on `surface` in light and 1.53:1 in dark. The `outline` edge around it has 4.52:1 in light and 5.21:1 in dark, so the shape of the button meets the 3:1 minimum.
 
@@ -704,13 +704,13 @@ Flows: F2 profile values, F3 conventions, F4 fursuits, F5 activations, F9 catch 
 
 Use a grouped list card for a short group of [list rows](#list-row) or [switches](#switch) that belong together, for example the settings of one suit.
 
-Screens: requests, suit detail, and passkeys.
+Screens: suit detail and passkeys.
 
-Flows: F1, F5, F6, F10, F11.
+Flows: F1, F5, F6, F11.
 
 #### Do not use
 
-- Do not use it for a list that loads more pages, because it builds every row at once. Use list rows with no card.
+- Do not use it for a list that can be long or loads more pages, because it builds every row at once. Use list rows with no card.
 - Do not put a card inside it.
 
 #### Flutter widget
@@ -954,7 +954,7 @@ A TailTag widget, `StatusBadge`. It builds a `Chip` with no action and no border
 
 #### Content limits
 
-- The label has one to three words, for example "Active" or "Waiting for review". Features write the label.
+- The label has one to three words, for example "Active" or "No longer available". Features write the label.
 - The label is one line. Above a text scale of 1.3, a label that does not fit wraps to a second line. The badge never uses an ellipsis, so the label must be short.
 - Success, warning, and error badges have the status icon of their variant. A neutral badge has no icon. A feature can choose one Outlined icon for any variant, for example a clock for a request that waits.
 - A badge is a label, not a control, so it is a rounded rectangle and not a pill. This keeps it apart from a [chip](#chip).
@@ -1059,7 +1059,7 @@ Filter only. There are no assist, input, or suggestion chips. The v1 component s
 
 Use a dialog for a decision that the player must make before the app continues. Today this is only the confirmation before an action that cannot be undone. See [Confirmation](#confirmation).
 
-Flows: F5 deactivation, F7 tag replacement.
+Flows: F5 deactivation, F7 tag replacement, F10 withdrawal.
 
 #### Do not use
 
@@ -1115,7 +1115,7 @@ After success, the dialog closes and a snackbar confirms the action.
 
 Use a bottom sheet for a choice from a short list or for a short form.
 
-Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 pick the active convention, F11 decline or decline and block.
+Flows: F2 and F4 the photo choices (take photo, choose photo, remove photo), F3 pick the active convention.
 
 #### Do not use
 
@@ -1575,7 +1575,7 @@ One.
 
 #### Use
 
-Use tabs to switch between two or three closely related views inside one screen, for example "Received" and "Sent". Tabs are the one component with a single screen, because they replace the shared [segmented button](#segmented-button).
+Use tabs to switch between two or three closely related views inside one screen, for example "Received" and "Sent". Tabs are the one component with a single screen. #634 chose them for requests, and the shared theme styles them.
 
 Screens: requests.
 
@@ -1625,59 +1625,6 @@ One.
 - `typography.titleSmall` in weight 700
 - `radius.large` for the pressed shape
 - `spacing.sm` beside a label, or `spacing.lg` when the tabs scroll
-- `size.minTarget`
-
-### Segmented button
-
-[Tabs](#tabs) replace this component. #639 removes it when the Requests screen no longer uses it.
-
-#### Use
-
-Use a segmented button to switch between two closely related views inside one screen, such as "Received" and "Sent" on the Requests screen.
-
-Flows: F10, F11.
-
-#### Do not use
-
-- Do not use a segmented button for top-level navigation. Use the [bottom navigation bar](#bottom-navigation-bar).
-- Do not use a segmented button for multi-select filters. Use [chips](#chip).
-
-#### Flutter widget
-
-`SegmentedButton`, styled through `SegmentedButtonThemeData`.
-
-#### Content limits
-
-- Two or three segments with one-word labels (plus a short count when needed).
-- Hide the checkmark icon (`showSelectedIcon: false`) so labels fit cleanly at 200% text scale.
-
-#### Variants
-
-Single-selection pill segmented button.
-
-#### States
-
-| State | Look | Behavior |
-|-------|------|----------|
-| Normal | `color.scheme.surfaceContainer` fill, `color.scheme.onSurfaceVariant` label, `color.scheme.outline` border | A tap selects that segment. |
-| Pressed | Pressed state layer on the segment | Not applicable |
-| Focused | Focus ring in `color.scheme.primary` | Enter or space selects the segment. |
-| Disabled | Material disabled colors | No tap |
-| Loading | Not applicable | Not applicable |
-| Error | Not applicable | Not applicable |
-| Selected | Solid `color.scheme.primary` fill with `color.scheme.onPrimary` label | The screen reader reads "selected". |
-
-#### Accessibility
-
-- Each segment reports its selected state to screen readers.
-- Touch target: at least `size.minTarget` high.
-- Focus: focus ring in `color.scheme.primary`.
-- 200% text scale: labels stay readable without clipping.
-
-#### Tokens
-
-- `color.scheme.primary`, `color.scheme.onPrimary`, `color.scheme.surfaceContainer`, `color.scheme.onSurfaceVariant`, `color.scheme.outline`
-- `typography.labelLarge`
 - `size.minTarget`
 
 ### Count badge

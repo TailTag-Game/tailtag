@@ -135,14 +135,17 @@ abstract final class CatchStrings {
 
   // Request list.
 
-  /// The incoming review segment label.
+  /// The tab of the requests on the player's suits.
   static const requestsReceived = "Received";
 
-  /// The incoming review segment label with a pending count.
-  static String requestsReceivedCount(int count) => "Received ($count)";
-
-  /// The outgoing requests segment label.
+  /// The tab of the requests that the player sent.
   static const requestsSent = "Sent";
+
+  /// The group of sent requests that wait for the owner.
+  static const waitingGroup = "Waiting for review";
+
+  /// The group of the other requests, sent or received.
+  static const reviewedGroup = "Reviewed";
 
   /// The empty request list.
   static const requestsEmpty = "No catch requests yet.";
@@ -166,7 +169,7 @@ abstract final class CatchStrings {
 
   /// The request state labels.
   static String stateLabel(CatchRequestState state) => switch (state) {
-    CatchRequestState.pending => "Waiting for review",
+    CatchRequestState.pending => "Pending",
     CatchRequestState.approved => "Caught",
     CatchRequestState.declined => "Not accepted",
     CatchRequestState.withdrawn => "Withdrawn",
@@ -175,6 +178,11 @@ abstract final class CatchStrings {
 
   /// The withdraw button and the dialog's confirm button.
   static const withdraw = "Withdraw";
+
+  /// The screen reader label of the withdraw button of [suit], or of a suit
+  /// that the server no longer shows.
+  static String withdrawFor(String? suit) =>
+      "Withdraw your catch of ${suit ?? "an unavailable suit"}";
 
   /// The withdraw dialog title.
   static const withdrawTitle = "Withdraw this catch?";

@@ -96,9 +96,27 @@ enum CatchRequestState {
   unavailable,
 }
 
+/// What a sent and a received request share.
+abstract interface class CatchRequestFacts {
+  /// The convention of the request.
+  int get conventionId;
+
+  /// The current state.
+  CatchRequestState get state;
+
+  /// When the convention's review window closes.
+  DateTime get reviewDeadlineAt;
+}
+
+/// Whether a request waits for the owner.
+extension CatchRequestWaits on CatchRequestFacts {
+  /// Whether the owner can still approve or decline the request.
+  bool get isPending => state == CatchRequestState.pending;
+}
+
 /// One of the player's own catch requests.
 @immutable
-final class PlayerCatchRequest {
+final class PlayerCatchRequest implements CatchRequestFacts {
   /// Creates a request.
   const new({
     required this.id,
@@ -116,15 +134,18 @@ final class PlayerCatchRequest {
   final CatchFursuit fursuit;
 
   /// The convention of the request.
+  @override
   final int conventionId;
 
   /// The current state.
+  @override
   final CatchRequestState state;
 
   /// The server time of the submission.
   final DateTime requestedAt;
 
   /// When the convention's review window closes.
+  @override
   final DateTime reviewDeadlineAt;
 
   /// A copy with [state].
@@ -164,7 +185,7 @@ final class RequestPlayer {
 
 /// One request on one of the owner's suits (#512).
 @immutable
-final class OwnerCatchRequest {
+final class OwnerCatchRequest implements CatchRequestFacts {
   /// Creates a request.
   const new({
     required this.id,
@@ -187,12 +208,14 @@ final class OwnerCatchRequest {
   final CatchFursuit fursuit;
 
   /// The convention of the request.
+  @override
   final int conventionId;
 
   /// The player who sent it.
   final RequestPlayer player;
 
   /// The current state.
+  @override
   final CatchRequestState state;
 
   /// The server time of the submission.
@@ -213,6 +236,7 @@ final class OwnerCatchRequest {
   final bool approvalPaused;
 
   /// When the convention's review window closes.
+  @override
   final DateTime reviewDeadlineAt;
 
   /// The key of the player, suit, and convention. Handles are unique. A

@@ -122,6 +122,33 @@ void main() {
     expect(wrapped.size.height, greaterThan(lineHeight * 3));
   });
 
+  testWidgets("a badge with an icon shows its whole label when the label "
+      "fits only without the icon (#639)", (tester) async {
+    const label = "Not accepted";
+    // The label needs about 160, so it fits in 176 but not beside the icon.
+    await tester.pumpWidget(
+      themed(
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 176,
+            child: Wrap(
+              children: [StatusBadge(tone: StatusTone.error, label: label)],
+            ),
+          ),
+        ),
+        textScale: 2,
+      ),
+    );
+
+    final text = tester.renderObject<RenderParagraph>(find.text(label));
+    expect(text.didExceedMaxLines, isFalse);
+    expect(
+      text.size.height,
+      greaterThanOrEqualTo(text.getMaxIntrinsicHeight(text.size.width)),
+    );
+  });
+
   testWidgets("the license list has the license of each bundled font", (
     tester,
   ) async {
