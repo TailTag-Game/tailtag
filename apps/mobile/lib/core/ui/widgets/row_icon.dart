@@ -21,7 +21,7 @@ class RowIcon extends StatelessWidget {
         width: TokenSize.avatarSmall,
         height: TokenSize.avatarSmall,
         decoration: ShapeDecoration(
-          color: scheme.primaryContainer,
+          color: scheme.secondaryContainer,
           shape: const CircleBorder(),
         ),
         child: Icon(

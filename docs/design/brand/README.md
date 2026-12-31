@@ -55,7 +55,7 @@ The square corners of the app icons are correct. iOS, Android, and Google Play m
 
 ### Colors
 
-These colors are for the logo only. They are not design tokens, so do not use them in the app or in `tokens.json`.
+The app theme uses two of these colors as `primary`: `#3057CB` in light mode and `#B7CCF2` in dark mode. The gradients and the other colors are for the logo only. The app takes its colors from the [design tokens](../README.md#color) and not from this table.
 
 | Part | Color |
 |------|-------|

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The splash screen on Android 8 to 11: the logo tile on the app background.
+<!-- The splash screen on Android 8 to 11: the logo tile on the splash color.
      Android 12 and later use values-v31/styles.xml. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />

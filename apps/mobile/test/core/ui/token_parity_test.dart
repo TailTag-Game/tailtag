@@ -207,10 +207,10 @@ void main() {
     expect(problems, isEmpty);
   });
 
-  test("the native splash colors match the surface token", () {
+  test("the native splash and window colors match their tokens", () {
     String path(List<String> parts) => parts.join(Platform.pathSeparator);
-    String androidColor(String folder) =>
-        RegExp('<color name="splash_background">#([0-9A-Fa-f]{6})</color>')
+    String androidColor(String folder, String name) =>
+        RegExp('<color name="$name">#([0-9A-Fa-f]{6})</color>')
             .firstMatch(
               File(
                 path([
@@ -259,16 +259,29 @@ void main() {
           ].map((part) => part.replaceFirst("0x", "")).join().toUpperCase(),
     };
 
-    String surface(Map<String, Map<String, Object?>> tokens) =>
-        ((tokens["color.scheme.surface"]![r"$value"]!
+    String token(Map<String, Map<String, Object?>> tokens, String role) =>
+        ((tokens["color.scheme.$role"]![r"$value"]!
                     as Map<String, Object?>)["hex"]!
                 as String)
             .substring(1)
             .toUpperCase();
 
-    expect(androidColor("values"), surface(json));
-    expect(androidColor("values-night"), surface(darkJson));
-    expect(iosColors, {"light": surface(json), "dark": surface(darkJson)});
+    // The light splash screen is deeper than the app, because the pale arm of
+    // the logo has no visible edge on the surface color (#674).
+    final splash = {
+      "light": token(json, "primaryFixedDim"),
+      "dark": token(darkJson, "surface"),
+    };
+    expect({
+      "light": androidColor("values", "splash_background"),
+      "dark": androidColor("values-night", "splash_background"),
+    }, splash);
+    expect(iosColors, splash);
+    expect(androidColor("values", "app_background"), token(json, "surface"));
+    expect(
+      androidColor("values-night", "app_background"),
+      token(darkJson, "surface"),
+    );
   });
 
   for (final brightness in Brightness.values) {

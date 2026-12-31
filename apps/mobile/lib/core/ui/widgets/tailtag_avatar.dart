@@ -191,9 +191,9 @@ class _Placeholder extends StatelessWidget {
     // Players and fursuits share one neutral pair. The icon and the name, not
     // the color, tell the kinds apart. The dark tertiaryContainer is the color
     // of a dark sheet, so a placeholder in it would not show there.
-    final foreground = scheme.onPrimaryContainer;
+    final foreground = scheme.onSecondaryContainer;
     return ColoredBox(
-      color: scheme.primaryContainer,
+      color: scheme.secondaryContainer,
       child: Center(
         child: initials.isEmpty
             ? Icon(

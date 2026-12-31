@@ -47,7 +47,7 @@ class EmptyState extends StatelessWidget {
                   width: TokenSize.iconLarge,
                   height: TokenSize.iconLarge,
                   decoration: ShapeDecoration(
-                    color: scheme.primaryContainer,
+                    color: scheme.secondaryContainer,
                     shape: const CircleBorder(),
                   ),
                   child: Icon(

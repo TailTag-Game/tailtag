@@ -322,7 +322,7 @@ class _ConventionIcon extends StatelessWidget {
         width: TokenSize.avatarSmall,
         height: TokenSize.avatarSmall,
         decoration: BoxDecoration(
-          color: scheme.primaryContainer,
+          color: scheme.secondaryContainer,
           borderRadius: BorderRadius.circular(TokenRadius.small),
         ),
         child: Icon(
