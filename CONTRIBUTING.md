@@ -207,6 +207,8 @@ A change that adds player data, moves it to another service, or keeps it longer 
 
 By submitting a contribution to this repository, you agree that your contribution may be distributed under the repository’s Apache License 2.0.
 
+The TailTag name, the logo, and the files in `docs/design/brand/` are the exception. They are not contributions under the Apache License 2.0. The [brand README](docs/design/brand/README.md) gives their terms and lists the other copies of the logo.
+
 Only submit work that you have the right to contribute. Do not include code, assets, documentation, or other material copied from sources with incompatible licensing or unclear ownership.
 
 When adapting third-party material, preserve any required attribution and identify the source in the pull request.

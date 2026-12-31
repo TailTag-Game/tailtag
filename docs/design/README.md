@@ -369,6 +369,7 @@ Finn the Panther (GitHub `FinnThePanther`) owns the TailTag name and brand.
 
 The TailTag code uses the [Apache License 2.0](../../LICENSE). Section 6 of that license grants no permission to use the TailTag name, logos, or other marks.
 
-- V0 has no logo. The app name shows as a plain-text "TailTag" wordmark in the heading font.
-- Brand files, such as a future logo, go in `docs/design/brand/`. Each brand file must state its own license terms.
-- The Flutter default launcher icon and splash screen stay in V0 until a logo exists. #432 tracks the logo, the launcher icon, and the splash screen.
+- The [brand files](brand/README.md) hold the logo, its license terms, its usage rules, and its export steps.
+- The logo has its own colors. They are not design tokens.
+- The app name shows as a plain-text "TailTag" wordmark in the heading font.
+- The apps still show a placeholder launcher icon and the Flutter default splash screen. The second pull request for #432 replaces them.
