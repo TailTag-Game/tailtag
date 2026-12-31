@@ -1,5 +1,6 @@
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
+import "package:tailtag_mobile/core/conventions/convention_day.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/features/conventions/convention_picker_controller.dart";
@@ -10,7 +11,13 @@ abstract final class ConventionStrings {
   static const appName = "TailTag";
 
   /// The picker title.
-  static const pickerTitle = "Choose a convention";
+  static const pickerTitle = "Conventions";
+
+  /// The header above the selected convention in the picker.
+  static const currentConvention = "Current convention";
+
+  /// The header above the other conventions in the picker.
+  static const otherConventions = "Other conventions";
 
   /// The picker loading label.
   static const loading = "Loading conventions";
@@ -36,8 +43,29 @@ abstract final class ConventionStrings {
   /// The action that opens the picker from the home.
   static const changeConvention = "Change convention";
 
-  /// The action on home that opens the player's TailTag sheet.
-  static const showMyTag = "Show my TailTag";
+  /// The action on home that opens the suit sheet, and the sheet title.
+  static const showMyTag = "Show QR code";
+
+  /// The label of the requests that wait for the player at the convention.
+  static const toReview = "To review";
+
+  /// The title of the newest catches on home.
+  static const recentCatches = "Recent catches";
+
+  /// The action that opens every item of a row on home.
+  static const seeAll = "See all";
+
+  /// What the screen reader reads for [seeAll] above the catches.
+  static const seeAllCatches = "See all catches";
+
+  /// What the screen reader reads for [seeAll] above the suits.
+  static const seeAllSuits = "See all suits";
+
+  /// The home text in place of catches that did not load.
+  static const catchesFailed = "Your recent catches didn't load.";
+
+  /// The home text in place of suits that did not load.
+  static const suitsFailed = "Your suits didn't load.";
 
   /// The action that reads again.
   static const refresh = "Refresh";
@@ -113,6 +141,9 @@ abstract final class ConventionStrings {
     ConventionStatus.cancelled ||
     ConventionStatus.draft => StatusTone.neutral,
   };
+
+  /// The current day, for example "Day 2 of 4".
+  static String day(ConventionDay day) => "Day ${day.number} of ${day.total}";
 
   /// The calendar dates of [convention]. One date shows when the start and
   /// the end match.

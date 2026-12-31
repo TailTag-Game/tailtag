@@ -159,7 +159,7 @@ The owner changes each status in Django admin and restores it in the same row. B
 
 | Row | Platform | Account | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- | --- |
-| F-01 | Both | E2 | Return to the home of the selected convention. The owner pauses that convention. Tap Refresh. | The home shows the status Paused and Change convention. The owner restores Active. | AC26 |
+| F-01 | Both | E2 | Return to the home of the selected convention. The owner pauses that convention. Pull down to refresh. | The home shows the status Paused and Change convention. The owner restores Active. | AC26 |
 | F-02 | Both | D | Sign out. Sign in with D and stop on the picker. The owner disables D. Leave the app for 5 seconds and return to it. A pull on the picker reloads only the lists. | The account-unavailable screen opens. Refresh and Sign out work. No participation action shows. | AC25 |
 | F-03 | Both | D | The owner enables D. Tap Refresh. Sign out. | The app returns to the correct stage for D. | AC25 |
 

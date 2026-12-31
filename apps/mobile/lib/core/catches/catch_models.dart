@@ -309,11 +309,18 @@ final class CaughtFursuit {
 @immutable
 final class CatchHistoryPage {
   /// Creates a page.
-  const new({required this.items, required this.hasNext});
+  const new({
+    required this.items,
+    required this.hasNext,
+    required this.catchCount,
+  });
 
   /// The catches, newest first.
   final List<CaughtFursuit> items;
 
   /// Whether a later page exists.
   final bool hasNext;
+
+  /// The number of catches on all pages.
+  final int catchCount;
 }

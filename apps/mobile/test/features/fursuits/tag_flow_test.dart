@@ -319,6 +319,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 5400);
     addTearDown(tester.view.resetPhysicalSize);
     final network = ScriptedNetwork([200])
+      ..enqueueHome("/api/fursuits/", const ConventionReply(status: 500))
       ..enqueueSuit(_list, const ConventionReply(status: 500))
       ..enqueueSuit(_list, ConventionReply.list([_fursuit()]))
       ..enqueueSuit(_readTag, _tag(1));

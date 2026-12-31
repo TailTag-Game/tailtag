@@ -6,8 +6,6 @@ import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/reports/report_menu_button.dart";
 import "package:tailtag_mobile/core/reports/report_models.dart";
-import "package:tailtag_mobile/core/reports/report_sheet.dart";
-import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
@@ -20,6 +18,7 @@ import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/features/catches/catch_detail_sheet.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
 
@@ -69,6 +68,13 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
       }
     });
   }
+
+  Future<void> _openDetail(CaughtFursuit caught) => showCatchDetail(
+    context,
+    caught: caught,
+    catches: catchesControllerProvider(widget.convention.id)
+        .select((state) => state.catches),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -167,13 +173,8 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                             caught: catches[index],
                             showConvention: state.filter == null,
                             onShown: onShownFor(index, catches.length),
-                            onOpen: () => unawaited(
-                              _showCatchDetail(
-                                context,
-                                widget.convention.id,
-                                catches[index],
-                              ),
-                            ),
+                            onOpen: () =>
+                                unawaited(_openDetail(catches[index])),
                           ),
                         ),
                       )
@@ -199,13 +200,8 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                                     caught: catches[first],
                                     showConvention: state.filter == null,
                                     onShown: onShownFor(first, catches.length),
-                                    onOpen: () => unawaited(
-                                      _showCatchDetail(
-                                        context,
-                                        widget.convention.id,
-                                        catches[first],
-                                      ),
-                                    ),
+                                    onOpen: () =>
+                                        unawaited(_openDetail(catches[first])),
                                   ),
                                 ),
                                 Expanded(
@@ -218,11 +214,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                                             catches.length,
                                           ),
                                           onOpen: () => unawaited(
-                                            _showCatchDetail(
-                                              context,
-                                              widget.convention.id,
-                                              catches[second],
-                                            ),
+                                            _openDetail(catches[second]),
                                           ),
                                         )
                                       : const SizedBox.shrink(),
@@ -443,153 +435,6 @@ class _CatchCardState extends State<_CatchCard> {
                   child: content,
                 ),
               ),
-      ),
-    );
-  }
-}
-
-/// Shows the caught suit photo, full name, convention, caught time, optional
-/// plain-text bio, and a Report suit action (#574 G2).
-Future<void> _showCatchDetail(
-  BuildContext parentContext,
-  int conventionId,
-  CaughtFursuit caught,
-) async {
-  final suitName = caught.fursuit.name;
-  if (!caught.fursuit.available || suitName == null) {
-    return;
-  }
-  await showModalBottomSheet<void>(
-    context: parentContext,
-    showDragHandle: true,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => _CatchDetailSheet(
-      conventionId: conventionId,
-      initialCaught: caught,
-      onReport: () {
-        Navigator.of(sheetContext).pop();
-        if (parentContext.mounted) {
-          unawaited(
-            showReportSheet(
-              parentContext,
-              ReportSubject.suitFromCatch(caught.id),
-            ),
-          );
-        }
-      },
-    ),
-  );
-}
-
-class _CatchDetailSheet extends ConsumerStatefulWidget {
-  const new({
-    required this.conventionId,
-    required this.initialCaught,
-    required this.onReport,
-  });
-
-  final int conventionId;
-  final CaughtFursuit initialCaught;
-  final VoidCallback onReport;
-
-  @override
-  ConsumerState<_CatchDetailSheet> createState() => _CatchDetailSheetState();
-}
-
-class _CatchDetailSheetState extends ConsumerState<_CatchDetailSheet> {
-  bool _closing = false;
-
-  void _closeSoon() {
-    if (_closing) {
-      return;
-    }
-    _closing = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final catches = ref.watch(
-      catchesControllerProvider(widget.conventionId).select((s) => s.catches),
-    );
-    CaughtFursuit? current = widget.initialCaught;
-    if (catches != null) {
-      current = catches
-          .where((item) => item.id == widget.initialCaught.id)
-          .firstOrNull;
-    }
-    final suitName = current != null && current.fursuit.available
-        ? current.fursuit.name
-        : null;
-    if (current == null || suitName == null) {
-      _closeSoon();
-      return const SizedBox.shrink();
-    }
-    final theme = Theme.of(context);
-    final bio = current.fursuit.bio ?? "";
-    final time = CatchStrings.instant(context, current.caughtAt);
-    return SafeArea(
-      child: SingleChildScrollView(
-        key: const Key("catch-detail-sheet"),
-        padding: const EdgeInsets.fromLTRB(
-          TokenSpacing.xl,
-          0,
-          TokenSpacing.xl,
-          TokenSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TokenSpacing.md,
-          children: [
-            Center(
-              child: TailTagAvatar(
-                name: suitName,
-                kind: AvatarKind.fursuit,
-                imageUrl: current.fursuit.photoUrl?.toString(),
-                size: AvatarSize.photo,
-              ),
-            ),
-            Semantics(
-              header: true,
-              child: Text(
-                suitName,
-                key: const Key("catch-detail-name"),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
-            Text(
-              "${current.conventionName}\n$time",
-              key: const Key("catch-detail-meta"),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (bio.isNotEmpty)
-              Text(
-                bio,
-                key: const Key("catch-detail-bio"),
-                style: theme.textTheme.bodyLarge,
-              ),
-            const SizedBox(height: TokenSpacing.xs),
-            Align(
-              child: TailTagButton(
-                key: const Key("catch-detail-report"),
-                label: ReportStrings.reportSuit,
-                icon: Icons.flag_outlined,
-                variant: TailTagButtonVariant.secondaryText,
-                onPressed: widget.onReport,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

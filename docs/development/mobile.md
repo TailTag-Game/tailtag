@@ -422,7 +422,7 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
 | Signing out | Loading | Wait |
 | Sign-out failed | Error message | Try again, return to TailTag |
 | Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), profile photo, manage passkeys, sign out |
-| Convention home | Name, dates, and status of the selected convention | Change convention, refresh, profile photo, manage passkeys, sign out |
+| Convention home | Name, dates, status, current day, and counts of the selected convention, with recent catches and suits | Scan, show a QR code, change convention, pull to refresh, profile photo, manage passkeys, sign out |
 
 - The router `redirect` keeps every location inside the current stage's
   screens. A deep link to protected content goes to the stage's screen.

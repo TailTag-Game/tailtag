@@ -17,8 +17,8 @@ abstract final class CatchStrings {
   /// The bar destination of the suit list.
   static const navSuits = "Suits";
 
-  /// The home button and the scanner title.
-  static const scanTag = "Scan a TailTag";
+  /// The scan action, and the scanner title.
+  static const scanTag = "Scan QR code";
 
   /// Why the home scan button is off.
   static String scanClosed(String convention) =>

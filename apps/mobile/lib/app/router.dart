@@ -595,7 +595,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             onReloadHome: ref
                 .read(entryControllerProvider.notifier)
                 .refreshHome,
-            onClose: () => context.go(AppPaths.home),
+            // This does not finish the push that opened the scanner, so it
+            // tells the home itself.
+            onClose: () {
+              context.go(AppPaths.home);
+              ref
+                  .read(sectionOpenSignalProvider(OpenSection.home).notifier)
+                  .fire();
+            },
           ),
         ),
       ),
@@ -673,7 +680,14 @@ class _HomeShell extends ConsumerWidget {
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (index) {
             shell.goBranch(index, initialLocation: index == shell.currentIndex);
-            _readOnOpen(ref, _sectionPaths[index]);
+            final path = _sectionPaths[index];
+            _readOnOpen(ref, path);
+            if (path == AppPaths.home) {
+              // The status of the convention can change too.
+              unawaited(
+                ref.read(entryControllerProvider.notifier).refreshHome(),
+              );
+            }
           },
           destinations: [
             const FocusRing(
@@ -695,18 +709,14 @@ class _HomeShell extends ConsumerWidget {
             FocusRing(
               child: NavigationDestination(
                 key: const Key("nav-requests"),
-                icon: Badge.count(
-                  key: const Key("nav-requests-badge"),
-                  count: pendingCount,
-                  maxCount: 99,
-                  isLabelVisible: showBadge,
-                  child: const Icon(Icons.inbox_outlined),
+                icon: _RequestsIcon(
+                  badgeKey: const Key("nav-requests-badge"),
+                  icon: Icons.inbox_outlined,
+                  count: showBadge ? pendingCount : 0,
                 ),
-                selectedIcon: Badge.count(
-                  count: pendingCount,
-                  maxCount: 99,
-                  isLabelVisible: showBadge,
-                  child: const Icon(Icons.inbox),
+                selectedIcon: _RequestsIcon(
+                  icon: Icons.inbox,
+                  count: showBadge ? pendingCount : 0,
                 ),
                 label: CatchStrings.navRequests,
               ),
@@ -724,35 +734,60 @@ class _HomeShell extends ConsumerWidget {
       ),
     );
   }
+}
 
-  /// A section that stays alive in the bar reads again each time it opens
-  /// (#511 AC25, AC29; #572). A new section reads when its screen starts.
-  void _readOnOpen(WidgetRef ref, String path) {
-    final stage = ref.read(entryControllerProvider);
-    if (stage is! EntryConventionHome) {
-      return;
+/// The Requests icon with the count of requests that wait, or no badge at 0.
+class _RequestsIcon extends StatelessWidget {
+  const new({required this.icon, required this.count, this.badgeKey});
+
+  final IconData icon;
+  final int count;
+  final Key? badgeKey;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // A larger badge covers the icon, which does not grow (#637 G16). The
+    // screen reader still reads the count.
+    maxScaleFactor: 1,
+    child: Badge.count(
+      key: badgeKey,
+      count: count,
+      maxCount: 99,
+      isLabelVisible: count > 0,
+      child: Icon(icon),
+    ),
+  );
+}
+
+/// A section that stays alive in the bar reads again each time it opens
+/// (#511 AC25, AC29; #572; #637 G9). A new section reads when its screen
+/// starts.
+void _readOnOpen(WidgetRef ref, String path) {
+  if (ref.read(entryControllerProvider) is! EntryConventionHome) {
+    return;
+  }
+  void fire(OpenSection section) =>
+      ref.read(sectionOpenSignalProvider(section).notifier).fire();
+  void readPendingSummary() {
+    if (ref.read(pendingSummaryProvider.exists)) {
+      unawaited(ref.read(pendingSummaryProvider.notifier).read());
     }
-    switch (path) {
-      case AppPaths.home || AppPaths.suits:
-        if (ref.read(pendingSummaryProvider.exists)) {
-          unawaited(ref.read(pendingSummaryProvider.notifier).read());
-        }
-        // An approval in another section can add a catch to a suit.
-        if (path == AppPaths.suits && ref.read(suitStatsProvider.exists)) {
-          unawaited(ref.read(suitStatsProvider.notifier).read());
-        }
-      case AppPaths.catches:
-        ref
-            .read(sectionOpenSignalProvider(OpenSection.catches).notifier)
-            .fire();
-      case AppPaths.requests:
-        if (ref.read(pendingSummaryProvider.exists)) {
-          unawaited(ref.read(pendingSummaryProvider.notifier).read());
-        }
-        ref
-            .read(sectionOpenSignalProvider(OpenSection.requests).notifier)
-            .fire();
-    }
+  }
+
+  switch (path) {
+    case AppPaths.home:
+      fire(OpenSection.home);
+    case AppPaths.suits:
+      readPendingSummary();
+      // An approval in another section can add a catch to a suit.
+      if (ref.read(suitStatsProvider.exists)) {
+        unawaited(ref.read(suitStatsProvider.notifier).read());
+      }
+    case AppPaths.catches:
+      fire(OpenSection.catches);
+    case AppPaths.requests:
+      readPendingSummary();
+      fire(OpenSection.requests);
   }
 }
 
@@ -770,6 +805,12 @@ class _SuitsRoute extends ConsumerWidget {
     }
     return builder(stage.enrollment.convention);
   }
+}
+
+/// Opens the bar section [path] from the home.
+void _openSection(BuildContext context, WidgetRef ref, String path) {
+  context.go(path);
+  _readOnOpen(ref, path);
 }
 
 /// Gives the home screen the state of its stage.
@@ -792,7 +833,18 @@ class _ConventionHomeRoute extends ConsumerWidget {
       apiAccess: stage.apiAccess,
       onChangeConvention: entry.openConventionPicker,
       onRefresh: entry.refreshHome,
-      onScan: () => context.push(AppPaths.scan),
+      // The scanner can add a catch, so the home reads again after it.
+      onScan: () => unawaited(
+        context.push<void>(AppPaths.scan).then((_) {
+          if (context.mounted) {
+            _readOnOpen(ref, AppPaths.home);
+          }
+        }),
+      ),
+      onSeeAllCatches: () => _openSection(context, ref, AppPaths.catches),
+      onSeeAllSuits: () => _openSection(context, ref, AppPaths.suits),
+      onOpenSuit: (id) => context.go(AppPaths.suit(id)),
+      onAddSuit: () => context.push(AppPaths.registerSuit),
       onShowMyTag: () => unawaited(
         showMyTailTagSheet(
           context,

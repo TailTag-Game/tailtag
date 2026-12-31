@@ -1,78 +1,17 @@
-import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
-import "package:tailtag_mobile/core/ui/tokens.dart";
-import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 
 import "../../support/app_test_support.dart";
+import "../../support/look_test_support.dart";
 import "support/suit_screens.dart";
-
-/// The bundled font files of each family. The real fonts show where a word
-/// breaks on a small phone. The test font is about twice as wide.
-const Map<String, List<String>> _fonts = {
-  TokenFontFamily.heading: [
-    "assets/fonts/figtree/Figtree-VariableFont_wght.ttf",
-  ],
-  TokenFontFamily.body: [
-    "assets/fonts/k2d/K2D-Regular.ttf",
-    "assets/fonts/k2d/K2D-Medium.ttf",
-    "assets/fonts/k2d/K2D-Bold.ttf",
-  ],
-};
 
 Finder _key(String key) => find.byKey(Key(key));
 
-/// Each word that a shown text breaks in the middle.
-List<String> _brokenWords(WidgetTester tester) {
-  final broken = <String>[];
-  for (final element in find.byType(RichText).hitTestable().evaluate()) {
-    final paragraph = element.renderObject! as RenderParagraph;
-    final text = paragraph.text.toPlainText();
-    for (final word in RegExp(r"\S+").allMatches(text)) {
-      final boxes = paragraph.getBoxesForSelection(
-        TextSelection(baseOffset: word.start, extentOffset: word.end),
-      );
-      if (boxes.map((box) => box.top.round()).toSet().length > 1 &&
-          !word.group(0)!.contains("-")) {
-        broken.add("${word.group(0)} in: $text");
-      }
-    }
-  }
-  return broken;
-}
-
-/// Whether the ring around [control] shows.
-bool _ringShows(WidgetTester tester, Finder control) {
-  final box = tester.widget<DecoratedBox>(
-    find
-        .descendant(
-          of: find
-              .ancestor(of: control, matching: find.byType(FocusRing))
-              .first,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is DecoratedBox &&
-                widget.position == DecorationPosition.foreground,
-          ),
-        )
-        .first,
-  );
-  return box.decoration is ShapeDecoration;
-}
-
 void main() {
-  setUpAll(() async {
-    for (final MapEntry(key: family, value: assets) in _fonts.entries) {
-      final loader = FontLoader(family);
-      for (final asset in assets) {
-        loader.addFont(rootBundle.load(asset));
-      }
-      await loader.load();
-    }
-  });
+  setUpAll(loadBundledFonts);
 
   for (final brightness in Brightness.values) {
     for (final textScale in const [1.0, 2.0]) {
@@ -101,7 +40,7 @@ void main() {
           ]) {
             await expectLater(tester, meetsGuideline(guideline));
           }
-          expect(_brokenWords(tester), isEmpty);
+          expect(brokenWords(tester), isEmpty);
           semantics.dispose();
         });
       }
@@ -115,18 +54,18 @@ void main() {
 
     Future<void> expectRing(String key) async {
       final control = _key(key);
-      for (var i = 0; i < 30 && !_ringShows(tester, control); i++) {
+      for (var i = 0; i < 30 && !ringShows(tester, control); i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
       }
-      expect(_ringShows(tester, control), isTrue, reason: key);
+      expect(ringShows(tester, control), isTrue, reason: key);
     }
 
     await expectRing("suit-row-5");
     // The QR button in the card shows its own ring, and not that of the card.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(_ringShows(tester, _key("suit-row-5")), isFalse);
+    expect(ringShows(tester, _key("suit-row-5")), isFalse);
     await expectRing("suits-add-card");
 
     // Enter on the focused card opens the add form.

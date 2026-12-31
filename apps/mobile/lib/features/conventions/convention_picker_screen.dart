@@ -11,6 +11,7 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/section_header.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -128,15 +129,7 @@ class _ConventionPickerScreenState
                       ),
                     )
                   else if (rows != null)
-                    for (final row in _orderedRows(rows))
-                      _ConventionCard(
-                        key: Key("convention-card-${row.convention.id}"),
-                        row: row,
-                        writing: state.writingId == row.convention.id,
-                        onEnter: state.canWrite
-                            ? () => unawaited(controller.enter(row))
-                            : null,
-                      ),
+                    ..._groups(rows, state, controller),
                 ],
               ),
             ),
@@ -146,14 +139,32 @@ class _ConventionPickerScreenState
     );
   }
 
-  /// Pins the selected convention to the top while keeping server order for
-  /// every other row.
-  static List<ConventionRow> _orderedRows(List<ConventionRow> rows) => [
-    for (final row in rows)
-      if (row.kind == ConventionRowKind.selected) row,
-    for (final row in rows)
-      if (row.kind != ConventionRowKind.selected) row,
-  ];
+  /// The selected convention under its own header, and then every other row in
+  /// server order. With no selected row, no header shows (#637 G15).
+  static List<Widget> _groups(
+    List<ConventionRow> rows,
+    ConventionPickerState state,
+    ConventionPickerController controller,
+  ) {
+    bool isCurrent(ConventionRow row) => row.kind == ConventionRowKind.selected;
+    Widget card(ConventionRow row) => _ConventionCard(
+      key: Key("convention-card-${row.convention.id}"),
+      row: row,
+      writing: state.writingId == row.convention.id,
+      onEnter: state.canWrite ? () => unawaited(controller.enter(row)) : null,
+    );
+    final current = rows.where(isCurrent).map(card).toList();
+    final others = rows.where((row) => !isCurrent(row)).map(card).toList();
+    return [
+      if (current.isNotEmpty) ...[
+        const SectionHeader(title: ConventionStrings.currentConvention),
+        ...current,
+        if (others.isNotEmpty)
+          const SectionHeader(title: ConventionStrings.otherConventions),
+      ],
+      ...others,
+    ];
+  }
 
   /// One banner at a time. A read failure replaces any other banner.
   static Widget? _banner(
@@ -252,20 +263,38 @@ class _ConventionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TokenSpacing.md,
           children: [
-            if (badge != null && isSelected)
-              Align(alignment: AlignmentDirectional.centerStart, child: badge),
-            Text(
-              convention.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleLarge,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TokenSpacing.md,
+              children: [
+                const _ConventionIcon(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TokenSpacing.xs,
+                    children: [
+                      Text(
+                        convention.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium,
+                      ),
+                      Text(
+                        ConventionStrings.dates(context, convention),
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (badge != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: TokenSpacing.xs),
+                          child: badge,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Text(
-              ConventionStrings.dates(context, convention),
-              style: textTheme.bodyMedium,
-            ),
-            if (badge != null && !isSelected)
-              Align(alignment: AlignmentDirectional.centerStart, child: badge),
             if (action != null)
               TailTagButton(
                 key: Key("convention-action-$id"),
@@ -274,6 +303,32 @@ class _ConventionCard extends StatelessWidget {
                 onPressed: onEnter,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The calendar icon of a convention, in a rounded square. A round icon stands
+/// for an action or a setting.
+class _ConventionIcon extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        width: TokenSize.avatarSmall,
+        height: TokenSize.avatarSmall,
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(TokenRadius.small),
+        ),
+        child: Icon(
+          Icons.event_outlined,
+          size: TokenSize.iconMedium,
+          color: scheme.onSurfaceVariant,
         ),
       ),
     );

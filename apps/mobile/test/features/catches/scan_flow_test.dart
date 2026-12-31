@@ -329,6 +329,12 @@ void main() {
   ) async {
     final scanners = FakeQrScanners();
     final network = _network()
+      // A press on Home reads the selected convention again.
+      ..enqueueSelection(
+        ConventionReply.selection(
+          enrollmentJson(convention: conventionJson(reviewOpen: true)),
+        ),
+      )
       ..enqueueCatch(_preview, ConventionReply(body: _previewBody()))
       ..enqueueCatch(_submit, _submission(201, "pending"))
       ..enqueueCatch(
