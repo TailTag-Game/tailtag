@@ -41,7 +41,7 @@ cleans up or retains each run's state. Design: [spec](../../docs/specs/2026-10-0
 ## External Staging host
 
 The [external simulation host runbook](../../docs/operations/simulation-host.md)
-describes the approved DigitalOcean NYC3 host, immutable `linux/amd64` image
+describes the approved AWS Lightsail host, immutable `linux/amd64` image
 archive delivery, the host operator session, finite profiles, supervision,
 artifact retrieval and exact-run recovery. Gameplay remains direct public HTTPS.
 Privileged Render relays run on the host only during an attended session. Profile examples are in
