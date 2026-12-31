@@ -2,9 +2,11 @@ import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/app/entry/entry_controller.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/catches/camera_permission.dart";
+import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
@@ -946,6 +948,52 @@ void main() {
       network.catchRequests
           .map((item) => item.request)
           .lastWhere((request) => request.startsWith("$history?")),
+      contains("convention_id=10"),
+    );
+  });
+
+  testWidgets("View catches shows the convention of the scan after the "
+      "selected convention changed (#638)", (tester) async {
+    final other = conventionJson(id: 11, name: "Other Con", reviewOpen: true);
+    final scanners = FakeQrScanners();
+    final network = _network()
+      ..enqueueCatch(_preview, ConventionReply(body: _previewBody()))
+      ..enqueueCatch(_submit, _submission(201, "approved"));
+    for (var i = 0; i < 6; i++) {
+      network.enqueueEnrollments(
+        ConventionReply.list([
+          enrollmentJson(
+            convention: conventionJson(reviewOpen: true),
+            selected: false,
+          ),
+          enrollmentJson(id: 8, convention: other),
+        ]),
+      );
+    }
+    final app = await _openScanner(
+      tester,
+      network: network,
+      scanners: scanners,
+    );
+    await _read(app, scanners, _payload);
+    await app.tap("scan-confirm");
+
+    // The player changed the convention on another phone.
+    network.enqueueSelection(
+      ConventionReply.selection(enrollmentJson(id: 8, convention: other)),
+    );
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(app.container.read(selectedConventionIdProvider), 11);
+
+    await app.tap("scan-see-catches");
+
+    expect(_top(app), AppPaths.catches);
+    expect(tester.widget<FilterChip>(_key("catches-chip-10")).selected, isTrue);
+    expect(
+      network.catchRequests
+          .map((item) => item.request)
+          .lastWhere((request) => request.startsWith("GET /api/catches/?")),
       contains("convention_id=10"),
     );
   });

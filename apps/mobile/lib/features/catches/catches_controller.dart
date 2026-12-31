@@ -176,6 +176,7 @@ final class CatchesController extends Notifier<CatchesState> {
       bool? hasNext,
       bool loadingMore = false,
       bool moreFailed = false,
+      ApiFailure? readFailure,
     }) => CatchesState(
       filter: current.filter,
       catches: catches ?? current.catches,
@@ -184,8 +185,16 @@ final class CatchesController extends Notifier<CatchesState> {
       hasNext: hasNext ?? current.hasNext,
       loadingMore: loadingMore,
       moreFailed: moreFailed,
+      readFailure: readFailure,
     );
-    state = withMore(loadingMore: true, moreFailed: current.moreFailed);
+    // The message of a failed refresh stays until a page loads.
+    CatchesState failed() =>
+        withMore(moreFailed: true, readFailure: current.readFailure);
+    state = withMore(
+      loadingMore: true,
+      moreFailed: current.moreFailed,
+      readFailure: current.readFailure,
+    );
     try {
       final page = await ref
           .read(catchRepositoryProvider)
@@ -220,14 +229,14 @@ final class CatchesController extends Notifier<CatchesState> {
         return;
       }
       if (_restarted) {
-        state = withMore(moreFailed: true);
+        state = failed();
       } else {
         _restarted = true;
         await read();
       }
     } on ApiFailure {
       if (live()) {
-        state = withMore(moreFailed: true);
+        state = failed();
       }
     }
   }

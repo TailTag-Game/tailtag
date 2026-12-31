@@ -127,6 +127,49 @@ void main() {
     );
   });
 
+  testWidgets("a name that does not fit on the photo sits below it, and no "
+      "text loses a part", (tester) async {
+    // The form accepts 50 characters.
+    const usual = "Professor Bartholomew Featherstonehaugh Moonwhisk";
+    final wide = "W" * 50;
+    // The photo is 240 px in landscape and 328 px in portrait.
+    for (final (name, size, over) in [
+      (usual, const Size(800, 328), true),
+      (wide, const Size(800, 328), false),
+      (wide, const Size(360, 2600), true),
+    ]) {
+      final (app, scanners) = await openCatchesOnPhone(
+        tester,
+        textScale: 1.3,
+        suitName: name,
+      );
+      await openDetail(app, scanners);
+      // The bar covers the tiles on a short screen, so the phone turns now.
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      final reason = "$name at $size";
+      final photo = tester.getRect(find.byType(SuitPhoto));
+      final title = tester.getRect(_key("catch-detail-name"));
+      final date = tester.getRect(_key("catch-detail-date"));
+      expect(
+        find.byType(PhotoCaption),
+        over ? findsOneWidget : findsNothing,
+        reason: reason,
+      );
+      expect(
+        title.top,
+        greaterThanOrEqualTo(over ? photo.top : photo.bottom),
+        reason: reason,
+      );
+      expect(date.top, greaterThanOrEqualTo(title.bottom), reason: reason);
+      if (over) {
+        expect(date.bottom, lessThan(photo.bottom), reason: reason);
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets("the preview keeps its layout while a keyboard covers a part of "
       "a landscape phone", (tester) async {
     final (app, scanners) = await openCatchesOnPhone(

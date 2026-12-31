@@ -70,9 +70,37 @@ class PhotoCaption extends StatelessWidget {
   /// The photo has no theme, so its text has the same color in both themes.
   static const Color textColor = Colors.white;
 
-  /// The smallest photo that has room for the longest name, of 50 characters,
-  /// at a text scale of 1.3.
+  /// The smallest photo that has a caption. It has room for a usual name of 50
+  /// characters at a text scale of 1.3. See [fits] for a name of wide letters.
   static const double minPhotoSide = 240;
+
+  /// Whether a caption with [texts] fits on a photo of [side].
+  static bool fits(
+    BuildContext context, {
+    required double side,
+    required List<Text> texts,
+  }) {
+    if (side < minPhotoSide) {
+      return false;
+    }
+    var height =
+        _fadeHeight + TokenSpacing.lg + TokenSpacing.xs * (texts.length - 1);
+    for (final text in texts) {
+      var style = DefaultTextStyle.of(context).style.merge(text.style);
+      if (MediaQuery.boldTextOf(context)) {
+        style = style.copyWith(fontWeight: FontWeight.bold);
+      }
+      final painter = TextPainter(
+        text: TextSpan(text: text.data, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+      )..layout(maxWidth: side - TokenSpacing.lg * 2);
+      height += painter.height;
+      painter.dispose();
+    }
+    return height <= side;
+  }
 
   /// Black at 60% on a white photo gives white text 5.74:1.
   static const double _layerOpacity = 0.6;

@@ -154,6 +154,35 @@ void main() {
     expect(find.text("4 catches"), findsOneWidget);
   });
 
+  testWidgets("Try again for the next page keeps the message of a failed "
+      "refresh until a page loads (#638)", (tester) async {
+    const banner = Key("catches-banner");
+    final app = await _openCatches(tester, [
+      _page([_catch(1), _catch(2)], next: true, count: 3),
+      const ConventionReply(status: 500),
+      const ConventionReply(status: 500),
+      ConventionReply.stalled,
+      _page([_catch(3)], count: 3),
+    ]);
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(_queries(app), hasLength(3));
+    expect(find.byKey(banner), findsOneWidget);
+
+    await app.tap("catches-more-try-again");
+    expect(_queries(app), hasLength(4));
+    expect(find.byKey(banner), findsOneWidget);
+
+    app.network.releaseCatch(0, const ConventionReply(status: 500));
+    await app.settle();
+    expect(find.byKey(banner), findsOneWidget);
+    expect(find.text(CatchStrings.moreCatchesFailed), findsOneWidget);
+
+    await app.tap("catches-more-try-again");
+    expect(find.text("Suit 3"), findsOneWidget);
+    expect(find.byKey(banner), findsNothing);
+  });
+
   testWidgets("a next page that no longer exists reads the list again "
       "(#638)", (tester) async {
     final app = await _openCatches(tester, [

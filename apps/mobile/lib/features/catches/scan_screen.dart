@@ -269,13 +269,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   }
 
   /// Opens the collection with the filter on the convention of the scan, so
-  /// the new catch shows (#638 G16). A collection that is not alive starts
-  /// with that filter.
+  /// the new catch shows (#638 G16). The collection belongs to the selected
+  /// convention, which can change while the result shows.
   void _openCatches() {
-    final catches = catchesControllerProvider(_convention.id);
-    if (ref.read(catches.exists)) {
-      unawaited(ref.read(catches.notifier).select(_convention.id));
-    }
+    final catches = catchesControllerProvider(widget.convention.id);
+    unawaited(ref.read(catches.notifier).select(_convention.id));
     widget.onOpenCatches();
   }
 

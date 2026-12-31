@@ -16,9 +16,9 @@ const _bio = "Coffee-powered lynx. High fives welcome!";
 /// repository (#511 G14).
 final String _payload = "https://tailtag.app/t#${"Z" * 43}";
 
-String _caught(int id, {bool available = true}) =>
+String _caught(int id, {bool available = true, String name = _name}) =>
     '{"id": $id, "fursuit": {"id": ${id + 100}, "available": $available, '
-    '"name": ${available ? jsonEncode(_name) : "null"}, '
+    '"name": ${available ? jsonEncode(name) : "null"}, '
     '"bio": ${available ? jsonEncode(_bio) : "null"}, '
     '"photo_url": ${available ? '"https://media.test/$id.jpg"' : "null"}}, '
     '"convention": {"id": 10, "name": "Midwest FurFest Winter Gathering"}, '
@@ -63,13 +63,14 @@ enum ScanAnswer {
 }
 
 /// The app on its home, on a phone 360 px wide unless [size] says more. The
-/// next page of the catch list fails.
+/// first catch has the name [suitName]. The next page of the catch list fails.
 Future<(AppHarness, FakeQrScanners)> openCatchesOnPhone(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   double textScale = 1,
   Size size = const Size(360, 2600),
   ScanAnswer answer = ScanAnswer.sent,
+  String suitName = _name,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -98,7 +99,7 @@ Future<(AppHarness, FakeQrScanners)> openCatchesOnPhone(
         ..enqueueCatch(
           _history,
           _page([
-            _caught(1),
+            _caught(1, name: suitName),
             _caught(2, available: false),
             _caught(3),
           ], next: true),

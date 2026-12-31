@@ -98,34 +98,38 @@ class _CatchDetailScreenState extends ConsumerState<CatchDetailScreen> {
   ) {
     final theme = Theme.of(context);
     final bio = suitName == null ? "" : caught.fursuit.bio ?? "";
+    Text name({Color? color}) => Text(
+      suitName ?? CatchStrings.unavailableSuit,
+      key: const Key("catch-detail-name"),
+      style: theme.textTheme.titleLarge?.copyWith(color: color),
+    );
+    Text date({required Color color}) => Text(
+      CatchStrings.instant(context, caught.caughtAt),
+      key: const Key("catch-detail-date"),
+      style: theme.textTheme.bodyMedium?.copyWith(color: color),
+    );
+    final overPhoto = (
+      name: name(color: PhotoCaption.textColor),
+      date: date(color: PhotoCaption.textColor),
+    );
     // A long name can cover the photo in large text, and on a small photo in
     // landscape, so it moves below the photo. The paw icon has no photo to put
     // text on.
     final captioned =
         suitName != null &&
-        side >= PhotoCaption.minPhotoSide &&
         MediaQuery.textScalerOf(context).scale(1) <=
-            StatusBadge.maxBesideTitleTextScale;
+            StatusBadge.maxBesideTitleTextScale &&
+        PhotoCaption.fits(
+          context,
+          side: side,
+          texts: [overPhoto.name, overPhoto.date],
+        );
     final heading = [
-      Semantics(
-        header: true,
-        child: Text(
-          suitName ?? CatchStrings.unavailableSuit,
-          key: const Key("catch-detail-name"),
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: captioned ? PhotoCaption.textColor : null,
-          ),
-        ),
-      ),
-      Text(
-        CatchStrings.instant(context, caught.caughtAt),
-        key: const Key("catch-detail-date"),
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: captioned
-              ? PhotoCaption.textColor
-              : theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+      Semantics(header: true, child: captioned ? overPhoto.name : name()),
+      if (captioned)
+        overPhoto.date
+      else
+        date(color: theme.colorScheme.onSurfaceVariant),
     ];
     return SingleChildScrollView(
       padding: const EdgeInsets.all(TokenSpacing.lg),
