@@ -16,7 +16,7 @@ import "package:tailtag_mobile/core/ui/widgets/photo_tile.dart";
 import "package:tailtag_mobile/core/ui/widgets/stat.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
-import "package:tailtag_mobile/features/catches/catch_detail_sheet.dart";
+import "package:tailtag_mobile/features/catches/catch_detail_screen.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
 import "package:tailtag_mobile/features/conventions/home_controller.dart";
@@ -307,8 +307,6 @@ class _ConventionHomeScreenState extends ConsumerState<ConventionHomeScreen> {
           caught: caught,
           catches: homeControllerProvider(_convention.id)
               .select((state) => state.catches),
-          // A newer catch can push this one out of the short row.
-          closeWhenMissing: false,
         ),
       ),
     );

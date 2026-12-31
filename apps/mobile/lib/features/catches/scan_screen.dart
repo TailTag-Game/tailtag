@@ -6,25 +6,20 @@ import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/camera_permission.dart";
-import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/catches/catch_providers.dart";
 import "package:tailtag_mobile/core/catches/qr_scanner.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
-import "package:tailtag_mobile/core/reports/report_menu_button.dart";
-import "package:tailtag_mobile/core/reports/report_models.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
-import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
-import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
 import "package:tailtag_mobile/features/catches/requests_controller.dart";
 import "package:tailtag_mobile/features/catches/scan_controller.dart";
+import "package:tailtag_mobile/features/catches/scan_views.dart";
 
 /// The full-screen scanner: camera, preview, confirm, and one outcome.
 class ScanScreen extends ConsumerStatefulWidget {
@@ -235,30 +230,53 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
     return Scaffold(
-      appBar: AppBar(title: const Text(CatchStrings.scanTag)),
+      // Only the report sheet above this screen takes text, and it moves
+      // above the keyboard itself.
+      resizeToAvoidBottomInset: false,
+      // After the scan, the title no longer says what the screen shows.
+      appBar: AppBar(
+        title: state.phase == ScanPhase.scanning
+            ? const Text(CatchStrings.scanTag)
+            : null,
+      ),
       body: SafeArea(
         child: switch (state.phase) {
           ScanPhase.scanning => _camera(state),
           ScanPhase.previewing => const _Loading(),
-          ScanPhase.preview || ScanPhase.submitting => _PreviewView(
-            state: state,
-            conventionName: _convention.name,
-            reportSubject: controller.reportSubject,
-            onConfirm: controller.confirm,
-            onScanAgain: controller.scanAgain,
-          ),
-          ScanPhase.result => _ResultView(
+          ScanPhase.preview || ScanPhase.submitting => switch (state.preview) {
+            null => const _Loading(),
+            final preview => ScanPreviewView(
+              preview: preview,
+              submitting: state.phase == ScanPhase.submitting,
+              conventionName: _convention.name,
+              reportSubject: controller.reportSubject,
+              onConfirm: controller.confirm,
+              onScanAnother: controller.scanAgain,
+            ),
+          },
+          ScanPhase.result => ScanResultView(
             state: state,
             convention: _convention,
             onRetry: controller.retry,
-            onScanAgain: controller.scanAgain,
+            onScanAnother: controller.scanAgain,
             onOpenRequests: widget.onOpenRequests,
-            onOpenCatches: widget.onOpenCatches,
+            onOpenCatches: _openCatches,
             onClose: widget.onClose,
           ),
         },
       ),
     );
+  }
+
+  /// Opens the collection with the filter on the convention of the scan, so
+  /// the new catch shows (#638 G16). A collection that is not alive starts
+  /// with that filter.
+  void _openCatches() {
+    final catches = catchesControllerProvider(_convention.id);
+    if (ref.read(catches.exists)) {
+      unawaited(ref.read(catches.notifier).select(_convention.id));
+    }
+    widget.onOpenCatches();
   }
 
   Widget _camera(ScanState state) {
@@ -506,363 +524,6 @@ class _CameraMessage extends StatelessWidget {
           action,
         ],
       ),
-    );
-  }
-}
-
-/// The suit card with the confirm button.
-class _PreviewView extends StatelessWidget {
-  const new({
-    required this.state,
-    required this.conventionName,
-    required this.reportSubject,
-    required this.onConfirm,
-    required this.onScanAgain,
-  });
-
-  final ScanState state;
-  final String conventionName;
-  final ReportSubject? reportSubject;
-  final VoidCallback onConfirm;
-  final VoidCallback onScanAgain;
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = state.preview;
-    if (preview == null) {
-      return const _Loading();
-    }
-    final textTheme = Theme.of(context).textTheme;
-    // A scanned suit is always available.
-    final name = preview.fursuit.name ?? "";
-    final bio = preview.fursuit.bio ?? "";
-    final reportSubject = this.reportSubject;
-    final submitting = state.phase == ScanPhase.submitting;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(TokenSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TokenSpacing.lg,
-        children: [
-          Card(
-            key: const Key("scan-preview"),
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(TokenSpacing.lg),
-              child: Column(
-                spacing: TokenSpacing.md,
-                children: [
-                  if (reportSubject != null)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: ReportMenuButton(
-                        key: const Key("report-menu-scan"),
-                        subject: reportSubject,
-                        targetName: name,
-                      ),
-                    ),
-                  TailTagAvatar(
-                    name: name,
-                    kind: AvatarKind.fursuit,
-                    imageUrl: preview.fursuit.photoUrl?.toString(),
-                    size: AvatarSize.photo,
-                  ),
-                  Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    style: textTheme.titleLarge,
-                  ),
-                  if (bio.isNotEmpty)
-                    Text(
-                      bio,
-                      key: const Key("scan-preview-bio"),
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyMedium,
-                    ),
-                  Text(
-                    conventionName,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          TailTagButton(
-            key: const Key("scan-confirm"),
-            label: CatchStrings.catchSuit(name),
-            loading: submitting,
-            onPressed: onConfirm,
-          ),
-          TailTagButton(
-            key: const Key("scan-again"),
-            label: CatchStrings.scanAgain,
-            variant: TailTagButtonVariant.secondary,
-            onPressed: submitting ? null : onScanAgain,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The outcome text. A refusal or a failure is a status banner. A success
-/// or a neutral outcome is the screen's main content, so it is a card: the
-/// status banner is never a success message.
-class _Outcome extends StatelessWidget {
-  const new({
-    required this.tone,
-    required this.message,
-    this.fursuit,
-    this.badgeLabel,
-    this.badgeTone,
-  });
-
-  final StatusTone tone;
-  final String message;
-  final CatchFursuit? fursuit;
-  final String? badgeLabel;
-  final StatusTone? badgeTone;
-
-  @override
-  Widget build(BuildContext context) {
-    if (tone == StatusTone.warning || tone == StatusTone.error) {
-      return StatusBanner(
-        key: const Key("scan-result"),
-        tone: tone,
-        message: message,
-      );
-    }
-    final suit = fursuit;
-    final badge = badgeLabel;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(TokenSpacing.lg),
-        child: Column(
-          spacing: TokenSpacing.md,
-          children: [
-            if (suit != null)
-              TailTagAvatar(
-                name: suit.name ?? "",
-                kind: AvatarKind.fursuit,
-                imageUrl: suit.photoUrl?.toString(),
-                size: AvatarSize.large,
-              ),
-            if (badge != null)
-              StatusBadge(
-                key: const Key("scan-result-badge"),
-                tone: badgeTone ?? tone,
-                label: badge,
-              ),
-            Row(
-              key: const Key("scan-result"),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TokenSpacing.md,
-              children: [
-                ExcludeSemantics(child: Icon(context.statusStyle(tone).icon)),
-                Expanded(
-                  child: Text(
-                    message,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One outcome and its buttons (#511 AC15 to AC19).
-class _ResultView extends StatelessWidget {
-  const new({
-    required this.state,
-    required this.convention,
-    required this.onRetry,
-    required this.onScanAgain,
-    required this.onOpenRequests,
-    required this.onOpenCatches,
-    required this.onClose,
-  });
-
-  final ScanState state;
-  final Convention convention;
-  final VoidCallback onRetry;
-  final VoidCallback onScanAgain;
-  final VoidCallback onOpenRequests;
-  final VoidCallback onOpenCatches;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final result = state.result ?? ScanResult.failed;
-    final fursuit = state.preview?.fursuit;
-    final name = fursuit?.name ?? "";
-    final (tone, message) = switch (result) {
-      ScanResult.pending => (
-        StatusTone.success,
-        CatchStrings.sent(name, _deadline(context)),
-      ),
-      ScanResult.approved => (StatusTone.success, CatchStrings.caught(name)),
-      ScanResult.alreadyPending => (
-        StatusTone.neutral,
-        CatchStrings.alreadyPending(name),
-      ),
-      ScanResult.alreadyCaught => (
-        StatusTone.neutral,
-        CatchStrings.alreadyCaught(name),
-      ),
-      ScanResult.unavailable => (StatusTone.warning, CatchStrings.unavailable),
-      ScanResult.ownSuit => (StatusTone.warning, CatchStrings.ownSuit),
-      ScanResult.ineligible => (StatusTone.warning, CatchStrings.ineligible),
-      ScanResult.closed => (
-        StatusTone.warning,
-        CatchStrings.closed(convention.name),
-      ),
-      ScanResult.wait => (
-        StatusTone.warning,
-        CatchStrings.wait(state.waitSeconds),
-      ),
-      ScanResult.unknown => (StatusTone.warning, CatchStrings.unknown),
-      ScanResult.serviceOff => (StatusTone.warning, CatchStrings.serviceOff),
-      ScanResult.conventionChanged => (
-        StatusTone.warning,
-        CatchStrings.conventionChanged,
-      ),
-      ScanResult.failed => (
-        StatusTone.error,
-        (switch (state.failure) {
-                  null => null,
-                  final failure => genericErrorFor(failure),
-                } ??
-                GenericError.unknown)
-            .message,
-      ),
-    };
-    final (badgeLabel, badgeTone) = switch (result) {
-      ScanResult.approved => (
-        CatchStrings.stateLabel(CatchRequestState.approved),
-        StatusTone.success,
-      ),
-      ScanResult.alreadyCaught => (
-        CatchStrings.stateLabel(CatchRequestState.approved),
-        StatusTone.neutral,
-      ),
-      ScanResult.pending || ScanResult.alreadyPending => (
-        CatchStrings.stateLabel(CatchRequestState.pending),
-        StatusTone.neutral,
-      ),
-      _ => (null, null),
-    };
-    final actions = switch (result) {
-      ScanResult.pending || ScanResult.alreadyPending => [
-        TailTagButton(
-          key: const Key("scan-again"),
-          label: CatchStrings.scanAgain,
-          onPressed: onScanAgain,
-        ),
-        TailTagButton(
-          key: const Key("scan-see-requests"),
-          label: CatchStrings.seeRequests,
-          variant: TailTagButtonVariant.secondary,
-          onPressed: onOpenRequests,
-        ),
-      ],
-      ScanResult.approved || ScanResult.alreadyCaught => [
-        TailTagButton(
-          key: const Key("scan-again"),
-          label: CatchStrings.scanAgain,
-          onPressed: onScanAgain,
-        ),
-        TailTagButton(
-          key: const Key("scan-see-catches"),
-          label: CatchStrings.seeCatches,
-          variant: TailTagButtonVariant.secondary,
-          onPressed: onOpenCatches,
-        ),
-      ],
-      ScanResult.unknown => [
-        TailTagButton(
-          key: const Key("scan-retry"),
-          label: CatchStrings.checkAgain,
-          onPressed: onRetry,
-        ),
-        TailTagButton(
-          key: const Key("scan-again"),
-          label: CatchStrings.scanAgain,
-          variant: TailTagButtonVariant.secondary,
-          onPressed: onScanAgain,
-        ),
-      ],
-      ScanResult.wait || ScanResult.failed => [
-        TailTagButton(
-          key: const Key("scan-retry"),
-          label: UiStrings.tryAgain,
-          onPressed: state.waitSeconds > 0 ? null : onRetry,
-        ),
-        TailTagButton(
-          key: const Key("scan-again"),
-          label: CatchStrings.scanAgain,
-          variant: TailTagButtonVariant.secondary,
-          onPressed: onScanAgain,
-        ),
-      ],
-      // After a convention change the scan belongs to the old convention, so
-      // the only way on is the updated home.
-      ScanResult.conventionChanged => [
-        TailTagButton(
-          key: const Key("scan-close"),
-          label: CatchStrings.backToHome,
-          onPressed: onClose,
-        ),
-      ],
-      _ => [
-        TailTagButton(
-          key: const Key("scan-again"),
-          label: CatchStrings.scanAgain,
-          onPressed: onScanAgain,
-        ),
-      ],
-    };
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(TokenSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TokenSpacing.lg,
-        children: [
-          // A live region, so a screen reader reads each new outcome and
-          // each countdown step.
-          Semantics(
-            liveRegion: true,
-            child: _Outcome(
-              tone: tone,
-              message: message,
-              fursuit: fursuit,
-              badgeLabel: badgeLabel,
-              badgeTone: badgeTone,
-            ),
-          ),
-          ...actions,
-        ],
-      ),
-    );
-  }
-
-  String _deadline(BuildContext context) {
-    final request = state.request;
-    final deadline = request?.reviewDeadlineAt ?? convention.reviewDeadlineAt;
-    if (deadline == null) {
-      return "";
-    }
-    return CatchStrings.reviewEnd(
-      context,
-      convention: request == null || request.conventionId == convention.id
-          ? convention
-          : null,
-      deadlineAt: deadline,
     );
   }
 }

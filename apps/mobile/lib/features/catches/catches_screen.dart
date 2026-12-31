@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
@@ -13,20 +14,21 @@ import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
-import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
+import "package:tailtag_mobile/core/ui/widgets/photo_tile.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
-import "package:tailtag_mobile/features/catches/catch_detail_sheet.dart";
+import "package:tailtag_mobile/features/catches/catch_detail_screen.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
+import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 
 /// The narrowest viewport that keeps two collection columns side by side.
 const double _minTwoColumnWidth = 340;
 
-/// The private collection (F9): completed catches with convention filter
-/// chips. The next page loads at the end of the list (#511 AC28, AC29).
+/// The private collection (F9): completed catches as photo tiles, with
+/// convention filter chips and the count. The next page loads at the end of
+/// the list (#511 AC28, AC29).
 class CatchesScreen extends ConsumerStatefulWidget {
   /// Creates the collection for the selected [convention].
   const new({required this.convention, required this.onScan, super.key});
@@ -87,12 +89,16 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
     final controller = ref.read(provider.notifier);
     final catches = state.catches;
     final failure = state.readFailure;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    // An empty list has its own scan button.
+    final canScan =
+        widget.convention.catchingOpen && (catches?.isNotEmpty ?? false);
     return Scaffold(
       appBar: AppBar(title: const Text(CatchStrings.navCatches)),
+      floatingActionButton: canScan ? _ScanButton(onScan: widget.onScan) : null,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final textScale = MediaQuery.textScalerOf(context).scale(1);
             final twoColumns =
                 constraints.maxWidth >= _minTwoColumnWidth &&
                 textScale <= StatusBadge.maxBesideTitleTextScale;
@@ -100,7 +106,10 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                 // The last card asks for the next page once it builds near the
                 // viewport. After a failure only "Try again" reads again, so a
                 // broken connection never starts a request loop.
-                index == count - 1 && state.hasNext && failure == null
+                index == count - 1 &&
+                    state.hasNext &&
+                    failure == null &&
+                    !state.moreFailed
                 ? () => unawaited(controller.loadMore())
                 : null;
             return RefreshIndicator(
@@ -133,6 +142,21 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                           actionLabel: UiStrings.tryAgain,
                           actionLoading: state.reading,
                           onAction: () => unawaited(controller.read()),
+                        ),
+                      ),
+                    ),
+                  if (state.catchCount != 0)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          TokenSpacing.lg,
+                          0,
+                          TokenSpacing.lg,
+                          TokenSpacing.md,
+                        ),
+                        child: _CountCard(
+                          count: state.catchCount,
+                          reading: state.reading,
                         ),
                       ),
                     ),
@@ -169,7 +193,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                           itemCount: catches.length,
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: TokenSpacing.md),
-                          itemBuilder: (context, index) => _CatchCard(
+                          itemBuilder: (context, index) => _CatchTile(
                             caught: catches[index],
                             showConvention: state.filter == null,
                             onShown: onShownFor(index, catches.length),
@@ -196,7 +220,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                               spacing: TokenSpacing.md,
                               children: [
                                 Expanded(
-                                  child: _CatchCard(
+                                  child: _CatchTile(
                                     caught: catches[first],
                                     showConvention: state.filter == null,
                                     onShown: onShownFor(first, catches.length),
@@ -206,7 +230,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                                 ),
                                 Expanded(
                                   child: second < catches.length
-                                      ? _CatchCard(
+                                      ? _CatchTile(
                                           caught: catches[second],
                                           showConvention: state.filter == null,
                                           onShown: onShownFor(
@@ -224,11 +248,24 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                           },
                         ),
                       ),
-                    if (state.loadingMore)
+                    if (state.moreFailed)
+                      SliverToBoxAdapter(
+                        child: _MoreFailed(
+                          loading: state.loadingMore,
+                          onTryAgain: () => unawaited(controller.loadMore()),
+                        ),
+                      )
+                    else if (state.loadingMore)
                       const SliverToBoxAdapter(child: _Loading()),
                   ],
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: TokenSpacing.lg),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      // The floating button covers no part of the last row.
+                      height: canScan
+                          ? TokenSize.minTarget * math.max(1, textScale) +
+                                kFloatingActionButtonMargin * 2
+                          : TokenSpacing.lg,
+                    ),
                   ),
                 ],
               ),
@@ -312,7 +349,101 @@ class _Chips extends StatelessWidget {
   }
 }
 
-class _CatchCard extends StatefulWidget {
+/// How many catches the selected filter has, or a dash.
+class _CountCard extends StatelessWidget {
+  const new({required this.count, required this.reading});
+
+  final int? count;
+  final bool reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = this.count;
+    return Card(
+      key: const Key("catches-count"),
+      child: Padding(
+        padding: const EdgeInsets.all(TokenSpacing.lg),
+        child: Text(
+          count == null
+              ? CatchStrings.catchCountDash
+              : CatchStrings.catchCount(count),
+          semanticsLabel: count == null
+              ? CatchStrings.countMissing(
+                  reading ? UiStrings.loading : FursuitStrings.countUnavailable,
+                )
+              : null,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+    );
+  }
+}
+
+/// The floating button, a primary button with a shadow.
+class _ScanButton extends StatelessWidget {
+  const new({required this.onScan});
+
+  final VoidCallback onScan;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.primary,
+    elevation: TokenElevation.level3,
+    shape: const StadiumBorder(),
+    child: TailTagButton(
+      key: const Key("catches-scan"),
+      label: CatchStrings.scan,
+      semanticsLabel: CatchStrings.scanTag,
+      icon: Icons.qr_code_scanner,
+      onPressed: onScan,
+    ),
+  );
+}
+
+/// The end of the list when the next page did not load.
+class _MoreFailed extends StatelessWidget {
+  const new({required this.loading, required this.onTryAgain});
+
+  final bool loading;
+  final VoidCallback onTryAgain;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      TokenSpacing.lg,
+      TokenSpacing.md,
+      TokenSpacing.lg,
+      0,
+    ),
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.all(TokenSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TokenSpacing.md,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                CatchStrings.moreCatchesFailed,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            TailTagButton(
+              key: const Key("catches-more-try-again"),
+              label: UiStrings.tryAgain,
+              variant: TailTagButtonVariant.secondary,
+              loading: loading,
+              onPressed: onTryAgain,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _CatchTile extends StatefulWidget {
   const new({
     required this.caught,
     required this.showConvention,
@@ -326,10 +457,10 @@ class _CatchCard extends StatefulWidget {
   final VoidCallback onOpen;
 
   @override
-  State<_CatchCard> createState() => _CatchCardState();
+  State<_CatchTile> createState() => _CatchTileState();
 }
 
-class _CatchCardState extends State<_CatchCard> {
+class _CatchTileState extends State<_CatchTile> {
   @override
   void initState() {
     super.initState();
@@ -337,7 +468,7 @@ class _CatchCardState extends State<_CatchCard> {
   }
 
   @override
-  void didUpdateWidget(_CatchCard oldWidget) {
+  void didUpdateWidget(_CatchTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     _notifyShown();
   }
@@ -358,84 +489,28 @@ class _CatchCardState extends State<_CatchCard> {
     final caught = widget.caught;
     final suitName = caught.fursuit.available ? caught.fursuit.name : null;
     final time = CatchStrings.instant(context, caught.caughtAt);
-    final theme = Theme.of(context);
-    final content = Padding(
-      padding: const EdgeInsets.all(TokenSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TokenSpacing.sm,
-        children: [
-          TailTagAvatar(
-            // An unavailable suit shows the paw placeholder.
-            name: suitName ?? "",
-            kind: AvatarKind.fursuit,
-            imageUrl: suitName == null
-                ? null
-                : caught.fursuit.photoUrl?.toString(),
-            size: AvatarSize.photo,
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: TokenSpacing.xs,
-              bottom: TokenSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  // One semantics node joins the name and the time. The
-                  // menu stays its own control.
-                  child: MergeSemantics(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: TokenSpacing.xs,
-                      children: [
-                        Text(
-                          suitName ?? CatchStrings.unavailableSuit,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Text(
-                          widget.showConvention
-                              ? "${caught.conventionName}\n$time"
-                              : time,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (suitName != null)
-                  ReportMenuButton(
-                    key: Key("report-menu-catch-${caught.id}"),
-                    subject: ReportSubject.suitFromCatch(caught.id),
-                    targetName: suitName,
-                  ),
-              ],
-            ),
-          ),
-        ],
+    final detail = widget.showConvention
+        ? "${caught.conventionName}\n$time"
+        : time;
+    final key = Key("catch-row-${caught.id}");
+    if (suitName == null) {
+      return PhotoTile.unavailable(
+        key: key,
+        name: CatchStrings.unavailableSuit,
+        detail: detail,
+      );
+    }
+    return PhotoTile(
+      key: key,
+      name: suitName,
+      detail: detail,
+      imageUrl: caught.fursuit.photoUrl?.toString(),
+      menu: ReportMenuButton(
+        key: Key("report-menu-catch-${caught.id}"),
+        subject: ReportSubject.suitFromCatch(caught.id),
+        targetName: suitName,
       ),
-    );
-    return FocusRing(
-      placement: FocusRingPlacement.outside,
-      child: Card(
-        key: Key("catch-row-${caught.id}"),
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: suitName == null
-            ? content
-            : Semantics(
-                label: suitName,
-                child: InkWell(
-                  key: Key("catch-open-${caught.id}"),
-                  onTap: widget.onOpen,
-                  child: content,
-                ),
-              ),
-      ),
+      onTap: widget.onOpen,
     );
   }
 }

@@ -127,7 +127,7 @@ enum _Call { preview, submit }
 
 /// Owns one scan for the selected convention [conventionId].
 ///
-/// The payload lives in a private field only. "Scan again", closing the
+/// The payload lives in a private field only. "Scan another", closing the
 /// scanner, and a new player scope drop it. A submission with no definite
 /// answer is sent again only when the player asks, and the server returns
 /// the existing request or catch for a repeat.

@@ -19,10 +19,12 @@ final class CatchesState {
   const new({
     required this.filter,
     this.catches,
+    this.catchCount,
     this.conventions = const [],
     this.hasNext = false,
     this.reading = false,
     this.loadingMore = false,
+    this.moreFailed = false,
     this.readFailure,
   });
 
@@ -31,6 +33,9 @@ final class CatchesState {
 
   /// The loaded catches, newest first, or null before the first read.
   final List<CaughtFursuit>? catches;
+
+  /// The number of catches on all pages, or null before the first read.
+  final int? catchCount;
 
   /// The player's conventions, for the filter chips.
   final List<Convention> conventions;
@@ -44,7 +49,11 @@ final class CatchesState {
   /// Whether a later page loads.
   final bool loadingMore;
 
-  /// The failure of the last read, or null.
+  /// Whether the last read of a later page failed. The next page then loads
+  /// only when the player asks (#638 G9).
+  final bool moreFailed;
+
+  /// The failure of the last first-page read, or null.
   final ApiFailure? readFailure;
 }
 
@@ -61,6 +70,10 @@ final class CatchesController extends Notifier<CatchesState> {
   int _lastRead = 0;
   int _page = 1;
 
+  /// Whether a later page that no longer exists already started a new read.
+  /// A second one in a row counts as a failure, so the reads never loop.
+  bool _restarted = false;
+
   @override
   CatchesState build() {
     ref
@@ -76,6 +89,7 @@ final class CatchesController extends Notifier<CatchesState> {
     }
     _lastRead++;
     _page = 1;
+    _restarted = false;
     return CatchesState(filter: conventionId, reading: true);
   }
 
@@ -101,9 +115,11 @@ final class CatchesController extends Notifier<CatchesState> {
     state = CatchesState(
       filter: filter,
       catches: state.catches,
+      catchCount: state.catchCount,
       conventions: state.conventions,
       hasNext: state.hasNext,
       reading: true,
+      moreFailed: state.moreFailed,
     );
     try {
       final enrollments = await ref
@@ -122,6 +138,7 @@ final class CatchesController extends Notifier<CatchesState> {
       state = CatchesState(
         filter: filter,
         catches: page.items,
+        catchCount: page.catchCount,
         conventions: [
           for (final enrollment in enrollments) enrollment.convention,
         ],
@@ -134,8 +151,10 @@ final class CatchesController extends Notifier<CatchesState> {
         state = CatchesState(
           filter: filter,
           catches: state.catches,
+          catchCount: state.catchCount,
           conventions: state.conventions,
           hasNext: state.hasNext,
+          moreFailed: state.moreFailed,
           readFailure: failure,
         );
       }
@@ -151,13 +170,22 @@ final class CatchesController extends Notifier<CatchesState> {
     final id = _lastRead;
     bool live() => ref.mounted && scope.isActive && id == _lastRead;
     final current = state;
-    state = CatchesState(
+    CatchesState withMore({
+      List<CaughtFursuit>? catches,
+      int? catchCount,
+      bool? hasNext,
+      bool loadingMore = false,
+      bool moreFailed = false,
+    }) => CatchesState(
       filter: current.filter,
-      catches: current.catches,
+      catches: catches ?? current.catches,
+      catchCount: catchCount ?? current.catchCount,
       conventions: current.conventions,
-      hasNext: current.hasNext,
-      loadingMore: true,
+      hasNext: hasNext ?? current.hasNext,
+      loadingMore: loadingMore,
+      moreFailed: moreFailed,
     );
+    state = withMore(loadingMore: true, moreFailed: current.moreFailed);
     try {
       final page = await ref
           .read(catchRepositoryProvider)
@@ -170,23 +198,36 @@ final class CatchesController extends Notifier<CatchesState> {
         return;
       }
       _page++;
-      state = CatchesState(
-        filter: current.filter,
-        catches: [...?current.catches, ...page.items],
-        conventions: current.conventions,
+      _restarted = false;
+      // A new catch moves the others down, so a page can repeat one.
+      final shown = {
+        for (final item in current.catches ?? const <CaughtFursuit>[]) item.id,
+      };
+      state = withMore(
+        catches: [
+          ...?current.catches,
+          for (final item in page.items)
+            if (!shown.contains(item.id)) item,
+        ],
+        catchCount: page.catchCount,
         hasNext: page.hasNext,
       );
     } on ApiCancelledFailure {
       return;
-    } on ApiFailure catch (failure) {
+    } on ApiNotFoundFailure {
+      // The list is shorter now, so this page can never load.
+      if (!live()) {
+        return;
+      }
+      if (_restarted) {
+        state = withMore(moreFailed: true);
+      } else {
+        _restarted = true;
+        await read();
+      }
+    } on ApiFailure {
       if (live()) {
-        state = CatchesState(
-          filter: current.filter,
-          catches: current.catches,
-          conventions: current.conventions,
-          hasNext: current.hasNext,
-          readFailure: failure,
-        );
+        state = withMore(moreFailed: true);
       }
     }
   }

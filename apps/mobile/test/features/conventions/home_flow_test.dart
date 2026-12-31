@@ -201,7 +201,7 @@ void main() {
         findsOneWidget,
       );
       await app.tap("home-catch-2");
-      expect(_key("catch-detail-sheet"), findsNothing);
+      expect(_key("catch-detail"), findsNothing);
 
       await app.tap("home-catch-1");
       expect(find.text("Coffee-powered lynx."), findsOneWidget);
@@ -217,10 +217,12 @@ void main() {
         await app.settle();
         expect(find.text("Tea-powered lynx."), findsOneWidget);
       }
+      await tester.pageBack();
+      await app.settle();
       expect(_key("home-catch-9"), findsOneWidget);
     });
 
-    testWidgets("the detail closes when its suit is no longer available", (
+    testWidgets("the detail hides its suit when it is no longer available", (
       tester,
     ) async {
       final app = await _openHome(tester, homeNetwork(), fill: true);
@@ -233,7 +235,10 @@ void main() {
       app.container.read(foregroundSignalProvider.notifier).fire();
       await app.settle();
 
-      expect(_key("catch-detail-sheet"), findsNothing);
+      expect(_key("catch-detail"), findsOneWidget);
+      expect(find.text(CatchStrings.unavailableSuit), findsOneWidget);
+      expect(find.text("Midnight Velvet"), findsNothing);
+      expect(find.text("Coffee-powered lynx."), findsNothing);
     });
 
     testWidgets("My suits shows each suit with its status, and a press opens "
