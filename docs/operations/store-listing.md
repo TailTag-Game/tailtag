@@ -87,7 +87,7 @@ The text has none.
 ## Visual assets
 
 The app icon is [`logo-play-512.png`](../design/brand/logo-play-512.png). The
-owner uploads it when a build with the new launcher icon ships. The repository
+owner uploads it when a build with the same launcher icon ships. The repository
 has no other store images yet.
 
 | Asset | Required | Rule |

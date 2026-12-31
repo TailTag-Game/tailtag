@@ -127,7 +127,9 @@ a { color: var(--primary); text-underline-offset: 3px; }
   font-weight: 600;
   text-decoration: none;
 }
-.brand svg { width: 2rem; height: 2rem; flex: none; }
+/* A background, not an image element: the privacy tests find photos by
+   their image elements. */
+.brand-logo { width: 2rem; height: 2rem; flex: none; background: url("logo.svg") center / contain no-repeat; }
 .tailtag-environment { padding: 0.3125rem 0.75rem; border-radius: 999px; color: #ffffff; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
 .tailtag-environment--development { background: #1d4ed8; }
 .tailtag-environment--staging { background: #b45309; }

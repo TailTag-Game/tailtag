@@ -372,4 +372,4 @@ The TailTag code uses the [Apache License 2.0](../../LICENSE). Section 6 of that
 - The [brand files](brand/README.md) hold the logo, its license terms, its usage rules, and its export steps.
 - The logo has its own colors. They are not design tokens.
 - The app name shows as a plain-text "TailTag" wordmark in the heading font.
-- The apps still show a placeholder launcher icon and the Flutter default splash screen. The second pull request for #432 replaces them.
+- The launcher icon and the splash screen of the apps show the logo. The splash background is the `surface` token in each theme. `token_parity_test.dart` compares the native colors with the token files.
