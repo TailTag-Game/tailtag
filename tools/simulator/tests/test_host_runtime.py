@@ -1257,6 +1257,10 @@ def test_container_command_is_built_from_the_admitted_scenario(
             ]
             assert len(launches) == 1
             argv = launches[0]
+            # The host has 2 vCPUs, 2 GB of RAM and no swap, so the container limit
+            # must leave memory for the host.
+            limits = {"--cpus=2", "--memory=1g", "--memory-swap=1g"}
+            assert limits <= set(argv)
             command = argv[argv.index("tailtag_simulator") + 1 :]
             assert command[0] == scenario
             flags = dict(zip(command[1::2], command[2::2], strict=True))

@@ -8,9 +8,22 @@ The Mac side of the host workflow (`sim-host-collect`, `sim-host-release-export`
 
 ## Host selection and private inventory
 
-The provisioned host uses the maintainer-approved override: **DigitalOcean RIC1, v5, 2 vCPUs, 4 GiB RAM, 30 GiB disk**, at **US$0.052/hour**, with a **US$40/month before-tax operating budget**. This supersedes the original NYC3/80-GiB, US$24/month proposal and US$30/month operating budget. The original proposal and research remain historical evidence in the implementation plan. Plan class, transfer allowance and billing ownership are not established by this override; retain verified provider details in private inventory. Review metered usage and potential overage after each milestone. No paid add-ons, automatic resizing, additional paid service, registry, scheduled workload or automatic restart is approved. Further provisioning or a host/budget change requires separate authorization.
+The approved host is an AWS Lightsail instance in Ohio (`us-east-2`). Staging runs in Render Virginia. The AWS account can use only Ohio, and a change of that is permanent. Latency from this host is not comparable with latency from the DigitalOcean host. On 12-27-2026 the maintainer approved this host to replace the DigitalOcean RIC1 host (2 vCPU, 4 GiB, US$0.052/hour). The maintainer deletes the DigitalOcean host after the new host passes the [host proof](scheduled-simulations.md#prove-the-host).
 
-Use DigitalOcean image `ubuntu-24-04-x64` (Ubuntu 24.04 LTS Noble amd64). Keep the owning account, billing owner, Droplet ID/IP, SSH key fingerprint, allowed maintainer source addresses, and firewall inventory in private operator records. Use key-only SSH access and the dedicated `tailtag_sim` owner account, which has no sudo access. Perform administrative root setup through the trusted provider console; ordinary transfer, runtime and recovery commands use owner SSH. Permit SSH only from approved maintainer addresses; expose no application or bridge port. Gameplay and Clerk requests leave the container directly through public HTTPS, rather than through the maintainer bridge.
+| Setting | Value |
+| --- | --- |
+| Plan | General purpose, 2 vCPU, 2 GB RAM, 60 GB disk, public IPv4, US$12/month |
+| Image | Ubuntu 24.04 LTS, OS only, x86-64 |
+| Address | Static IP, attached to the instance |
+| Automatic snapshots | Off, because the disk holds the [three credentials](scheduled-simulations.md#4-store-the-credentials) |
+
+The size comes from 45 recorded runs from 12-18-2026 to 12-27-2026. The workload container used at most 68% of one vCPU and about 150 MB of memory. The container limit is 2 CPUs and 1 GB, so the host keeps about 1 GB for itself. Docker refuses the CPU limit on a host with one vCPU.
+
+Lightsail gives each vCPU of this plan a 20% baseline. A run above the baseline uses burst capacity, which the host collects while it is idle. A night takes 8 to 23 minutes. Before a much longer or heavier run, look at the burst capacity graph in the Lightsail console. Without burst capacity, the generator is slow, and Staging then looks slower than it is.
+
+A larger plan, a paid add-on, another provider, or an automatic restart needs separate authorization.
+
+Keep the owning account, billing owner, instance name, IP address, SSH key fingerprint, and firewall inventory in private operator records. Use key-only SSH access and the dedicated `tailtag_sim` owner account, which has no sudo access. Ordinary transfer, runtime and recovery commands use owner SSH. Gameplay and Clerk requests leave the container directly through public HTTPS, rather than through the maintainer bridge.
 
 Bootstrap is secret-free. Its supported Docker packages are fixed, with no latest fallback:
 
@@ -23,7 +36,7 @@ Bootstrap is secret-free. Its supported Docker packages are fixed, with no lates
 
 Use the official signed Docker apt repository. Host control uses owner-local uv **0.9.17**, whose official amd64 archive SHA-256 is `0114d54f9aafd07516cf1cadfe72afa970f5fd293fbe82dd924b8a7b42c984d8`, and managed CPython **3.13.11** from that uv release's checksum-bound metadata. Ubuntu's system Python remains unchanged. Record installed OS/kernel, Docker, uv, Python and locked dependency versions. The [plan's pinned upstream sources](../specs/2026-10-08-external-simulation-host-implementation-plan.md#task-3-host-admission-artifacts-and-immutable-releases-u3) explain these choices; package availability is mutable and upgrades require a deliberate reviewed pin update between runs.
 
-Disable disk-backed swap, kernel/process core dumps and terminal recording before credential entry. Verify `swapon --show` is empty, `ulimit -c` is zero in the operator session, and `/proc/sys/kernel/core_pattern` is exactly `|/bin/false`; Docker also applies core limit zero. Host prepare/run require Linux amd64 and a nonroot owner. CI configures these same swap/core settings only on its disposable Ubuntu 24.04 runner so the real Linux admission/signal test runs without bypassing policy; it starts no hosted load. Do not run `script`, record a raw TTY, enable shell tracing around prompts, or retain unsanitized diagnostic transcripts. Docker uses logging driver `none`. Clerk secrets are hidden interactive inputs only; no arguments, environment variables, files or image layers carry them.
+Disable disk-backed swap, kernel/process core dumps and terminal recording before credential entry. Verify `swapon --show` is empty, `ulimit -c` is zero in the operator session, and `/proc/sys/kernel/core_pattern` is exactly `|/bin/false`; Docker also applies core limit zero. Bootstrap disables `apport.service`, the crash reporter of Ubuntu, because it replaces the core pattern at each boot. After a restart of the host, make sure that the core pattern is still `|/bin/false`. The simulator refuses to run with another value. Host prepare/run require Linux amd64 and a nonroot owner. CI configures these same swap/core settings only on its disposable Ubuntu 24.04 runner so the real Linux admission/signal test runs without bypassing policy; it starts no hosted load. Do not run `script`, record a raw TTY, enable shell tracing around prompts, or retain unsanitized diagnostic transcripts. Docker uses logging driver `none`. Clerk secrets are hidden interactive inputs only; no arguments, environment variables, files or image layers carry them.
 
 Render credentials exist on the host only during an attended [host operator session](#host-operator-session). During a session, the host holds one per-session SSH key that Render accepts. Nothing remains on the host outside a session. The [Render trust rules](#trust-and-compromise) cover a compromised host. The workload container runs as the same Linux user as the session. A separate container user is required before Production shares this Render account.
 
@@ -41,6 +54,45 @@ Host tailtag-sim
 ```
 
 Verify the host key fingerprint through the provider console or another independently trusted channel before adding it to known_hosts. `ssh-keyscan` alone does not authenticate a key. Protect configuration/key/inventory files with owner permissions. Do not bypass a changed key warning. Bootstrap turns off all forwarding for the owner with `DisableForwarding yes` (TCP, stream-local, agent and X11) and `PermitTunnel no`. TTY access stays on for the host operator session. Runs bind their bridge sockets locally on the host, so no session needs forwarding.
+
+### Provider console and firewall
+
+In this runbook, the provider console is the browser-based SSH client of Lightsail. It signs in as `ubuntu`, which has sudo. Run `sudo -i` for a root shell. This client signs in with a short-lived AWS certificate, so it needs no key on the host. Lightsail puts its default key in `/home/ubuntu/.ssh/authorized_keys` and `/root/.ssh/authorized_keys` of a new instance. Empty both files, and then make sure that a new browser session works. A stolen SSH key then gives no root access, and only a person with access to the AWS account can become root. Use MFA on that account, and create no long-lived AWS access key.
+
+A new instance accepts SSH and HTTP from every address. Change its **Networking** tab:
+
+1. Keep the SSH rule open to every IPv4 address. The address of the maintainer changes often, so the rule has no address limit.
+2. Delete the HTTP rule.
+3. Turn IPv6 networking off.
+4. Attach the static IP. If Lightsail reports another request in progress, wait and attach the IP that it already created. An unattached static IP costs money.
+
+Expose no application or bridge port.
+
+Because every address can reach SSH, the key-only login is the protection. From another computer, make sure that the host refuses a password. This command must print `Permission denied (publickey)`:
+
+```sh
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive tailtag_sim@HOST_ADDRESS true
+```
+
+The firewall covers only the public address. Keep no other Lightsail instance in this account, and keep VPC peering off.
+
+When you create the instance, add this launch script. It creates the operator login. Every local process can read a launch script, so never put a secret in it. Replace `PUBLIC_KEY` with the public SSH key of the maintainer.
+
+```sh
+(
+set -eu
+useradd --create-home --shell /bin/bash tailtag_sim
+install -d -m 0700 -o tailtag_sim -g tailtag_sim /home/tailtag_sim/.ssh
+echo 'PUBLIC_KEY' > /home/tailtag_sim/.ssh/authorized_keys
+chown tailtag_sim:tailtag_sim /home/tailtag_sim/.ssh/authorized_keys
+chmod 0600 /home/tailtag_sim/.ssh/authorized_keys
+install -d -m 0700 -o tailtag_sim -g tailtag_sim /srv/tailtag-simulator /srv/tailtag-simulator/incoming
+)
+```
+
+Before you store a credential, remove the preinstalled AWS Systems Manager agent. It runs as root, updates itself, and opens connections that the firewall does not cover. As root, run `snap remove --purge amazon-ssm-agent`. Then make sure that a new browser session works.
+
+Do not use a snapshot to change the plan. It copies the stored credentials and the key that decrypts them. Build a new host instead.
 
 ## Immutable release handoff
 
@@ -431,7 +483,7 @@ Never promote from the host.
 
 Keep preparation/offline evidence separate from live evidence. An authorized live milestone needs:
 
-- Provider evidence that this exact host matches the approved RIC1 v5 override (2 vCPU/4 GiB/30 GiB, US$0.052/hour, with a US$40/month before-tax operating budget), plus installed OS/runtime/package versions and SSH/firewall/swap/core/logging checks.
+- Provider evidence that this exact host matches the [approved host](#host-selection-and-private-inventory), plus installed OS/runtime/package versions and SSH/firewall/swap/core/logging checks.
 - The verified immutable image ID, `linux/amd64`, simulator SHA, lock/archive hashes, prepared UUID/configuration/safety, and actual pinned backend source SHA/deployment/environment.
 - Public DNS resolution, TLS certificate/hostname verification and actual public peer address evidence from the host. Correlate bounded observation with the run; a maintainer-side probe alone cannot prove container traffic used public ingress. Record provider/region/backend identity without publishing private account or billing identifiers.
 - The five-minute/20-identity run's versioned report and companion with CPU, memory, CPU steal, realized concurrency and scheduling-lag evidence, plus backend observations or explicit unavailable status.

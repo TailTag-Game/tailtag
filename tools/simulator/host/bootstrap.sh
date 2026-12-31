@@ -62,6 +62,11 @@ swapoff -a
 # Persist disabled swap without deleting its backing data.
 sed -i '/^[^#].*[[:space:]]swap[[:space:]]/s/^/# tailtag-disabled /' /etc/fstab
 printf '* hard core 0\n* soft core 0\n' > /etc/security/limits.d/90-tailtag-core.conf
+# Ubuntu's crash reporter replaces kernel.core_pattern at each boot, and also when it
+# stops. Disable it before the setting below, or the host refuses runs after a restart.
+if systemctl cat apport.service >/dev/null 2>&1; then
+  systemctl disable --now apport.service
+fi
 printf 'kernel.core_pattern=|/bin/false\nfs.suid_dumpable=0\n' > /etc/sysctl.d/90-tailtag-core.conf
 sysctl --system >/dev/null
 apt-get update
