@@ -13,18 +13,12 @@ import "package:tailtag_mobile/features/reviews/review_strings.dart";
 ///
 /// [ReviewEntry.home] shows only while something waits for review, and
 /// then adds its own top space.
-/// [ReviewEntry.suitList] and [ReviewEntry.suit] always show.
+/// [ReviewEntry.suit] always shows.
 class ReviewEntry extends ConsumerStatefulWidget {
   /// The convention home row.
   const new home({required this.onOpen, required this.onIneligible, super.key})
     : fursuitId = null,
       _kind = _EntryKind.home;
-
-  /// The row at the top of the suit list.
-  const new suitList({required this.onOpen, super.key})
-    : fursuitId = null,
-      onIneligible = null,
-      _kind = _EntryKind.suitList;
 
   /// The row on the suit detail screen of suit [fursuitId].
   const new suit({required this.fursuitId, required this.onOpen, super.key})
@@ -46,7 +40,7 @@ class ReviewEntry extends ConsumerStatefulWidget {
   ConsumerState<ReviewEntry> createState() => _ReviewEntryState();
 }
 
-enum _EntryKind { home, suitList, suit }
+enum _EntryKind { home, suit }
 
 class _ReviewEntryState extends ConsumerState<ReviewEntry> {
   @override
@@ -104,20 +98,6 @@ class _ReviewEntryState extends ConsumerState<ReviewEntry> {
                 onTap: widget.onOpen,
               ),
             ),
-          ),
-        );
-      case _EntryKind.suitList:
-        return FocusRing(
-          child: ListTile(
-            key: const Key("suits-review"),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: TokenSpacing.xl,
-            ),
-            leading: const Icon(Icons.inbox_outlined),
-            title: const Text(ReviewStrings.title),
-            subtitle: Text(ReviewStrings.waiting(summary?.pendingCount ?? 0)),
-            trailing: const Icon(Icons.chevron_right_outlined),
-            onTap: widget.onOpen,
           ),
         );
       case _EntryKind.suit:

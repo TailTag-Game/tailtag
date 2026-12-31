@@ -83,7 +83,7 @@ Every date that the operator types is a date in America/Los_Angeles. The "Today"
 
 A catch session lasts 12 hours. If a suit session timed out before a row needs it, turn on "Out for catching" again.
 
-Each account sees its own suits in Review catches and its own catches in Requests and Catches. When a row names a request, act only on that request.
+Each account sees requests on its own suits in the "Received" tab of Requests. It sees the requests that it sent in the "Sent" tab, and its own catches in Catches. In these rows, "Received" and "Sent" name those tabs. When a row names a request, act only on that request.
 
 ## Rows
 
@@ -122,8 +122,8 @@ Journey 1 uses P as the owner on the Pixel and I as the player on the iPhone. It
 | J-02 | Owner | Open the suit. Turn on "Participating" under "At C3". Turn on "Out for catching". | The row says "Out until" a time. The suit shows as catchable. | AC11 |
 | J-03 | Owner | Tap "Show TailTag". Tap "Share tag image". Print it at actual size. | The share sheet opens. The printer prints the badge. | AC12 |
 | J-04 | Player | Tap "Scan QR code". Point the camera at the print from arm's length, in normal indoor light. | A haptic tap. The preview shows the suit photo, the suit name, and C3. | AC13 |
-| J-05 | Player | In journey 1, double-tap "Catch {name}". In journey 2, run N-01 instead. Tap "See my requests". | "Catch sent. {name}'s owner will review it by the end of {date}." Requests shows one row, "Waiting for review", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
-| J-06 | Owner | Return to the home. Tap the review row. | The home row shows the pending count. Review catches shows the request as "Waiting for review" with the player name and handle. | AC13 |
+| J-05 | Player | In journey 1, double-tap "Catch {name}". In journey 2, run N-01 instead. Tap "See my requests". | "Catch sent. {name}'s owner will review it by the end of {date}." Sent shows one row, "Pending", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
+| J-06 | Owner | Return to the home. Tap the review row. | The home row shows the pending count. Received shows the request as "Pending" with the player name and handle. | AC13 |
 | J-07 | Owner | Open the suit. Turn off "Out for catching". | The snackbar says "Catch session ended. Requests already sent stay for you to review." The request stays pending. | AC14 |
 
 ### Network loss
@@ -133,9 +133,9 @@ Run these rows in journey 2. I is the owner on the iPhone, and P is the player o
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | N-01 | Android | With the preview open, turn on airplane mode. Tap "Catch {name}". Turn off airplane mode. Tap "Check again". | First "We couldn't confirm your catch. Check your connection, then check again." Then "Catch sent." Requests shows one pending row for S-I1. The window shows the failed send did not reach the server. | AC42, AC43 |
-| N-02 | iOS | Turn on airplane mode. In Review catches, tap Decline, then choose Decline. Turn off airplane mode. Pull to refresh. | A connection banner shows. The red "No internet connection. Check your connection, then try again." banner replaces the unknown-outcome text while the phone is offline. After the refresh, the row stays "Waiting for review". | AC42, AC43 |
-| N-03 | iOS | Turn on airplane mode. Tap Approve. Turn off airplane mode. Pull to refresh. | The same connection banner. After the refresh, the row stays "Waiting for review". No catch exists. | AC42, AC43 |
-| N-04 | Android | Turn on airplane mode. In Requests, tap Withdraw and confirm. Turn off airplane mode. Pull to refresh. | A connection banner shows, such as "We couldn't confirm the withdrawal. This is the current state." or the red no-connection banner. After the refresh, the row stays "Waiting for review". | AC42, AC43 |
+| N-02 | iOS | Turn on airplane mode. In Received, tap Decline. Turn off airplane mode. Pull to refresh. | A connection banner shows. The red "No internet connection. Check your connection, then try again." banner replaces the unknown-outcome text while the phone is offline. After the refresh, the row stays "Pending". | AC42, AC43 |
+| N-03 | iOS | Turn on airplane mode. Tap Approve. Turn off airplane mode. Pull to refresh. | The same connection banner. After the refresh, the row stays "Pending". No catch exists. | AC42, AC43 |
+| N-04 | Android | Turn on airplane mode. In Sent, tap Withdraw and confirm. Turn off airplane mode. Pull to refresh. | A connection banner shows, such as "We couldn't confirm the withdrawal. This is the current state." or the red no-connection banner. After the refresh, the row stays "Pending". | AC42, AC43 |
 | N-05 | iOS | Turn on airplane mode. On S-I1, turn on "Approve catches automatically". Turn off airplane mode. | A connection banner shows, such as "We could not confirm the change. Check the current state before you try again." or the red no-connection banner. After the network returns and the screen reads again, the switch is off. | AC42, AC43 |
 | N-06 | iOS | Turn on airplane mode. On the S-I1 tag screen, tap "Replace tag" and confirm. Turn off airplane mode. | A connection banner shows, such as "We couldn't check your tag." The app does not send the replacement again. After the network returns and the tag reads again, the tag version is the same. | AC42, AC43 |
 
@@ -149,7 +149,7 @@ These rows leave one pending request and one declined request at C3 for the clos
 | --- | --- | --- | --- | --- |
 | C-00 | Both | P registers S-P2 on the Pixel, and I registers S-I2 on the iPhone. Each owner turns on "Participating" and "Out for catching" for the new suit and opens its tag. | Each new suit says "Out until" a time. | AC28 |
 | C-01 | iOS | I scans the S-P2 tag screen on the Pixel and taps "Catch {name}". | "Catch sent." I has a pending request for S-P2 at C3. P leaves it pending. | AC28 |
-| C-02 | Both | P scans the S-I2 tag screen on the iPhone and sends the catch. I declines that request in Review catches and waits 15 seconds. | The row says "Declined" and offers Restore. | AC28 |
+| C-02 | Both | P scans the S-I2 tag screen on the iPhone and sends the catch. I declines that request in Received and waits 15 seconds. | The row says "Declined" and offers Restore. | AC28 |
 
 Then run J-07 for S-P1 on the Pixel and for S-I1 on the iPhone.
 
@@ -157,14 +157,14 @@ Then run J-07 for S-P1 on the Pixel and for S-I1 on the iPhone.
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| B-01 | Both | Force-stop the app. Open it from the Home Screen or the launcher. Open Review catches, Requests, and Catches. | The C3 home opens with no sign-in. Each screen shows the same rows as before. | AC47 |
+| B-01 | Both | Force-stop the app. Open it from the Home Screen or the launcher. Open Received, Sent, and Catches. | The C3 home opens with no sign-in. Each screen shows the same rows as before. | AC47 |
 
 ### After-convention review
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | E-01 | Admin | The operator sets the C3 end date to yesterday in America/Los_Angeles time and the status to Completed. If the start date is after the new end date, set it to the same day. | Django admin shows the review window as Open, with a new deadline. | AC14 |
-| E-02 | Both | Pull to refresh on the home and on Review catches. | The home stays, with the inactive banner. The header says "You can review until the end of {date}", and the date is tomorrow. | AC15 |
+| E-02 | Both | Pull to refresh on the home and on Received. | The home stays, with the inactive banner. The header says "You can review until the end of {date}", and the date is tomorrow. | AC15 |
 | E-03 | Both | Wait until 5 minutes have passed since the journey request. P approves the journey 1 request for S-P1, not the C-01 request for S-P2. I approves the journey 2 request for S-I1. | "Catch approved." The row says "Approved". The C-01 request stays pending. | AC16 |
 | E-04 | Both | Open Catches. The operator opens each journey request in Django admin. | P sees S-I1, and I sees S-P1, each at C3 with the request time. Django admin shows `caught_at` equal to `requested_at` and a later `approved_at`. Record "match" and the gap in minutes. | AC17 |
 
@@ -179,7 +179,7 @@ P is the owner on the Pixel, and I is the player on the iPhone. These rows use S
 | T-03 | Android | On the tag screen, tap "Replace tag" and confirm. | "Tag replaced. Print the new one." The tag version goes up by 1. The suit still says "Out until" a time. | AC19, AC20 |
 | T-04 | iOS | Scan the old print. | "This TailTag can't be caught right now." | AC19 |
 | T-05 | iOS | Scan the new tag on the Pixel screen. Tap "Catch {name}". | The preview shows S-P1 at C2. Then "You already sent a catch for {name}. It's waiting for review." | AC19, AC38 |
-| T-06 | Both | Open Catches and Requests on the iPhone. Open Review catches on the Pixel. | I still has the S-P1 catch at C3 and the pending request at C2. P still sees its C3 and C2 requests. | AC20 |
+| T-06 | Both | Open Catches and Sent on the iPhone. Open Received on the Pixel. | I still has the S-P1 catch at C3 and the pending request at C2. P still sees its C3 and C2 requests. | AC20 |
 | V-01 | Both | Count down out loud from 3. On 0, P taps Approve on the C2 request while I taps Withdraw and confirms. Pull to refresh on both phones. | Both phones show the same single state. Record which action won. One phone can show "This request changed. This is its current state." | AC39 |
 
 ### Outcomes, pair 1
@@ -188,9 +188,9 @@ P is the owner on the Pixel, and I is the player on the iPhone. Both select C1. 
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| O-01 | Both | I sends a catch for S-P2. P taps Decline, chooses Decline, and taps Undo within 10 seconds. | "Catch declined." with Undo, then the row says "Waiting for review" again. I sees "Waiting for review" after a refresh. | AC22 |
-| O-02 | Both | P declines again and waits 15 seconds. P taps Restore. | The snackbar closes and no Undo shows. The row offered Restore. Then "Request restored." and "Waiting for review". | AC23 |
-| O-03 | Android | P opens S-P2 and turns on "Approve catches automatically". | The switch stays on. The pending request stays "Waiting for review" on both phones. | AC21 |
+| O-01 | Both | I sends a catch for S-P2. P taps Decline and taps Undo within 10 seconds. | "Catch declined." with Undo, then the row says "Pending" again. I sees "Pending" after a refresh. | AC22 |
+| O-02 | Both | P declines again and waits 15 seconds. P taps Restore. | The snackbar closes and no Undo shows. The row offered Restore. Then "Request restored." and "Pending". | AC23 |
+| O-03 | Android | P opens S-P2 and turns on "Approve catches automatically". | The switch stays on. The pending request stays "Pending" on both phones. | AC21 |
 | O-04 | iOS | I scans S-P2 and taps "Catch {name}". | "You already sent a catch for {name}. It's waiting for review." | AC38 |
 | O-05 | Both | I withdraws the request in Requests and confirms. P pulls to refresh. | "Catch withdrawn." P sees "Withdrawn". | AC24 |
 | Q-01 | Both | Take a screenshot of the S-P2 tag screen. Show it on a laptop screen. After 10 seconds, I scans the laptop and taps "Catch {name}". | "You caught {name}! It's in your collection." Catches shows S-P2 at once. The server accepts a copied code, because V0 does not prove physical proximity. | AC21, AC53 |
@@ -204,9 +204,9 @@ I is the owner on the iPhone, and P is the player on the Pixel. Both select C1. 
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| O-07 | Both | P sends a catch for S-I2. I declines and taps Undo within 10 seconds. | The row says "Waiting for review" again. | AC22 |
-| O-08 | Both | P scans the S-I2 tag screen and keeps the preview open. I opens Review catches and declines. Within 10 seconds, P taps "Catch {name}". | "You can try again in 0:0x." with a countdown. | AC25 |
-| O-09 | Both | After the countdown, P sends the catch again. I taps Decline and chooses "Decline and block". P scans S-I2. | "Player blocked." The row says "Blocked". P sees "This TailTag can't be caught right now." | AC26 |
+| O-07 | Both | P sends a catch for S-I2. I declines and taps Undo within 10 seconds. | The row says "Pending" again. | AC22 |
+| O-08 | Both | P scans the S-I2 tag screen and keeps the preview open. I opens Received and declines. Within 10 seconds, P taps "Catch {name}". | "You can try again in 0:0x." with a countdown. | AC25 |
+| O-09 | Both | After the countdown, P sends the catch again. I opens the three-dot menu of the row and chooses "Decline and block". P scans S-I2. | "Player blocked." The row says "Blocked". P sees "This TailTag can't be caught right now." | AC26 |
 | O-10 | Both | I taps "Remove block". P scans S-I2 and taps "Catch {name}". | "Block removed." P sees a wait of about 10 minutes, such as "You can try again in 9:52." The pass does not wait it out. | AC25, AC26 |
 | O-11 | Both | I opens S-I1 and turns on "Participating" under "At C1" and "Out for catching". P scans the S-I1 tag screen and sends the catch. | "Catch sent." The request for S-I1 is pending. | AC33 |
 
@@ -219,7 +219,7 @@ These rows use the O-11 request for S-I1. The operator restores each change in t
 | F-01 | Both | The operator sets C1 to Paused. Both phones pull to refresh. The operator sets C1 to Active. | P sees "Catching isn't open at QA Con A right now." I sees "You can't approve this right now." on the request. The pause ends the S-I1 session. | AC33 |
 | F-02 | Both | The operator disables the P profile. Both phones pull to refresh. The operator enables it, and P taps Refresh. | I sees "You can't approve this right now." The Pixel shows the account-unavailable screen, then returns to the C1 home. | AC34 |
 | F-03 | iOS | The operator turns off `is_enabled` on S-I1. I pulls to refresh. The operator turns it on. | I sees "You can't approve this right now." on the request. The suit says "TailTag staff disabled this suit." | AC35 |
-| F-04 | iOS | I opens S-I1 and turns off "Participating" under "At C1". I confirms Stop. I opens Review catches. | "Stop participating?" with the end-session reason. The request still offers Approve with no paused text. | AC36 |
+| F-04 | iOS | I opens S-I1 and turns off "Participating" under "At C1". I confirms Stop. I opens Received. | "Stop participating?" with the end-session reason. The request still offers Approve with no paused text. | AC36 |
 | O-12 | Both | The operator opens the O-11 request in Catch requests, checks "Invalidate this pending or declined request", and saves. Both phones pull to refresh. | P and I see "No longer available". | AC27 |
 | O-13 | Both | I turns on "Participating" under "At C1", "Out for catching", and "Approve catches automatically" for S-I1. After 10 seconds, P scans S-I1 and sends the catch. | "You caught {name}! It's in your collection." | AC21 |
 
@@ -229,9 +229,9 @@ These rows use C3. The C-01 request is pending, and the C-02 request is declined
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| Z-01 | Both | The operator moves the C3 end date one day later. Both phones pull to refresh on Requests and Review catches. | The C3 last review day moves one day later in both apps. | AC28 |
-| Z-02 | Both | On the iPhone, open Review catches, so the C3 declined row shows. Do not refresh it. The operator sets the C3 end date 3 days before today, and the start date to the same day. On the Pixel, P pulls to refresh on Requests. | Django admin shows the review window as Closed. P sees no C3 group in Requests. | AC29 |
-| Z-03 | iOS | Open Review catches from the screen in Z-02, and tap Restore on the C3 row without a refresh. | "This request is no longer available." The C3 group goes away. | AC30 |
+| Z-01 | Both | The operator moves the C3 end date one day later. Both phones pull to refresh on Sent and Received. | The C3 last review day moves one day later in both apps. | AC28 |
+| Z-02 | Both | On the iPhone, open Received, so the C3 declined row shows. Do not refresh it. The operator sets the C3 end date 3 days before today, and the start date to the same day. On the Pixel, P pulls to refresh on Sent. | Django admin shows the review window as Closed. P sees no C3 request in Sent. | AC29 |
+| Z-03 | iOS | Open Received from the screen in Z-02, and tap Restore on the C3 row without a refresh. | "This request is no longer available." The C3 requests go away. | AC30 |
 | Z-04 | Admin | The operator moves the C3 end date again and saves. | The stored deadline does not change. The window stays Closed. | AC31 |
 | Z-05 | Admin | After the next 10:00 UTC run of `tailtag-cleanup-dev`, read its log in the Render dashboard. The operator filters Catch requests by C3. | The log shows deleted counts by state. Catch requests and Catch blocks show no rows for C3. Record counts only. | AC32 |
 
@@ -242,13 +242,13 @@ Each phone signs in the other phone's account once, then signs back in. No row c
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | I-01 | Both | Sign out. Use the system Back action. On iOS, swipe in from the left edge. | The account screen stays. No content of the account that signed out shows. | AC48 |
-| I-02 | Both | Sign in with the other phone's account and the email code. Open Suits, Review catches, Requests, and Catches. Sign out, and sign back in with this phone's account. | Only the content of the account that signed in shows. No suit, tag, review row, request, or catch of the other account shows. | AC48 |
+| I-02 | Both | Sign in with the other phone's account and the email code. Open Suits, Received, Sent, and Catches. Sign out, and sign back in with this phone's account. | Only the content of the account that signed in shows. No suit, tag, review row, request, or catch of the other account shows. | AC48 |
 
 ### Accessibility
 
-Run these rows on each of these screens: home, suits list, suit form, suit detail, tag, scanner, preview and result, Requests, Catches, and Review catches with its decline sheet and the undo snackbar.
+Run these rows on each of these screens: home, suits list, suit form, suit detail, tag, scanner, preview and result, Sent, Catches, and Received with its card menu and the undo snackbar.
 
-The owner screens need a pending request. Run the rows for Review catches, the decline sheet, and the undo snackbar on Android after O-02, and on iOS after O-11. Decline, then tap Undo. If the snackbar closes first, tap Restore. Run the other screens in step 10.
+The owner screens need a pending request. Run the rows for Received, the card menu, and the undo snackbar on Android after O-02, and on iOS after O-11. Decline, then tap Undo. If the snackbar closes first, tap Restore. Run the other screens in step 10.
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
@@ -273,7 +273,7 @@ These rows do not run on the physical build. The evidence file names the source 
 | --- | --- | --- | --- |
 | U-01 | The #505 and #506 race tests in `services/api` | A person cannot interleave two transactions on purpose. | AC40 |
 | U-02 | The #505 and #506 API tests for repeated submits and actions, and the #510 AC19, #511 AC18, and #512 AC25 widget tests | A lost response after the server commits needs a proxy patch, so it cannot run on the frozen build. | AC45 |
-| U-03 | The #512 widget test for a 403 on review | A disabled owner sees the account-unavailable screen and cannot reach Review catches. | AC37 |
+| U-03 | The #512 widget test for a 403 on review | A disabled owner sees the account-unavailable screen and cannot reach Received. | AC37 |
 
 ## After a fix
 

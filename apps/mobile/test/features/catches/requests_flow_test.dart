@@ -4,7 +4,9 @@ import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
+import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/requests_controller.dart";
 
@@ -80,8 +82,10 @@ Future<AppHarness> _openRequests(
 }
 
 void main() {
-  testWidgets("requests group by convention with the selected one first, and "
-      "each group shows its last review day", (tester) async {
+  testWidgets("waiting requests come first, each group has the selected "
+      "convention first, and each convention shows its last review day", (
+    tester,
+  ) async {
     await _openRequests(
       tester,
       [
@@ -105,25 +109,29 @@ void main() {
       ),
     );
 
-    final groups = tester
-        .widgetList<Padding>(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget.key is ValueKey<String> &&
-                (widget.key! as ValueKey<String>).value.startsWith(
-                  "requests-group-",
-                ),
-          ),
-        )
-        .map((widget) => (widget.key! as ValueKey<String>).value)
-        .toList();
-    expect(groups, [
-      "requests-group-10",
-      "requests-group-11",
-      "requests-group-12",
-    ]);
-    expect(find.text("Test Con"), findsOneWidget);
-    expect(find.text(CatchStrings.reviewUntil("Thu, Nov 12")), findsOneWidget);
+    final tops = [
+      for (final key in [
+        "requests-waiting",
+        "requests-waiting-10",
+        "request-row-2",
+        "requests-waiting-11",
+        "request-row-1",
+        "requests-waiting-12",
+        "request-row-3",
+        "requests-reviewed",
+        "requests-reviewed-10",
+        "request-row-4",
+      ])
+        tester.getTopLeft(_key(key)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(find.text("Waiting for review · 3"), findsOneWidget);
+    expect(find.text("Reviewed · 1"), findsOneWidget);
+    expect(find.text("Test Con"), findsNWidgets(2));
+    expect(
+      find.text(CatchStrings.reviewUntil("Thu, Nov 12")),
+      findsNWidgets(2),
+    );
     expect(find.text("Left Con"), findsOneWidget);
     expect(find.text(CatchStrings.reviewUntil("Thu, Nov 19")), findsOneWidget);
     // The app could not read convention 12, so the header is generic and
@@ -134,10 +142,70 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.text("Waiting for review"), findsNWidgets(3));
+    expect(find.text("Pending"), findsNWidgets(3));
     expect(find.text("Not accepted"), findsOneWidget);
     expect(_key("request-withdraw-4"), findsNothing);
     expect(_key("request-withdraw-2"), findsOneWidget);
+  });
+
+  testWidgets("with one convention, its deadline shows one time, and each "
+      "state has its own text and icon (#639)", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _openRequests(tester, [
+      _requests([
+        _request(id: 1),
+        _request(id: 2, state: "approved"),
+        _request(id: 3, state: "declined"),
+        _request(id: 4, state: "withdrawn"),
+        _request(id: 5, state: "unavailable", available: false),
+      ]),
+    ]);
+
+    expect(_key("requests-convention-10"), findsOneWidget);
+    expect(find.text(CatchStrings.reviewUntil("Thu, Nov 12")), findsOneWidget);
+    expect(find.text("Waiting for review · 1"), findsOneWidget);
+    expect(find.text("Reviewed · 4"), findsOneWidget);
+    for (final (id, text, icon, tone) in [
+      (1, "Pending", Icons.schedule_outlined, StatusTone.warning),
+      (2, "Caught", Icons.check_circle_outlined, StatusTone.success),
+      (3, "Not accepted", Icons.cancel_outlined, StatusTone.error),
+      (4, "Withdrawn", Icons.undo_outlined, StatusTone.neutral),
+      (
+        5,
+        "No longer available",
+        Icons.remove_circle_outline,
+        StatusTone.neutral,
+      ),
+    ]) {
+      final badge = find.descendant(
+        of: _key("request-row-$id"),
+        matching: find.byType(StatusBadge),
+      );
+      expect(tester.widget<StatusBadge>(badge).tone, tone);
+      expect(
+        find.descendant(of: badge, matching: find.text(text)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: badge, matching: find.byIcon(icon)),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.bySemanticsLabel("Withdraw your catch of Alpha"),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets("a group with no request does not show (#639)", (tester) async {
+    await _openRequests(tester, [
+      _requests([_request(id: 2, state: "approved")]),
+    ]);
+
+    expect(_key("requests-waiting"), findsNothing);
+    expect(find.text("Reviewed · 1"), findsOneWidget);
+    expect(find.text(CatchStrings.requestsEmpty), findsNothing);
   });
 
   testWidgets("withdraw asks first, Cancel sends nothing, and a confirmed "
@@ -471,12 +539,14 @@ void main() {
     app.network.releaseCatch(1, _requests([_request(id: 5, name: "Gamma")]));
     await app.settle();
     expect(find.text("Gamma"), findsOneWidget);
+    expect(app.container.read(sentPendingCountProvider), 1);
 
-    // Sign-out clears the kept list.
+    // Sign-out clears the kept list and the count on its tab.
     await app.tap("nav-home");
     await app.tap("account-menu");
     await app.tap("entry-sign-out");
     expect(app.container.read(requestsControllerProvider.exists), isFalse);
+    expect(app.container.read(sentPendingCountProvider), 0);
 
     // Sign back in, load Requests Sent, then verify account deletion clears it.
     app.network

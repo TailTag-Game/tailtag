@@ -185,6 +185,7 @@ final class RequestsController extends Notifier<RequestsState> {
         failure: keep ? state.failure : null,
         ineligibleEvents: state.ineligibleEvents,
       );
+      _publishCount();
       _armDeadline(requests);
     } on ApiFailure catch (failure) {
       if (live()) {
@@ -223,6 +224,7 @@ final class RequestsController extends Notifier<RequestsState> {
             if (item.id == updated.id) updated else item,
         ],
       );
+      _publishCount();
       // The list is read again after each withdrawal (#511 AC25).
       unawaited(read());
       return true;
@@ -235,6 +237,10 @@ final class RequestsController extends Notifier<RequestsState> {
       return false;
     }
   }
+
+  void _publishCount() => ref
+      .read(sentPendingCountProvider.notifier)
+      .take(state.requests ?? const []);
 
   Future<void> _afterFailedWithdraw(
     PlayerScope scope,
@@ -347,6 +353,30 @@ final class RequestsController extends Notifier<RequestsState> {
     return scope.isActive && session.state is AuthSignedIn;
   }
 }
+
+/// The number of sent requests that wait for an owner, for the "Sent" tab.
+///
+/// The tab shows it while the list itself is off screen. A watch on
+/// [requestsControllerProvider] would keep the list active there, so it would
+/// read off screen (#572) and use up a banner that the player did not see
+/// (#543). It is 0 until the first good read.
+final class SentPendingCount extends Notifier<int> {
+  @override
+  int build() {
+    ref
+      ..watch(playerScopeProvider)
+      ..watch(selectedConventionIdProvider);
+    return 0;
+  }
+
+  /// Counts [requests], the list of the last good read or withdrawal.
+  void take(List<PlayerCatchRequest> requests) =>
+      state = requests.where((request) => request.isPending).length;
+}
+
+/// The count of [SentPendingCount].
+final NotifierProvider<SentPendingCount, int> sentPendingCountProvider =
+    NotifierProvider<SentPendingCount, int>(SentPendingCount.new);
 
 /// The player's request list. It stays in memory for the signed-in session and
 /// selected convention, and ends when the player scope or selected convention

@@ -4,8 +4,9 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
-import "package:tailtag_mobile/core/reports/report_menu_button.dart";
 import "package:tailtag_mobile/core/reports/report_models.dart";
+import "package:tailtag_mobile/core/reports/report_sheet.dart";
+import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/player_scope.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
@@ -15,17 +16,16 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
-import "package:tailtag_mobile/core/ui/widgets/focus_ring.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
+import "package:tailtag_mobile/features/catches/request_list.dart";
 import "package:tailtag_mobile/features/reviews/review_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_strings.dart";
 
-/// The requests on the owner's suits in every open review window, grouped
-/// by convention with the selected convention first (#512 AC9 to AC33).
+/// The requests on the owner's suits in every open review window: the ones
+/// that wait first, then the reviewed ones (#512, #639).
 class ReviewScreen extends StatelessWidget {
   /// Creates the screen for the selected [convention]. A non-null
   /// [fursuitId] shows only that suit's requests.
@@ -48,7 +48,7 @@ class ReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(ReviewStrings.title)),
+      appBar: AppBar(title: const Text(ReviewStrings.suitRequests)),
       body: SafeArea(
         child: ReviewListView(
           convention: convention,
@@ -68,7 +68,6 @@ class ReviewListView extends ConsumerStatefulWidget {
     required this.convention,
     required this.onReloadHome,
     this.fursuitId,
-    this.header,
     super.key,
   });
 
@@ -80,9 +79,6 @@ class ReviewListView extends ConsumerStatefulWidget {
 
   /// Reads the home state again.
   final VoidCallback onReloadHome;
-
-  /// Optional widget placed at the top of the scrollable list.
-  final Widget? header;
 
   @override
   ConsumerState<ReviewListView> createState() => _ReviewListViewState();
@@ -134,23 +130,12 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
     }
   }
 
+  /// Declines [request] at once. With [block], it also blocks the player,
+  /// and a request that is already declined stays declined (#639 G2, G9).
   Future<void> _decline(
-    OwnerCatchRequest request,
-    String conventionName,
-  ) async {
-    final block = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => _DeclineSheet(
-        // The owner's own suit is always available.
-        suitName: request.fursuit.name ?? "",
-        conventionName: conventionName,
-      ),
-    );
-    if (block == null || !mounted) {
-      return;
-    }
+    OwnerCatchRequest request, {
+    required bool block,
+  }) async {
     final controller = _controller;
     final messenger = ScaffoldMessenger.of(context);
     // Undo belongs to this player. After sign-out or an account change it
@@ -232,7 +217,6 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
           children: [
-            ?widget.header,
             if (banner != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -265,50 +249,36 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
                 ),
               )
             else if (requests != null)
-              for (final group in _groups(requests)) ...[
-                _GroupHeader(
-                  conventionId: group.conventionId,
-                  convention: state.conventions[group.conventionId],
-                  deadlineAt: group.requests.first.reviewDeadlineAt,
+              ...requestGroups(
+                requests: requests,
+                selectedConventionId: widget.convention.id,
+                conventions: state.conventions,
+                texts: (
+                  keyPrefix: "review",
+                  waiting: ReviewStrings.waitingGroup,
+                  until: ReviewStrings.reviewUntil,
+                  untilInstant: ReviewStrings.reviewUntilInstant,
                 ),
-                for (final (part, rows) in [
-                  (
-                    ReviewStrings.toReviewPart,
-                    group.requests.where(_isPending).toList(),
-                  ),
-                  (
-                    ReviewStrings.decidedPart,
-                    group.requests
-                        .where((request) => !_isPending(request))
-                        .toList(),
-                  ),
-                ])
-                  if (rows.isNotEmpty) ...[
-                    _PartHeader(label: part),
-                    for (final request in rows)
-                      _ReviewRow(
-                        request: request,
-                        conventionName:
-                            state.conventions[request.conventionId]?.name ??
-                            CatchStrings.otherConvention,
-                        newest: newest.contains(request.id),
-                        acting: state.acting,
-                        onApprove: () => unawaited(_approve(request)),
-                        onDecline: (conventionName) =>
-                            unawaited(_decline(request, conventionName)),
-                        onRestore: () => unawaited(_restore(request)),
-                        onUnblock: () => unawaited(_unblock(request)),
-                      ),
-                  ],
-              ],
+                card: (request) => _ReviewCard(
+                  key: Key("review-row-${request.id}"),
+                  request: request,
+                  conventionName:
+                      state.conventions[request.conventionId]?.name ??
+                      CatchStrings.otherConvention,
+                  newest: newest.contains(request.id),
+                  acting: state.acting,
+                  onApprove: () => unawaited(_approve(request)),
+                  onDecline: ({required block}) =>
+                      unawaited(_decline(request, block: block)),
+                  onRestore: () => unawaited(_restore(request)),
+                  onUnblock: () => unawaited(_unblock(request)),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
-
-  static bool _isPending(OwnerCatchRequest request) =>
-      request.state == CatchRequestState.pending;
 
   /// The IDs of the newest row of each player, suit, and convention. The
   /// server order is newest first, so a trio's first row is its newest.
@@ -318,26 +288,6 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
       for (final request in requests)
         if (seen.add(request.trio)) request.id,
     };
-  }
-
-  /// The groups in display order: the selected convention first, then the
-  /// others by their newest request (#512 AC9).
-  List<({int conventionId, List<OwnerCatchRequest> requests})> _groups(
-    List<OwnerCatchRequest> requests,
-  ) {
-    final byConvention = <int, List<OwnerCatchRequest>>{};
-    for (final request in requests) {
-      (byConvention[request.conventionId] ??= []).add(request);
-    }
-    final selected = widget.convention.id;
-    final ids = [
-      if (byConvention.containsKey(selected)) selected,
-      for (final id in byConvention.keys)
-        if (id != selected) id,
-    ];
-    return [
-      for (final id in ids) (conventionId: id, requests: byConvention[id]!),
-    ];
   }
 
   StatusBanner? _banner(ReviewState state, Future<void> Function() onTryAgain) {
@@ -463,85 +413,7 @@ final class UndoWindow {
   }
 }
 
-/// The convention name and the review deadline of one group (#512 AC10).
-class _GroupHeader extends StatelessWidget {
-  const new({
-    required this.conventionId,
-    required this.convention,
-    required this.deadlineAt,
-  });
-
-  final int conventionId;
-  final Convention? convention;
-  final DateTime deadlineAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final known = convention;
-    final deadline = known?.reviewDeadlineLocalDate == null
-        ? ReviewStrings.reviewUntilInstant(
-            CatchStrings.instant(context, deadlineAt),
-          )
-        : ReviewStrings.reviewUntil(
-            CatchStrings.reviewEnd(
-              context,
-              convention: known,
-              deadlineAt: deadlineAt,
-            ),
-          );
-    return MergeSemantics(
-      child: Padding(
-        key: Key("review-group-$conventionId"),
-        padding: const EdgeInsets.fromLTRB(
-          TokenSpacing.xl,
-          TokenSpacing.lg,
-          TokenSpacing.xl,
-          TokenSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TokenSpacing.xs,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                known?.name ?? CatchStrings.otherConvention,
-                style: textTheme.titleMedium,
-              ),
-            ),
-            Text(deadline, style: textTheme.bodyMedium),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "To review" or "Decided" inside a group.
-class _PartHeader extends StatelessWidget {
-  const new({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TokenSpacing.xl,
-        TokenSpacing.sm,
-        TokenSpacing.xl,
-        TokenSpacing.xs,
-      ),
-      child: Semantics(
-        header: true,
-        child: Text(label, style: Theme.of(context).textTheme.titleSmall),
-      ),
-    );
-  }
-}
-
-class _ReviewRow extends StatelessWidget {
+class _ReviewCard extends StatelessWidget {
   const new({
     required this.request,
     required this.conventionName,
@@ -551,6 +423,7 @@ class _ReviewRow extends StatelessWidget {
     required this.onDecline,
     required this.onRestore,
     required this.onUnblock,
+    super.key,
   });
 
   final OwnerCatchRequest request;
@@ -560,57 +433,41 @@ class _ReviewRow extends StatelessWidget {
   final bool newest;
   final ({int id, ReviewAction action})? acting;
   final VoidCallback onApprove;
-  final ValueChanged<String> onDecline;
+  final void Function({required bool block}) onDecline;
   final VoidCallback onRestore;
   final VoidCallback onUnblock;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final player = request.player;
     final playerHandle = player.available ? player.handle : null;
-    final name = player.displayName ?? ReviewStrings.unavailablePlayer;
+    final playerName = player.displayName;
+    final name = playerName ?? ReviewStrings.unavailablePlayer;
     final handle = playerHandle == null
         ? null
         : ReviewStrings.handle(playerHandle);
+    // The owner's own suit is always available.
     final suitName = request.fursuit.name ?? "";
     final time = CatchStrings.instant(context, request.requestedAt);
     final stateLabel = ReviewStrings.stateLabel(request.state);
-    final pending = request.state == CatchRequestState.pending;
+    final pending = request.isPending;
     final declines = request.priorDeclineCount > 0
         ? ReviewStrings.priorDeclines(request.priorDeclineCount)
         : null;
     final paused = pending && request.approvalPaused;
-    // Buttons that the server would refuse do not show (#512 AC22, AC23).
-    final canRestore = newest && request.state == CatchRequestState.declined;
+    // Actions that the server would refuse do not show (#512 AC22, AC23).
+    final declined = newest && request.state == CatchRequestState.declined;
     final canUnblock = newest && request.playerBlocked;
     final busy = acting != null;
     bool running(ReviewAction action) =>
         acting?.id == request.id && acting?.action == action;
 
-    final buttons = <Widget>[
-      if (pending) ...[
-        TailTagButton(
-          key: Key("review-approve-${request.id}"),
-          label: ReviewStrings.approve,
-          semanticsLabel: ReviewStrings.approveFor(name),
-          loading: running(ReviewAction.approve),
-          onPressed: busy || paused ? null : onApprove,
-        ),
-        TailTagButton(
-          key: Key("review-decline-${request.id}"),
-          label: ReviewStrings.decline,
-          semanticsLabel: ReviewStrings.declineFor(name),
-          variant: TailTagButtonVariant.secondary,
-          loading: running(ReviewAction.decline),
-          onPressed: busy ? null : () => onDecline(conventionName),
-        ),
-      ],
-      if (canRestore)
+    final secondary = [
+      if (declined)
         TailTagButton(
           key: Key("review-restore-${request.id}"),
           label: ReviewStrings.restore,
-          semanticsLabel: ReviewStrings.restoreFor(name),
+          semanticsLabel: ReviewStrings.restoreFor(playerName, suitName),
           variant: TailTagButtonVariant.secondary,
           loading: running(ReviewAction.restore),
           onPressed: busy ? null : onRestore,
@@ -619,181 +476,220 @@ class _ReviewRow extends StatelessWidget {
         TailTagButton(
           key: Key("review-unblock-${request.id}"),
           label: ReviewStrings.removeBlock,
-          semanticsLabel: ReviewStrings.removeBlockFor(name),
+          semanticsLabel: ReviewStrings.removeBlockFor(playerName, suitName),
           variant: TailTagButtonVariant.secondary,
           loading: running(ReviewAction.unblock),
           onPressed: busy ? null : onUnblock,
         ),
     ];
 
-    // One semantics node joins every fact about the request (#512 AC32).
-    final summary = [
-      name,
-      ?handle,
-      suitName,
-      conventionName,
-      time,
-      stateLabel,
-      ?declines,
-      if (request.playerBlocked) ReviewStrings.blocked,
-      if (paused) ReviewStrings.paused,
-    ].join(", ");
+    final blockHelp = ReviewStrings.blockHelp(suitName, conventionName);
+    final block = pending
+        ? (
+            key: Key("review-decline-block-${request.id}"),
+            label: ReviewStrings.declineAndBlock,
+            semanticsLabel: ReviewStrings.declineAndBlockFor(
+              playerName,
+              suitName,
+            ),
+          )
+        : declined && !request.playerBlocked
+        ? (
+            key: Key("review-block-${request.id}"),
+            label: ReviewStrings.blockPlayer,
+            semanticsLabel: ReviewStrings.blockPlayerFor(playerName, suitName),
+          )
+        : null;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TokenSpacing.xl,
-        vertical: TokenSpacing.xs,
-      ),
-      child: Card(
-        key: Key("review-row-${request.id}"),
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: TokenSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      label: summary,
-                      excludeSemantics: true,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: TokenSpacing.lg,
-                        ),
-                        leading: TailTagAvatar(
-                          name: suitName,
-                          kind: AvatarKind.fursuit,
-                          imageUrl: request.fursuit.photoUrl?.toString(),
-                        ),
-                        title: Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: TokenSpacing.xs,
-                          children: [
-                            Text(
-                              handle == null ? suitName : "$handle · $suitName",
-                            ),
-                            Text(time),
-                            if (declines != null) Text(declines),
-                            Wrap(
-                              spacing: TokenSpacing.sm,
-                              runSpacing: TokenSpacing.xs,
-                              children: [
-                                StatusBadge(
-                                  tone: switch (request.state) {
-                                    CatchRequestState.approved =>
-                                      StatusTone.success,
-                                    CatchRequestState.declined =>
-                                      StatusTone.warning,
-                                    _ => StatusTone.neutral,
-                                  },
-                                  label: stateLabel,
-                                ),
-                                if (request.playerBlocked)
-                                  StatusBadge(
-                                    key: Key("review-blocked-${request.id}"),
-                                    tone: StatusTone.warning,
-                                    label: ReviewStrings.blocked,
-                                  ),
-                              ],
-                            ),
-                            if (paused)
-                              Text(
-                                ReviewStrings.paused,
-                                key: Key("review-paused-${request.id}"),
-                                style: textTheme.bodyMedium,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (handle != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: TokenSpacing.xs,
-                      ),
-                      child: ReportMenuButton(
-                        key: Key("report-menu-review-${request.id}"),
-                        subject: ReportSubject.playerFromRequest(request.id),
-                        targetName: handle,
-                      ),
-                    ),
-                ],
-              ),
-              if (buttons.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TokenSpacing.lg,
-                    0,
-                    TokenSpacing.lg,
-                    TokenSpacing.sm,
-                  ),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: TokenSpacing.sm,
-                    runSpacing: TokenSpacing.sm,
-                    children: buttons,
-                  ),
-                ),
-            ],
+    return RequestCard(
+      suitName: suitName,
+      photoUrl: request.fursuit.photoUrl?.toString(),
+      title: name,
+      details: [
+        if (handle == null) suitName else "$handle · $suitName",
+        time,
+        ?declines,
+      ],
+      badges: [
+        requestBadge(request.state, stateLabel),
+        if (request.playerBlocked)
+          StatusBadge(
+            key: Key("review-blocked-${request.id}"),
+            tone: StatusTone.warning,
+            icon: Icons.block_outlined,
+            label: ReviewStrings.blocked,
           ),
-        ),
-      ),
+      ],
+      // One semantics node joins every fact about the request (#512 AC32).
+      semanticsLabel: [
+        name,
+        ?handle,
+        suitName,
+        conventionName,
+        time,
+        stateLabel,
+        ?declines,
+        if (request.playerBlocked) ReviewStrings.blocked,
+        if (paused) ReviewStrings.paused,
+      ].join(", "),
+      note: paused
+          ? Text(
+              ReviewStrings.paused,
+              key: Key("review-paused-${request.id}"),
+              style: Theme.of(context).textTheme.bodyMedium,
+            )
+          : null,
+      menu: block == null && handle == null
+          ? null
+          : _CardMenu(
+              // A player that is not available has no report action.
+              key: Key(
+                handle == null
+                    ? "review-menu-${request.id}"
+                    : "report-menu-review-${request.id}",
+              ),
+              tooltip: ReportStrings.moreFor(handle ?? name),
+              items: [
+                if (block != null)
+                  PopupMenuItem(
+                    key: block.key,
+                    value: () => onDecline(block: true),
+                    enabled: !busy,
+                    child: Semantics(
+                      label: "${block.semanticsLabel}. $blockHelp",
+                      excludeSemantics: true,
+                      child: _MenuText(
+                        title: block.label,
+                        help: blockHelp,
+                        enabled: !busy,
+                      ),
+                    ),
+                  ),
+                if (handle != null)
+                  PopupMenuItem(
+                    value: () => unawaited(
+                      showReportSheet(
+                        context,
+                        ReportSubject.playerFromRequest(request.id),
+                      ),
+                    ),
+                    child: Semantics(
+                      label: ReportStrings.reportNamed(handle),
+                      excludeSemantics: true,
+                      child: const Text(ReportStrings.reportPlayer),
+                    ),
+                  ),
+              ],
+            ),
+      actions: [
+        if (pending)
+          RequestActionPair(
+            start: TailTagButton(
+              key: Key("review-decline-${request.id}"),
+              label: ReviewStrings.decline,
+              semanticsLabel: ReviewStrings.declineFor(playerName, suitName),
+              variant: TailTagButtonVariant.secondary,
+              loading: running(ReviewAction.decline),
+              onPressed: busy ? null : () => onDecline(block: false),
+            ),
+            end: TailTagButton(
+              key: Key("review-approve-${request.id}"),
+              label: ReviewStrings.approve,
+              semanticsLabel: ReviewStrings.approveFor(playerName, suitName),
+              loading: running(ReviewAction.approve),
+              onPressed: busy || paused ? null : onApprove,
+            ),
+          ),
+        if (secondary.isNotEmpty)
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: TokenSpacing.lg,
+            runSpacing: TokenSpacing.lg,
+            children: secondary,
+          ),
+      ],
     );
   }
 }
 
-/// The choice between a plain decline and a decline with a block. It
-/// returns false for a plain decline and true for a block (#512 AC15).
-class _DeclineSheet extends StatelessWidget {
-  const new({required this.suitName, required this.conventionName});
+/// The three-dot menu of a card. A double press on the dots only closes it.
+///
+/// The menu opens below the dots. Near the bottom of the screen, it has no
+/// room there and covers them, so the second press lands on an item. Each
+/// item ignores a press for [doublePressTime] after the menu opens (#639).
+class _CardMenu extends StatefulWidget {
+  const new({required this.tooltip, required this.items, super.key});
 
-  final String suitName;
-  final String conventionName;
+  /// How long after the opening a press can still be a second press.
+  static const Duration doublePressTime = Duration(milliseconds: 500);
+
+  final String tooltip;
+
+  /// The items. The value of each one runs its action.
+  final List<PopupMenuEntry<VoidCallback>> items;
+
+  @override
+  State<_CardMenu> createState() => _CardMenuState();
+}
+
+class _CardMenuState extends State<_CardMenu> {
+  Timer? _doublePress;
+
+  @override
+  void dispose() {
+    _doublePress?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+    icon: Icon(Icons.adaptive.more),
+    position: PopupMenuPosition.under,
+    tooltip: widget.tooltip,
+    onOpened: () {
+      _doublePress?.cancel();
+      _doublePress = Timer(_CardMenu.doublePressTime, () {});
+    },
+    onSelected: (run) {
+      if (!(_doublePress?.isActive ?? false)) {
+        run();
+      }
+    },
+    itemBuilder: (_) => widget.items,
+  );
+}
+
+/// A menu item with a help text below its title.
+class _MenuText extends StatelessWidget {
+  const new({required this.title, required this.help, required this.enabled});
+
+  final String title;
+  final String help;
+
+  /// Whether the item can run. When not, the help text takes the disabled
+  /// color of the item too.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          TokenSpacing.sm,
-          0,
-          TokenSpacing.sm,
-          TokenSpacing.lg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FocusRing(
-              child: ListTile(
-                key: const Key("review-decline-plain"),
-                leading: const Icon(Icons.close_outlined),
-                title: const Text(ReviewStrings.decline),
-                onTap: () => Navigator.of(context).pop(false),
-              ),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: TokenSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: TokenSpacing.xs,
+        children: [
+          Text(title),
+          Text(
+            help,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: enabled
+                  ? theme.colorScheme.onSurfaceVariant
+                  : DefaultTextStyle.of(context).style.color,
             ),
-            FocusRing(
-              child: ListTile(
-                key: const Key("review-decline-block"),
-                leading: const Icon(Icons.block_outlined),
-                title: const Text(ReviewStrings.declineAndBlock),
-                subtitle: Text(
-                  ReviewStrings.blockHelp(suitName, conventionName),
-                ),
-                onTap: () => Navigator.of(context).pop(true),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

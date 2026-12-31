@@ -374,8 +374,8 @@ extension TailTagThemeContext on BuildContext {
 /// `size.minTarget`, so a player can hit it with fursuit paws. In the light
 /// theme, raised surfaces are white on the gray screen. In the dark theme,
 /// surfaces step up in luminance using `surfaceContainer` (fields, chips,
-/// segmented buttons, bars) and `surfaceContainerHigh`, the raised surface of
-/// the style sheet (cards, dialogs, bottom sheets).
+/// bars) and `surfaceContainerHigh`, the raised surface of the style sheet
+/// (cards, dialogs, bottom sheets).
 ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
   final isDark = brightness == Brightness.dark;
   final scheme = isDark ? tailTagDarkColorScheme : tailTagColorScheme;
@@ -646,49 +646,6 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
               : scheme.onSurfaceVariant,
         );
       }),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        shape: const WidgetStatePropertyAll(stadium),
-        // SegmentedButton forwards padding (not minimumSize) to its internal
-        // segment buttons. Vertical spacing.lg keeps painted segments at or
-        // above size.minTarget while allowing height to grow with text scale.
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(
-            horizontal: TokenSpacing.lg,
-            vertical: TokenSpacing.lg,
-          ),
-        ),
-        textStyle: const WidgetStatePropertyAll(TokenTypography.labelLarge),
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) {
-            return scheme.onSurface.withValues(alpha: 0.12);
-          }
-          if (states.contains(WidgetState.selected)) {
-            return scheme.primary;
-          }
-          return fieldSurface;
-        }),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) {
-            return scheme.onSurface.withValues(alpha: 0.38);
-          }
-          if (states.contains(WidgetState.selected)) {
-            return scheme.onPrimary;
-          }
-          return scheme.onSurfaceVariant;
-        }),
-        side: WidgetStateBorderSide.resolveWith((states) {
-          if (states.contains(WidgetState.focused) &&
-              !states.contains(WidgetState.disabled)) {
-            return focusRingSide(scheme.primary);
-          }
-          if (states.contains(WidgetState.disabled)) {
-            return BorderSide(color: scheme.onSurface.withValues(alpha: 0.12));
-          }
-          return outline;
-        }),
-      ),
     ),
     tabBarTheme: TabBarThemeData(
       // Both labels are bold. The line under the selected label is the cue

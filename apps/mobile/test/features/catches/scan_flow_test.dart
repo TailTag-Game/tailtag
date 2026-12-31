@@ -361,7 +361,7 @@ void main() {
     await app.tap("scan-see-requests");
 
     expect(network.catchCount("GET /api/catches/requests/"), 2);
-    expect(find.text("Waiting for review"), findsOneWidget);
+    expect(find.text("Pending"), findsOneWidget);
   });
 
   group("each outcome shows its own text", () {

@@ -14,11 +14,11 @@ import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/banner_scroll_top.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
-import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
-import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_tabs.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
+import "package:tailtag_mobile/features/catches/request_list.dart";
 import "package:tailtag_mobile/features/catches/requests_controller.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_screen.dart";
@@ -54,7 +54,7 @@ class RequestsScreen extends ConsumerStatefulWidget {
   /// Opens the scanner from the Sent empty state.
   final VoidCallback onScan;
 
-  /// Synchronizes the route URI when the player switches segments manually so
+  /// Synchronizes the route URI when the player switches tabs, so
   /// direct entries from Home or Scanner can reapply their target tab later.
   final ValueChanged<RequestsTab> onSelectTab;
 
@@ -66,19 +66,36 @@ class RequestsScreen extends ConsumerStatefulWidget {
   ConsumerState<RequestsScreen> createState() => _RequestsScreenState();
 }
 
-class _RequestsScreenState extends ConsumerState<RequestsScreen> {
-  RequestsTab? _selectedTab;
+class _RequestsScreenState extends ConsumerState<RequestsScreen>
+    with SingleTickerProviderStateMixin {
+  /// The tab that a link or the player chose, or null for the default.
+  RequestsTab? _chosen;
+
+  /// The default tab. It is picked one time, when the pending count is known,
+  /// so a review never moves the owner to the other tab (#639 G4).
+  RequestsTab? _default;
+
+  late final TabController _tabs;
+
+  RequestsTab get _active => _chosen ?? _default ?? RequestsTab.sent;
 
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.requestedTab;
+    _chosen = widget.requestedTab;
+    _pickDefault(ref.read(pendingSummaryProvider));
+    _tabs = TabController(
+      length: RequestsTab.values.length,
+      initialIndex: _active.index,
+      vsync: this,
+    );
     // A provider cannot change while a widget builds, so the read waits.
     scheduleMicrotask(() {
       if (mounted) {
         unawaited(ref.read(pendingSummaryProvider.notifier).read());
       }
     });
+    _readSentSoon();
   }
 
   @override
@@ -86,80 +103,123 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.requestedTab != null &&
         widget.requestedTab != oldWidget.requestedTab) {
-      _selectedTab = widget.requestedTab;
+      _chosen = widget.requestedTab;
+      _tabs.index = _active.index;
+    }
+    if (oldWidget.convention.id != widget.convention.id) {
+      _readSentSoon();
     }
   }
 
-  RequestsTab _activeTab({required bool canReview, required int pendingCount}) {
-    if (!canReview) {
-      return RequestsTab.sent;
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  void _pickDefault(PendingSummaryState state) {
+    final summary = state.summary;
+    if (_default == null && summary != null) {
+      _default = summary.pendingCount > 0
+          ? RequestsTab.received
+          : RequestsTab.sent;
     }
-    if (_selectedTab != null) {
-      return _selectedTab!;
+  }
+
+  /// Reads the sent requests for the count on their tab. The Sent list reads
+  /// them itself when it shows. A banner that waits there for the player
+  /// stops this read, because a good read can clear it (#543).
+  void _readSentSoon() {
+    scheduleMicrotask(() {
+      if (!mounted ||
+          _active != RequestsTab.received ||
+          !ref.read(pendingSummaryProvider).available ||
+          (ref.read(requestsControllerProvider.exists) &&
+              ref.read(requestsControllerProvider).banner != null)) {
+        return;
+      }
+      unawaited(ref.read(requestsControllerProvider.notifier).read());
+    });
+  }
+
+  void _select(RequestsTab tab) {
+    // A press on the default tab is a choice too, so a late count cannot
+    // move the player away from it.
+    if (tab == _chosen) {
+      return;
     }
-    return pendingCount > 0 ? RequestsTab.received : RequestsTab.sent;
+    setState(() => _chosen = tab);
+    widget.onSelectTab(tab);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref
+      ..listen(pendingSummaryProvider, (_, next) {
+        if (_default == null) {
+          setState(() {
+            _pickDefault(next);
+            _tabs.index = _active.index;
+          });
+        }
+      })
+      ..listen(
+        sectionOpenSignalProvider(OpenSection.requests),
+        (_, _) => _readSentSoon(),
+      )
+      ..listen(
+        sectionOpenSignalProvider(OpenSection.requestsReceived),
+        (_, _) => _readSentSoon(),
+      );
     final pendingState = ref.watch(pendingSummaryProvider);
     final canReview = pendingState.available;
     final pendingCount = pendingState.summary?.pendingCount ?? 0;
-    final active = _activeTab(canReview: canReview, pendingCount: pendingCount);
-    final switcher = canReview
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TokenSpacing.xl,
-              0,
-              TokenSpacing.xl,
-              TokenSpacing.lg,
-            ),
-            child: SegmentedButton<RequestsTab>(
-              key: const Key("requests-segment"),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: RequestsTab.received,
-                  label: Text(
-                    pendingCount > 0
-                        ? CatchStrings.requestsReceivedCount(pendingCount)
-                        : CatchStrings.requestsReceived,
-                    key: const Key("requests-tab-received"),
-                  ),
-                ),
-                const ButtonSegment(
-                  value: RequestsTab.sent,
-                  label: Text(
-                    CatchStrings.requestsSent,
-                    key: Key("requests-tab-sent"),
-                  ),
-                ),
-              ],
-              selected: {active},
-              onSelectionChanged: (next) {
-                final tab = next.first;
-                setState(() => _selectedTab = tab);
-                widget.onSelectTab(tab);
-              },
-            ),
-          )
-        : null;
+    final sentCount = ref.watch(sentPendingCountProvider);
+    // The player has no requests to review while the server has no review.
+    final active = canReview ? _active : RequestsTab.sent;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(CatchStrings.navRequests)),
+      appBar: AppBar(
+        title: const Text(CatchStrings.navRequests),
+        // The tabs sit between the bar and the list, so the bar keeps the
+        // color of the tabs while the list scrolls.
+        notificationPredicate: canReview
+            ? (_) => false
+            : defaultScrollNotificationPredicate,
+      ),
       body: SafeArea(
-        child: active == RequestsTab.received
-            ? ReviewListView(
-                convention: widget.convention,
-                onReloadHome: widget.onReloadHome,
-                header: switcher,
-              )
-            : _SentRequestsList(
-                convention: widget.convention,
-                onReloadHome: widget.onReloadHome,
-                onScan: widget.onScan,
-                header: switcher,
+        child: Column(
+          children: [
+            if (canReview)
+              TailTagTabs(
+                key: const Key("requests-tabs"),
+                controller: _tabs,
+                onTap: (index) => _select(RequestsTab.values[index]),
+                tabs: [
+                  (
+                    label: CatchStrings.requestsReceived,
+                    count: pendingCount > 0 ? pendingCount : null,
+                  ),
+                  (
+                    label: CatchStrings.requestsSent,
+                    count: sentCount > 0 ? sentCount : null,
+                  ),
+                ],
               ),
+            Expanded(
+              child: active == RequestsTab.received
+                  ? ReviewListView(
+                      convention: widget.convention,
+                      onReloadHome: widget.onReloadHome,
+                    )
+                  : _SentRequestsList(
+                      convention: widget.convention,
+                      onReloadHome: widget.onReloadHome,
+                      onScan: widget.onScan,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -174,13 +234,11 @@ class _SentRequestsList extends ConsumerStatefulWidget {
     required this.convention,
     required this.onReloadHome,
     required this.onScan,
-    this.header,
   });
 
   final Convention convention;
   final VoidCallback onReloadHome;
   final VoidCallback onScan;
-  final Widget? header;
 
   @override
   ConsumerState<_SentRequestsList> createState() => _SentRequestsListState();
@@ -257,7 +315,6 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: TokenSpacing.lg),
           children: [
-            ?widget.header,
             if (banner != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -298,48 +355,29 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
                 ),
               )
             else if (requests != null)
-              for (final group in _groups(requests)) ...[
-                _GroupHeader(
-                  conventionId: group.conventionId,
-                  convention: state.conventions[group.conventionId],
-                  deadlineAt: group.requests.first.reviewDeadlineAt,
+              ...requestGroups(
+                requests: requests,
+                selectedConventionId: widget.convention.id,
+                conventions: state.conventions,
+                texts: (
+                  keyPrefix: "requests",
+                  waiting: CatchStrings.waitingGroup,
+                  until: CatchStrings.reviewUntil,
+                  untilInstant: CatchStrings.reviewUntilInstant,
                 ),
-                for (final request in group.requests)
-                  _RequestRow(
-                    request: request,
-                    withdrawing: state.withdrawing == request.id,
-                    onWithdraw: state.withdrawing == null
-                        ? () => unawaited(_withdraw(request))
-                        : null,
-                  ),
-              ],
+                card: (request) => _SentCard(
+                  key: Key("request-row-${request.id}"),
+                  request: request,
+                  withdrawing: state.withdrawing == request.id,
+                  onWithdraw: state.withdrawing == null
+                      ? () => unawaited(_withdraw(request))
+                      : null,
+                ),
+              ),
           ],
         ),
       ),
     );
-  }
-
-  /// The groups in display order: the selected convention first, then the
-  /// others by their newest request. The server order is newest first, so
-  /// a group's first appearance is its newest request.
-  List<({int conventionId, List<PlayerCatchRequest> requests})> _groups(
-    List<PlayerCatchRequest> requests,
-  ) {
-    final byConvention = <int, List<PlayerCatchRequest>>{};
-    for (final request in requests) {
-      (byConvention[request.conventionId] ??= []).add(request);
-    }
-    // The map keeps first-appearance order. The selected convention moves
-    // to the front.
-    final selected = widget.convention.id;
-    final ids = [
-      if (byConvention.containsKey(selected)) selected,
-      for (final id in byConvention.keys)
-        if (id != selected) id,
-    ];
-    return [
-      for (final id in ids) (conventionId: id, requests: byConvention[id]!),
-    ];
   }
 
   StatusBanner? _banner(
@@ -401,66 +439,12 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
   }
 }
 
-/// The convention name and the review deadline of one group.
-class _GroupHeader extends StatelessWidget {
-  const new({
-    required this.conventionId,
-    required this.convention,
-    required this.deadlineAt,
-  });
-
-  final int conventionId;
-  final Convention? convention;
-  final DateTime deadlineAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final known = convention;
-    final deadline = known?.reviewDeadlineLocalDate == null
-        ? CatchStrings.reviewUntilInstant(
-            CatchStrings.instant(context, deadlineAt),
-          )
-        : CatchStrings.reviewUntil(
-            CatchStrings.reviewEnd(
-              context,
-              convention: known,
-              deadlineAt: deadlineAt,
-            ),
-          );
-    return MergeSemantics(
-      child: Padding(
-        key: Key("requests-group-$conventionId"),
-        padding: const EdgeInsets.fromLTRB(
-          TokenSpacing.xl,
-          TokenSpacing.lg,
-          TokenSpacing.xl,
-          TokenSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TokenSpacing.xs,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                known?.name ?? CatchStrings.otherConvention,
-                style: textTheme.titleMedium,
-              ),
-            ),
-            Text(deadline, style: textTheme.bodyMedium),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RequestRow extends StatelessWidget {
+class _SentCard extends StatelessWidget {
   const new({
     required this.request,
     required this.withdrawing,
     required this.onWithdraw,
+    super.key,
   });
 
   final PlayerCatchRequest request;
@@ -469,106 +453,39 @@ class _RequestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badge = StatusBadge(
-      tone: switch (request.state) {
-        CatchRequestState.approved => StatusTone.success,
-        CatchRequestState.declined => StatusTone.warning,
-        _ => StatusTone.neutral,
-      },
-      label: CatchStrings.stateLabel(request.state),
-    );
     final suitName = request.fursuit.available ? request.fursuit.name : null;
     final name = suitName ?? CatchStrings.unavailableSuit;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TokenSpacing.xl,
-        vertical: TokenSpacing.xs,
-      ),
-      child: Card(
-        key: Key("request-row-${request.id}"),
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: TokenSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    // One semantics node joins the name, the time, and the
-                    // state.
-                    child: MergeSemantics(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: TokenSpacing.lg,
-                        ),
-                        leading: TailTagAvatar(
-                          // An unavailable suit shows the paw placeholder.
-                          name: suitName ?? "",
-                          kind: AvatarKind.fursuit,
-                          imageUrl: suitName == null
-                              ? null
-                              : request.fursuit.photoUrl?.toString(),
-                        ),
-                        title: Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        // The menu takes the trailing space, so the badge
-                        // always sits below the time.
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: TokenSpacing.xs,
-                          children: [
-                            Text(
-                              CatchStrings.instant(
-                                context,
-                                request.requestedAt,
-                              ),
-                            ),
-                            badge,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (suitName != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: TokenSpacing.xs,
-                      ),
-                      child: ReportMenuButton(
-                        key: Key("report-menu-request-${request.id}"),
-                        subject: ReportSubject.suitFromRequest(request.id),
-                        targetName: suitName,
-                      ),
-                    ),
-                ],
-              ),
-              if (request.state == CatchRequestState.pending)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TokenSpacing.lg,
-                    0,
-                    TokenSpacing.lg,
-                    TokenSpacing.sm,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TailTagButton(
-                      key: Key("request-withdraw-${request.id}"),
-                      label: CatchStrings.withdraw,
-                      variant: TailTagButtonVariant.secondary,
-                      loading: withdrawing,
-                      onPressed: onWithdraw,
-                    ),
-                  ),
-                ),
-            ],
+    final time = CatchStrings.instant(context, request.requestedAt);
+    final stateLabel = CatchStrings.stateLabel(request.state);
+    return RequestCard(
+      // An unavailable suit shows the paw placeholder.
+      suitName: suitName ?? "",
+      photoUrl: suitName == null ? null : request.fursuit.photoUrl?.toString(),
+      title: name,
+      details: [time],
+      badges: [requestBadge(request.state, stateLabel)],
+      semanticsLabel: [name, time, stateLabel].join(", "),
+      menu: suitName == null
+          ? null
+          : ReportMenuButton(
+              key: Key("report-menu-request-${request.id}"),
+              subject: ReportSubject.suitFromRequest(request.id),
+              targetName: suitName,
+            ),
+      actions: [
+        if (request.isPending)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TailTagButton(
+              key: Key("request-withdraw-${request.id}"),
+              label: CatchStrings.withdraw,
+              semanticsLabel: CatchStrings.withdrawFor(suitName),
+              variant: TailTagButtonVariant.secondary,
+              loading: withdrawing,
+              onPressed: onWithdraw,
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

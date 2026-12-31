@@ -2,26 +2,20 @@ import "package:tailtag_mobile/core/catches/catch_models.dart";
 
 /// The text of owner catch review (#512).
 abstract final class ReviewStrings {
-  /// The review screen title and the suit list row title.
-  static const title = "Review catches";
-
   /// The convention home row (AC3).
   static String toReview(int count) => count == 1
       ? "1 catch request to review"
       : "$count catch requests to review";
 
-  /// The subtitle of the suit list row and the suit detail row.
+  /// The subtitle of the suit detail row.
   static String waiting(int count) =>
       count == 0 ? "Nothing to review" : "$count waiting for review";
 
-  /// The suit detail row title.
+  /// The suit detail row, and the title of the screen that it opens.
   static const suitRequests = "Catch requests";
 
-  /// The part of a group with pending requests.
-  static const toReviewPart = "To review";
-
-  /// The part of a group with the other requests.
-  static const decidedPart = "Decided";
+  /// The group of requests that wait for this owner.
+  static const waitingGroup = "Waiting for you";
 
   /// The deadline line of a group.
   static String reviewUntil(String when) =>
@@ -39,7 +33,7 @@ abstract final class ReviewStrings {
 
   /// The state labels (AC11).
   static String stateLabel(CatchRequestState state) => switch (state) {
-    CatchRequestState.pending => "Waiting for review",
+    CatchRequestState.pending => "Pending",
     CatchRequestState.approved => "Approved",
     CatchRequestState.declined => "Declined",
     CatchRequestState.withdrawn => "Withdrawn",
@@ -66,13 +60,16 @@ abstract final class ReviewStrings {
   /// The row buttons.
   static const approve = "Approve";
 
-  /// The decline button, and the plain decline row of the sheet.
+  /// The decline button.
   static const decline = "Decline";
 
-  /// The decline and block row of the sheet.
+  /// The menu item that declines a waiting request and blocks its player.
   static const declineAndBlock = "Decline and block";
 
-  /// The subtitle of the decline and block row (AC15).
+  /// The menu item that blocks the player of a declined request (#639).
+  static const blockPlayer = "Block player";
+
+  /// The help text of both menu items (AC15).
   static String blockHelp(String suit, String convention) =>
       "They can't send another catch for $suit at $convention.";
 
@@ -85,17 +82,36 @@ abstract final class ReviewStrings {
   /// The undo action of the decline snackbar.
   static const undo = "Undo";
 
-  /// The screen reader labels of the row buttons (AC32).
-  static String approveFor(String name) => "Approve catch from $name";
+  /// The screen reader labels of the actions. Each names the player, or null
+  /// for one that is not available, and the suit (#639 G12).
+  static String approveFor(String? player, String suit) =>
+      "Approve ${_catchOf(player, suit)}";
 
   /// See [approveFor].
-  static String declineFor(String name) => "Decline catch from $name";
+  static String declineFor(String? player, String suit) =>
+      "Decline ${_catchOf(player, suit)}";
 
   /// See [approveFor].
-  static String restoreFor(String name) => "Restore catch from $name";
+  static String declineAndBlockFor(String? player, String suit) =>
+      "Decline and block ${_catchOf(player, suit)}";
 
   /// See [approveFor].
-  static String removeBlockFor(String name) => "Remove block for $name";
+  static String blockPlayerFor(String? player, String suit) => player == null
+      ? "Block player for $suit"
+      : "Block player $player for $suit";
+
+  /// See [approveFor].
+  static String restoreFor(String? player, String suit) =>
+      "Restore ${_catchOf(player, suit)}";
+
+  /// See [approveFor].
+  static String removeBlockFor(String? player, String suit) =>
+      "Remove block of ${player ?? _noPlayer} for $suit";
+
+  static String _catchOf(String? player, String suit) =>
+      "${player ?? _noPlayer}'s catch of $suit";
+
+  static const _noPlayer = "an unavailable player";
 
   /// The snackbars (AC18, AC19).
   static const approved = "Catch approved.";
