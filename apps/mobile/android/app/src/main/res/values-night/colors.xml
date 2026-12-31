@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The `color.scheme.surface` token of docs/design/tokens.dark.json.
+         token_parity_test.dart compares them. -->
+    <color name="splash_background">#0F0E13</color>
+</resources>

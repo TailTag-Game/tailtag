@@ -265,7 +265,7 @@ abstract final class FursuitStrings {
   /// The screen reader label of the QR code. It never holds the payload.
   static String qrLabel(String name) => "TailTag QR code for $name";
 
-  /// The text wordmark on the printed badge, until the logo exists (#432).
+  /// The text wordmark on the printed badge.
   static const wordmark = "TailTag";
 
   /// The instruction on the printed badge.

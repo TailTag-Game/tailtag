@@ -9,11 +9,11 @@ the identifier `app.tailtag`.
 The current UI is only a neutral scaffold proving startup, routing, and
 Riverpod composition.
 
-The launcher icon is a temporary placeholder: a violet tag with a
-paw-print cutout, on white. The official logo in #432
-replaces it. Android uses an adaptive vector icon in `android/app/src/main/res/`.
-iOS uses the PNG set in `ios/Runner/Assets.xcassets/AppIcon.appiconset/`. The
-splash screen is still the Flutter default.
+The launcher icon and the splash screen show the TailTag logo. Android uses
+vector files in `android/app/src/main/res/`, and iOS uses
+`ios/Runner/Assets.xcassets/`. The
+[brand README](../../docs/design/brand/README.md) gives the license terms of
+the logo and the steps to make these files again.
 
 Run these from the repository root on Windows, macOS, or Linux (iOS targets
 need macOS with Xcode):

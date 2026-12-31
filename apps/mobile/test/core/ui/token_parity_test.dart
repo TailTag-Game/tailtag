@@ -207,6 +207,70 @@ void main() {
     expect(problems, isEmpty);
   });
 
+  test("the native splash colors match the surface token", () {
+    String path(List<String> parts) => parts.join(Platform.pathSeparator);
+    String androidColor(String folder) =>
+        RegExp('<color name="splash_background">#([0-9A-Fa-f]{6})</color>')
+            .firstMatch(
+              File(
+                path([
+                  "android",
+                  "app",
+                  "src",
+                  "main",
+                  "res",
+                  folder,
+                  "colors.xml",
+                ]),
+              ).readAsStringSync(),
+            )!
+            .group(1)!
+            .toUpperCase();
+
+    final catalog = jsonDecode(
+      File(
+        path([
+          "ios",
+          "Runner",
+          "Assets.xcassets",
+          "SplashBackground.colorset",
+          "Contents.json",
+        ]),
+      ).readAsStringSync(),
+    ) as Map<String, Object?>;
+    final iosColors = {
+      for (final entry
+          in (catalog["colors"]! as List<Object?>).cast<Map<String, Object?>>())
+        if (entry["color"] case {
+          "components": {
+            "red": final String red,
+            "green": final String green,
+            "blue": final String blue,
+          },
+        })
+          switch (entry["appearances"]) {
+            null => "light",
+            [{"appearance": "luminosity", "value": "dark"}] => "dark",
+            final other => "unexpected $other",
+          }: [
+            red,
+            green,
+            blue,
+          ].map((part) => part.replaceFirst("0x", "")).join().toUpperCase(),
+    };
+
+    String surface(Map<String, Map<String, Object?>> tokens) =>
+        ((tokens["color.scheme.surface"]![r"$value"]!
+                    as Map<String, Object?>)["hex"]!
+                as String)
+            .substring(1)
+            .toUpperCase();
+
+    expect(androidColor("values"), surface(json));
+    expect(androidColor("values-night"), surface(darkJson));
+    expect(iosColors, {"light": surface(json), "dark": surface(darkJson)});
+  });
+
   for (final brightness in Brightness.values) {
     final isDark = brightness == Brightness.dark;
     final source = isDark ? darkJson : json;

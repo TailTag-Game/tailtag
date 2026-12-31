@@ -12,8 +12,8 @@ assets.
 
 | File | Purpose |
 | --- | --- |
-| `apps/site/index.html` | Public homepage with the TailTag name, short description, placeholder logo, privacy link, account deletion link, and contact email |
-| `apps/site/logo.svg` | Placeholder purple paw-tag glyph from `#568` using `docs/design/tokens.json` colors until `#432` replaces it |
+| `apps/site/index.html` | Public homepage with the TailTag name, short description, logo, privacy link, account deletion link, and contact email |
+| `apps/site/logo.svg` | The TailTag logo, a copy of `logo-tile-rounded.svg` from the [brand files](../design/brand/README.md) |
 | `apps/site/t/index.html` | Static page for regular phone camera scans of `https://tailtag.app/t#<token>`. It directs visitors to scan inside the TailTag app and never reads the URL fragment. |
 
 The pages do not use `<script>`, `<form>`, `<iframe>`, cookies, or remote fonts.
