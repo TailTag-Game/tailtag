@@ -72,6 +72,9 @@ class _CatchDetailSheet extends ConsumerStatefulWidget {
 class _CatchDetailSheetState extends ConsumerState<_CatchDetailSheet> {
   bool _closing = false;
 
+  /// The catch as the last list that had it shows it.
+  late CaughtFursuit _latest = widget.initialCaught;
+
   void _closeSoon() {
     if (_closing) {
       return;
@@ -87,13 +90,13 @@ class _CatchDetailSheetState extends ConsumerState<_CatchDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final catches = ref.watch(widget.catches);
-    CaughtFursuit? current = widget.initialCaught;
+    CaughtFursuit? current = _latest;
     if (catches != null) {
-      current =
-          catches
-              .where((item) => item.id == widget.initialCaught.id)
-              .firstOrNull ??
-          (widget.closeWhenMissing ? null : widget.initialCaught);
+      final listed = catches
+          .where((item) => item.id == widget.initialCaught.id)
+          .firstOrNull;
+      _latest = listed ?? _latest;
+      current = widget.closeWhenMissing ? listed : _latest;
     }
     final suitName = current != null && current.fursuit.available
         ? current.fursuit.name

@@ -189,7 +189,9 @@ void main() {
 
   group("the rows", () {
     testWidgets("a press on a recent catch opens its detail, which stays open "
-        "when a newer catch takes its place", (tester) async {
+        "with its latest text when a newer catch takes its place", (
+      tester,
+    ) async {
       final app = await _openHome(tester, homeNetwork(), fill: true);
       expect(
         find.descendant(
@@ -205,11 +207,17 @@ void main() {
       expect(find.text("Coffee-powered lynx."), findsOneWidget);
       expect(_key("catch-detail-report"), findsOneWidget);
 
-      app.network.enqueueHome(homeCatches, catchesReply([caughtJson(9)]));
-      app.container.read(foregroundSignalProvider.notifier).fire();
-      await app.settle();
+      // A refresh changes the bio, and the next one has no such catch.
+      for (final catches in [
+        [caughtJson(1, name: "Midnight Velvet", bio: "Tea-powered lynx.")],
+        [caughtJson(9)],
+      ]) {
+        app.network.enqueueHome(homeCatches, catchesReply(catches));
+        app.container.read(foregroundSignalProvider.notifier).fire();
+        await app.settle();
+        expect(find.text("Tea-powered lynx."), findsOneWidget);
+      }
       expect(_key("home-catch-9"), findsOneWidget);
-      expect(find.text("Coffee-powered lynx."), findsOneWidget);
     });
 
     testWidgets("the detail closes when its suit is no longer available", (
