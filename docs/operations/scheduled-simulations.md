@@ -204,7 +204,7 @@ Do all six steps again for each new release, while the schedule is disarmed. The
 
 Do these steps as root in the provider console. No command shows a secret.
 
-The host has no TPM, which is a chip that holds encryption keys. systemd then keeps its encryption key in a root-only file on the same disk. The encryption stops the users other than root. Root, a snapshot, or a backup of the disk can read all three credentials. Keep the backups and snapshots of the Droplet off.
+The host has no TPM, which is a chip that holds encryption keys. systemd then keeps its encryption key in a root-only file on the same disk. The encryption stops the users other than root. Root, a snapshot, or a backup of the disk can read all three credentials. Keep the backups and snapshots of the host off.
 
 1. Create the SSH key and encrypt it. The private key is never on a disk without encryption:
 
@@ -273,6 +273,18 @@ Do this proof once, and again after a rebuild of the host. Record each result in
     During a run, do the same with the output of `ps -ww -eo args e` and `docker inspect` for the run container.
 11. Disarm the schedule for one night, and do not pause the check. Healthchecks.io must email the owner. Then arm it again.
 
+## Replace the host
+
+Only one host can have an active schedule. Two hosts use the same identity pool at the same time, so one of them fails and keeps a recovery hold.
+
+1. On the new host, do the [setup](#set-up-the-schedule) with a new Render key and a new Clerk key. Do steps 1 to 5 and step 7 of the [host proof](#prove-the-host). Step 6 stops each host that uses the simulator account, so do it after step 3 of this list.
+2. On the old host, disarm the schedule. As root, run `systemctl disable --now tailtag-sim-nightly.timer`. Make sure that no run is active or held.
+3. On the new host, finish the host proof. Both hosts can use the same ping URL, because the old one no longer reports.
+4. After the first full night passes on the new host, collect the evidence of the old host. Then, as root on the old host, run `rm /etc/credstore.encrypted/tailtag-sim.*`.
+5. In Render, remove every key of the simulator account except the key of the new host. In Clerk, revoke the key of the old host. The deletion of a host does not revoke a key.
+6. Run a smoke test on the new host. It must pass.
+7. Delete the old host, and all its snapshots and backups.
+
 ## Rotate the credentials
 
 Rotate both credentials at least every 90 days, after a suspected exposure, and around each tester round.
@@ -314,7 +326,7 @@ Do this review on the days of the evidence collection.
 Do these steps in order. Do not wait for proof.
 
 1. In Render, remove the simulator account from the workspace. Then remove every SSH key of the account, and give it a new password.
-2. In Clerk, revoke the `staging-simulator` key.
+2. In Clerk, revoke the `staging-simulator` key. If the AWS account can be compromised, also end its sessions and change its sign-in.
 3. Redeploy Staging with a controlled promotion. An open shell ends with the old instance.
 4. Rotate the [listed Staging values](simulation-host.md#trust-and-compromise) and the Clerk key of the API. A shell on Staging can read all of them.
 5. In Clerk and in Staging, look for users and data that you did not create.
