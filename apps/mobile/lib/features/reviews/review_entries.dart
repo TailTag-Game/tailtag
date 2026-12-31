@@ -89,8 +89,8 @@ class _ReviewEntryState extends ConsumerState<ReviewEntry> {
               child: ListTile(
                 key: const Key("home-review"),
                 leading: CircleAvatar(
-                  backgroundColor: scheme.primaryContainer,
-                  foregroundColor: scheme.onPrimaryContainer,
+                  backgroundColor: scheme.secondaryContainer,
+                  foregroundColor: scheme.onSecondaryContainer,
                   child: const Icon(Icons.inbox_outlined),
                 ),
                 title: Text(ReviewStrings.toReview(count)),

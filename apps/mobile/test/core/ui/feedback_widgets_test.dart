@@ -6,6 +6,7 @@ import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/empty_state.dart";
+import "package:tailtag_mobile/core/ui/widgets/row_icon.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 
@@ -279,6 +280,28 @@ void main() {
   });
 
   group("EmptyState", () {
+    testWidgets("its icon circle and the row icon are gray, because blue "
+        "marks a press or a selection", (tester) async {
+      for (final widget in const [
+        EmptyState(icon: Icons.pets_outlined, title: "Title", body: "Body"),
+        RowIcon(Icons.pets_outlined),
+      ]) {
+        await tester.pumpWidget(themed(widget));
+        final circle = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.pets_outlined),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        expect(
+          (circle.decoration! as ShapeDecoration).color,
+          TokenColors.secondaryContainer,
+        );
+      }
+    });
+
     testWidgets("the title is a header", (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The `color.scheme.surface` token of docs/design/tokens.json.
-         token_parity_test.dart compares them. -->
-    <color name="splash_background">#F1F0F5</color>
+    <!-- Colors from docs/design/tokens.json. token_parity_test.dart
+         compares them. -->
+    <!-- The splash screen: the `color.scheme.primaryFixedDim` token. -->
+    <color name="splash_background">#D3DDFA</color>
+    <!-- The window behind the app: the `color.scheme.surface` token. -->
+    <color name="app_background">#F2F4FD</color>
 </resources>

@@ -68,11 +68,11 @@ void main() {
   const kinds = {
     AvatarKind.player: (
       Icons.person_outlined,
-      (TokenColors.primaryContainer, TokenColors.onPrimaryContainer),
+      (TokenColors.secondaryContainer, TokenColors.onSecondaryContainer),
     ),
     AvatarKind.fursuit: (
       Icons.pets_outlined,
-      (TokenColors.primaryContainer, TokenColors.onPrimaryContainer),
+      (TokenColors.secondaryContainer, TokenColors.onSecondaryContainer),
     ),
   };
   for (final MapEntry(key: kind, value: (icon, (background, foreground)))

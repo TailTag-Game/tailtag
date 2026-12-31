@@ -372,7 +372,7 @@ extension TailTagThemeContext on BuildContext {
 ///
 /// Every pressable control is a pill whose visible shape fills
 /// `size.minTarget`, so a player can hit it with fursuit paws. In the light
-/// theme, raised surfaces are white on the gray screen. In the dark theme,
+/// theme, raised surfaces are white on the soft screen. In the dark theme,
 /// surfaces step up in luminance using `surfaceContainer` (fields, chips,
 /// bars) and `surfaceContainerHigh`, the raised surface of the style sheet
 /// (cards, dialogs, bottom sheets).
@@ -542,7 +542,7 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
         if (states.contains(WidgetState.disabled)) {
           return BorderSide(color: scheme.onSurface.withValues(alpha: 0.12));
         }
-        // A selected chip keeps its edge, because its gray fill is close to
+        // A selected chip keeps its edge, because its soft fill is close to
         // the screen.
         return outline;
       }),
@@ -626,8 +626,8 @@ ThemeData buildTailTagTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: scheme.surfaceContainer,
       elevation: TokenElevation.level2,
       surfaceTintColor: Colors.transparent,
-      // A selected destination is gray, like a selected chip. The bold label
-      // is the cue that does not depend on color.
+      // A selected destination is soft blue, like a selected chip. The bold
+      // label is the cue that does not depend on color.
       indicatorColor: scheme.primaryContainer,
       indicatorShape: stadium,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
