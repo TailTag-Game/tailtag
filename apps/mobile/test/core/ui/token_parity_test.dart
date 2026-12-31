@@ -248,7 +248,11 @@ void main() {
             "blue": final String blue,
           },
         })
-          entry.containsKey("appearances") ? "dark" : "light": [
+          switch (entry["appearances"]) {
+            null => "light",
+            [{"appearance": "luminosity", "value": "dark"}] => "dark",
+            final other => "unexpected $other",
+          }: [
             red,
             green,
             blue,
