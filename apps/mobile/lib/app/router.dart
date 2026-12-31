@@ -679,9 +679,23 @@ class _HomeShell extends ConsumerWidget {
           selectedIndex: shell.currentIndex,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (index) {
-            shell.goBranch(index, initialLocation: index == shell.currentIndex);
             final path = _sectionPaths[index];
+            final opened = index != shell.currentIndex;
+            shell.goBranch(
+              index,
+              // Requests keeps its tab itself. Without the tab of an old link
+              // in the path, the same link can select its tab again.
+              initialLocation: !opened || path == AppPaths.requests,
+            );
             _readOnOpen(ref, path);
+            if (opened && path == AppPaths.requests) {
+              ref
+                  .read(
+                    sectionOpenSignalProvider(OpenSection.requestsReturned)
+                        .notifier,
+                  )
+                  .fire();
+            }
             if (path == AppPaths.home) {
               // The status of the convention can change too.
               unawaited(

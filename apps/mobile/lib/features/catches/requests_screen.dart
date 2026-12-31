@@ -71,9 +71,15 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
   /// The tab that a link or the player chose, or null for the default.
   RequestsTab? _chosen;
 
-  /// The default tab. It is picked one time, when the pending count is known,
-  /// so a review never moves the owner to the other tab (#639 G4).
+  /// The default tab, or null while the pending count is not known.
   RequestsTab? _default;
+
+  /// Whether [_default] stays. After that, a review or a new count never
+  /// moves the owner to the other tab while the section shows (#639 G4).
+  bool _defaultKept = false;
+
+  /// Whether the player pressed Sent. Then a return keeps Sent.
+  bool _pressedSent = false;
 
   late final TabController _tabs;
 
@@ -83,7 +89,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
   void initState() {
     super.initState();
     _chosen = widget.requestedTab;
-    _pickDefault(ref.read(pendingSummaryProvider));
+    _pickDefault(ref.read(pendingSummaryProvider), fresh: false);
     _tabs = TabController(
       length: RequestsTab.values.length,
       initialIndex: _active.index,
@@ -104,6 +110,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
     if (widget.requestedTab != null &&
         widget.requestedTab != oldWidget.requestedTab) {
       _chosen = widget.requestedTab;
+      // A press on Received changes the link too.
+      if (_chosen == RequestsTab.received) {
+        _pressedSent = false;
+      }
       _tabs.index = _active.index;
     }
     if (oldWidget.convention.id != widget.convention.id) {
@@ -117,13 +127,38 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
     super.dispose();
   }
 
-  void _pickDefault(PendingSummaryState state) {
+  /// Picks the default tab from [state]. A count of 0 from before the screen
+  /// opened can be old, so only a [fresh] 0 keeps Sent.
+  void _pickDefault(PendingSummaryState state, {required bool fresh}) {
     final summary = state.summary;
-    if (_default == null && summary != null) {
-      _default = summary.pendingCount > 0
-          ? RequestsTab.received
-          : RequestsTab.sent;
+    if (_defaultKept || summary == null) {
+      return;
     }
+    final waiting = summary.pendingCount > 0;
+    _default = waiting ? RequestsTab.received : RequestsTab.sent;
+    _defaultKept = fresh || waiting;
+  }
+
+  /// Picks the default tab again when the player returns from another
+  /// section. It can move the player only from Sent to Received.
+  void _pickOnReturn() {
+    if (_active == RequestsTab.received || _pressedSent) {
+      return;
+    }
+    setState(() {
+      _chosen = null;
+      _default = null;
+      _defaultKept = false;
+      _pickDefault(ref.read(pendingSummaryProvider), fresh: false);
+      _tabs.index = _active.index;
+    });
+  }
+
+  /// A touch on the list means that the player uses it, so a late count
+  /// cannot replace it.
+  void _keepDefault() {
+    _default = _active;
+    _defaultKept = true;
   }
 
   /// Reads the sent requests for the count on their tab. The Sent list reads
@@ -143,6 +178,9 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
   }
 
   void _select(RequestsTab tab) {
+    if (tab == RequestsTab.sent) {
+      _pressedSent = true;
+    }
     // A press on the default tab is a choice too, so a late count cannot
     // move the player away from it.
     if (tab == _chosen) {
@@ -155,10 +193,14 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
   @override
   Widget build(BuildContext context) {
     ref
+      ..listen(
+        sectionOpenSignalProvider(OpenSection.requestsReturned),
+        (_, _) => _pickOnReturn(),
+      )
       ..listen(pendingSummaryProvider, (_, next) {
-        if (_default == null) {
+        if (!_defaultKept) {
           setState(() {
-            _pickDefault(next);
+            _pickDefault(next, fresh: true);
             _tabs.index = _active.index;
           });
         }
@@ -207,16 +249,19 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
                 ],
               ),
             Expanded(
-              child: active == RequestsTab.received
-                  ? ReviewListView(
-                      convention: widget.convention,
-                      onReloadHome: widget.onReloadHome,
-                    )
-                  : _SentRequestsList(
-                      convention: widget.convention,
-                      onReloadHome: widget.onReloadHome,
-                      onScan: widget.onScan,
-                    ),
+              child: Listener(
+                onPointerDown: (_) => _keepDefault(),
+                child: active == RequestsTab.received
+                    ? ReviewListView(
+                        convention: widget.convention,
+                        onReloadHome: widget.onReloadHome,
+                      )
+                    : _SentRequestsList(
+                        convention: widget.convention,
+                        onReloadHome: widget.onReloadHome,
+                        onScan: widget.onScan,
+                      ),
+              ),
             ),
           ],
         ),
