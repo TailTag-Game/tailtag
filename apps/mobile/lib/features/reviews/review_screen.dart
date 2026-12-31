@@ -541,20 +541,15 @@ class _ReviewCard extends StatelessWidget {
           : null,
       menu: block == null && handle == null
           ? null
-          : PopupMenuButton<VoidCallback>(
+          : _CardMenu(
               // A player that is not available has no report action.
               key: Key(
                 handle == null
                     ? "review-menu-${request.id}"
                     : "report-menu-review-${request.id}",
               ),
-              icon: Icon(Icons.adaptive.more),
-              // Below the dots, so a double press on them does not reach the
-              // block item.
-              position: PopupMenuPosition.under,
               tooltip: ReportStrings.moreFor(handle ?? name),
-              onSelected: (run) => run(),
-              itemBuilder: (_) => [
+              items: [
                 if (block != null)
                   PopupMenuItem(
                     key: block.key,
@@ -615,6 +610,53 @@ class _ReviewCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The three-dot menu of a card. A double press on the dots only closes it.
+///
+/// The menu opens below the dots. Near the bottom of the screen, it has no
+/// room there and covers them, so the second press lands on an item. Each
+/// item ignores a press for [doublePressTime] after the menu opens (#639).
+class _CardMenu extends StatefulWidget {
+  const new({required this.tooltip, required this.items, super.key});
+
+  /// How long after the opening a press can still be a second press.
+  static const Duration doublePressTime = Duration(milliseconds: 500);
+
+  final String tooltip;
+
+  /// The items. The value of each one runs its action.
+  final List<PopupMenuEntry<VoidCallback>> items;
+
+  @override
+  State<_CardMenu> createState() => _CardMenuState();
+}
+
+class _CardMenuState extends State<_CardMenu> {
+  Timer? _doublePress;
+
+  @override
+  void dispose() {
+    _doublePress?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+    icon: Icon(Icons.adaptive.more),
+    position: PopupMenuPosition.under,
+    tooltip: widget.tooltip,
+    onOpened: () {
+      _doublePress?.cancel();
+      _doublePress = Timer(_CardMenu.doublePressTime, () {});
+    },
+    onSelected: (run) {
+      if (!(_doublePress?.isActive ?? false)) {
+        run();
+      }
+    },
+    itemBuilder: (_) => widget.items,
+  );
 }
 
 /// A menu item with a help text below its title.

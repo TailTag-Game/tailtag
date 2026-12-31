@@ -3,10 +3,12 @@ import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/ui/font_licenses.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
+import "package:tailtag_mobile/features/catches/request_list.dart";
 
 import "support/component_fixture.dart";
 import "support/ui_test_app.dart";
@@ -147,6 +149,50 @@ void main() {
       text.size.height,
       greaterThanOrEqualTo(text.getMaxIntrinsicHeight(text.size.width)),
     );
+  });
+
+  testWidgets("a request card shows its longest badge in full on a 360 px "
+      "phone at every text scale (#639)", (tester) async {
+    useScreen(tester, const Size(360, 800));
+    const label = "No longer available";
+    for (final scale in [1.0, 1.15, 1.2, 1.3, 1.5, 2.0]) {
+      await tester.pumpWidget(
+        themed(
+          SingleChildScrollView(
+            child: RequestCard(
+              suitName: "Alpha",
+              photoUrl: null,
+              title: "Alpha",
+              details: const ["Mon, Dec 28, 10:01 AM"],
+              badges: [requestBadge(CatchRequestState.unavailable, label)],
+              semanticsLabel: label,
+              menu: IconButton(
+                icon: const Icon(Icons.more_vert),
+                onPressed: () {},
+              ),
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      await tester.pump();
+
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(text.didExceedMaxLines, isFalse, reason: "scale $scale");
+      final lines =
+          text.size.height > text.getMinIntrinsicHeight(double.infinity) * 1.5
+          ? 2
+          : 1;
+      if (lines == 1) {
+        expect(
+          text.size.width,
+          greaterThanOrEqualTo(
+            text.getMaxIntrinsicWidth(double.infinity) - 0.5,
+          ),
+          reason: "scale $scale cuts off the label",
+        );
+      }
+    }
   });
 
   testWidgets("the license list has the license of each bundled font", (

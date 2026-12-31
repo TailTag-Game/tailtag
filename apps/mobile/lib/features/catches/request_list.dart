@@ -1,3 +1,4 @@
+import "package:flutter/semantics.dart";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
@@ -231,12 +232,18 @@ class RequestCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TokenSpacing.lg,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Semantics(
+              // The menu lies over the end of the first lines. The badges
+              // below it have the full width, so the longest one fits on one
+              // line of a small phone. The screen reader reads the card and
+              // then the menu.
+              Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: Stack(
+                  children: [
+                    Semantics(
                       container: true,
+                      sortKey: const OrdinalSortKey(0),
                       label: semanticsLabel,
                       excludeSemantics: true,
                       child: Row(
@@ -253,18 +260,32 @@ class RequestCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: TokenSpacing.xs,
                               children: [
-                                Text(
-                                  title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                for (final line in details)
+                                for (final line in [
                                   Text(
-                                    line,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  for (final detail in details)
+                                    Text(
+                                      detail,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
                                     ),
+                                ])
+                                  Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      end: menu == null
+                                          ? 0
+                                          : TokenSize.minTarget +
+                                                TokenSpacing.xs,
+                                    ),
+                                    child: line,
                                   ),
                                 Wrap(
                                   spacing: TokenSpacing.sm,
@@ -278,12 +299,17 @@ class RequestCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ),
-                  if (menu != null) ...[
-                    const SizedBox(width: TokenSpacing.xs),
-                    menu,
+                    if (menu != null)
+                      PositionedDirectional(
+                        top: 0,
+                        end: 0,
+                        child: Semantics(
+                          sortKey: const OrdinalSortKey(1),
+                          child: menu,
+                        ),
+                      ),
                   ],
-                ],
+                ),
               ),
               ...actions,
             ],

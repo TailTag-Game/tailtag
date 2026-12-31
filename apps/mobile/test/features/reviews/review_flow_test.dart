@@ -547,6 +547,75 @@ void main() {
     expect(app.network.catchCount(_action(2, "decline")), 0);
   });
 
+  for (final (name, id, available) in [
+    ("both items", 2, true),
+    // The server hides this player, so the menu has only the block item.
+    ("only the block item", 4, false),
+  ]) {
+    testWidgets("at the bottom of a phone screen, a double press on the three "
+        "dots of a menu with $name only closes the menu (#639)", (
+      tester,
+    ) async {
+      final app = await _openReview(tester, [
+        _rows([
+          for (var other = 11; other <= 14; other++)
+            _owner(id: other, handle: "p$other"),
+          _owner(id: id, playerAvailable: available),
+          for (var other = 15; other <= 18; other++)
+            _owner(id: other, handle: "p$other"),
+        ]),
+      ]);
+      tester.view
+        ..physicalSize = const Size(360, 720)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await app.settle();
+      final menu = _key(
+        available ? "report-menu-review-$id" : "review-menu-$id",
+      );
+      final item = _key("review-decline-block-$id");
+      final list = find
+          .descendant(
+            of: _key("review-list"),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(menu, 50, scrollable: list);
+      await app.settle();
+      // Puts the dots right above the navigation bar, where the menu has no
+      // room below them and covers them.
+      final bar = tester.getTopLeft(_key("home-bar")).dy;
+      final position = tester.state<ScrollableState>(list).position;
+      position.jumpTo(position.pixels + tester.getRect(menu).bottom - bar + 4);
+      await app.settle();
+      final dots = tester.getCenter(menu);
+      expect(dots.dy, greaterThan(bar - 60));
+
+      for (final gap in [150, 300, 450]) {
+        await tester.tapAt(dots);
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: gap));
+        expect(item, findsOneWidget, reason: "$gap ms");
+        await tester.tapAt(dots);
+        await app.settle();
+        expect(item, findsNothing, reason: "$gap ms");
+        expect(find.text(ReportStrings.prompt), findsNothing);
+        expect(
+          app.network.catchCount(_action(id, "decline")),
+          0,
+          reason: "$gap ms",
+        );
+      }
+
+      // The menu works after the double press.
+      await tester.tapAt(dots);
+      await app.settle();
+      await tester.tap(item);
+      await app.settle();
+      expect(app.network.catchCount(_action(id, "decline")), 1);
+    });
+  }
+
   testWidgets("the menu offers no block on an older or an approved request, "
       "and only the block for a player that is not available (#639)", (
     tester,
@@ -1017,7 +1086,8 @@ void main() {
     }
     final labels = tester.semantics
         .simulatedAccessibilityTraversal()
-        .map((node) => node.getSemanticsData().label)
+        .map((node) => node.getSemanticsData())
+        .map((data) => data.label.isEmpty ? data.tooltip : data.label)
         .toList();
     expect(
       labels,
@@ -1027,6 +1097,7 @@ void main() {
           startsWith("Sam, @sam, Alpha, Test Con, "),
           contains("Pending, Declined 1 time before here, Blocked"),
         ),
+        contains(ReportStrings.moreFor("@sam")),
         contains("Decline Sam's catch of Alpha"),
         contains("Approve Sam's catch of Alpha"),
         contains("Remove block of Sam for Alpha"),
