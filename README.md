@@ -123,4 +123,4 @@ Participation in TailTag spaces is governed by the organization’s [Code of Con
 
 TailTag is licensed under the [Apache License 2.0](LICENSE).
 
-The TailTag name, logos, branding, artwork, and other non-code assets are not necessarily covered by the software license unless explicitly stated.
+The TailTag name, logos, branding, artwork, and other non-code assets are not necessarily covered by the software license unless explicitly stated. The [brand README](docs/design/brand/README.md) gives the terms for the TailTag name and logo.
