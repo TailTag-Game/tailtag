@@ -8,7 +8,9 @@ import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
+import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 
 import "../../support/app_test_support.dart";
 import "../../support/auth_test_support.dart";
@@ -49,6 +51,18 @@ ConventionReply _conventions() =>
 ConventionReply _enrollments() =>
     ConventionReply.list([_joinedEnrollment(), _currentEnrollment()]);
 ConventionReply _selected() => ConventionReply.selection(_currentEnrollment());
+
+/// The requests that move the entry stage or the picker. The home and the suit
+/// screens read their own data next to them.
+List<String> _stageLog(AppHarness app) => app.network.logWithoutReview
+    .where((item) => !item.contains("fursuit"))
+    .toList();
+
+/// Pulls the home down to refresh it.
+Future<void> _pull(AppHarness app) async {
+  await app.tester.fling(_key("home-scroll"), const Offset(0, 600), 2000);
+  await app.settle();
+}
 
 /// A tall window, so every row is on screen and can take a tap.
 void _tallWindow(WidgetTester tester) {
@@ -267,8 +281,10 @@ void main() {
             tab: [
               "account-menu",
               _change,
-              "convention-refresh",
               "convention-show-tag",
+              "home-catches-header",
+              "home-suits-header",
+              "home-suits-add",
               "nav-home",
               "nav-catches",
               "nav-requests",
@@ -277,9 +293,14 @@ void main() {
             spoken: [
               contains("Current Con"),
               "Change convention",
-              "Scan a TailTag",
+              CatchStrings.scanTag,
               "Catching isn't open at Current Con right now.",
               ConventionStrings.showMyTag,
+              ConventionStrings.recentCatches,
+              ConventionStrings.seeAllCatches,
+              FursuitStrings.mySuits,
+              ConventionStrings.seeAllSuits,
+              FursuitStrings.registerSuit,
             ],
           ),
           (
@@ -287,7 +308,9 @@ void main() {
             open: _onPickerFromHome,
             tab: [_closeKey, "account-menu", _action(1), _action(2)],
             spoken: [
+              ConventionStrings.currentConvention,
               contains("Current Con"),
+              ConventionStrings.otherConventions,
               contains("Fresh Con"),
               "Join and enter",
               contains("Joined Con"),
@@ -359,6 +382,49 @@ void main() {
       expect(currentTop, lessThan(freshTop));
       expect(freshTop, lessThan(tester.getTopLeft(_text("Joined Con")).dy));
       expect(app.network.count(_getActive), 1, reason: "no separate read");
+      expect(app.network.conventionWrites, isEmpty);
+    });
+
+    testWidgets("the current convention has its own header, and with none no "
+        "header shows", (tester) async {
+      await _onPickerFromHome(tester);
+      double top(String text) => tester.getTopLeft(_text(text)).dy;
+
+      expect(
+        [
+          ConventionStrings.currentConvention,
+          "Current Con",
+          ConventionStrings.otherConventions,
+          "Fresh Con",
+          "Joined Con",
+        ].map(top),
+        orderedEquals(
+          [
+            ConventionStrings.currentConvention,
+            "Current Con",
+            ConventionStrings.otherConventions,
+            "Fresh Con",
+            "Joined Con",
+          ].map(top).toList()..sort(),
+        ),
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await _onFirstPicker(tester, conventions: [_conventions()]);
+      expect(_text("Fresh Con"), findsOneWidget);
+      expect(_text(ConventionStrings.currentConvention), findsNothing);
+      expect(_text(ConventionStrings.otherConventions), findsNothing);
+    });
+
+    testWidgets("a press on a card, away from its button, joins nothing", (
+      tester,
+    ) async {
+      final app = await _onPickerFromHome(tester);
+
+      await tester.tap(_text("Fresh Con"));
+      await app.settle();
+
+      expect(app.path, AppPaths.conventionPicker);
       expect(app.network.conventionWrites, isEmpty);
     });
 
@@ -507,11 +573,7 @@ void main() {
         expect(app.network.conventionWrites, hasLength(1));
         expect(app.network.conventionWrites.single.request, c.request);
         expect(app.network.conventionWrites.single.body, c.body);
-        expect(
-          app.network.logWithoutReview.last,
-          c.request,
-          reason: "no read follows",
-        );
+        expect(_stageLog(app).last, c.request, reason: "no read follows");
         expect(_text(c.row == 1 ? "Fresh Con" : "Joined Con"), findsOneWidget);
       });
     }
@@ -855,13 +917,13 @@ void main() {
   group("Change convention", () {
     testWidgets("Close returns at once with no read", (tester) async {
       final app = await _onPickerFromHome(tester);
-      final before = app.network.logWithoutReview.length;
+      final before = _stageLog(app).length;
 
       await app.tap(_closeKey);
 
       expect(app.path, AppPaths.home);
       expect(_text("Current Con"), findsOneWidget);
-      expect(app.network.logWithoutReview.length, before);
+      expect(_stageLog(app).length, before);
     });
 
     testWidgets("Close during a read drops the late lists", (tester) async {
@@ -949,7 +1011,6 @@ void main() {
           c.banner ? findsOneWidget : findsNothing,
         );
         expect(_key(_change), findsOneWidget);
-        expect(_key("convention-refresh"), findsOneWidget);
         expect(_key("convention-show-tag"), findsOneWidget);
         expect(_key("account-menu"), findsOneWidget);
       });
@@ -974,37 +1035,29 @@ void main() {
       expect(_text("Nov 8, 2026"), findsOneWidget);
     });
 
-    testWidgets("Refresh runs the silent read path", (tester) async {
+    testWidgets("a pull runs the silent read path", (tester) async {
       final app = await _onHome(tester);
       app.network.enqueueSelection(
         ConventionReply.selection(enrollmentJson(convention: _joined)),
       );
 
-      await app.tap("convention-refresh");
+      await _pull(app);
 
       expect(_text("Joined Con"), findsOneWidget);
       expect(app.network.count(_getMe), 1);
       expect(app.network.conventionWrites, isEmpty);
     });
 
-    testWidgets("Refresh shows a busy state", (tester) async {
-      final app = await _onHome(tester, profiles: [ProfileReply.stalled]);
-
-      await tester.tap(_key("convention-refresh"));
-      await tester.pump();
-
-      expect(
-        tester.widget<IconButton>(_key("convention-refresh")).onPressed,
-        isNull,
+    testWidgets("a press on Home runs the silent read path", (tester) async {
+      final app = await _onHome(tester);
+      app.network.enqueueSelection(
+        ConventionReply.selection(enrollmentJson(convention: _joined)),
       );
-      expect(
-        find.descendant(
-          of: _key("convention-refresh"),
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-      );
-      await _drain(app);
+
+      await app.tap("nav-home");
+
+      expect(_text("Joined Con"), findsOneWidget);
+      expect(app.network.count(_getMe), 1);
     });
 
     testWidgets(
@@ -1021,7 +1074,7 @@ void main() {
       },
     );
 
-    testWidgets("Show my TailTag sheet lists suits on demand without "
+    testWidgets("the QR code sheet lists suits on demand without "
         "pre-fetching tags", (tester) async {
       final app = await _onHome(tester);
       const alphaSuit =
@@ -1061,20 +1114,17 @@ void main() {
       tester,
     ) async {
       final app = await _onHome(tester);
-      final before = app.network.logWithoutReview.length;
+      final before = _stageLog(app).length;
 
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
         ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await app.settle();
-      expect(app.network.logWithoutReview.length, before);
+      expect(_stageLog(app).length, before);
 
       await _foreground(app);
 
-      expect(app.network.logWithoutReview.sublist(before), [
-        _getProfile,
-        _getActive,
-      ]);
+      expect(_stageLog(app).sublist(before), [_getProfile, _getActive]);
       expect(app.network.conventionWrites, isEmpty);
       expect(app.path, AppPaths.home);
     });

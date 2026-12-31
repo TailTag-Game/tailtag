@@ -38,6 +38,7 @@ import "package:tailtag_mobile/core/session/player_profile_providers.dart";
 import "package:tailtag_mobile/core/session/player_profile_repository.dart";
 import "package:tailtag_mobile/core/ui/delayed_visibility.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
+import "package:tailtag_mobile/features/conventions/home_controller.dart";
 
 import "api_test_support.dart";
 import "auth_test_support.dart";
@@ -294,6 +295,73 @@ final class ScriptedNetwork extends http.BaseClient {
   void releaseCatch(int index, ConventionReply reply) => _heldCatches[index]
       .complete(_replyWith(reply.status, reply.body, reply.headers));
 
+  /// Each read that only the home sends (#637), as `METHOD path?query`: its
+  /// newest catches, its count of requests to review, and its first suit
+  /// reads. They stay out of [catchRequests] and [suitRequests] and take no
+  /// reply that a test queued for another screen.
+  final List<String> homeRequests = [];
+
+  final Map<String, List<ConventionReply>> _homeReplies = {};
+
+  /// Queues [reply] for the next home read of [path], such as
+  /// `/api/catches/`. With no queued reply, the home gets empty data.
+  ///
+  /// The home and the suit screens send the same suit reads. The first one of
+  /// each path is the one of the home, and later ones answer [enqueueSuit].
+  void enqueueHome(String path, ConventionReply reply) =>
+      (_homeReplies[path] ??= []).add(reply);
+
+  bool _isHomeRead(http.BaseRequest request) {
+    if (request.method != "GET") {
+      return false;
+    }
+    final path = request.url.path;
+    final query = request.url.queryParameters;
+    return switch (path) {
+      "/api/catches/" => query["page_size"] == "$homeRowLimit",
+      "/api/catches/incoming-requests/summary/" => query.containsKey(
+        "convention_id",
+      ),
+      _ =>
+        (path == "/api/fursuits/" || path.endsWith("/fursuit-activations/")) &&
+            !homeRequests.contains("GET $path"),
+    };
+  }
+
+  Future<http.StreamedResponse> _sendHome(http.BaseRequest request) async {
+    final path = request.url.path;
+    final query = request.url.query;
+    homeRequests.add(query.isEmpty ? "GET $path" : "GET $path?$query");
+    final queue = _homeReplies[path];
+    final reply = queue != null && queue.isNotEmpty
+        ? queue.removeAt(0)
+        : ConventionReply(
+            body: switch (path) {
+              "/api/catches/" =>
+                '{"catch_count": 0, "next": null, "previous": null, '
+                    '"results": []}',
+              "/api/catches/incoming-requests/summary/" =>
+                '{"pending_count": 0, "fursuits": []}',
+              _ => "[]",
+            },
+          );
+    if (reply.fails) {
+      throw http.ClientException("connection broke", request.url);
+    }
+    if (!reply.held) {
+      return _replyWith(reply.status, reply.body);
+    }
+    final held = Completer<http.StreamedResponse>();
+    _heldHome.add(held);
+    return await held.future;
+  }
+
+  final List<Completer<http.StreamedResponse>> _heldHome = [];
+
+  /// Answers held home read [index] with [reply].
+  void releaseHome(int index, ConventionReply reply) =>
+      _heldHome[index].complete(_replyWith(reply.status, reply.body));
+
   /// Whether [request] is the pending summary read. The home and the suit
   /// screens send it on their own (#512), so tests about other traffic
   /// leave it out. Every other review request stays visible.
@@ -390,6 +458,9 @@ final class ScriptedNetwork extends http.BaseClient {
         return await held.future;
       }
       return _replyWith(flags.status, flags.body);
+    }
+    if (_isHomeRead(request)) {
+      return await _sendHome(request);
     }
     log.add("${request.method} ${request.url.path}");
     if (request.url.path == "/api/profile/" ||

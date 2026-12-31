@@ -93,8 +93,8 @@ class Stat extends StatelessWidget {
 
 /// Two or three [Stat]s side by side with equal widths.
 ///
-/// Above a text scale of [StatusBadge.maxBesideTitleTextScale] they stack, so
-/// no word breaks in the middle.
+/// Above a text scale of [StatusBadge.maxBesideTitleTextScale], and when a
+/// label does not fit on one line, they stack, so no word breaks in the middle.
 class StatRow extends StatelessWidget {
   /// Creates the row.
   const new({required this.children, super.key});
@@ -102,26 +102,51 @@ class StatRow extends StatelessWidget {
   /// The stats, all of the same variant.
   final List<Stat> children;
 
+  static const double _gap = TokenSpacing.sm;
+
   @override
-  Widget build(BuildContext context) {
-    final largeText =
-        MediaQuery.textScalerOf(context).scale(1) >
-        StatusBadge.maxBesideTitleTextScale;
-    if (largeText) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TokenSpacing.sm,
-        children: children,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final largeText =
+          MediaQuery.textScalerOf(context).scale(1) >
+          StatusBadge.maxBesideTitleTextScale;
+      if (largeText || !_labelsFit(context, constraints.maxWidth)) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _gap,
+          children: children,
+        );
+      }
+      // Boxes in one row have the height of the tallest one.
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _gap,
+          children: [for (final stat in children) Expanded(child: stat)],
+        ),
       );
-    }
-    // Boxes in one row have the height of the tallest one.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TokenSpacing.sm,
-        children: [for (final stat in children) Expanded(child: stat)],
-      ),
-    );
+    },
+  );
+
+  /// Whether each label fits on one line of its share of [width].
+  bool _labelsFit(BuildContext context, double width) {
+    final share = (width - _gap * (children.length - 1)) / children.length;
+    return children.every((stat) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: stat.label,
+          style: DefaultTextStyle.of(context).style
+              .merge(Theme.of(context).textTheme.labelMedium),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final labelWidth = painter.width;
+      painter.dispose();
+      return labelWidth <=
+          share - (stat.variant == StatVariant.boxed ? TokenSpacing.md * 2 : 0);
+    });
   }
 }

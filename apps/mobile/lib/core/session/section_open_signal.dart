@@ -4,6 +4,9 @@ import "package:flutter_riverpod/misc.dart";
 /// Home-shell sections that stay mounted and read again when opened again
 /// (#511 AC25, AC29; #572).
 enum OpenSection {
+  /// The Home section (#637 G9).
+  home,
+
   /// The Catches section.
   catches,
 

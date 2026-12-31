@@ -110,7 +110,7 @@ Run K-01 on each phone right before its first scan. The iPhone runs it before J-
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| K-01 | Both | Tap "Scan a TailTag". Tap "Turn on camera". Refuse in the system prompt. Tap "Open settings", allow the camera, and return to TailTag. | Before the system prompt, the intro text and "Turn on camera" show. After the refusal, "TailTag needs camera access to scan tags. Turn it on in Settings." and "Open settings" stay. After the return, "Point your camera at a TailTag." shows and the camera runs. | AC46 |
+| K-01 | Both | Tap "Scan QR code". Tap "Turn on camera". Refuse in the system prompt. Tap "Open settings", allow the camera, and return to TailTag. | Before the system prompt, the intro text and "Turn on camera" show. After the refusal, "TailTag needs camera access to scan tags. Turn it on in Settings." and "Open settings" stay. After the return, "Point your camera at a TailTag." shows and the camera runs. | AC46 |
 
 ### Journeys
 
@@ -121,7 +121,7 @@ Journey 1 uses P as the owner on the Pixel and I as the player on the iPhone. It
 | J-01 | Owner | Open Suits. Tap "Add a suit". Enter a synthetic name. In journey 1, tap "Choose photo" and pick a synthetic image, so that K-01 still starts with no camera permission on the Pixel. In journey 2, tap "Take photo". Save. | The suit shows in My suits with its photo. On the iPhone, the photo is a HEIC camera photo. | AC11 |
 | J-02 | Owner | Open the suit. Turn on "Participating" under "At C3". Turn on "Out for catching". | The row says "Out until" a time. The suit shows as catchable. | AC11 |
 | J-03 | Owner | Tap "Show TailTag". Tap "Share tag image". Print it at actual size. | The share sheet opens. The printer prints the badge. | AC12 |
-| J-04 | Player | Tap "Scan a TailTag". Point the camera at the print from arm's length, in normal indoor light. | A haptic tap. The preview shows the suit photo, the suit name, and C3. | AC13 |
+| J-04 | Player | Tap "Scan QR code". Point the camera at the print from arm's length, in normal indoor light. | A haptic tap. The preview shows the suit photo, the suit name, and C3. | AC13 |
 | J-05 | Player | In journey 1, double-tap "Catch {name}". In journey 2, run N-01 instead. Tap "See my requests". | "Catch sent. {name}'s owner will review it by the end of {date}." Requests shows one row, "Waiting for review", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
 | J-06 | Owner | Return to the home. Tap the review row. | The home row shows the pending count. Review catches shows the request as "Waiting for review" with the player name and handle. | AC13 |
 | J-07 | Owner | Open the suit. Turn off "Out for catching". | The snackbar says "Catch session ended. Requests already sent stay for you to review." The request stays pending. | AC14 |

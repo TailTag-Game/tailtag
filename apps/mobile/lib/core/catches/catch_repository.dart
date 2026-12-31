@@ -119,11 +119,12 @@ final class CatchRepository {
     };
   }
 
-  /// Page [page] of the collection, with the server page size of 20.
+  /// Page [page] of the collection, with [pageSize] catches.
   /// It is filtered to [conventionId] when that is not null.
   Future<CatchHistoryPage> listCatches({
     int? conventionId,
     int page = 1,
+    int pageSize = 20,
     ApiCancellation? cancellation,
   }) async {
     final response = await _transport.execute(
@@ -132,6 +133,7 @@ final class CatchRepository {
       call: (token) => _transport.catches.catchHistoryList(
         conventionId: conventionId,
         page: page,
+        pageSize: pageSize,
         cancellation: token,
       ),
     );
@@ -142,6 +144,7 @@ final class CatchRepository {
     return CatchHistoryPage(
       items: [for (final item in body.results) _caught(item)],
       hasNext: body.next != null,
+      catchCount: body.catchCount,
     );
   }
 
@@ -168,13 +171,19 @@ final class CatchRepository {
     };
   }
 
-  /// The pending counts on the owner's suits in every open review window.
-  Future<PendingSummary> pendingSummary({ApiCancellation? cancellation}) async {
+  /// The pending counts on the owner's suits in every open review window, or
+  /// only at [conventionId] when that is not null.
+  Future<PendingSummary> pendingSummary({
+    int? conventionId,
+    ApiCancellation? cancellation,
+  }) async {
     final response = await _transport.execute(
       operationId: "catchIncomingRequestsSummary",
       cancellation: cancellation,
-      call: (token) =>
-          _transport.catches.catchIncomingRequestsSummary(cancellation: token),
+      call: (token) => _transport.catches.catchIncomingRequestsSummary(
+        conventionId: conventionId,
+        cancellation: token,
+      ),
     );
     return switch (response) {
       api.CatchIncomingRequestsSummaryResponse200(:final body) =>

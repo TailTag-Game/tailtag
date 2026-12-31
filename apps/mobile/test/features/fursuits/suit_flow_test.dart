@@ -1876,6 +1876,8 @@ void main() {
     ) async {
       final network = ScriptedNetwork([200, 200])
         ..enqueueSuit(_list, _rows([_fursuit()]))
+        // The home of the second player and then the suit list read it.
+        ..enqueueSuit(_list, _rows([_fursuit(id: 6, name: "Bravo")]))
         ..enqueueSuit(_list, _rows([_fursuit(id: 6, name: "Bravo")]));
       final app = await _openSuits(tester, network);
       expect(find.text("Alpha"), findsOneWidget);
