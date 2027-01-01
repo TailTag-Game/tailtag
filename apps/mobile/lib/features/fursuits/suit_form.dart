@@ -3,6 +3,7 @@ import "dart:typed_data";
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/ui/code_point_limit.dart";
+import "package:tailtag_mobile/core/ui/reduced_motion.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -27,7 +28,7 @@ void showSuitFormPart(GlobalKey key) {
     if (context != null && context.mounted) {
       Scrollable.ensureVisible(
         context,
-        duration: MediaQuery.disableAnimationsOf(context)
+        duration: reducedMotionOf(context)
             ? Duration.zero
             : kThemeAnimationDuration,
         curve: Easing.standard,

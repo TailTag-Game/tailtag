@@ -717,6 +717,18 @@ final class AppHarness {
     await tester.tap(target);
     await settle();
   }
+
+  /// Sends the catch of the scan preview: a full slide of the button, or a tap
+  /// where large text shows the plain button (#577).
+  Future<void> sendCatch() async {
+    final slide = find.byKey(const Key("scan-slide"));
+    if (slide.evaluate().isEmpty) {
+      await tap("scan-confirm");
+      return;
+    }
+    await tester.drag(slide, const Offset(0, -96));
+    await settle();
+  }
 }
 
 /// Pumps the whole app with only the network and the native session faked.

@@ -73,6 +73,9 @@ abstract final class CatchStrings {
   /// The confirm button of the preview.
   static String catchSuit(String name) => "Catch $name";
 
+  /// The hint above the button that the player slides up.
+  static const slideUp = "Slide up";
+
   /// The button that drops the preview or the result and scans again.
   static const scanAnother = "Scan another";
 

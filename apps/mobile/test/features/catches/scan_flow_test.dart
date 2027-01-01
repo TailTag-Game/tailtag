@@ -314,7 +314,7 @@ void main() {
     expect(network.catchCount(_submit), 0);
     expect(_top(app), AppPaths.scan);
 
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     expect(network.catchCount(_submit), 1);
     expect(jsonDecode(network.catchRequestsWithoutReview.last.body), {
@@ -373,7 +373,7 @@ void main() {
     await app.tap("nav-home");
     await app.tap("convention-scan");
     await _read(app, scanners, _payload);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     await app.tap("scan-see-requests");
 
@@ -526,7 +526,7 @@ void main() {
 
         await _read(app, scanners, _payload);
         if (!c.atPreview) {
-          await app.tap("scan-confirm");
+          await app.sendCatch();
         }
 
         expect(_result(tester), c.text);
@@ -638,7 +638,7 @@ void main() {
         final reads = network.count(_selection);
         await _read(app, scanners, _payload);
 
-        await app.tap("scan-confirm");
+        await app.sendCatch();
 
         expect(_result(tester), CatchStrings.conventionChanged);
         expect(network.count(_selection), reads + 1);
@@ -668,9 +668,7 @@ void main() {
       scanners: scanners,
     );
     await _read(app, scanners, _payload);
-    await tester.ensureVisible(_key("scan-confirm"));
-    await tester.pump();
-    await tester.tap(_key("scan-confirm"));
+    await tester.drag(_key("scan-slide"), const Offset(0, -96));
     // Short pumps let the response arrive before the countdown moves.
     for (var i = 0; i < 20 && _key("scan-retry").evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 10));
@@ -709,7 +707,7 @@ void main() {
     );
     await _read(app, scanners, _payload);
 
-    await app.tap("scan-confirm");
+    await app.sendCatch();
     expect(_result(tester), (
       title: "Catch not confirmed",
       body:
@@ -810,7 +808,7 @@ void main() {
 
     await _read(app, scanners, _payload);
     expect(tester.takeException(), isNull);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
     expect(tester.takeException(), isNull);
     expect(
       tester.widget<TailTagButton>(_key("scan-again")).variant,
@@ -887,7 +885,7 @@ void main() {
       scanners: scanners,
     );
     await _read(app, scanners, _payload);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     expect(
       tester.getSemantics(_key("scan-result")),
@@ -938,7 +936,7 @@ void main() {
     await app.tap("nav-home");
     await app.tap("convention-scan");
     await _read(app, scanners, _payload);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     await app.tap("scan-see-catches");
 
@@ -976,7 +974,7 @@ void main() {
       scanners: scanners,
     );
     await _read(app, scanners, _payload);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     // The player changed the convention on another phone.
     network.enqueueSelection(

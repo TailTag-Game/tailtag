@@ -14,6 +14,7 @@ This folder holds the TailTag theme and the shared widgets. A shared widget is a
 | `tailtag_theme.dart` | `buildTailTagTheme()`, `buildTailTagDarkTheme()`, `TailTagColors.light`, `TailTagColors.dark`, and `context.tailTag` |
 | `font_licenses.dart` | `registerFontLicenses()`, which adds the bundled font licenses to the Flutter license list |
 | `delayed_visibility.dart` | The 500 ms loading delay and `DelayedVisibility` |
+| `reduced_motion.dart` | `reducedMotionOf`, the one check for the reduced motion settings of Android and the iPhone |
 | `generic_error.dart` | The generic error banner text and `genericErrorFor` |
 | `ui_strings.dart` | The English text that shared UI owns |
 | `image_cache.dart` | `TailTagImageCache`, the disk cache for player and fursuit images |
@@ -29,6 +30,7 @@ This folder holds the TailTag theme and the shared widgets. A shared widget is a
 - Use `StatusBadge` for a status label. In a `ListTile`, place it with `StatusBadge.rowTrailing` and `StatusBadge.rowSubtitle`.
 - Use `TailTagAvatar`, `EmptyState`, `StatusBanner`, `SectionHeader`, `GroupedListCard`, `PhotoTile`, `Stat`, and `TailTagTabs` for those parts. Put two or three stats in a `StatRow`.
 - For a server error, call `genericErrorFor`. If it returns an error, show it in a `StatusBanner`. If it returns null, the feature decides what to show.
+- Before you animate, call `reducedMotionOf`. Do not read `MediaQuery.disableAnimationsOf`, because it misses the iPhone setting.
 - Wrap a loading indicator in `DelayedVisibility`, so a fast response does not flash.
 - For padding and gaps, use the `Token` constants, for example `TokenSpacing.lg`. Do not write a literal size or color.
 

@@ -122,7 +122,7 @@ Journey 1 uses P as the owner on the Pixel and I as the player on the iPhone. It
 | J-02 | Owner | Open the suit. Turn on "Participating" under "At C3". Turn on "Out for catching". | The row says "Out until" a time. The suit shows as catchable. | AC11 |
 | J-03 | Owner | Tap "Show TailTag". Tap "Share tag image". Print it at actual size. | The share sheet opens. The printer prints the badge. | AC12 |
 | J-04 | Player | Tap "Scan QR code". Point the camera at the print from arm's length, in normal indoor light. | A haptic tap. The preview shows the suit photo, the suit name, and C3. | AC13 |
-| J-05 | Player | In journey 1, double-tap "Catch {name}". In journey 2, run N-01 instead. Tap "View requests". | "Catch sent" and "{name}'s owner must approve it by the end of {date}." Sent shows one row, "Pending", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
+| J-05 | Player | In journey 1, slide "Catch {name}" up to the top two times, one directly after the other. In journey 2, run N-01 instead. Tap "View requests". | "Catch sent" and "{name}'s owner must approve it by the end of {date}." Sent shows one row, "Pending", under C3 with "Owners can review until the end of {date}". | AC13, AC38 |
 | J-06 | Owner | Return to the home. Tap the review row. | The home row shows the pending count. Received shows the request as "Pending" with the player name and handle. | AC13 |
 | J-07 | Owner | Open the suit. Turn off "Out for catching". | The snackbar says "Catch session ended. Requests already sent stay for you to review." The request stays pending. | AC14 |
 
@@ -132,7 +132,7 @@ Run these rows in journey 2. I is the owner on the iPhone, and P is the player o
 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
-| N-01 | Android | With the preview open, turn on airplane mode. Tap "Catch {name}". Turn off airplane mode. Tap "Check again". | First "Catch not confirmed" and "Check your connection, then check again. You can also check Requests and Catches." Then "Catch sent". Requests shows one pending row for S-I1. The window shows the failed send did not reach the server. | AC42, AC43 |
+| N-01 | Android | With the preview open, turn on airplane mode. Slide "Catch {name}" up to the top. Turn off airplane mode. Tap "Check again". | First "Catch not confirmed" and "Check your connection, then check again. You can also check Requests and Catches." Then "Catch sent". Requests shows one pending row for S-I1. The window shows the failed send did not reach the server. | AC42, AC43 |
 | N-02 | iOS | Turn on airplane mode. In Received, tap Decline. Turn off airplane mode. Pull to refresh. | A connection banner shows. The red "No internet connection. Check your connection, then try again." banner replaces the unknown-outcome text while the phone is offline. After the refresh, the row stays "Pending". | AC42, AC43 |
 | N-03 | iOS | Turn on airplane mode. Tap Approve. Turn off airplane mode. Pull to refresh. | The same connection banner. After the refresh, the row stays "Pending". No catch exists. | AC42, AC43 |
 | N-04 | Android | Turn on airplane mode. In Sent, tap Withdraw and confirm. Turn off airplane mode. Pull to refresh. | A connection banner shows, such as "We couldn't confirm the withdrawal. This is the current state." or the red no-connection banner. After the refresh, the row stays "Pending". | AC42, AC43 |
@@ -148,7 +148,7 @@ These rows leave one pending request and one declined request at C3 for the clos
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | C-00 | Both | P registers S-P2 on the Pixel, and I registers S-I2 on the iPhone. Each owner turns on "Participating" and "Out for catching" for the new suit and opens its tag. | Each new suit says "Out until" a time. | AC28 |
-| C-01 | iOS | I scans the S-P2 tag screen on the Pixel and taps "Catch {name}". | "Catch sent". I has a pending request for S-P2 at C3. P leaves it pending. | AC28 |
+| C-01 | iOS | I scans the S-P2 tag screen on the Pixel and slides "Catch {name}" up to the top. | "Catch sent". I has a pending request for S-P2 at C3. P leaves it pending. | AC28 |
 | C-02 | Both | P scans the S-I2 tag screen on the iPhone and sends the catch. I declines that request in Received and waits 15 seconds. | The row says "Declined" and offers Restore. | AC28 |
 
 Then run J-07 for S-P1 on the Pixel and for S-I1 on the iPhone.
@@ -175,10 +175,10 @@ P is the owner on the Pixel, and I is the player on the iPhone. These rows use S
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | T-01 | Android | Change convention and enter C2. Open S-P1. Turn on "Participating" under "At C2" and "Out for catching". Open the tag. | The session runs at C2. The tag version is the same as in J-03. | AC18 |
-| T-02 | iOS | Change convention and enter C2. Run N-07: turn on Network Link Conditioner with the "Very Bad Network" profile. Scan the S-P1 print and tap "Catch {name}". If the result is the unknown outcome, tap "Check again" until a result shows. Turn off Network Link Conditioner. | "Catch sent", or an unknown outcome and then "Catch sent". Requests shows one pending row for S-P1 at C2. | AC18, AC44 |
+| T-02 | iOS | Change convention and enter C2. Run N-07: turn on Network Link Conditioner with the "Very Bad Network" profile. Scan the S-P1 print and slide "Catch {name}" up to the top. If the result is the unknown outcome, tap "Check again" until a result shows. Turn off Network Link Conditioner. | "Catch sent", or an unknown outcome and then "Catch sent". Requests shows one pending row for S-P1 at C2. | AC18, AC44 |
 | T-03 | Android | On the tag screen, tap "Replace tag" and confirm. | "Tag replaced. Print the new one." The tag version goes up by 1. The suit still says "Out until" a time. | AC19, AC20 |
 | T-04 | iOS | Scan the old print. | "Not available" and "This TailTag can't be caught right now." | AC19 |
-| T-05 | iOS | Scan the new tag on the Pixel screen. Tap "Catch {name}". | The preview shows S-P1 at C2. Then "Already sent" and "You already sent a catch for {name}. It's waiting for review." | AC19, AC38 |
+| T-05 | iOS | Scan the new tag on the Pixel screen. Slide "Catch {name}" up to the top. | The preview shows S-P1 at C2. Then "Already sent" and "You already sent a catch for {name}. It's waiting for review." | AC19, AC38 |
 | T-06 | Both | Open Catches and Sent on the iPhone. Open Received on the Pixel. | I still has the S-P1 catch at C3 and the pending request at C2. P still sees its C3 and C2 requests. | AC20 |
 | V-01 | Both | Count down out loud from 3. On 0, P taps Approve on the C2 request while I taps Withdraw and confirms. Pull to refresh on both phones. | Both phones show the same single state. Record which action won. One phone can show "This request changed. This is its current state." | AC39 |
 
@@ -191,10 +191,10 @@ P is the owner on the Pixel, and I is the player on the iPhone. Both select C1. 
 | O-01 | Both | I sends a catch for S-P2. P taps Decline and taps Undo within 10 seconds. | "Catch declined." with Undo, then the row says "Pending" again. I sees "Pending" after a refresh. | AC22 |
 | O-02 | Both | P declines again and waits 15 seconds. P taps Restore. | The snackbar closes and no Undo shows. The row offered Restore. Then "Request restored." and "Pending". | AC23 |
 | O-03 | Android | P opens S-P2 and turns on "Approve catches automatically". | The switch stays on. The pending request stays "Pending" on both phones. | AC21 |
-| O-04 | iOS | I scans S-P2 and taps "Catch {name}". | "Already sent" and "You already sent a catch for {name}. It's waiting for review." | AC38 |
+| O-04 | iOS | I scans S-P2 and slides "Catch {name}" up to the top. | "Already sent" and "You already sent a catch for {name}. It's waiting for review." | AC38 |
 | O-05 | Both | I withdraws the request in Requests and confirms. P pulls to refresh. | "Catch withdrawn." P sees "Withdrawn". | AC24 |
-| Q-01 | Both | Take a screenshot of the S-P2 tag screen. Show it on a laptop screen. After 10 seconds, I scans the laptop and taps "Catch {name}". | "You caught {name}!" and "It's in your collection." Catches shows S-P2 at once. The server accepts a copied code, because V0 does not prove physical proximity. | AC21, AC53 |
-| O-06 | iOS | I scans S-P2 again and taps "Catch {name}". | "Already caught" and "You already caught {name} at this convention." | AC38 |
+| Q-01 | Both | Take a screenshot of the S-P2 tag screen. Show it on a laptop screen. After 10 seconds, I scans the laptop and slides "Catch {name}" up to the top. | "You caught {name}!" and "It's in your collection." Catches shows S-P2 at once. The server accepts a copied code, because V0 does not prove physical proximity. | AC21, AC53 |
+| O-06 | iOS | I scans S-P2 again and slides "Catch {name}" up to the top. | "Already caught" and "You already caught {name} at this convention." | AC38 |
 
 Delete the screenshot from the phone and the laptop after Q-01.
 
@@ -205,9 +205,9 @@ I is the owner on the iPhone, and P is the player on the Pixel. Both select C1. 
 | Row | Platform | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- |
 | O-07 | Both | P sends a catch for S-I2. I declines and taps Undo within 10 seconds. | The row says "Pending" again. | AC22 |
-| O-08 | Both | P scans the S-I2 tag screen and keeps the preview open. I opens Received and declines. Within 10 seconds, P taps "Catch {name}". | "Please wait" and "You can try again in 0:0x." with a countdown. | AC25 |
+| O-08 | Both | P scans the S-I2 tag screen and keeps the preview open. I opens Received and declines. Within 10 seconds, P slides "Catch {name}" up to the top. | "Please wait" and "You can try again in 0:0x." with a countdown. | AC25 |
 | O-09 | Both | After the countdown, P sends the catch again. I opens the three-dot menu of the row and chooses "Decline and block". P scans S-I2. | "Player blocked." The row says "Blocked". P sees "Not available" and "This TailTag can't be caught right now." | AC26 |
-| O-10 | Both | I taps "Remove block". P scans S-I2 and taps "Catch {name}". | "Block removed." P sees "Please wait" and a wait of about 10 minutes, such as "You can try again in 9:52." The pass does not wait it out. | AC25, AC26 |
+| O-10 | Both | I taps "Remove block". P scans S-I2 and slides "Catch {name}" up to the top. | "Block removed." P sees "Please wait" and a wait of about 10 minutes, such as "You can try again in 9:52." The pass does not wait it out. | AC25, AC26 |
 | O-11 | Both | I opens S-I1 and turns on "Participating" under "At C1" and "Out for catching". P scans the S-I1 tag screen and sends the catch. | "Catch sent". The request for S-I1 is pending. | AC33 |
 
 ### Disabled states

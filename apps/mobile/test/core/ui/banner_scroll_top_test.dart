@@ -20,10 +20,17 @@ StatusBanner _banner(
 
 /// A long list that shows [banner] first and uses the route's primary
 /// scroll controller, as the screens do.
-Widget _list(StatusBanner? banner, {bool reduceMotion = false}) => themed(
+Widget _list(
+  StatusBanner? banner, {
+  bool disableAnimations = false,
+  bool reduceMotion = false,
+}) => themed(
   Builder(
     builder: (context) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations: disableAnimations,
+        reduceMotion: reduceMotion,
+      ),
       child: BannerScrollTop(
         banner: banner,
         child: ListView(
@@ -88,12 +95,23 @@ void main() {
     }
   });
 
-  testWidgets("with reduced motion, the list jumps to its top", (tester) async {
-    await tester.pumpWidget(_list(null, reduceMotion: true));
-    await _scrollDown(tester);
+  for (final (system, disableAnimations) in [
+    ("Android", true),
+    ("the iPhone", false),
+  ]) {
+    testWidgets("with the reduced motion setting of $system, the list jumps to "
+        "its top (#577)", (tester) async {
+      Widget list(StatusBanner? banner) => _list(
+        banner,
+        disableAnimations: disableAnimations,
+        reduceMotion: !disableAnimations,
+      );
+      await tester.pumpWidget(list(null));
+      await _scrollDown(tester);
 
-    await tester.pumpWidget(_list(_banner("First"), reduceMotion: true));
+      await tester.pumpWidget(list(_banner("First")));
 
-    expect(_scroll(tester).pixels, 0);
-  });
+      expect(_scroll(tester).pixels, 0);
+    });
+  }
 }

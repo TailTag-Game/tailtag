@@ -207,6 +207,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       if (result == previous?.result) {
         return;
       }
+      // The haptic belongs to the answer, and it stays with reduced motion
+      // (#577 AC20).
+      if (result == ScanResult.pending || result == ScanResult.approved) {
+        unawaited(HapticFeedback.successNotification());
+      }
       if (reloadHomeResults.contains(result)) {
         widget.onReloadHome();
       }

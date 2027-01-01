@@ -105,7 +105,7 @@ So controls are large, states show from a distance, and color is never the only 
 | Color | Blue marks a press or a selection, and gray marks decoration. `color.scheme.primary` owns the main action, links, and the focus ring. It is the logo blue in light and the pale blue of the claws in dark. The secondary button is tonal, in `color.scheme.primaryContainer`, with a thin `color.scheme.outline` edge. A selected chip or navigation destination has a `color.scheme.primaryContainer` fill with `color.scheme.primary` text and icons. A check mark or a bold label is the cue that does not depend on color. Icon circles and image placeholders are gray, in `color.scheme.secondaryContainer`. Status colors appear only in badges, banners, and the icon of a scan result. |
 | Type | Headings and titles use the heading font, and body text and labels use the body font. Button labels use `typography.labelLarge`. List row titles use `typography.bodyLarge`, so a bold heading leads its rows. Card titles use `typography.titleLarge`. Empty state titles use `typography.titleMedium`. The styles `typography.headlineSmall`, `typography.titleLarge`, and `typography.titleMedium` have weight 700 in `tokens.json`. Four parts change the weight of their style. The [top app bar](#top-app-bar) title and the [dialog](#dialog) title have weight 400. The label of a selected [navigation destination](#bottom-navigation-bar) and the labels of [tabs](#tabs) have weight 700. Other text uses the token styles only. |
 | Depth | Cards use `elevation.level1`. The shadow uses `color.scheme.shadow` in both themes. A shadow is hard to see on a dark screen, so dark cards rely on tonal surface lift. Other parts are flat until content scrolls under them. |
-| Motion | Components use the Material default motion. The one exception is the animation that confirms a catch ([#577](https://github.com/TailTag-Game/tailtag/issues/577)). It plays only after the server answers, and reduced motion turns it off. |
+| Motion | Components use the Material default motion. The exceptions are the slide of the catch button and the animation of a new catch ([#577](https://github.com/TailTag-Game/tailtag/issues/577)). The animation plays only after the server answers. Reduced motion means "Remove animations" on Android or "Reduce Motion" on the iPhone. It turns off the animation, and other parts jump to their end state. Flutter reports the two settings in two flags, so code reads `reducedMotionOf` and not one flag. |
 
 The design README [Shape](README.md#shape) table and [image placeholders](README.md#image-placeholders) follow these rules.
 
@@ -165,7 +165,8 @@ These parts are not shared components. The feature that uses them owns them, bec
 |------|------------|--------|
 | QR code display | F7 | One consumer. It draws the code with `barcode_widget`. |
 | QR scanner view | F8 | One consumer. It reads codes with `mobile_scanner` and asks for the camera with `permission_handler`. It has its own camera permission screens. A square frame of four corners in `color.scheme.primaryFixed` marks the center, and a soft `color.scheme.scrim` layer covers the picture around it. The hint is at the top, and the round flashlight button is at the bottom. The camera picture has no theme, so the frame has the same color in both themes. The top bar shows "Scan QR code" only while the camera screen shows. |
-| Scan preview | F8 | Only the scanner uses it. It shows the large suit photo, the name with the three-dot menu, the convention, and the bio. "Catch {name}" and "Scan another" stay in place below the content while it scrolls, so the slide control of [#577](https://github.com/TailTag-Game/tailtag/issues/577) stays apart from the scroll. In landscape, the buttons sit side by side. Above a text scale of 1.3, the buttons scroll with the content. |
+| Scan preview | F8 | Only the scanner uses it. It shows the large suit photo, the name with the three-dot menu, the convention, and the bio. "Catch {name}" and "Scan another" stay in place below the content while it scrolls, so the slide of the [catch button](#catch-button) stays apart from the scroll. In landscape, the buttons sit side by side. Above a text scale of 1.3, the buttons scroll with the content. |
+| Catch button | F8 | Only the scan preview uses it. The player slides a primary [button](#button) up to send a catch. See [Catch button](#catch-button). |
 | Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F4, the add form first shows a full-width card with a camera icon and "Add a photo". After a pick, and in the edit form, the photo shows in a circle above a "Change photo" text button. In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
 | Convention card on home | F3 | Only the home uses it. It is a [card](#card) with the status [badge](#badge), the name, the dates, the day bar, three plain [stats](#stat), and the text button "Change convention". The stats are "Catches", "Participating", and "To review", all at the active convention. "To review" does not show when the server has no catch review. |
@@ -173,7 +174,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 | QR buttons on home | F3, F7, F8 | A primary [button](#button) "Scan QR code" above a secondary button "Show QR code". When catching is not open, the scan button is off, and the reason shows below it. |
 | Tile row on home | F3, F4, F9 | "Recent catches" and "My suits" each show up to 10 [photo tiles](#photo-tile) in a row that scrolls sideways. Two full tiles and a part of the next one show. Above a text scale of 1.3, one full tile and a part of the next one show. A row that did not load shows a card with a short message and "Try again" in its place, and no status banner. |
 | Convention icon in the picker | F3 | Only the picker uses it. It is a calendar icon in a rounded square of `size.avatar.small` with `radius.small` corners, in the colors of a row icon. |
-| Large centered message | F8 | Only the scan result uses it. It has a picture, a `typography.headlineSmall` title, and a `typography.bodyLarge` body in `color.scheme.onSurfaceVariant`, all in the center. A sent or caught suit has its large [avatar](#avatar) and the status [badge](#badge) of a request. Each other result has a status icon in a circle of `size.icon.large`. A refusal uses the warning colors, and only a failure uses the error colors. The message is one live region for the screen reader. The buttons stay in place below it, as on the scan preview. |
+| Large centered message | F8 | Only the scan result uses it. It has a picture, a `typography.headlineSmall` title, and a `typography.bodyLarge` body in `color.scheme.onSurfaceVariant`, all in the center. A sent or caught suit has its large [avatar](#avatar) and the status [badge](#badge) of a request. Each other result has a status icon in a circle of `size.icon.large`. A refusal uses the warning colors, and only a failure uses the error colors. The message is one live region for the screen reader. The buttons stay in place below it, as on the scan preview. A new "Catch sent" or "You caught {name}!" has the [new catch animation](#new-catch-animation). |
 | Catch detail | F9 | One screen, which the catch list and home open. It covers the navigation bar. The suit photo is a square with `radius.large` corners, and it is never taller than the screen. The name and the catch time sit over the lower part of the photo, in white on a black layer of 60%. White on that layer is at least 5.74:1 on any photo. Above a text scale of 1.3, on a photo smaller than 240 px in landscape, and when a name does not fit on the photo, both texts move below the photo. The convention and the bio are below the photo, and the three-dot menu in the top bar has the report action. When the suit is no longer available, the screen shows the paw icon and "Unavailable suit", with no name, photo, bio, or menu. |
 | Catch count card | F9 | Only the catch list uses it. It is a [card](#card) above the grid with the number of catches for the selected filter, for example "12 catches". A missing count shows a dash, and the screen reader reads why it is missing. At zero, the card does not show. |
 | Floating "Scan" button | F9 | Only the catch list has a floating action button. It is a primary [button](#button) with `elevation.level3`. Its label is "Scan", and the screen reader reads "Scan QR code". It does not show when catching is closed or the list is empty. The list has space at its end, so the button covers no part of the last row. |
@@ -185,6 +186,34 @@ These parts are not shared components. The feature that uses them owns them, bec
 | QR code card | F7 | Only the TailTag screen uses it. It is a [card](#card) in pure white in both themes, and it holds only the QR code in black. Scanners need this contrast, so the card does not use a color role. The name and the tag version are below it. |
 | Small group labels in the account sheet | F2 | One consumer. The labels "Account" and "About" use `typography.labelMedium` in `color.scheme.onSurfaceVariant`, and they line up with the row icons. The screen reader reads each label as a header. |
 | Apple button | F1 | One consumer, on iOS only. The system `ASAuthorizationAppleIDButton` draws it in a platform view, so Apple's [guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) set its logo, text, and colors. It keeps the pill shape and `size.minTarget`, scaled by the text scale. |
+
+#### Catch button
+
+`CatchSlide` in `lib/features/catches/` is the "Catch {name}" button of the scan preview ([#577](https://github.com/TailTag-Game/tailtag/issues/577)). It has an up arrow in the button and a `typography.labelMedium` "Slide up" hint above it. Nothing moves until the player touches it.
+
+| Part | Value |
+|------|-------|
+| Travel | 96 px up, over the content |
+| Release point | 80% of the travel |
+| Return | 200 ms |
+| Haptic at the release point | Light tick |
+
+- A release at the release point or higher sends the catch. A lower release returns the button and sends nothing. An interrupted slide, for example by a phone call, also sends nothing.
+- While the server answers, the button stays at the top and takes no input. It shows the loading state of a [button](#button).
+- A tap sends nothing. It shows a plain "Catch {name}" button in the same place, and a tap on that button sends the catch. So a player who cannot slide has another way. The plain button ignores a tap in the first 500 ms.
+- Above a text scale of 1.3, the plain button always shows, because the slide and the scroll are the same gesture there. It needs one tap and has no wait.
+- A screen reader, a switch, and a keyboard see one button, "Catch {name}". One activation sends the catch. They do not read the hint.
+
+#### New catch animation
+
+`CatchCelebration` in `lib/features/catches/` animates the result of a new request or catch ([#577](https://github.com/TailTag-Game/tailtag/issues/577)).
+
+- The suit photo rises `spacing.xxxl` into place, a `color.scheme.primary` ring draws around it, and the badge pops in. This takes 600 ms.
+- A catch that needs no approval also has paw prints that fly out from the photo. They are gone after 900 ms. A sent request has no paw prints.
+- The phone gives the success haptic of the system. Android 10 and older have no such haptic.
+- The text, the buttons, and the screen reader message are complete in the first frame.
+- With reduced motion, the end state shows at once with no paw prints. The haptics stay.
+- A repeat of an earlier request or catch, a refusal, and a failure have no animation and no haptic.
 
 ### Not in the inventory
 
