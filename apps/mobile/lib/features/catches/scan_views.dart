@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
@@ -10,14 +12,20 @@ import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_badge.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_avatar.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/features/catches/catch_celebration.dart";
+import "package:tailtag_mobile/features/catches/catch_slide.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/request_list.dart";
 import "package:tailtag_mobile/features/catches/scan_controller.dart";
 import "package:tailtag_mobile/features/catches/suit_photo.dart";
 
-/// Content that scrolls, with the actions in a fixed place below it. The
-/// slide control of #577 takes the place of the first action, so its gesture
-/// must stay apart from the scroll (#638 G5).
+/// Whether the text is so large that the actions scroll with the content.
+bool _actionsScroll(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) >
+    StatusBadge.maxBesideTitleTextScale;
+
+/// Content that scrolls, with the actions in a fixed place below it. So the
+/// slide of the catch button stays apart from the scroll (#638 G5, #577).
 ///
 /// In landscape the actions sit side by side, so the message of a result has
 /// room above them. In large text the actions take most of a small screen, so
@@ -37,10 +45,7 @@ class _ActionLayout extends StatelessWidget {
         horizontal: TokenSpacing.xl,
         vertical: landscape ? TokenSpacing.md : TokenSpacing.xl,
       );
-      final largeText =
-          MediaQuery.textScalerOf(context).scale(1) >
-          StatusBadge.maxBesideTitleTextScale;
-      if (largeText) {
+      if (_actionsScroll(context)) {
         return SingleChildScrollView(
           padding: padding,
           child: Column(
@@ -73,6 +78,8 @@ class _ActionLayout extends StatelessWidget {
             child: landscape
                 ? Row(
                     spacing: TokenSpacing.md,
+                    // The catch button has a hint above it.
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       for (final action in actions) Expanded(child: action),
                     ],
@@ -89,8 +96,13 @@ class _ActionLayout extends StatelessWidget {
   );
 }
 
-/// The scanned suit with the confirm button.
-class ScanPreviewView extends StatelessWidget {
+/// The scanned suit with the button that sends the catch.
+///
+/// The player slides the button up (#577). A tap sends nothing and shows a
+/// plain button in its place, so a player who cannot slide can send with a
+/// second tap. In large text the plain button always shows, because a slide
+/// there is the same gesture as a scroll.
+class ScanPreviewView extends StatefulWidget {
   /// Creates the view of [preview].
   const new({
     required this.preview,
@@ -121,12 +133,55 @@ class ScanPreviewView extends StatelessWidget {
   final VoidCallback onScanAnother;
 
   @override
+  State<ScanPreviewView> createState() => _ScanPreviewViewState();
+}
+
+class _ScanPreviewViewState extends State<ScanPreviewView> {
+  /// The plain button ignores a press for this time after it shows, so a
+  /// double tap on the slide sends nothing.
+  static const _tapWait = Duration(milliseconds: 500);
+
+  /// Whether the plain button shows. A repeat of a failed submission opens
+  /// this view while it runs, and it has no slide to show.
+  late bool _plain = widget.submitting;
+
+  /// Whether a full slide sent the catch. The button is at the top then.
+  bool _slid = false;
+  Timer? _wait;
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  void _showPlain() {
+    _wait = Timer(_tapWait, () {});
+    setState(() => _plain = true);
+  }
+
+  void _confirmSlide() {
+    _slid = true;
+    widget.onConfirm();
+  }
+
+  void _confirmPlain() {
+    if (_wait?.isActive ?? false) {
+      return;
+    }
+    widget.onConfirm();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final preview = widget.preview;
+    final submitting = widget.submitting;
     final theme = Theme.of(context);
     // A scanned suit is always available.
     final name = preview.fursuit.name ?? "";
     final bio = preview.fursuit.bio ?? "";
-    final reportSubject = this.reportSubject;
+    final reportSubject = widget.reportSubject;
+    final label = CatchStrings.catchSuit(name);
     return _ActionLayout(
       content: (height) => Column(
         key: const Key("scan-preview"),
@@ -155,7 +210,7 @@ class ScanPreviewView extends StatelessWidget {
             ],
           ),
           Text(
-            conventionName,
+            widget.conventionName,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -169,17 +224,27 @@ class ScanPreviewView extends StatelessWidget {
         ],
       ),
       actions: [
-        TailTagButton(
-          key: const Key("scan-confirm"),
-          label: CatchStrings.catchSuit(name),
-          loading: submitting,
-          onPressed: onConfirm,
-        ),
+        if (_plain || _actionsScroll(context))
+          TailTagButton(
+            key: const Key("scan-confirm"),
+            label: label,
+            loading: submitting,
+            onPressed: _confirmPlain,
+          )
+        else
+          CatchSlide(
+            label: label,
+            sending: submitting,
+            startsAtTop: _slid,
+            onSlide: _confirmSlide,
+            onSend: widget.onConfirm,
+            onTap: _showPlain,
+          ),
         TailTagButton(
           key: const Key("scan-again"),
           label: CatchStrings.scanAnother,
           variant: TailTagButtonVariant.secondary,
-          onPressed: submitting ? null : onScanAnother,
+          onPressed: submitting ? null : widget.onScanAnother,
         ),
       ],
     );
@@ -285,21 +350,8 @@ class ScanResultView extends StatelessWidget {
                           ? StatusTone.error
                           : StatusTone.warning,
                     )
-                  else ...[
-                    TailTagAvatar(
-                      name: fursuit?.name ?? "",
-                      kind: AvatarKind.fursuit,
-                      imageUrl: fursuit?.photoUrl?.toString(),
-                      size: AvatarSize.large,
-                    ),
-                    KeyedSubtree(
-                      key: const Key("scan-result-badge"),
-                      child: requestBadge(
-                        badge,
-                        CatchStrings.stateLabel(badge),
-                      ),
-                    ),
-                  ],
+                  else
+                    _suit(result, badge, fursuit),
                   Text(
                     text.title,
                     key: const Key("scan-result-title"),
@@ -322,6 +374,37 @@ class ScanResultView extends StatelessWidget {
       ),
       actions: _actions(result),
     );
+  }
+
+  /// The photo of the suit and the [badge] below it. Only a new request or
+  /// catch has the animation (#577 AC17).
+  Widget _suit(
+    ScanResult result,
+    CatchRequestState badge,
+    CatchFursuit? fursuit,
+  ) {
+    final photo = TailTagAvatar(
+      name: fursuit?.name ?? "",
+      kind: AvatarKind.fursuit,
+      imageUrl: fursuit?.photoUrl?.toString(),
+      size: AvatarSize.large,
+    );
+    final status = KeyedSubtree(
+      key: const Key("scan-result-badge"),
+      child: requestBadge(badge, CatchStrings.stateLabel(badge)),
+    );
+    return switch (result) {
+      ScanResult.pending || ScanResult.approved => CatchCelebration(
+        photo: photo,
+        badge: status,
+        burst: result == ScanResult.approved,
+      ),
+      _ => Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TokenSpacing.md,
+        children: [photo, status],
+      ),
+    };
   }
 
   ResultText _text(BuildContext context, ScanResult result, String name) =>

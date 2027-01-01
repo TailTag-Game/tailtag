@@ -1,4 +1,5 @@
 import "package:material_ui/material_ui.dart";
+import "package:tailtag_mobile/core/ui/reduced_motion.dart";
 import "package:tailtag_mobile/core/ui/widgets/status_banner.dart";
 
 /// Scrolls a list to its top when a new [StatusBanner] shows, so that the
@@ -55,7 +56,7 @@ class _BannerScrollTopState extends State<BannerScrollTop> {
         )) {
       return;
     }
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (reducedMotionOf(context)) {
       controller.jumpTo(0);
     } else {
       controller.animateTo(

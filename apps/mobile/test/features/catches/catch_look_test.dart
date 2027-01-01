@@ -100,7 +100,7 @@ void main() {
       size: const Size(924, 363),
     );
     await openPreview(app, scanners);
-    await app.tap("scan-confirm");
+    await app.sendCatch();
 
     final buttons = tester.getRect(_key("scan-again")).top;
     expect(tester.getRect(_key("scan-result-title")).top, greaterThan(0));
