@@ -6,6 +6,7 @@ import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
+import "package:tailtag_mobile/core/ui/widgets/tailtag_tabs.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/reviews/pending_summary_controller.dart";
 import "package:tailtag_mobile/features/reviews/review_controller.dart";
@@ -1221,6 +1222,254 @@ void main() {
 
     expect(_tab("Received \u00b7"), findsOneWidget);
     expect(_key("requests-list"), findsOneWidget);
+  });
+
+  group("Requests opens while the kept count is an old 0", () {
+    /// The app on Requests. The home read a count of 0, and the reads that
+    /// the open section sent still wait for their answer.
+    Future<AppHarness> open(WidgetTester tester) async {
+      final convention = conventionJson(reviewOpen: true);
+      final network = ScriptedNetwork.withConventions(
+        [200],
+        const [],
+        selections: [
+          ConventionReply.selection(enrollmentJson(convention: convention)),
+        ],
+      );
+      // Every summary read before the section opens answers 0.
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: network,
+      );
+      expect(
+        app.container.read(pendingSummaryProvider).summary?.pendingCount,
+        0,
+      );
+      final before = network.catchCount(_summary);
+      for (var i = 0; i < 2; i++) {
+        network.enqueueCatch(_summary, ConventionReply.stalled);
+      }
+      await app.tap("nav-requests");
+      expect(network.catchCount(_summary), before + 2);
+      expect(_key("requests-list"), findsOneWidget);
+      return app;
+    }
+
+    /// Answers the reads of the open section with [count].
+    Future<void> answer(AppHarness app, int count) async {
+      for (var i = 0; i < 2; i++) {
+        app.network.releaseCatch(i, _count(count));
+      }
+      await app.settle();
+    }
+
+    /// Reads the count again after the section opened.
+    Future<void> readAgain(AppHarness app, int count) async {
+      app.network.enqueueCatch(_summary, _count(count));
+      await app.container.read(pendingSummaryProvider.notifier).read();
+      await app.settle();
+      expect(
+        app.container.read(pendingSummaryProvider).summary?.pendingCount,
+        count,
+      );
+    }
+
+    testWidgets("a new request selects Received, and a later count of 0 "
+        "keeps it", (tester) async {
+      final app = await open(tester);
+      // The Received list reads the count again after its own read.
+      app.network
+        ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+        ..enqueueCatch(_summary, _count(1));
+
+      await answer(app, 1);
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("review-row-2"), findsOneWidget);
+      expect(_key("requests-list"), findsNothing);
+      expect(
+        tester.widget<TailTagTabs>(_key("requests-tabs")).controller?.index,
+        0,
+      );
+
+      await readAgain(app, 0);
+      expect(_key("review-row-2"), findsOneWidget);
+      expect(_key("requests-list"), findsNothing);
+    });
+
+    testWidgets("a new count of 0 keeps Sent, also when a request arrives "
+        "later", (tester) async {
+      final app = await open(tester);
+
+      await answer(app, 0);
+      expect(_key("requests-list"), findsOneWidget);
+
+      await readAgain(app, 1);
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("requests-list"), findsOneWidget);
+    });
+
+    testWidgets("a press on Sent before the new count keeps Sent", (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await _openTab(app, CatchStrings.requestsSent);
+
+      await answer(app, 1);
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("requests-list"), findsOneWidget);
+    });
+
+    testWidgets("a touch on the Sent list before the new count keeps Sent", (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await tester.drag(_key("requests-list"), const Offset(0, -40));
+      await app.settle();
+
+      await answer(app, 1);
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("requests-list"), findsOneWidget);
+    });
+  });
+
+  group("a return to Requests from another section", () {
+    /// The app on Sent, which it picked because no request waited.
+    Future<AppHarness> openOnSent(WidgetTester tester) async {
+      final convention = conventionJson(reviewOpen: true);
+      final app = await pumpApp(
+        tester,
+        session: FakeAuthSession(initial: const AuthSignedIn()),
+        network: ScriptedNetwork.withConventions(
+          [200],
+          const [],
+          selections: [
+            ConventionReply.selection(enrollmentJson(convention: convention)),
+          ],
+        ),
+      );
+      await app.tap("nav-requests");
+      expect(_key("requests-list"), findsOneWidget);
+      return app;
+    }
+
+    /// Leaves Requests. Then a request arrives, and the player returns.
+    Future<void> returnWithRequest(AppHarness app) async {
+      await app.tap("nav-home");
+      app.network
+        ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+        // The return reads the count, and the Received list reads it again.
+        ..enqueueCatch(_summary, _count(1))
+        ..enqueueCatch(_summary, _count(1));
+      await app.tap("nav-requests");
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+    }
+
+    testWidgets("selects Received when a request waits, also after a touch on "
+        "the Sent list", (tester) async {
+      final app = await openOnSent(tester);
+      await tester.drag(_key("requests-list"), const Offset(0, -40));
+      await app.settle();
+
+      await returnWithRequest(app);
+      expect(_key("review-row-2"), findsOneWidget);
+      expect(_key("requests-list"), findsNothing);
+      expect(
+        tester.widget<TailTagTabs>(_key("requests-tabs")).controller?.index,
+        0,
+      );
+      expect(app.network.catchCount(_list), 1);
+    });
+
+    testWidgets("selects Received at once when the app knows that a request "
+        "waits", (tester) async {
+      final app = await openOnSent(tester);
+      await app.tap("nav-home");
+      app.network.enqueueCatch(_summary, _count(1));
+      await app.container.read(pendingSummaryProvider.notifier).read();
+      await app.settle();
+
+      app.network
+        ..enqueueCatch(_list, _rows([_owner(id: 2)]))
+        ..enqueueCatch(_summary, ConventionReply.stalled)
+        ..enqueueCatch(_summary, ConventionReply.stalled);
+      await app.tap("nav-requests");
+      expect(_key("review-row-2"), findsOneWidget);
+
+      // A new count of 0 does not move the player back.
+      app.network
+        ..releaseCatch(0, _count(0))
+        ..releaseCatch(1, _count(0));
+      await app.settle();
+      expect(_tab("Received \u00b7"), findsNothing);
+      expect(_key("review-row-2"), findsOneWidget);
+    });
+
+    testWidgets("keeps Sent after the player pressed Sent", (tester) async {
+      final app = await openOnSent(tester);
+      await _openTab(app, CatchStrings.requestsSent);
+
+      await returnWithRequest(app);
+      expect(_key("requests-list"), findsOneWidget);
+      expect(_key("review-row-2"), findsNothing);
+    });
+
+    testWidgets("keeps Sent after the player pressed Sent on a link to Sent", (
+      tester,
+    ) async {
+      final app = await openOnSent(tester);
+      app.container.read(routerProvider).go(AppPaths.requestsSent);
+      await app.settle();
+      await _openTab(app, CatchStrings.requestsSent);
+
+      await returnWithRequest(app);
+      expect(_key("requests-list"), findsOneWidget);
+    });
+
+    testWidgets("selects Received after a link to Sent, and the same link "
+        "selects Sent again", (tester) async {
+      final app = await openOnSent(tester);
+      // A press on Received ends an earlier press on Sent.
+      await _openTab(app, CatchStrings.requestsSent);
+      app.network.enqueueCatch(_list, _rows(const []));
+      await _openTab(app, CatchStrings.requestsReceived);
+      await app.tap("nav-home");
+      app.container.read(routerProvider).go(AppPaths.requestsSent);
+      await app.settle();
+      expect(_key("requests-list"), findsOneWidget);
+
+      await returnWithRequest(app);
+      expect(_key("review-row-2"), findsOneWidget);
+
+      await app.tap("nav-home");
+      app.container.read(routerProvider).go(AppPaths.requestsSent);
+      await app.settle();
+      expect(_key("requests-list"), findsOneWidget);
+    });
+
+    testWidgets("keeps Sent when no request waits, also when one arrives "
+        "later", (tester) async {
+      final app = await openOnSent(tester);
+      await app.tap("nav-home");
+      await app.tap("nav-requests");
+      expect(_key("requests-list"), findsOneWidget);
+
+      app.network.enqueueCatch(_summary, _count(1));
+      await app.container.read(pendingSummaryProvider.notifier).read();
+      await app.settle();
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("requests-list"), findsOneWidget);
+    });
+
+    testWidgets("is not a press on the icon of the open section", (
+      tester,
+    ) async {
+      final app = await openOnSent(tester);
+      app.network.enqueueCatch(_summary, _count(1));
+      await app.tap("nav-requests");
+      expect(_tab("Received \u00b7 1"), findsOneWidget);
+      expect(_key("requests-list"), findsOneWidget);
+    });
   });
 
   testWidgets("while Received shows, a return to the app and to the section "

@@ -13,6 +13,10 @@ enum OpenSection {
   /// The Requests section (whichever tab is currently mounted).
   requests,
 
+  /// The Requests section, opened from another section with the bar. It fires
+  /// together with [requests].
+  requestsReturned,
+
   /// The Requests Received tab, opened directly from Home.
   requestsReceived,
 }

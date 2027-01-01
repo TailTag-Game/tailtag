@@ -6,13 +6,17 @@ import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/reports/report_strings.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
+import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/catches/catches_controller.dart";
+import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 
 import "../../support/app_test_support.dart";
 import "../../support/auth_test_support.dart";
 
 const _history = "GET /api/catches/";
+
+final Finder _detail = find.byKey(const Key("catch-detail"));
 
 String _catch(
   int id, {
@@ -28,11 +32,11 @@ String _catch(
     '"convention": {"id": $conventionId, "name": "$convention"}, '
     '"caught_at": "2026-11-09T15:00:00Z"}';
 
-ConventionReply _page(List<String> items, {bool next = false}) {
+ConventionReply _page(List<String> items, {bool next = false, int? count}) {
   final link = next ? '"https://dev.tailtag.app/api/catches/?page=2"' : "null";
   return ConventionReply(
     body:
-        '{"catch_count": ${items.length}, "next": $link, '
+        '{"catch_count": ${count ?? items.length}, "next": $link, '
         '"previous": null, "results": [${items.join(", ")}]}',
   );
 }
@@ -43,6 +47,14 @@ List<String> _queries(AppHarness app) => [
     if (item.request.split("?").first == _history)
       if (item.request.contains("?")) item.request.split("?").last else "",
 ];
+
+/// The location of the top screen.
+String _top(AppHarness app) => app.container
+    .read(routerProvider)
+    .routerDelegate
+    .currentConfiguration
+    .last
+    .matchedLocation;
 
 /// The app on the Catches section, enrolled in conventions 10 and 11.
 Future<AppHarness> _openCatches(
@@ -111,22 +123,194 @@ void main() {
     }
   });
 
-  testWidgets("a failed next page is not loaded again until Try again", (
-    tester,
-  ) async {
+  testWidgets("a failed next page is not loaded again until Try again, which "
+      "loads only that page (#638)", (tester) async {
     final app = await _openCatches(tester, [
-      _page([_catch(1), _catch(2)], next: true),
+      _page([_catch(1), _catch(2)], next: true, count: 3),
       const ConventionReply(status: 500),
-      const ConventionReply(status: 500),
-      const ConventionReply(status: 500),
+      // The second page repeats a catch, because a newer one moved the rest.
+      _page([_catch(2), _catch(3)], count: 4),
     ]);
     for (var i = 0; i < 5; i++) {
       await app.settle();
     }
 
     expect(_queries(app), hasLength(2));
-    expect(find.byKey(const Key("catches-banner")), findsOneWidget);
+    expect(find.byKey(const Key("catches-banner")), findsNothing);
+    expect(find.text(CatchStrings.moreCatchesFailed), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(CatchStrings.moreCatchesFailed)).dy,
+      greaterThan(tester.getBottomLeft(find.text("Suit 2")).dy),
+    );
+
+    await app.tap("catches-more-try-again");
+
+    expect(_queries(app), hasLength(3));
+    expect(_queries(app).last, contains("page=2"));
+    expect(find.text(CatchStrings.moreCatchesFailed), findsNothing);
+    for (final id in [1, 2, 3]) {
+      expect(find.text("Suit $id"), findsOneWidget);
+    }
+    expect(find.text("4 catches"), findsOneWidget);
+  });
+
+  testWidgets("Try again for the next page keeps the message of a failed "
+      "refresh until a page loads (#638)", (tester) async {
+    const banner = Key("catches-banner");
+    final app = await _openCatches(tester, [
+      _page([_catch(1), _catch(2)], next: true, count: 3),
+      const ConventionReply(status: 500),
+      const ConventionReply(status: 500),
+      ConventionReply.stalled,
+      _page([_catch(3)], count: 3),
+    ]);
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(_queries(app), hasLength(3));
+    expect(find.byKey(banner), findsOneWidget);
+
+    await app.tap("catches-more-try-again");
+    expect(_queries(app), hasLength(4));
+    expect(find.byKey(banner), findsOneWidget);
+
+    app.network.releaseCatch(0, const ConventionReply(status: 500));
+    await app.settle();
+    expect(find.byKey(banner), findsOneWidget);
+    expect(find.text(CatchStrings.moreCatchesFailed), findsOneWidget);
+
+    await app.tap("catches-more-try-again");
+    expect(find.text("Suit 3"), findsOneWidget);
+    expect(find.byKey(banner), findsNothing);
+  });
+
+  testWidgets("a next page that no longer exists reads the list again "
+      "(#638)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1), _catch(2)], next: true),
+      const ConventionReply(
+        status: 404,
+        body: '{"code": "invalid_page", "detail": "x"}',
+      ),
+      _page([_catch(2)]),
+    ]);
+
+    expect(_queries(app), hasLength(3));
+    expect(_queries(app).last, contains("page=1"));
+    expect(find.text("Suit 1"), findsNothing);
     expect(find.text("Suit 2"), findsOneWidget);
+    expect(find.text(CatchStrings.moreCatchesFailed), findsNothing);
+  });
+
+  testWidgets("a next page that stays missing reads the list again only one "
+      "time (#638)", (tester) async {
+    const gone = ConventionReply(
+      status: 404,
+      body: '{"code": "invalid_page", "detail": "x"}',
+    );
+    final app = await _openCatches(tester, [
+      for (var i = 0; i < 4; i++) ...[
+        _page([_catch(1)], next: true),
+        gone,
+      ],
+    ]);
+    for (var i = 0; i < 5; i++) {
+      await app.settle();
+    }
+
+    expect(_queries(app), hasLength(4));
+    expect(find.text(CatchStrings.moreCatchesFailed), findsOneWidget);
+
+    // A failed refresh keeps the message at the end of the list.
+    app.network.enqueueCatch(_history, const ConventionReply(status: 500));
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(find.text(CatchStrings.moreCatchesFailed), findsOneWidget);
+  });
+
+  testWidgets("the count card shows the server total of the filter, a dash "
+      "with its reason while it is missing, and nothing at zero (#638)", (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final count = find.byKey(const Key("catches-count"));
+    final app = await _openCatches(tester, [
+      _page([_catch(1)], count: 1),
+      ConventionReply.stalled,
+    ]);
+    expect(find.text("1 catch"), findsOneWidget);
+
+    await app.tap("catches-chip-all");
+    expect(
+      tester.getSemantics(count).label,
+      contains(CatchStrings.countMissing(UiStrings.loading)),
+    );
+    app.network.releaseCatch(0, const ConventionReply(status: 500));
+    await app.settle();
+    expect(
+      tester.getSemantics(count).label,
+      contains(CatchStrings.countMissing(FursuitStrings.countUnavailable)),
+    );
+
+    app.network.enqueueCatch(_history, _page([_catch(1)], count: 12));
+    await tester.tap(find.text(UiStrings.tryAgain));
+    await app.settle();
+    expect(find.text("12 catches"), findsOneWidget);
+
+    // A failed refresh keeps the last count.
+    app.network.enqueueCatch(_history, const ConventionReply(status: 500));
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(find.byKey(const Key("catches-banner")), findsOneWidget);
+    expect(find.text("12 catches"), findsOneWidget);
+
+    app.network.enqueueCatch(_history, _page(const []));
+    await app.tap("catches-chip-11");
+    expect(count, findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets("the floating Scan button opens the scanner and covers no part "
+      "of the last row (#638)", (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final scan = find.byKey(const Key("catches-scan"));
+    final app = await _openCatches(tester, [
+      _page([for (var i = 1; i <= 8; i++) _catch(i)]),
+    ], physicalSize: const Size(360, 700));
+    expect(find.text("Scan"), findsOneWidget);
+    expect(find.bySemanticsLabel(CatchStrings.scanTag), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key("catches-list")),
+      const Offset(0, -5000),
+    );
+    await app.settle();
+    expect(
+      tester.getRect(find.byKey(const Key("catch-row-8"))).bottom,
+      lessThanOrEqualTo(tester.getRect(scan).top),
+    );
+
+    await app.tap("catches-scan");
+    expect(_top(app), AppPaths.scan);
+    semantics.dispose();
+  });
+
+  testWidgets("the floating Scan button hides while the first page loads and "
+      "when catching is closed (#638)", (tester) async {
+    final scan = find.byKey(const Key("catches-scan"));
+    var app = await _openCatches(tester, [ConventionReply.stalled]);
+    expect(scan, findsNothing);
+    app.network.releaseCatch(0, _page([_catch(1)]));
+    await app.settle();
+    expect(scan, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    app = await _openCatches(tester, [
+      _page([_catch(1)]),
+    ], reviewOpen: false);
+    expect(find.text("Suit 1"), findsOneWidget);
+    expect(scan, findsNothing);
   });
 
   testWidgets("All shows every convention and names each catch's "
@@ -151,14 +335,10 @@ void main() {
     expect(find.text(CatchStrings.catchesEmptyBody), findsOneWidget);
     expect(find.byKey(const Key("catches-empty-scan")), findsOneWidget);
 
+    expect(find.byKey(const Key("catches-scan")), findsNothing);
+
     await app.tap("catches-empty-scan");
-    final top = app.container
-        .read(routerProvider)
-        .routerDelegate
-        .currentConfiguration
-        .last
-        .matchedLocation;
-    expect(top, AppPaths.scan);
+    expect(_top(app), AppPaths.scan);
   });
 
   testWidgets("an empty collection hides the scan button when catching is "
@@ -437,10 +617,9 @@ void main() {
     expect(app.container.read(catchesControllerProvider(10).exists), isFalse);
   });
 
-  testWidgets("tapping an available catch opens a detail sheet with bio and "
-      "report action; unavailable catches stay non-tappable (#574)", (
-    tester,
-  ) async {
+  testWidgets("a press on an available catch opens its full-screen detail "
+      "with the bio and the report action, and an unavailable catch takes no "
+      "press (#574, #638)", (tester) async {
     final app = await _openCatches(tester, [
       _page([
         _catch(1, bio: "Friendly fox.\nHigh fives welcome!"),
@@ -448,81 +627,93 @@ void main() {
         _catch(3, available: false),
       ]),
     ]);
+    final requests = app.network.catchRequests.length;
 
-    expect(find.byKey(const Key("catch-open-1")), findsOneWidget);
-    expect(find.byKey(const Key("catch-open-2")), findsOneWidget);
-    expect(find.byKey(const Key("catch-open-3")), findsNothing);
-
-    await app.tap("catch-open-1");
-    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    await app.tap("catch-row-1");
+    expect(_detail, findsOneWidget);
+    expect(app.network.catchRequests, hasLength(requests));
+    // The detail covers the navigation bar.
+    expect(find.byKey(const Key("nav-home")).hitTestable(), findsNothing);
     expect(
       tester.widget<Text>(find.byKey(const Key("catch-detail-name"))).data,
       "Suit 1",
     );
+    expect(find.text("Test Con"), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key("catch-detail-bio"))).data,
       "Friendly fox.\nHigh fives welcome!",
     );
-    expect(find.byKey(const Key("catch-detail-report")), findsOneWidget);
 
+    // The report sheet opens over the detail, which stays open after it.
     await app.tap("catch-detail-report");
-    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
-    expect(find.text(ReportStrings.reportSuit), findsOneWidget);
+    await tester.tap(find.text(ReportStrings.reportSuit));
+    await app.settle();
     expect(
       find.byKey(const Key("report-reason-inappropriateBio")),
       findsOneWidget,
     );
-    Navigator.of(tester.element(find.text(ReportStrings.reportSuit))).pop();
+    Navigator.of(tester.element(find.text(ReportStrings.prompt))).pop();
     await app.settle();
+    expect(_detail, findsOneWidget);
+    await tester.pageBack();
+    await app.settle();
+    expect(_detail, findsNothing);
 
-    // A caught suit with an empty bio omits the bio block in the sheet.
-    await app.tap("catch-open-2");
-    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
+    await app.tap("catch-row-2");
+    expect(_detail, findsOneWidget);
     expect(find.byKey(const Key("catch-detail-bio")), findsNothing);
-    Navigator.of(tester.element(find.byKey(const Key("catch-detail-sheet"))))
-        .pop();
+    await tester.pageBack();
     await app.settle();
 
-    // Tapping an unavailable card does not open a detail sheet.
+    expect(find.byKey(const Key("report-menu-catch-1")), findsOneWidget);
+    expect(find.byKey(const Key("report-menu-catch-3")), findsNothing);
     await tester.tap(find.byKey(const Key("catch-row-3")));
     await app.settle();
-    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
+    expect(_detail, findsNothing);
   });
 
-  testWidgets("the catch detail sheet renders without clipping at 200% text "
-      "scale (#574)", (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final app = await _openCatches(tester, [
-      _page([_catch(1, bio: "A" * 300)]),
-    ], physicalSize: const Size(1080, 2400));
-
-    await app.tap("catch-open-1");
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
-    expect(find.byKey(const Key("catch-detail-bio")), findsOneWidget);
-  });
-
-  testWidgets("an open catch detail sheet closes when a foreground refresh "
-      "marks its suit unavailable (#574)", (tester) async {
+  testWidgets("an open detail stays open under a report sheet and hides the "
+      "suit when a reload says that it is not available (#638)", (
+    tester,
+  ) async {
     final app = await _openCatches(tester, [
       _page([_catch(1, bio: "Friendly fox.")]),
     ]);
+    await app.tap("catch-row-1");
+    await app.tap("catch-detail-report");
+    await tester.tap(find.text(ReportStrings.reportSuit));
+    await app.settle();
 
-    await app.tap("catch-open-1");
-    expect(find.byKey(const Key("catch-detail-sheet")), findsOneWidget);
-    expect(find.text("Friendly fox."), findsOneWidget);
+    app.network.enqueueCatch(_history, _page([_catch(1, available: false)]));
+    app.container.read(foregroundSignalProvider.notifier).fire();
+    await app.settle();
+    expect(find.text(ReportStrings.prompt), findsOneWidget);
+    Navigator.of(tester.element(find.text(ReportStrings.prompt))).pop();
+    await app.settle();
+
+    expect(_detail, findsOneWidget);
+    expect(find.text(CatchStrings.unavailableSuit), findsOneWidget);
+    expect(find.byIcon(Icons.pets_outlined), findsWidgets);
+    expect(find.text("Suit 1"), findsNothing);
+    expect(find.text("Friendly fox."), findsNothing);
+    expect(find.byKey(const Key("catch-detail-report")), findsNothing);
+  });
+
+  testWidgets("the detail of a catch from the second page stays open when a "
+      "reload lists only the first page (#638)", (tester) async {
+    final app = await _openCatches(tester, [
+      _page([_catch(1), _catch(2)], next: true),
+      _page([_catch(3, bio: "Friendly fox.")]),
+    ]);
+    await app.tap("catch-row-3");
 
     app.network
-      ..enqueueEnrollments(
-        ConventionReply.list([enrollmentJson(convention: conventionJson())]),
-      )
-      ..enqueueCatch(_history, _page([_catch(1, available: false)]));
+      ..enqueueCatch(_history, _page([_catch(1), _catch(2)], next: true))
+      ..enqueueCatch(_history, ConventionReply.stalled);
     app.container.read(foregroundSignalProvider.notifier).fire();
     await app.settle();
 
-    expect(find.byKey(const Key("catch-detail-sheet")), findsNothing);
-    expect(find.text("Friendly fox."), findsNothing);
-    expect(find.text(CatchStrings.unavailableSuit), findsOneWidget);
+    expect(_detail, findsOneWidget);
+    expect(find.text("Friendly fox."), findsOneWidget);
   });
 }

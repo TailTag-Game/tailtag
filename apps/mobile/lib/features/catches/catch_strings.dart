@@ -2,8 +2,12 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 
+/// The large message of a scan result (#638 G4).
+typedef ResultText = ({String title, String body});
+
 /// The English text of the scanner, the request list, and the collection.
-/// V0 is English only. The #511 refinement (G7) approved this text.
+/// V0 is English only. The #511 refinement (G7) approved this text, and
+/// #638 (G4) the text of the scan results.
 abstract final class CatchStrings {
   /// The bar destinations.
   static const navHome = "Home";
@@ -69,69 +73,101 @@ abstract final class CatchStrings {
   /// The confirm button of the preview.
   static String catchSuit(String name) => "Catch $name";
 
-  /// The second button of the preview and of a refusal.
-  static const scanAgain = "Scan again";
+  /// The button that drops the preview or the result and scans again.
+  static const scanAnother = "Scan another";
 
-  /// The result after a new pending request.
-  static String sent(String name, String date) =>
-      "Catch sent. $name's owner will review it by the end of $date.";
+  /// The result after a new pending request. [date] is the last review day,
+  /// or null when it is not known.
+  static ResultText sent(String name, String? date) => (
+    title: "Catch sent",
+    body: date == null
+        ? "$name's owner must approve it."
+        : "$name's owner must approve it by the end of $date.",
+  );
 
   /// The result after an automatic catch.
-  static String caught(String name) =>
-      "You caught $name! It's in your collection.";
+  static ResultText caught(String name) =>
+      (title: "You caught $name!", body: "It's in your collection.");
 
   /// The result when a request already waits.
-  static String alreadyPending(String name) =>
-      "You already sent a catch for $name. It's waiting for review.";
+  static ResultText alreadyPending(String name) => (
+    title: "Already sent",
+    body: "You already sent a catch for $name. It's waiting for review.",
+  );
 
   /// The result when the suit is already in the collection.
-  static String alreadyCaught(String name) =>
-      "You already caught $name at this convention.";
+  static ResultText alreadyCaught(String name) => (
+    title: "Already caught",
+    body: "You already caught $name at this convention.",
+  );
 
-  /// The neutral refusal. It also covers a block.
-  static const unavailable = "This TailTag can't be caught right now.";
+  /// The neutral refusal. It also covers a block, so it must not say why.
+  static const ResultText unavailable = (
+    title: "Not available",
+    body: "This TailTag can't be caught right now.",
+  );
 
   /// The result of a scan of the player's own suit.
-  static const ownSuit = "This is your own suit.";
+  static const ResultText ownSuit = (
+    title: "This is your own suit",
+    body: "Scan another player's TailTag.",
+  );
 
-  /// The result when the player cannot catch at the convention.
+  /// Why the player cannot catch or withdraw at the convention.
   static const ineligible = "You can't catch at this convention right now.";
 
+  /// The result when the player cannot catch at the convention.
+  static const ResultText ineligibleResult = (
+    title: "You can't catch here",
+    body: ineligible,
+  );
+
   /// The result when the review window is closed or has no time zone.
-  static String closed(String convention) =>
-      "Catching is closed at $convention.";
+  static ResultText closed(String convention) =>
+      (title: "Catching is closed", body: "Catching is closed at $convention.");
 
   /// The result of a cooldown or the per-player limit.
-  static String wait(int seconds) {
+  static ResultText wait(int seconds) {
     final minutes = seconds ~/ 60;
     final rest = (seconds % 60).toString().padLeft(2, "0");
-    return "Please wait before trying again. "
-        "You can try again in $minutes:$rest.";
+    return (title: "Please wait", body: "You can try again in $minutes:$rest.");
   }
 
   /// The result of a submission with no definite answer.
-  static const unknown =
-      "We couldn't confirm your catch. Check your connection, then check "
-      "again. You can also check Requests and Catches.";
+  static const ResultText unknown = (
+    title: "Catch not confirmed",
+    body:
+        "Check your connection, then check again. You can also check "
+        "Requests and Catches.",
+  );
 
   /// The button that sends the same submission again.
   static const checkAgain = "Check again";
 
   /// The result when the server has no catch flow.
-  static const serviceOff = "Catching isn't available right now.";
+  static const ResultText serviceOff = (
+    title: "Catching is off",
+    body: "Catching isn't available right now.",
+  );
 
   /// The result when the server selection differs from the home.
-  static const conventionChanged =
-      "Your convention changed. We've updated your home.";
+  static const ResultText conventionChanged = (
+    title: "Your convention changed",
+    body: "We've updated your home.",
+  );
+
+  /// The result of any other failure, with its generic error text.
+  static ResultText failed(String message) =>
+      (title: "Something went wrong", body: message);
 
   /// The button that closes the scanner after a convention change.
   static const backToHome = "Back to home";
 
-  /// The button that opens the request list.
-  static const seeRequests = "See my requests";
+  /// The button that opens the sent requests.
+  static const viewRequests = "View requests";
 
   /// The button that opens the collection.
-  static const seeCatches = "See my catches";
+  static const viewCatches = "View catches";
 
   // Request list.
 
@@ -214,6 +250,24 @@ abstract final class CatchStrings {
 
   /// The filter chip for every convention.
   static const allConventions = "All";
+
+  /// The number of catches for the selected filter.
+  static String catchCount(int count) =>
+      count == 1 ? "1 catch" : "$count catches";
+
+  /// The number of catches while the app does not have it.
+  static const catchCountDash = "\u2013 catches";
+
+  /// What the screen reader reads then. [reason] says why, for example
+  /// "Loading".
+  static String countMissing(String reason) => "Catches, $reason";
+
+  /// The end of the collection when the next page did not load.
+  static const moreCatchesFailed = "More catches didn't load.";
+
+  /// The floating button that opens the scanner. The screen reader reads
+  /// [scanTag].
+  static const scan = "Scan";
 
   /// The empty collection.
   static const catchesEmpty = "No catches yet.";

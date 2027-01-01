@@ -102,7 +102,7 @@ You and a tester on the other platform catch each other's suit once.
    open it on another screen, such as a laptop.
 2. Tap "Scan QR code" and point the camera at the tag. The preview shows the
    suit photo, the suit name, and the convention.
-3. Tap "Catch {name}". The app says "Catch sent." The request shows under
+3. Tap "Catch {name}". The app says "Catch sent". The request shows under
    "Requests".
 4. The suit owner taps the review row on the home screen, opens "Review
    catches", and taps Approve.
