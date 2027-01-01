@@ -153,7 +153,8 @@ final class EntryController extends Notifier<EntryStage> {
     }
   }
 
-  /// Returns from the picker to the home.
+  /// Returns from the picker to the home that opened it, also when the player
+  /// has no selection (#653).
   ///
   /// With [writesLocked] true, the selection can differ from the one that
   /// the home showed, so a fresh bootstrap derives the stage.
@@ -162,16 +163,12 @@ final class EntryController extends Notifier<EntryStage> {
     if (current is! EntryConventionPicker) {
       return;
     }
-    final selected = current.current;
-    if (selected == null) {
-      return;
-    }
     if (writesLocked) {
       _advanceScope();
       unawaited(_bootstrap());
       return;
     }
-    state = EntryConventionHome(selected, profile: current.profile);
+    state = EntryConventionHome(current.current, profile: current.profile);
   }
 
   /// Reads the profile and the selection again from the home.
@@ -414,7 +411,9 @@ final class EntryController extends Notifier<EntryStage> {
   }
 
   /// Selects the stage from [profile]. An eligible profile needs the
-  /// selection first, so the loading stage shows during that read.
+  /// selection first, so the loading stage shows during that read. With no
+  /// selection, the home says so. The app never selects a convention for the
+  /// player.
   Future<void> _routeFromProfile(
     PlayerScope scope,
     PlayerProfile profile,
@@ -429,7 +428,7 @@ final class EntryController extends Notifier<EntryStage> {
         .read(conventionRepositoryProvider)
         .readSelection(cancellation: scope.cancellation);
     if (_isCurrent(scope)) {
-      state = _stageForSelection(selection, profile: profile);
+      state = EntryConventionHome(selection, profile: profile);
     }
   }
 
@@ -497,7 +496,7 @@ final class EntryController extends Notifier<EntryStage> {
           .read(conventionRepositoryProvider)
           .readSelection(cancellation: scope.cancellation);
       if (live()) {
-        state = _stageForSelection(selection, profile: profile);
+        state = EntryConventionHome(selection, profile: profile);
       }
     } on ApiCancelledFailure {
       return;
@@ -564,14 +563,6 @@ final class EntryController extends Notifier<EntryStage> {
         : null;
   }
 
-  /// The app never selects a convention for the player.
-  static EntryStage _stageForSelection(
-    ConventionEnrollment? selection, {
-    PlayerProfile? profile,
-  }) => selection == null
-      ? EntryConventionPicker(profile: profile)
-      : EntryConventionHome(selection, profile: profile);
-
   EntryStage _stageWithoutSession(AuthState state) => switch (state) {
     AuthRestoring() => const EntryRestoring(),
     AuthSignedOut() => EntrySignedOut(accountDeleted: _accountDeleted),
@@ -595,10 +586,23 @@ final selectedConventionIdProvider = Provider<int?>((ref) {
   return ref.watch(
     entryControllerProvider.select(
       (stage) => switch (stage) {
-        EntryConventionHome(:final enrollment) => enrollment.convention.id,
+        EntryConventionHome(:final enrollment) => enrollment?.convention.id,
         EntryConventionPicker(:final current) => current?.convention.id,
         _ => null,
       },
+    ),
+  );
+});
+
+/// Whether the signed-in session shows the home or the picker above it.
+///
+/// In-memory lists stay only while it is true. [selectedConventionIdProvider]
+/// alone cannot say so, because it is also null on the home of a player with
+/// no selection (#653).
+final homeOpenProvider = Provider<bool>((ref) {
+  return ref.watch(
+    entryControllerProvider.select(
+      (stage) => stage is EntryConventionHome || stage is EntryConventionPicker,
     ),
   );
 });

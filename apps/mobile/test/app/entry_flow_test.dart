@@ -407,6 +407,7 @@ void main() {
       (label: "onboarding form", profile: ProfileReply.incomplete),
       (label: "account unavailable", profile: ProfileReply.disabled),
       (label: "convention home", profile: ProfileReply.complete),
+      (label: "home with no convention", profile: ProfileReply.complete),
       (label: "convention picker", profile: ProfileReply.complete),
     ];
     for (final c in cases) {
@@ -415,15 +416,14 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-        await pumpApp(
+        final app = await pumpApp(
           tester,
           session: FakeAuthSession(initial: const AuthSignedIn()),
           network: ScriptedNetwork.withConventions(
             [200],
             [c.profile],
             selections: [
-              if (c.label == "convention picker")
-                ConventionReply.selection(null),
+              if (c.label != "convention home") ConventionReply.selection(null),
             ],
             conventions: [
               ConventionReply.list([
@@ -432,6 +432,9 @@ void main() {
             ],
           ),
         );
+        if (c.label == "convention picker") {
+          await app.tap("convention-choose");
+        }
 
         expect(tester.takeException(), isNull);
         for (final guideline in [
@@ -526,6 +529,7 @@ void main() {
         isSelected: true,
       ),
     );
+    const noConvention = EntryConventionHome(null);
     const picker = EntryConventionPicker();
     const signedOut = EntrySignedOut();
     final cases = <({EntryStage stage, String from, bool sent, String? to})>[
@@ -595,6 +599,20 @@ void main() {
       (stage: picker, from: AppPaths.scan, sent: false, to: "/conventions"),
       (stage: picker, from: AppPaths.catches, sent: false, to: "/conventions"),
       (stage: signedOut, from: AppPaths.requests, sent: false, to: "/access"),
+      // Every section opens with no convention, but the scanner does not
+      // (#653).
+      (stage: noConvention, from: AppPaths.scan, sent: false, to: "/"),
+      (stage: noConvention, from: AppPaths.home, sent: false, to: null),
+      (stage: noConvention, from: AppPaths.catches, sent: false, to: null),
+      (stage: noConvention, from: AppPaths.requests, sent: false, to: null),
+      (stage: noConvention, from: AppPaths.suits, sent: false, to: null),
+      (stage: noConvention, from: AppPaths.editSuit(12), sent: false, to: null),
+      (
+        stage: noConvention,
+        from: AppPaths.conventionPicker,
+        sent: false,
+        to: "/",
+      ),
     ];
 
     for (final c in cases) {

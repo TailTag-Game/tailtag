@@ -2,6 +2,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 
 import "support/home_fixtures.dart";
+import "support/no_convention_fixtures.dart";
 
 /// The contrast of home and the picker, with the test font. The thin letters
 /// of the real fonts give wrong ratios on some platforms, as
@@ -38,6 +39,26 @@ void main() {
               expect(state.position.maxScrollExtent, 0);
             }
           }
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          semantics.dispose();
+        });
+      }
+      for (final MapEntry(key: name, value: (joined, open))
+          in noConventionScreens.entries) {
+        testWidgets("with no convention, the text of the $name has enough "
+            "contrast in ${brightness.name}, at "
+            "${(textScale * 100).round()}% text (#653)", (tester) async {
+          final semantics = tester.ensureSemantics();
+          final app = await openNoConvention(
+            tester,
+            network: noConventionNetwork(joined: joined),
+            brightness: brightness,
+            textScale: textScale,
+            size: const Size(360, 6000),
+          );
+          await open(app);
+
+          expect(tester.takeException(), isNull);
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           semantics.dispose();
         });

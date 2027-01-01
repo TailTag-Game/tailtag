@@ -168,7 +168,7 @@ final class EntryAccountUnavailable extends EntryStage {
   String toString() => "EntryAccountUnavailable";
 }
 
-/// An eligible player chooses a convention.
+/// An eligible player chooses a convention. It opens only from the home.
 final class EntryConventionPicker extends EntryStage {
   /// Creates the stage. [current] is the confirmed selection that the home
   /// showed, or null when the player has no selection.
@@ -184,9 +184,9 @@ final class EntryConventionPicker extends EntryStage {
   String toString() => "EntryConventionPicker";
 }
 
-/// The home of the selected convention.
+/// The home with its sections, at the selected convention or with none (#653).
 final class EntryConventionHome extends EntryStage {
-  /// Creates the stage for [enrollment].
+  /// Creates the stage for [enrollment], or for no selection when it is null.
   const new(
     this.enrollment, {
     this.profile,
@@ -195,8 +195,9 @@ final class EntryConventionHome extends EntryStage {
     this.apiAccess = false,
   }) : super();
 
-  /// The selected enrollment, as the server last confirmed it.
-  final ConventionEnrollment enrollment;
+  /// The selected enrollment, as the server last confirmed it, or null when
+  /// the player has no selection.
+  final ConventionEnrollment? enrollment;
 
   /// The player's profile from the last bootstrap or reload read, or null.
   final PlayerProfile? profile;

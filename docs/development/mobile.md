@@ -421,16 +421,23 @@ reads, and sign-out. Each stage has its own route in `lib/app/router.dart`.
 | Terms acceptance | Terms of use message and link | Open the terms, accept, manage passkeys, delete account, sign out |
 | Signing out | Loading | Wait |
 | Sign-out failed | Error message | Try again, return to TailTag |
-| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close (only with a selection), profile photo, manage passkeys, sign out |
+| Convention picker | Picker, with loading, empty, and failed states | Join and enter, enter convention, refresh, close, profile photo, manage passkeys, sign out |
+| Home with no convention | One card that says that the player is not at a convention | Choose a convention, pull to refresh, profile photo, manage passkeys, sign out |
 | Convention home | Name, dates, status, current day, and counts of the selected convention, with recent catches and suits | Scan, show a QR code, change convention, pull to refresh, profile photo, manage passkeys, sign out |
 
 - The router `redirect` keeps every location inside the current stage's
   screens. A deep link to protected content goes to the stage's screen.
 - A stage change replaces the whole navigation stack, so Back cannot reopen an
   earlier stage.
-- After a complete, enabled profile, the bootstrap reads the selection. A null
-  selection shows the picker, and an enrollment shows the home. The app never
-  selects a convention for the player.
+- After a complete, enabled profile, the bootstrap reads the selection. An
+  enrollment shows the home of that convention. A null selection shows the home
+  with no convention (#653). Both homes are the same stage, `EntryConventionHome`,
+  so a selection that changes on another device does not close an open section or
+  form. The app never selects a convention for the player.
+- With no selection, every section opens, but the scanner does not. A link to
+  the scanner goes to the home, and an open scanner closes. The suit screens send
+  no participation request.
+- The picker opens only from a home. Close returns to that home.
 - A disabled profile selects the account-unavailable stage, even when the
   profile is incomplete.
 - An enabled, complete profile with `terms_acceptance_required` selects the
@@ -627,7 +634,7 @@ Clerk advises tests on a physical device, so the proof runs on the iPhone.
 
 1. Create an account through Apple with Hide My Email. The app reaches the
    onboarding form, and Apple asks for no name. Nothing asks for another email
-   address. Complete the form to reach the convention picker.
+   address. Complete the form to reach the home with no convention.
 2. Sign out, then continue with Apple again. `/debug/auth` shows the same
    TailTag identity.
 3. Dismiss the Apple sheet. The app returns to the account choices with no

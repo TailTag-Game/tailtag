@@ -87,6 +87,7 @@ void main() {
             String label,
             ScriptedNetwork Function() network,
             String path,
+            String? open,
             List<String> items,
           })
         >[
@@ -94,18 +95,21 @@ void main() {
             label: "before profile setup",
             network: () => ScriptedNetwork([200], [ProfileReply.incomplete]),
             path: AppPaths.onboarding,
+            open: null,
             items: [...always, ...last],
           ),
           (
             label: "a disabled profile",
             network: () => ScriptedNetwork([200], [ProfileReply.disabled]),
             path: AppPaths.accountUnavailable,
+            open: null,
             items: [...always, ...last],
           ),
           (
             label: "recovery",
             network: () => ScriptedNetwork([500]),
             path: AppPaths.identityFailed,
+            open: null,
             items: [...always, ...last],
           ),
           (
@@ -116,18 +120,34 @@ void main() {
               selections: [ConventionReply.selection(null)],
             ),
             path: AppPaths.conventionPicker,
+            open: "convention-choose",
+            items: ready,
+          ),
+          (
+            label: "the home with no convention",
+            network: () => ScriptedNetwork.withConventions(
+              [200],
+              [ProfileReply.complete],
+              selections: [ConventionReply.selection(null)],
+            ),
+            path: AppPaths.home,
+            open: null,
             items: ready,
           ),
           (
             label: "the home",
             network: () => ScriptedNetwork([200], [ProfileReply.complete]),
             path: AppPaths.home,
+            open: null,
             items: ready,
           ),
         ];
     for (final stage in stages) {
       testWidgets(stage.label, (tester) async {
         final app = await _signedIn(tester, network: stage.network());
+        if (stage.open case final key?) {
+          await app.tap(key);
+        }
         expect(app.path, stage.path);
 
         await app.tap("account-menu");

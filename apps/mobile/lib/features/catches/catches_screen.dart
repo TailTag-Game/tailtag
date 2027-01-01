@@ -30,11 +30,12 @@ const double _minTwoColumnWidth = 340;
 /// convention filter chips and the count. The next page loads at the end of
 /// the list (#511 AC28, AC29).
 class CatchesScreen extends ConsumerStatefulWidget {
-  /// Creates the collection for the selected [convention].
+  /// Creates the collection for the selected [convention], if any.
   const new({required this.convention, required this.onScan, super.key});
 
-  /// The selected convention of the home, the default filter.
-  final Convention convention;
+  /// The selected convention of the home, the default filter. Null when none
+  /// is selected, and then every convention shows (#653).
+  final Convention? convention;
 
   /// Opens the full-screen scanner from the empty state.
   final VoidCallback onScan;
@@ -53,7 +54,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
   @override
   void didUpdateWidget(CatchesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.convention.id != widget.convention.id) {
+    if (oldWidget.convention?.id != widget.convention?.id) {
       _readSoon();
     }
   }
@@ -64,7 +65,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
       if (mounted) {
         unawaited(
           ref
-              .read(catchesControllerProvider(widget.convention.id).notifier)
+              .read(catchesControllerProvider(widget.convention?.id).notifier)
               .read(),
         );
       }
@@ -74,7 +75,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
   Future<void> _openDetail(CaughtFursuit caught) => showCatchDetail(
     context,
     caught: caught,
-    catches: catchesControllerProvider(widget.convention.id)
+    catches: catchesControllerProvider(widget.convention?.id)
         .select((state) => state.catches),
   );
 
@@ -84,7 +85,7 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
       sectionOpenSignalProvider(OpenSection.catches),
       (_, _) => _readSoon(),
     );
-    final provider = catchesControllerProvider(widget.convention.id);
+    final provider = catchesControllerProvider(widget.convention?.id);
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
     final catches = state.catches;
@@ -92,7 +93,8 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     // An empty list has its own scan button.
     final canScan =
-        widget.convention.catchingOpen && (catches?.isNotEmpty ?? false);
+        (widget.convention?.catchingOpen ?? false) &&
+        (catches?.isNotEmpty ?? false);
     return Scaffold(
       appBar: AppBar(title: const Text(CatchStrings.navCatches)),
       floatingActionButton: canScan ? _ScanButton(onScan: widget.onScan) : null,
@@ -121,12 +123,16 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.only(top: TokenSpacing.lg),
                     sliver: SliverToBoxAdapter(
-                      child: _Chips(
-                        conventions: state.conventions,
-                        filter: state.filter,
-                        onSelect: (filter) =>
-                            unawaited(controller.select(filter)),
-                      ),
+                      // A player who joined nothing has nothing to filter.
+                      child:
+                          widget.convention == null && state.conventions.isEmpty
+                          ? null
+                          : _Chips(
+                              conventions: state.conventions,
+                              filter: state.filter,
+                              onSelect: (filter) =>
+                                  unawaited(controller.select(filter)),
+                            ),
                     ),
                   ),
                   if (failure != null)
@@ -170,8 +176,10 @@ class _CatchesScreenState extends ConsumerState<CatchesScreen> {
                           key: const Key("catches-empty"),
                           icon: Icons.catching_pokemon_outlined,
                           title: CatchStrings.catchesEmpty,
-                          body: CatchStrings.catchesEmptyBody,
-                          action: widget.convention.catchingOpen
+                          body: widget.convention == null
+                              ? CatchStrings.chooseConventionFirst
+                              : CatchStrings.catchesEmptyBody,
+                          action: widget.convention?.catchingOpen ?? false
                               ? TailTagButton(
                                   key: const Key("catches-empty-scan"),
                                   label: CatchStrings.scanTag,

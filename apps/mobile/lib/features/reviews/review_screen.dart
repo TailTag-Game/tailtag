@@ -36,8 +36,8 @@ class ReviewScreen extends StatelessWidget {
     super.key,
   });
 
-  /// The selected convention of the home.
-  final Convention convention;
+  /// The selected convention of the home, or null when none is selected.
+  final Convention? convention;
 
   /// The suit filter, or null for every suit.
   final int? fursuitId;
@@ -71,8 +71,8 @@ class ReviewListView extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention of the home.
-  final Convention convention;
+  /// The selected convention of the home, or null when none is selected.
+  final Convention? convention;
 
   /// The suit filter, or null for every suit.
   final int? fursuitId;
@@ -103,7 +103,7 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
   @override
   void didUpdateWidget(ReviewListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.convention.id != widget.convention.id ||
+    if (oldWidget.convention?.id != widget.convention?.id ||
         oldWidget.fursuitId != widget.fursuitId) {
       _readSoon();
     }
@@ -251,7 +251,7 @@ class _ReviewListViewState extends ConsumerState<ReviewListView> {
             else if (requests != null)
               ...requestGroups(
                 requests: requests,
-                selectedConventionId: widget.convention.id,
+                selectedConventionId: widget.convention?.id,
                 conventions: state.conventions,
                 texts: (
                   keyPrefix: "review",

@@ -101,7 +101,7 @@ Each account uses a new `+clerk_test` address and a new handle.
 
 | Row | Platform | Account | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- | --- |
-| R-01 | Android | P | Create the account with the email code. Complete onboarding. Tap "Join and enter" on C1. Change convention and "Join and enter" C2. Change convention and "Join and enter" C3. | The C3 home opens with the bar: Home, Catches, Requests, and Suits. | AC9 |
+| R-01 | Android | P | Create the account with the email code. Complete onboarding. Tap "Choose a convention". Tap "Join and enter" on C1. Change convention and "Join and enter" C2. Change convention and "Join and enter" C3. | The C3 home opens with the bar: Home, Catches, Requests, and Suits. | AC9 |
 | R-02 | iOS | I | Same steps as R-01. | Same result as R-01. | AC9 |
 
 ### Camera permission

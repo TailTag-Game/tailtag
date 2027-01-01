@@ -145,7 +145,7 @@ void main() {
       session: FakeAuthSession(initial: const AuthSignedIn()),
       network: network,
     );
-    expect(app.path, AppPaths.conventionPicker);
+    expect(app.path, AppPaths.home);
     await app.tap("account-menu");
     await app.tap("entry-sign-in-methods");
     await app.tap("sign-in-methods-passkeys");

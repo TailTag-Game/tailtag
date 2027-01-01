@@ -141,7 +141,9 @@ final class RequestsController extends Notifier<RequestsState> {
       })
       ..onCancel(() => _deadline?.cancel())
       ..onDispose(() => _deadline?.cancel());
-    if (ref.watch(selectedConventionIdProvider) != null) {
+    // A new selection starts a new list.
+    ref.watch(selectedConventionIdProvider);
+    if (ref.watch(homeOpenProvider)) {
       ref.keepAlive();
     }
     _buildToken++;

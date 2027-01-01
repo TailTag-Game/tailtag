@@ -5,6 +5,7 @@ import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
+import "package:tailtag_mobile/features/conventions/convention_strings.dart";
 import "package:tailtag_mobile/features/onboarding/onboarding_strings.dart";
 
 import "../../support/app_test_support.dart";
@@ -181,6 +182,18 @@ void main() {
     expect(app.network.profileGets, 1);
     expect(app.network.requests, 1);
     expect(app.network.count("GET /api/conventions/active/"), 1);
+  });
+
+  testWidgets("a new player finishes sign-up on the home with no convention "
+      "(#653)", (tester) async {
+    final app = await _onForm(tester, then: [ProfileReply.complete]);
+    app.network.enqueueSelection(ConventionReply.selection(null));
+
+    await _submit(app);
+
+    expect(app.path, AppPaths.home);
+    expect(find.text(ConventionStrings.noConventionTitle), findsOneWidget);
+    expect(app.network.conventionWrites, isEmpty);
   });
 
   testWidgets("a second tap during a save sends no second write", (

@@ -31,8 +31,8 @@ class SuitEditScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention.
-  final Convention convention;
+  /// The selected convention, or null when none is selected.
+  final Convention? convention;
 
   /// The suit's server ID.
   final int fursuitId;
@@ -62,13 +62,13 @@ class _SuitEditScreenState extends ConsumerState<SuitEditScreen> {
   /// active convention, for example from another device, must not drop the
   /// changes of the owner or a save that runs.
   late final NotifierProvider<SuitsController, SuitsState> _suits =
-      suitsControllerProvider(widget.convention.id);
+      suitsControllerProvider(widget.convention?.id);
 
   /// Reads the suits of the screen below again after a change landed, also
   /// when another part of the save did not. It does so only if that screen
   /// shows another convention, because its suits are then older.
   void _onLanded() {
-    final shown = suitsControllerProvider(widget.convention.id);
+    final shown = suitsControllerProvider(widget.convention?.id);
     if (shown != _suits) {
       unawaited(ref.read(shown.notifier).read());
     }

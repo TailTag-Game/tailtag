@@ -14,7 +14,7 @@ navigation through callbacks, so a feature never imports `lib/app/`.
 | --- | --- |
 | `account_access` | Email, Google, and Apple account access screens, the Google and Apple buttons, and the in-memory access flow (#477, #478, #479) |
 | `onboarding` | The handle and display name form, its save, and read-first recovery (#481) |
-| `conventions` | The convention picker and home, participation writes, and read-first recovery (#482) |
+| `conventions` | The home, with or without a convention, the convention picker, participation writes, and read-first recovery (#482) |
 | `avatar` | The onboarding avatar control, the avatar screen, and their uploads and removal (#560). The app layer places the control in the onboarding form. |
 | `profile` | The post-onboarding Edit profile screen for changing handle and display name (#570). |
 | `terms` | The blocking terms of use acceptance screen for onboarded players, and its accept request (#567). |

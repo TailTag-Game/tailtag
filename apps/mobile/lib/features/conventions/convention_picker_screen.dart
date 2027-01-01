@@ -36,8 +36,8 @@ class ConventionPickerScreen extends ConsumerStatefulWidget {
   /// Reports a fresh profile that is no longer eligible.
   final void Function(PlayerScope scope, PlayerProfile profile) onIneligible;
 
-  /// Returns to the home, or null when the player has no selection.
-  final void Function({required bool writesLocked})? onClose;
+  /// Returns to the home that opened the picker.
+  final void Function({required bool writesLocked}) onClose;
 
   /// Builds the top app bar account menu, gating sign-in methods on `canLeave`.
   final Widget Function({required bool canLeave}) accountMenuBuilder;
@@ -77,11 +77,10 @@ class _ConventionPickerScreenState
         }
       },
     );
-    final close = widget.onClose;
-    void leave() => close?.call(writesLocked: state.writesLocked);
+    void leave() => widget.onClose(writesLocked: state.writesLocked);
     final rows = state.rows;
     return PopScope(
-      canPop: close == null && state.canLeave,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && state.canLeave) {
           leave();
@@ -89,14 +88,12 @@ class _ConventionPickerScreenState
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: close == null
-              ? null
-              : IconButton(
-                  key: const Key("conventions-close"),
-                  icon: const Icon(Icons.close),
-                  tooltip: ConventionStrings.close,
-                  onPressed: state.canLeave ? leave : null,
-                ),
+          leading: IconButton(
+            key: const Key("conventions-close"),
+            icon: const Icon(Icons.close),
+            tooltip: ConventionStrings.close,
+            onPressed: state.canLeave ? leave : null,
+          ),
           automaticallyImplyLeading: false,
           title: const Text(ConventionStrings.pickerTitle),
           actions: [widget.accountMenuBuilder(canLeave: state.canLeave)],

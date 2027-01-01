@@ -28,8 +28,8 @@ class SuitListScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention.
-  final Convention convention;
+  /// The selected convention, or null when none is selected.
+  final Convention? convention;
 
   /// Opens the suit screen of a suit.
   final ValueChanged<int> onOpenSuit;
@@ -54,7 +54,7 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
   @override
   void didUpdateWidget(SuitListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.convention.id != widget.convention.id) {
+    if (oldWidget.convention?.id != widget.convention?.id) {
       _readSoon();
     }
   }
@@ -69,17 +69,18 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
   }
 
   Future<void> _read() => Future.wait([
-    ref.read(suitsControllerProvider(widget.convention.id).notifier).read(),
+    ref.read(suitsControllerProvider(widget.convention?.id).notifier).read(),
     ref.read(suitStatsProvider.notifier).read(),
   ]);
 
   @override
   Widget build(BuildContext context) {
-    final provider = suitsControllerProvider(widget.convention.id);
+    final provider = suitsControllerProvider(widget.convention?.id);
     final state = ref.watch(provider);
     final stats = ref.watch(suitStatsProvider);
     final controller = ref.read(provider.notifier);
     final fursuits = state.fursuits;
+    final convention = widget.convention;
     final hasSuits = fursuits != null && fursuits.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
@@ -138,17 +139,21 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
                     TokenSpacing.sm,
                   ),
                   child: Text(
-                    FursuitStrings.summary(
-                      fursuits.length,
-                      fursuits
-                          .where(
-                            (suit) =>
-                                state.activations[suit.id]?.isParticipating ??
-                                false,
-                          )
-                          .length,
-                      widget.convention.name,
-                    ),
+                    convention == null
+                        ? FursuitStrings.suitCount(fursuits.length)
+                        : FursuitStrings.summary(
+                            fursuits.length,
+                            fursuits
+                                .where(
+                                  (suit) =>
+                                      state
+                                          .activations[suit.id]
+                                          ?.isParticipating ??
+                                      false,
+                                )
+                                .length,
+                            convention.name,
+                          ),
                     key: const Key("suits-summary"),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -159,7 +164,9 @@ class _SuitListScreenState extends ConsumerState<SuitListScreen> {
                   _SuitCard(
                     fursuit: fursuit,
                     stats: stats,
-                    badge: badgeFor(state.activations[fursuit.id]),
+                    badge: convention == null
+                        ? null
+                        : badgeFor(state.activations[fursuit.id]),
                     onTap: () => widget.onOpenSuit(fursuit.id),
                     onOpenTag: fursuit.isEnabled
                         ? () => widget.onOpenTag(fursuit.id)
@@ -200,12 +207,16 @@ class _SuitCard extends StatelessWidget {
 
   final Fursuit fursuit;
   final SuitStatsState stats;
-  final SuitBadge badge;
+
+  /// The participation badge, or null when no convention is selected.
+  final SuitBadge? badge;
+
   final VoidCallback onTap;
   final VoidCallback? onOpenTag;
 
   @override
   Widget build(BuildContext context) {
+    final badge = this.badge;
     final theme = Theme.of(context);
     final largeText =
         MediaQuery.textScalerOf(context).scale(1) >
@@ -262,7 +273,7 @@ class _SuitCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleMedium,
                               ),
-                              suitBadge(badge),
+                              if (badge != null) suitBadge(badge),
                             ],
                           ),
                         ),

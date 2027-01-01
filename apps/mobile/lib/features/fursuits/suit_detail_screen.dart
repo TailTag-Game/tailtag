@@ -36,8 +36,9 @@ class SuitDetailScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention.
-  final Convention convention;
+  /// The selected convention, or null when none is selected. Then the screen
+  /// shows no participation part (#653).
+  final Convention? convention;
 
   /// The suit's server ID.
   final int fursuitId;
@@ -65,7 +66,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   @override
   void didUpdateWidget(SuitDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.convention.id != widget.convention.id) {
+    if (oldWidget.convention?.id != widget.convention?.id) {
       _readSoon();
     }
   }
@@ -84,7 +85,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   }
 
   SuitsController get _controller =>
-      ref.read(suitsControllerProvider(widget.convention.id).notifier);
+      ref.read(suitsControllerProvider(widget.convention?.id).notifier);
 
   Future<void> _readStats() => ref.read(suitStatsProvider.notifier).read();
 
@@ -133,7 +134,7 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(suitsControllerProvider(widget.convention.id));
+    final state = ref.watch(suitsControllerProvider(widget.convention?.id));
     final stats = ref.watch(suitStatsProvider);
     final fursuit = state.fursuit(widget.fursuitId);
     final banner = suitsBanner(state, _controller.read);
@@ -204,20 +205,8 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   ) {
     final textTheme = Theme.of(context).textTheme;
     final convention = widget.convention;
-    final activation = state.activations[fursuit.id];
     final write = state.writes[fursuit.id];
     final busy = write != null;
-    final now = DateTime.now();
-    final participationReason = participationBlock(
-      fursuit,
-      convention,
-      activation,
-    );
-    final sessionReason = sessionBlock(fursuit, convention, activation);
-    final participating = activation?.isActive ?? false;
-    final catchable = activation?.isCatchable ?? false;
-    final session = activation?.session;
-    final note = sessionNoteFor(activation);
     return [
       _inset(
         Column(
@@ -245,12 +234,13 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium,
               ),
-            Align(
-              child: suitBadge(
-                badgeFor(activation),
-                key: const Key("suit-badge"),
+            if (convention != null)
+              Align(
+                child: suitBadge(
+                  badgeFor(state.activations[fursuit.id]),
+                  key: const Key("suit-badge"),
+                ),
               ),
-            ),
             SuitStats(state: stats, fursuitId: fursuit.id),
             const SizedBox(height: TokenSpacing.xs),
             // The tag read creates the first tag, so this screen never reads
@@ -271,73 +261,8 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
           ],
         ),
       ),
-      _inset(
-        GroupedListCard(
-          title: FursuitStrings.atConvention(convention.name),
-          children: [
-            FocusRing(
-              child: SwitchListTile(
-                key: const Key("suit-participation"),
-                secondary: _rowIcon(context, Icons.pets_outlined),
-                value: participating,
-                onChanged: busy || participationReason != null
-                    ? null
-                    : (next) => unawaited(_toggleParticipation(next)),
-                title: const Text(FursuitStrings.participating),
-                subtitle: switchSubtitle(
-                  pending: write == SuitWrite.participation,
-                  text: participationReason == null
-                      ? FursuitStrings.participationHelp
-                      : disabledReasonText(participationReason),
-                ),
-              ),
-            ),
-            // The session note belongs to its switch, so no divider sits
-            // between them.
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FocusRing(
-                  child: SwitchListTile(
-                    key: const Key("suit-session"),
-                    secondary: _rowIcon(context, Icons.qr_code_2),
-                    value: catchable,
-                    onChanged: busy || sessionReason != null
-                        ? null
-                        : (next) => unawaited(_toggleSession(next)),
-                    title: const Text(FursuitStrings.outForCatching),
-                    subtitle: switchSubtitle(
-                      pending: write == SuitWrite.session,
-                      text: switch ((sessionReason, catchable, session)) {
-                        (final DisabledReason reason, _, _) =>
-                          disabledReasonText(reason),
-                        (null, true, final CatchSession live) =>
-                          FursuitStrings.outUntil(
-                            FursuitStrings.time(context, live.expiresAt, now),
-                          ),
-                        _ => FursuitStrings.sessionHelp,
-                      },
-                    ),
-                  ),
-                ),
-                if (note != null)
-                  _SessionNote(
-                    text: switch (note.kind) {
-                      SessionNoteKind.timedOut =>
-                        FursuitStrings.sessionTimedOut(
-                          FursuitStrings.time(context, note.at, now),
-                        ),
-                      SessionNoteKind.staffEnded =>
-                        FursuitStrings.sessionStaffEnded(
-                          FursuitStrings.time(context, note.at, now),
-                        ),
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      if (convention != null)
+        _inset(_atConvention(context, state, fursuit, convention)),
       // The approval parts hide while the server has no catch review
       // (#512 AC27).
       if (reviewAvailable(ref))
@@ -371,6 +296,94 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
           ),
         ),
     ];
+  }
+
+  /// The participation and the catch session of [fursuit] at [convention].
+  Widget _atConvention(
+    BuildContext context,
+    SuitsState state,
+    Fursuit fursuit,
+    Convention convention,
+  ) {
+    final activation = state.activations[fursuit.id];
+    final write = state.writes[fursuit.id];
+    final busy = write != null;
+    final now = DateTime.now();
+    final participationReason = participationBlock(
+      fursuit,
+      convention,
+      activation,
+    );
+    final sessionReason = sessionBlock(fursuit, convention, activation);
+    final participating = activation?.isActive ?? false;
+    final catchable = activation?.isCatchable ?? false;
+    final session = activation?.session;
+    final note = sessionNoteFor(activation);
+    return GroupedListCard(
+      title: FursuitStrings.atConvention(convention.name),
+      children: [
+        FocusRing(
+          child: SwitchListTile(
+            key: const Key("suit-participation"),
+            secondary: _rowIcon(context, Icons.pets_outlined),
+            value: participating,
+            onChanged: busy || participationReason != null
+                ? null
+                : (next) => unawaited(_toggleParticipation(next)),
+            title: const Text(FursuitStrings.participating),
+            subtitle: switchSubtitle(
+              pending: write == SuitWrite.participation,
+              text: participationReason == null
+                  ? FursuitStrings.participationHelp
+                  : disabledReasonText(participationReason),
+            ),
+          ),
+        ),
+        // The session note belongs to its switch, so no divider sits
+        // between them.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FocusRing(
+              child: SwitchListTile(
+                key: const Key("suit-session"),
+                secondary: _rowIcon(context, Icons.qr_code_2),
+                value: catchable,
+                onChanged: busy || sessionReason != null
+                    ? null
+                    : (next) => unawaited(_toggleSession(next)),
+                title: const Text(FursuitStrings.outForCatching),
+                subtitle: switchSubtitle(
+                  pending: write == SuitWrite.session,
+                  text: switch ((sessionReason, catchable, session)) {
+                    (final DisabledReason reason, _, _) => disabledReasonText(
+                      reason,
+                    ),
+                    (null, true, final CatchSession live) =>
+                      FursuitStrings.outUntil(
+                        FursuitStrings.time(context, live.expiresAt, now),
+                      ),
+                    _ => FursuitStrings.sessionHelp,
+                  },
+                ),
+              ),
+            ),
+            if (note != null)
+              _SessionNote(
+                text: switch (note.kind) {
+                  SessionNoteKind.timedOut => FursuitStrings.sessionTimedOut(
+                    FursuitStrings.time(context, note.at, now),
+                  ),
+                  SessionNoteKind.staffEnded =>
+                    FursuitStrings.sessionStaffEnded(
+                      FursuitStrings.time(context, note.at, now),
+                    ),
+                },
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   /// The round icon of a switch row. At a large text scale the row has no

@@ -61,11 +61,11 @@ final class CatchesState {
 /// only completed catches, never a pending request.
 final class CatchesController extends Notifier<CatchesState> {
   /// Creates the controller for the selected convention [conventionId],
-  /// which is the default filter.
+  /// which is the default filter. With none, the default is every convention.
   new(this.conventionId);
 
-  /// The selected convention of the home.
-  final int conventionId;
+  /// The selected convention of the home, or null when none is selected.
+  final int? conventionId;
 
   int _lastRead = 0;
   int _page = 1;
@@ -84,7 +84,7 @@ final class CatchesController extends Notifier<CatchesState> {
         }
       });
     final selectedConvention = ref.watch(selectedConventionIdProvider);
-    if (selectedConvention == conventionId) {
+    if (ref.watch(homeOpenProvider) && selectedConvention == conventionId) {
       ref.keepAlive();
     }
     _lastRead++;
@@ -245,6 +245,6 @@ final class CatchesController extends Notifier<CatchesState> {
 /// The collection of the selected convention's home. It stays in memory for
 /// the signed-in session and selected convention, and ends when the player
 /// scope or selected convention changes (#572).
-final NotifierProviderFamily<CatchesController, CatchesState, int>
+final NotifierProviderFamily<CatchesController, CatchesState, int?>
 catchesControllerProvider = NotifierProvider.autoDispose
-    .family<CatchesController, CatchesState, int>(CatchesController.new);
+    .family<CatchesController, CatchesState, int?>(CatchesController.new);

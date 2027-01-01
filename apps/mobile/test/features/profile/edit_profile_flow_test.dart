@@ -60,6 +60,9 @@ Future<AppHarness> _signedIn(
     session: session ?? FakeAuthSession(initial: const AuthSignedIn()),
     network: network,
   );
+  if (onPicker) {
+    await app.tap("convention-choose");
+  }
   expect(app.path, onPicker ? AppPaths.conventionPicker : AppPaths.home);
   return app;
 }

@@ -7,6 +7,7 @@ import "package:tailtag_mobile/features/conventions/home_rows.dart";
 
 import "../../support/look_test_support.dart";
 import "support/home_fixtures.dart";
+import "support/no_convention_fixtures.dart";
 
 Finder _key(String key) => find.byKey(Key(key));
 
@@ -31,6 +32,38 @@ void main() {
 
           expect(tester.takeException(), isNull);
           // home_contrast_test.dart checks the text contrast.
+          for (final guideline in [
+            androidTapTargetGuideline,
+            iOSTapTargetGuideline,
+            labeledTapTargetGuideline,
+          ]) {
+            await expectLater(tester, meetsGuideline(guideline));
+          }
+          expect(brokenWords(tester), isEmpty);
+          semantics.dispose();
+        });
+      }
+    }
+  }
+
+  for (final brightness in Brightness.values) {
+    for (final textScale in const [1.0, 2.0]) {
+      for (final MapEntry(key: name, value: (joined, open))
+          in noConventionScreens.entries) {
+        testWidgets("with no convention, the $name on a phone 360 px wide, in "
+            "${brightness.name}, at ${(textScale * 100).round()}% text, meets "
+            "the guidelines and breaks no word (#653)", (tester) async {
+          final semantics = tester.ensureSemantics();
+          final app = await openNoConvention(
+            tester,
+            network: noConventionNetwork(joined: joined),
+            brightness: brightness,
+            textScale: textScale,
+            size: const Size(360, 3600),
+          );
+          await open(app);
+
+          expect(tester.takeException(), isNull);
           for (final guideline in [
             androidTapTargetGuideline,
             iOSTapTargetGuideline,

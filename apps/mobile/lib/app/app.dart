@@ -41,7 +41,9 @@ class _TailTagAppState extends ConsumerState<TailTagApp> {
       ..listenManual(playerScopeProvider, (_, _) => unawaited(share.clear()))
       // Keep the derived convention ID active so A -> B -> A switches flush on
       // B and clear kept lists from A even if B never opens those tabs (#572).
-      ..listenManual(selectedConventionIdProvider, (_, _) {});
+      ..listenManual(selectedConventionIdProvider, (_, _) {})
+      // With no selection, only this one changes when the session ends.
+      ..listenManual(homeOpenProvider, (_, _) {});
   }
 
   @override
