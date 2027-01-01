@@ -104,6 +104,9 @@ You and a tester on the other platform catch each other's suit once.
    suit photo, the suit name, and the convention.
 3. Slide the "Catch {name}" button up to the top and let go. The app says
    "Catch sent". The request shows under "Requests".
+   - If your text is large, the button has no arrow. Tap it to send the catch.
+   - If you cannot slide, tap the button. A plain button shows in its place.
+     Wait one second, and then tap the plain button to send the catch.
 4. The suit owner taps the review row on the home screen, opens "Review
    catches", and taps Approve.
 5. Open "Catches". The catch shows in your list.

@@ -496,6 +496,22 @@ void main() {
       });
     }
 
+    testWidgets("a change to large text and back does not play the animation "
+        "again", (tester) async {
+      final (app, haptics) = await _preview(tester, answer: ScanAnswer.caught);
+      await app.sendCatch();
+      expect(_key("catch-ring"), findsOneWidget);
+
+      for (final scale in [1.4, 1.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pump();
+        expect(_key("catch-paws"), findsNothing, reason: "at $scale");
+        expect(await _photoMoves(tester), isFalse, reason: "at $scale");
+        expect(_key("catch-ring"), findsOneWidget);
+      }
+      expect(haptics, [_tick, _success]);
+    });
+
     testWidgets("Check again shows progress and no slide, and a new catch gets "
         "the animation (AC16)", (tester) async {
       final (app, haptics) = await _preview(tester, answer: ScanAnswer.unknown);

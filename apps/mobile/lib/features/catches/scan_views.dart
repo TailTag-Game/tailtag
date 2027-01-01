@@ -30,12 +30,24 @@ bool _actionsScroll(BuildContext context) =>
 /// In landscape the actions sit side by side, so the message of a result has
 /// room above them. In large text the actions take most of a small screen, so
 /// they scroll with the content.
-class _ActionLayout extends StatelessWidget {
+class _ActionLayout extends StatefulWidget {
   const new({required this.content, required this.actions});
 
   /// Builds the content for the height of the space that shows it.
   final Widget Function(double height) content;
   final List<Widget> actions;
+
+  @override
+  State<_ActionLayout> createState() => _ActionLayoutState();
+}
+
+class _ActionLayoutState extends State<_ActionLayout> {
+  /// Keeps the state of the content when the text size changes the layout, so
+  /// the animation of a new catch does not play again.
+  final GlobalKey _content = GlobalKey();
+
+  Widget _buildContent(double height) =>
+      KeyedSubtree(key: _content, child: widget.content(height));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -52,11 +64,11 @@ class _ActionLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TokenSpacing.xl,
             children: [
-              content(constraints.maxHeight - padding.vertical),
+              _buildContent(constraints.maxHeight - padding.vertical),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TokenSpacing.md,
-                children: actions,
+                children: widget.actions,
               ),
             ],
           ),
@@ -69,7 +81,7 @@ class _ActionLayout extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 padding: padding,
-                child: content(constraints.maxHeight - padding.vertical),
+                child: _buildContent(constraints.maxHeight - padding.vertical),
               ),
             ),
           ),
@@ -81,13 +93,14 @@ class _ActionLayout extends StatelessWidget {
                     // The catch button has a hint above it.
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      for (final action in actions) Expanded(child: action),
+                      for (final action in widget.actions)
+                        Expanded(child: action),
                     ],
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: TokenSpacing.md,
-                    children: actions,
+                    children: widget.actions,
                   ),
           ),
         ],
