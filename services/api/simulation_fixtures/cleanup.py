@@ -32,6 +32,8 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit, FursuitTag
+from player_events.models import PlayerEvent
+from player_events.services import delete_events
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
 from simulation_fixtures.models import (
@@ -205,6 +207,13 @@ def _delete_run_state(run: FixtureRun, indexes: list[int]) -> None:
         or CatchBlock.objects.filter(fursuit__owner_id__in=all_ids)
         .exclude(convention_id=convention_id)
         .exists()
+        or PlayerEvent.objects.filter(
+            Q(recipient_id__in=all_ids)
+            | Q(player_id__in=all_ids)
+            | Q(fursuit__owner_id__in=all_ids)
+        )
+        .exclude(convention_id=convention_id)
+        .exists()
     )
     if in_other_convention:
         raise _refuse()
@@ -241,9 +250,9 @@ def _delete_run_state(run: FixtureRun, indexes: list[int]) -> None:
     try:
         # Every foreign key into these tables is PROTECT, so a row outside the set
         # that still references one of them blocks the delete and refuses the run.
-        # Blocks and catch requests go first, with the catch filter. The closed
-        # cleanup report has no request or block key, so the simulator wire shape
-        # stays unchanged.
+        # Blocks and catch requests go first, with the catch filter, and events follow
+        # the catches, which is the contract lock order. The closed cleanup report has
+        # no key for them, so the simulator wire shape stays unchanged.
         _delete(
             CatchBlock.objects.filter(
                 Q(player_id__in=provisioned_ids)
@@ -258,14 +267,23 @@ def _delete_run_state(run: FixtureRun, indexes: list[int]) -> None:
                 | Q(convention_id=convention_id)
             )
         )
+        deleted_catches = _delete(
+            Catch.objects.filter(
+                Q(catcher_user_id__in=provisioned_ids)
+                | Q(fursuit__in=fursuits)
+                | Q(convention_id=convention_id)
+            )
+        )
+        delete_events(
+            PlayerEvent.objects.filter(
+                Q(recipient_id__in=provisioned_ids)
+                | Q(player_id__in=provisioned_ids)
+                | Q(fursuit__in=fursuits)
+                | Q(convention_id=convention_id)
+            )
+        )
         counts = {
-            "catch": _delete(
-                Catch.objects.filter(
-                    Q(catcher_user_id__in=provisioned_ids)
-                    | Q(fursuit__in=fursuits)
-                    | Q(convention_id=convention_id)
-                )
-            ),
+            "catch": deleted_catches,
             "credential": _delete(
                 FursuitCatchCredential.objects.filter(activation__in=activations)
             ),

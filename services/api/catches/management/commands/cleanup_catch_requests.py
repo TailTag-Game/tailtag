@@ -31,7 +31,7 @@ MONITOR_CONFIG: Final[MonitorConfig] = {
 
 
 class Command(BaseCommand):
-    help = "Delete catch requests and blocks after each review deadline."
+    help = "Delete catch requests, blocks, and events after each review deadline."
 
     def handle(self, *args: Any, **options: Any) -> None:
         with monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
@@ -43,7 +43,12 @@ class Command(BaseCommand):
                 )
             if result.reports_failed:
                 raise CommandError("Report cleanup failed. The next run retries.")
+            if result.session_events_failed:
+                raise CommandError(
+                    "Session event cleanup failed. The next run retries."
+                )
         self.stdout.write(
             f"Deleted {sum(result.deleted_requests.values())} catch requests, "
-            f"{result.deleted_blocks} blocks, and {result.deleted_reports} reports."
+            f"{result.deleted_blocks} blocks, {result.deleted_reports} reports, "
+            f"and {result.deleted_events} events."
         )

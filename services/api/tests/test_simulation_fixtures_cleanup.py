@@ -47,6 +47,7 @@ from conventions.models import (
 )
 from fursuits.models import Fursuit, FursuitTag
 from media import service as media_service
+from player_events.models import PlayerEventKind
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
 from simulation_fixtures import cleanup, services
@@ -68,6 +69,7 @@ from tests.catch_test_support import create_catch, create_catch_scenario
 from tests.fursuit_activation_test_support import create_activation_row
 from tests.fursuit_catch_session_test_support import create_catch_session
 from tests.fursuit_test_support import create_eligible_user, create_fursuit_record
+from tests.player_event_test_support import create_event
 from tests.profile_test_support import image_upload
 from tests.simulation_fixtures_test_support import (
     OTHER_RUN,
@@ -182,6 +184,17 @@ def start_run() -> Journey:
         convention=activation.convention,
         created_at=timezone.now(),
     )
+    # Nor must the events of the run fursuit (#687).
+    for kind, player_id in (
+        (PlayerEventKind.CATCH_REQUESTED, users[2].pk),
+        (PlayerEventKind.SESSION_ENDING, None),
+    ):
+        create_event(
+            kind,
+            fursuit=activation.fursuit,
+            convention=activation.convention,
+            player_id=player_id,
+        )
     journey_photo_key = media_service.store_image(image_upload())
     Fursuit.objects.create(
         owner=users[1], name="Journey Fursuit", photo_key=journey_photo_key
@@ -320,6 +333,17 @@ def _run_fursuit_caught_in_a_foreign_convention(journey: Journey) -> tuple[str, 
     return POOL, RUN_A
 
 
+def _run_fursuit_has_an_event_in_a_foreign_convention(
+    journey: Journey,
+) -> tuple[str, str]:
+    create_event(
+        PlayerEventKind.SESSION_ENDING,
+        fursuit=Fursuit.objects.get(owner=journey.users[0], name__startswith="Sim "),
+        convention=journey.foreign,
+    )
+    return POOL, RUN_A
+
+
 def _extra_owns_a_fursuit(journey: Journey) -> tuple[str, str]:
     create_fursuit_record(owner=journey.users[4])
     return POOL, RUN_A
@@ -405,6 +429,7 @@ def _run_fursuit_is_a_reset_root(journey: Journey) -> tuple[str, str]:
         (_recorded_slot_missing, "FAIL_ATTRIBUTION"),
         (_identity_enrolled_in_a_foreign_convention, "FAIL_ATTRIBUTION"),
         (_run_fursuit_caught_in_a_foreign_convention, "FAIL_ATTRIBUTION"),
+        (_run_fursuit_has_an_event_in_a_foreign_convention, "FAIL_ATTRIBUTION"),
         (_extra_owns_a_fursuit, "FAIL_ATTRIBUTION"),
         (_extra_is_enrolled, "FAIL_ATTRIBUTION"),
         (_extra_has_an_avatar, "FAIL_ATTRIBUTION"),
@@ -423,6 +448,7 @@ def _run_fursuit_is_a_reset_root(journey: Journey) -> tuple[str, str]:
         "recorded-slot-missing",
         "identity-enrolled-in-foreign-convention",
         "run-fursuit-caught-in-foreign-convention",
+        "run-fursuit-has-an-event-in-foreign-convention",
         "extra-owns-a-fursuit",
         "extra-is-enrolled",
         "extra-has-an-avatar",

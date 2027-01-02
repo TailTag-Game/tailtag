@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "health.apps.HealthConfig",
     "media.apps.MediaConfig",
     "operator_audit.apps.OperatorAuditConfig",
+    "player_events.apps.PlayerEventsConfig",
     "profiles.apps.ProfilesConfig",
     "rehearsal.apps.RehearsalConfig",
     "reports.apps.ReportsConfig",

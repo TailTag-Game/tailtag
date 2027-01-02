@@ -48,6 +48,7 @@ def test_foundation_exposes_profile_current_user_and_infrastructure_routes(
         "/api/profile/avatar/",
         "/api/profile/terms/",
         "/api/reports/",
+        "/api/events/read/",
         "/api/conventions/",
         "/api/conventions/{id}/",
         "/api/conventions/active/",

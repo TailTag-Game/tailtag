@@ -61,6 +61,7 @@ than a day.
 | TailTag database | The user row, profile, convention enrollments, suits, tags, activations, catch sessions, and catch credentials |
 | TailTag database | The player's catches, catch requests, and blocks |
 | TailTag database | Catches, catch requests, and blocks that other players made of the player's suits |
+| TailTag database | Player events that the player got or caused, and events about the player's suits ([#687](https://github.com/TailTag-Game/tailtag/issues/687)) |
 | TailTag database | Reports that the player sent, and reports about the player's profile or suits, open or closed ([#567](https://github.com/TailTag-Game/tailtag/issues/567)) |
 | R2 | The avatar and every suit photo |
 

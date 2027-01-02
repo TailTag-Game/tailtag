@@ -7,6 +7,7 @@ This runbook covers the daily job that deletes catch request history after each 
 - A request is one catch attempt that waits for, or got, an owner decision.
 - A block is an owner's refusal of one player for one suit at one convention.
 - The review deadline is the instant when the owner review window closes for a convention.
+- A player event is a stored record of something that happened to one player, such as an approved catch ([#687](https://github.com/TailTag-Game/tailtag/issues/687)).
 - Cleanup is the `cleanup_catch_requests` management command.
 - The daily job is the `run_daily_jobs` management command. It runs cleanup first, and then the [account deletion sweep](account-deletion.md#the-daily-sweep) (#559).
 - A check-in is a run report that the job sends to the Sentry Crons monitor.
@@ -15,8 +16,11 @@ This runbook covers the daily job that deletes catch request history after each 
 
 For each convention whose stored `review_deadline_at` is at or before the database time, cleanup deletes:
 
-- every `CatchRequest` row, in any state, and
-- every `CatchBlock` row.
+- every `CatchRequest` row, in any state,
+- every `CatchBlock` row, and
+- every `PlayerEvent` row.
+
+Cleanup also deletes each `session_ending` event that is 29 days old or older, in any convention. The next run is then less than 30 days after the event.
 
 Cleanup never changes or deletes a catch. A catch keeps `caught_at` and `approved_at`. Cleanup skips a convention with an open window or with no time zone.
 
@@ -26,7 +30,7 @@ Cleanup runs whatever the `CATCH_REQUESTS_ENABLED` gate value is. With no histor
 
 ## Run record
 
-Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and four counts: deleted requests, deleted blocks, failed conventions, and deleted reports. It holds no convention, request, block, or player ID.
+Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and four counts: deleted requests, deleted blocks, failed conventions, and deleted reports. It holds no convention, request, block, or player ID. It has no count of deleted player events. Only the command output shows that number.
 
 The outcome is `running` until the run ends, then `succeeded` or `failed`. If the row write fails, the run goes on. The Sentry check-ins and the outcome signal do not change. No job prunes these rows.
 
@@ -35,7 +39,8 @@ The outcome is `running` until the run ends, then `succeeded` or `failed`. If th
 | Data | Rule |
 | --- | --- |
 | Request rows and blocks | Hidden from players and owners at the deadline. Deleted by the first successful run after the deadline. |
-| Operators | Can inspect rows in the admin until cleanup deletes them. |
+| Player events | Hidden from players at the deadline, and deleted with the request rows. A session event stays 30 days at most, unless a run fails. No operator page shows events. |
+| Operators | Can inspect request rows and blocks in the admin until cleanup deletes them. |
 | Player reports | Open reports stay. The first successful run more than 30 days after an operator closed a report deletes it (#567). |
 | Catches | Kept. Cleanup never touches them. |
 | Operator audit rows | Kept with no expiry. An `invalidate_catch_request` row keeps the request ID after the request is gone. The ID holds no personal content. |
@@ -76,7 +81,7 @@ Each run records `tailtag.catches.request_cleanup` on the usual domain outcome c
 
 A failure for one convention writes one ERROR log line with `error_type` only, and the run continues with the next convention. Cleanup then exits with status 1.
 
-After the conventions, the run deletes old closed reports. If that step fails, it writes one ERROR log line, "Report cleanup failed.", with `error_type` only. The run record says `failed`, and cleanup exits with status 1. The next run retries.
+After the conventions, the run deletes old closed reports, and then old session events. If one of these steps fails, it writes one ERROR log line with `error_type` only, "Report cleanup failed." or "Session event cleanup failed." The run record says `failed`, and cleanup exits with status 1. The next run retries.
 
 Render also emails a failed run when failure notifications are on for the service.
 
@@ -110,7 +115,7 @@ The Staging cron job has auto-deploy off. This deploy is a required step of each
 2. Choose **Manual Deploy**, then **Deploy a specific commit**.
 3. Choose the commit that the promotion deployed to `tailtag-api-stg`.
 
-If you skip this step, the cron job keeps its older image. Cleanup touches only `CatchRequest`, `CatchBlock`, and `Convention`, so an older image that includes #559 still deletes the right rows.
+If you skip this step, the cron job keeps its older image. An image from before [#687](https://github.com/TailTag-Game/tailtag/issues/687) deletes the requests and blocks, but it leaves every player event in place and still reports success. No alert fires, and the events stay longer than the privacy policy says. The first run of a newer image deletes them.
 
 An image from before #559 is different:
 
@@ -171,7 +176,7 @@ A PITR restore can bring back request rows that cleanup already deleted. Run cle
    python manage.py cleanup_catch_requests
    ```
 
-   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests, 0 blocks, and 0 reports.`
+   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests, 0 blocks, 0 reports, and 0 events.`
 6. Run `unset DATABASE_URL` and close the shell.
 7. Only then move traffic to the restored database. Moving Staging to a restored database needs its own reviewed plan.
 

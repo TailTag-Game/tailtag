@@ -38,7 +38,9 @@ from operator_audit.models import (
     OperatorAuditOutcome,
     OperatorTargetType,
 )
+from player_events.models import PlayerEvent, PlayerEventKind
 from profiles.models import PlayerProfile
+from tests.player_event_test_support import create_event
 
 if TYPE_CHECKING:
     from rehearsal.models import StagingResetIdentity
@@ -331,6 +333,9 @@ def semantic_snapshot(identity: StagingResetIdentity) -> dict[str, object]:
                 fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
             ).count(),
             "blocks": CatchBlock.objects.filter(
+                fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
+            ).count(),
+            "events": PlayerEvent.objects.filter(
                 fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
             ).count(),
             "sessions": FursuitCatchSession.objects.filter(
@@ -784,6 +789,12 @@ def test_reset_rebuilds_only_registered_closure_and_preserves_identity_admin_and
         is_enabled=False,
     )
     active_graph(owner=owner, catcher=catcher, convention=convention, fursuit=first)
+    # The events of a registered suit must not block the reset (#687).
+    for kind, player_id in (
+        (PlayerEventKind.CATCH_REQUESTED, catcher.pk),
+        (PlayerEventKind.SESSION_ENDING, None),
+    ):
+        create_event(kind, fursuit=first, convention=convention, player_id=player_id)
     identity = registry_model().objects.create(
         id=1,
         environment_id=uuid.uuid4(),
@@ -846,6 +857,7 @@ def test_reset_rebuilds_only_registered_closure_and_preserves_identity_admin_and
         "catches": 0,
         "requests": 0,
         "blocks": 0,
+        "events": 0,
         "sessions": 0,
         "credentials": 0,
     }
@@ -1115,6 +1127,72 @@ def test_unowned_dependency_or_handle_conflict_denies_without_expanding_deletion
     assert FursuitCatchSession.objects.filter(pk=session.pk).exists()
     assert FursuitCatchSession.objects.filter(pk=foreign_session.pk).exists()
     assert FursuitCatchSession.objects.filter(pk=owned_second_session.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_event_of_another_player_denies_the_reset(
+    reset_modules: tuple[ModuleType, ModuleType, ModuleType],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#687 AC9a: the reset deletes only the events of the registered closure."""
+    baseline, reset, safety = reset_modules
+    owner = User.objects.create_user("user_rehearsal_owner")
+    catcher = User.objects.create_user("user_rehearsal_catcher")
+    stranger = User.objects.create_user("unowned-player")
+    for user, handle in ((owner, "before"), (catcher, "before_c"), (stranger, "other")):
+        profile(user, handle=handle)
+    convention = Convention.objects.create(
+        name=baseline.CONVENTION_NAME,
+        status=ConventionStatus.ACTIVE,
+        start_date=datetime.date(2026, 9, 1),
+        end_date=datetime.date(2036, 9, 1),
+    )
+    first, second = (
+        Fursuit.objects.create(
+            owner=owner, name=name, tailtag_id=tailtag_id, photo_key=MEDIA_KEY
+        )
+        for name, tailtag_id in (
+            ("Rehearsal Panther", baseline.FIRST_FURSUIT_TAILTAG_ID),
+            ("Rehearsal Fox", baseline.SECOND_FURSUIT_TAILTAG_ID),
+        )
+    )
+    event = create_event(
+        PlayerEventKind.CATCH_REQUESTED,
+        fursuit=first,
+        convention=convention,
+        player_id=stranger.pk,
+    )
+    identity = registry_model().objects.create(
+        id=1,
+        environment_id=uuid.uuid4(),
+        cluster_identifier="123",
+        database_name="test_tailtag",
+        owner=owner,
+        catcher=catcher,
+        media_key=MEDIA_KEY,
+        convention=convention,
+        first_fursuit=first,
+        second_fursuit=second,
+    )
+    monkeypatch.setattr(reset, "validate_identity", returning(identity))
+    monkeypatch.setattr(reset, "assert_quiescent", quiescent)
+    configuration = safety.ResetConfiguration(
+        identity.environment_id,
+        "123",
+        "127.0.0.1",
+        "55404",
+        "test_tailtag",
+        owner.clerk_user_id,
+        catcher.clerk_user_id,
+        MEDIA_KEY,
+    )
+
+    with pytest.raises(safety.ResetSafetyError):
+        reset.reset_baseline(configuration)
+    assert PlayerEvent.objects.filter(pk=event.pk).exists()
+
+    event.delete()
+    assert reset.reset_baseline(configuration)["catches"] == 0
 
 
 @pytest.mark.django_db(transaction=True)

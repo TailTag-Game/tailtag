@@ -70,18 +70,18 @@ def is_blocked(*, player_id: int, fursuit_id: int, convention_id: int) -> bool:
 
 def check_submission_allowed(
     *, player_id: int, fursuit_id: int, convention_id: int, now: datetime.datetime
-) -> None:
+) -> TrioHistory:
     """Raise ``SubmissionRefusedError`` while a cooldown or the limit applies.
 
     When both apply, the longer wait wins, so one retry is enough. A tie gives
-    ``cooldown_active`` (#506 G8).
+    ``cooldown_active`` (#506 G8). The history of an allowed submission goes back to
+    the caller, because its event needs the number of counted declines (#687).
     """
     refusals: list[tuple[int, Reason]] = []
-    cooldown_until = earliest_next_submission(
-        trio_history(
-            player_id=player_id, fursuit_id=fursuit_id, convention_id=convention_id
-        )
+    history = trio_history(
+        player_id=player_id, fursuit_id=fursuit_id, convention_id=convention_id
     )
+    cooldown_until = earliest_next_submission(history)
     if cooldown_until is not None and now < cooldown_until:
         refusals.append(
             (_retry_after_seconds(cooldown_until, now), Reason.COOLDOWN_ACTIVE)
@@ -92,6 +92,7 @@ def check_submission_allowed(
     refusal = pick_refusal(refusals)
     if refusal is not None:
         raise refusal
+    return history
 
 
 def pick_refusal(refusals: list[tuple[int, Reason]]) -> SubmissionRefusedError | None:

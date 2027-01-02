@@ -27,6 +27,7 @@ from conventions.models import (
 from conventions.review_deadline import database_now
 from fursuits.models import Fursuit, FursuitTag
 from fursuits.tags import revoke_tag_as_operator
+from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 from tests.authentication_support import force_authenticated_client
 from tests.fursuit_activation_test_support import create_activation_row
@@ -362,6 +363,8 @@ def test_refusals_use_the_contract_codes_and_write_nothing(case: str) -> None:
         assert response.json()["code"] == code
     assert not CatchRequest.objects.exists()
     assert not Catch.objects.exists()
+    # Permanent rule 3 of #575: a refused catch creates no event.
+    assert not PlayerEvent.objects.exists()
     assert_no_token_leak(response.content.decode())
 
 
@@ -378,6 +381,7 @@ def test_an_owner_submitting_their_own_tag_gets_self_catch_not_allowed() -> None
     assert response.status_code == 409
     assert response.json()["code"] == "self_catch_not_allowed"
     assert not CatchRequest.objects.exists()
+    assert not PlayerEvent.objects.exists()
 
 
 @pytest.mark.parametrize("body", [{}, {"payload": 1}, {"payload": "x", "extra": 1}])

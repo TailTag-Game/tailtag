@@ -24,6 +24,7 @@ from conventions.models import (
 from fursuits.models import Fursuit
 from observability.outcomes import Reason
 from operator_audit.services import OperatorTransition
+from player_events.services import remove_approval_event
 from profiles.models import PlayerProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -238,6 +239,12 @@ def remove_catch_as_operator(*, catch_id: int) -> OperatorTransition[None]:
         catch_session_id = catch.catch_session_id
 
         catch.delete()
+        # The suiter event stays, because it stops a second alert (#687).
+        remove_approval_event(
+            player_id=catcher_user_id,
+            fursuit_id=fursuit_id,
+            convention_id=convention_id,
+        )
 
         transaction.on_commit(
             lambda: _LOGGER.info(

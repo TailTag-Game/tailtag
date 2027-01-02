@@ -52,6 +52,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/conventions/", include("conventions.urls")),
     path("api/catches/", include("catches.urls")),
     path("api/reports/", include("reports.urls")),
+    path("api/events/", include("player_events.urls")),
     path(
         "api/schema/",
         SpectacularAPIView.as_view(permission_classes=[AllowAny]),

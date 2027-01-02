@@ -31,6 +31,7 @@ from catches.models import (
 )
 from conventions.models import Convention, ConventionEnrollment
 from conventions.services import set_convention_admin_state
+from player_events.models import PlayerEvent, PlayerEventKind
 from tests.authentication_support import force_authenticated_client
 from tests.fursuit_tag_test_support import (
     PreviewScenario,
@@ -49,6 +50,7 @@ from tests.observability_test_support import (
     recorded_outcome_counts,
     sentry_capturing,
 )
+from tests.player_event_test_support import create_event
 
 pytestmark = pytest.mark.django_db
 
@@ -118,6 +120,24 @@ def _block(scenario: PreviewScenario, convention: Convention) -> CatchBlock:
     )
 
 
+def _event(
+    scenario: PreviewScenario,
+    kind: PlayerEventKind,
+    convention: Convention,
+    *,
+    age: datetime.timedelta = datetime.timedelta(0),
+) -> PlayerEvent:
+    session = kind == PlayerEventKind.SESSION_ENDING
+    return create_event(
+        kind,
+        fursuit=scenario.fursuit,
+        convention=convention,
+        player_id=None if session else scenario.catcher.pk,
+        catch_request_number=None if session else convention.pk,
+        occurred_at=timezone.now() - age,
+    )
+
+
 def _close(convention: Convention) -> None:
     Convention.objects.filter(pk=convention.pk).update(
         review_deadline_at=timezone.now() - datetime.timedelta(seconds=1)
@@ -155,19 +175,24 @@ def test_cleanup_deletes_closed_history_and_keeps_catches(
         _row(scenario, CatchRequestState.PENDING, convention=unknown_zone),
     ]
     kept_block = _block(scenario, open_window)
+    _event(scenario, PlayerEventKind.CATCH_REQUESTED, scenario.convention)
+    _event(scenario, PlayerEventKind.SESSION_ENDING, scenario.convention)
+    kept_event = _event(scenario, PlayerEventKind.CATCH_REQUESTED, open_window)
     _close(scenario.convention)
 
     first = _cleanup()
     second = _cleanup()
 
-    assert first == "Deleted 5 catch requests, 1 blocks, and 0 reports.\n"
-    assert second == "Deleted 0 catch requests, 0 blocks, and 0 reports.\n"
+    assert first == ("Deleted 5 catch requests, 1 blocks, 0 reports, and 2 events.\n")
+    assert second == ("Deleted 0 catch requests, 0 blocks, 0 reports, and 0 events.\n")
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert not CatchBlock.objects.filter(convention=scenario.convention).exists()
     assert sorted(CatchRequest.objects.values_list("pk", flat=True)) == sorted(
         row.pk for row in kept
     )
     assert CatchBlock.objects.filter(pk=kept_block.pk).exists()
+    # #687 AC8: the events of the convention go in the same run.
+    assert PlayerEvent.objects.get() == kept_event
     catch.refresh_from_db()
     assert (catch.caught_at, catch.approved_at) == (
         caught_at,
@@ -225,7 +250,7 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
     _close(healthy)
     clean = request_cleanup._clean_convention  # pyright: ignore[reportPrivateUsage]
 
-    def fault(convention_id: int) -> tuple[dict[str, int], int]:
+    def fault(convention_id: int) -> tuple[dict[str, int], int, int]:
         # Fault injection: a database failure for one convention only.
         if convention_id == failing.pk:
             raise RuntimeError("forced cleanup failure")
@@ -243,7 +268,7 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
     retry = _cleanup()
 
     assert after_failure == (True, False)
-    assert retry == "Deleted 1 catch requests, 0 blocks, and 0 reports.\n"
+    assert retry == ("Deleted 1 catch requests, 0 blocks, 0 reports, and 0 events.\n")
     assert list(
         CleanupRun.objects.order_by("pk").values_list(
             "outcome", "deleted_requests", "failed_conventions"
@@ -293,7 +318,7 @@ def test_a_failed_run_record_write_never_changes_the_cleanup_run(
 
     output = _cleanup()
 
-    assert output == "Deleted 1 catch requests, 0 blocks, and 0 reports.\n"
+    assert output == ("Deleted 1 catch requests, 0 blocks, 0 reports, and 0 events.\n")
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert telemetry.check_ins() == [
         ("catch-request-cleanup", "in_progress"),
@@ -304,6 +329,81 @@ def test_a_failed_run_record_write_never_changes_the_cleanup_run(
         (SIGNAL, "succeeded", None, 1),
     ]
     assert "forced run record failure" not in telemetry.logs.text
+
+
+def test_cleanup_deletes_events_that_outlived_their_requests() -> None:
+    """#687 AC8: an older API image deletes the requests and leaves the events."""
+    scenario = create_preview_scenario("cleanup_events_only")
+    _event(scenario, PlayerEventKind.CATCH_REQUESTED, scenario.convention)
+    _close(scenario.convention)
+
+    assert _cleanup() == (
+        "Deleted 0 catch requests, 0 blocks, 0 reports, and 1 events.\n"
+    )
+    assert not PlayerEvent.objects.exists()
+
+
+def test_cleanup_keeps_the_events_of_a_convention_that_it_cannot_clean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#687 AC8: the requests and the events go in one transaction."""
+    scenario = create_preview_scenario("cleanup_events_failure")
+    _row(scenario, CatchRequestState.PENDING)
+    _event(scenario, PlayerEventKind.CATCH_REQUESTED, scenario.convention)
+    _close(scenario.convention)
+
+    def fault(convention_id: int) -> int:
+        raise DatabaseError("forced event failure")
+
+    monkeypatch.setattr(request_cleanup, "delete_convention_events", fault)
+
+    with pytest.raises(CommandError, match="failed for 1 convention"):
+        _cleanup()
+
+    assert CatchRequest.objects.count() == PlayerEvent.objects.count() == 1
+
+
+def test_cleanup_deletes_a_session_event_after_29_days() -> None:
+    """#687 AC8, E7: the next daily run is less than 30 days after the event."""
+    scenario = create_preview_scenario("cleanup_session")
+    limit = datetime.timedelta(days=29)
+    minute = datetime.timedelta(minutes=1)
+    session, requested = (
+        PlayerEventKind.SESSION_ENDING,
+        PlayerEventKind.CATCH_REQUESTED,
+    )
+    _event(scenario, session, scenario.convention, age=limit + minute)
+    kept = {
+        _event(scenario, session, scenario.convention, age=limit - minute).pk,
+        # Permanent rule 6 of #575 needs this row while the window is open.
+        _event(scenario, requested, scenario.convention, age=2 * limit).pk,
+    }
+
+    _cleanup()
+
+    assert set(PlayerEvent.objects.values_list("pk", flat=True)) == kept
+
+
+def test_a_failed_session_event_cleanup_fails_the_run(
+    telemetry: Telemetry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#687 AC8: the conventions are clean, and operators see the failure."""
+    scenario = create_preview_scenario("cleanup_session_failure")
+    _row(scenario, CatchRequestState.PENDING)
+    _close(scenario.convention)
+
+    def fault() -> int:
+        raise DatabaseError("forced session event failure")
+
+    monkeypatch.setattr(request_cleanup, "delete_old_session_events", fault)
+
+    with pytest.raises(CommandError, match="Session event cleanup failed"):
+        _cleanup()
+
+    assert not CatchRequest.objects.exists()
+    assert CleanupRun.objects.get().outcome == "failed"
+    assert [status for _, status in telemetry.check_ins()] == ["in_progress", "error"]
+    assert "forced session event failure" not in telemetry.logs.text
 
 
 class _FailingUpdate:

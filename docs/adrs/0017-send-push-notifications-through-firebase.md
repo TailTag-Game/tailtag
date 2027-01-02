@@ -1,10 +1,10 @@
 # Send push notifications through Firebase from a background worker
 
-**Status:** proposed
+**Status:** accepted (01-01-2027)
 
 **Related issues:** [#575](https://github.com/TailTag-Game/tailtag/issues/575) (this decision and its approved criteria), [#646](https://github.com/TailTag-Game/tailtag/issues/646) (the inbox, which reads the same events), [#662](https://github.com/TailTag-Game/tailtag/issues/662) (the locks in catch submission)
 
-The owner approves this ADR by merging it. No build work for #575 starts before that merge.
+The owner approved this ADR by merging it on 01-01-2027. The build work for #575 started after that merge.
 
 This ADR adds the first background worker to the hosting decision in [ADR 0011](0011-move-v0-hosting-from-railway-to-render.md). That decision and [ADR 0013](0013-run-catch-request-cleanup-as-render-cron-jobs.md) stay in force.
 

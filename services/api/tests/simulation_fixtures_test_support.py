@@ -17,6 +17,7 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit
+from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 from simulation_fixtures.models import FixtureObject, FixtureRun
 from simulation_pool import services as pool_services
@@ -68,6 +69,7 @@ def world(*, slots: bool = True) -> dict[str, Any]:
         "sessions": FursuitCatchSession.objects.count(),
         "credentials": FursuitCatchCredential.objects.count(),
         "catches": Catch.objects.count(),
+        "events": list(PlayerEvent.objects.order_by("pk").values()),
         "avatars": sorted(
             PlayerProfile.objects.values_list("avatar_key", flat=True),
             key=str,

@@ -17,6 +17,9 @@ different action that won first gives ``RequestStateChangedError``.
 
 Each state change records one ``tailtag.catches.request_decision`` outcome
 after commit (#508). A repeat or a refusal records nothing.
+
+An approval and a decline store one event for the catcher, and undo and restore
+delete the decline event (#687). The event is the last row that an action writes.
 """
 
 from __future__ import annotations
@@ -39,6 +42,11 @@ from conventions.models import Convention, ConventionStatus
 from conventions.review_deadline import database_now, review_window_open
 from fursuits.models import Fursuit
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
+from player_events.services import (
+    record_approval_event,
+    record_decline_event,
+    remove_decline_event,
+)
 from profiles.models import PlayerProfile
 
 UNDO_WINDOW = datetime.timedelta(seconds=10)
@@ -134,6 +142,7 @@ def approve(owner: User, request_id: int) -> ActionResult:
         except IntegrityError:
             # Another writer created the trio catch without the profile lock.
             raise RequestSupersededError from None
+        record_approval_event(request, at=now)
         record_decision_on_commit(Outcome.APPROVED)
         return ActionResult(request, now, catch)
 
@@ -155,7 +164,8 @@ def decline(owner: User, request_id: int, *, block: bool) -> ActionResult:
         request = _lock_request(target, convention)
         _trio_blocks(target).select_for_update().first()
         now = _action_time(convention)
-        if request.state == CatchRequestState.PENDING.value:
+        declines_now = request.state == CatchRequestState.PENDING.value
+        if declines_now:
             request.state = CatchRequestState.DECLINED
             request.declined_at = now
             request.decline_blocked = block
@@ -173,6 +183,10 @@ def decline(owner: User, request_id: int, *, block: bool) -> ActionResult:
             raise RequestStateChangedError(public_state(request.state))
         if block:
             _ensure_block(target, now)
+        if declines_now:
+            # Hidden while undo is possible, with and without a block, so the delay
+            # does not show the block to the catcher.
+            record_decline_event(request, at=now, visible_at=now + UNDO_WINDOW)
         return ActionResult(request, now)
 
 
@@ -261,6 +275,7 @@ def _reopen(owner: User, request_id: int, *, undo: bool) -> ActionResult:
         request.declined_at = None
         request.decline_blocked = False
         request.save(update_fields=["state", "declined_at", "decline_blocked"])
+        remove_decline_event(request)
         record_decision_on_commit(Outcome.DECLINE_UNDONE if undo else Outcome.RESTORED)
         return ActionResult(request, now)
 

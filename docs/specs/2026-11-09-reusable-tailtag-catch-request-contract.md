@@ -279,7 +279,7 @@ Source: #501, #502 G5.
 
 Each request action runs in one database transaction:
 
-1. Lock rows in this order, taking only the rows that the action needs: PlayerProfile, User, Convention, ConventionEnrollment, Fursuit, FursuitActivation, tag record, FursuitCatchSession, CatchRequest, block record, Catch.
+1. Lock rows in this order, taking only the rows that the action needs: PlayerProfile, User, Convention, ConventionEnrollment, Fursuit, FursuitActivation, tag record, FursuitCatchSession, CatchRequest, block record, Catch, player event.
 2. Read one database time with `SELECT clock_timestamp()` after the locks. Do not use `now()`, which returns the transaction start time, or the application clock.
 3. Check the state, eligibility, and window with that time.
 4. Write the result.
@@ -304,9 +304,14 @@ An action takes an exclusive lock (`FOR UPDATE`) on a row that it changes. It ta
 | Undo, restore | The player's PlayerProfile, CatchRequest, Catch | Convention |
 | Withdraw | The player's PlayerProfile, CatchRequest | Convention |
 | Unblock | The player's PlayerProfile, CatchRequest, block record | Convention |
+| Mark events as read | The caller's player events | None |
 | Enrollment, convention selection, suit activation, session start | The rows that the action locks after Convention, and the caller's PlayerProfile | Convention |
 
 The player's PlayerProfile lock is always exclusive, because it serializes the cooldown and the limit. Every operator change of these rows still takes exclusive locks.
+
+An action writes its [player event](#player-events) last. The event links to the player profiles, and never to a User row. A submission already holds both profiles. A link to the owner's User row makes a deadlock with a report that the owner sends about the player (#687).
+
+An action that changes many player events locks them in primary key order first. A read mark and the account deletion of a suit owner can share events, and this order stops a deadlock between them (#687).
 
 PostgreSQL lets a new shared lock pass a transaction that waits for an exclusive lock on the same row. A session stop or a convention pause can therefore wait longer during a rush. No fair queue for these waiting transactions exists today. The limit without one is six API workers, because each worker runs one transaction at a time. That is two instances with three workers each. A fair queue is required before the API runs more than two instances, or more than six workers in total (#662).
 
@@ -434,6 +439,65 @@ Source: #506.
 - A block refuses later submissions from that player for that suit and convention, with the neutral 404 `catch_target_unavailable`.
 - Blocks apply in manual and automatic mode.
 - The owner can remove a block. Removal keeps the active cooldown.
+
+## Player events
+
+Source: #575, #687, and [ADR 0017](../adrs/0017-send-push-notifications-through-firebase.md).
+
+A player event is a stored record of something that happened to one player. The push notifications of #575 and the inbox of #646 read the same events. An event holds record numbers and times. It never holds a name or free text.
+
+### Event record
+
+| Field | Content |
+| --- | --- |
+| `recipient` | The player who gets the event |
+| `kind` | One of the kinds below |
+| `player` | The catcher. Empty for `session_ending`. |
+| `fursuit`, `convention` | The suit and the convention of the event |
+| `catch_request_number` | The ID of the request that created the event. It is not a foreign key, because cleanup deletes requests. Empty for `session_ending`. |
+| `counted_declines` | The number of counted declines at the submission. Only events for the suit owner have it. |
+| `occurred_at` | The database time of the action |
+| `visible_at` | The time when readers can show the event |
+| `is_read` | Yes or no. The server stores no time for it. |
+
+### Kinds
+
+| Kind | Recipient | Written by |
+| --- | --- | --- |
+| `catch_requested` | Suit owner | A submission, if the suit needs approval |
+| `catch_automatic` | Suit owner | A submission, if the suit approves automatically |
+| `catch_approved` | Catcher | An approval by the owner |
+| `catch_declined` | Catcher | A decline, with or without a block |
+| `session_ending` | Suit owner | The worker of #689 |
+
+### One event for the suit owner
+
+A submission writes an event for the suit owner only if no such event exists for the trio and its number of counted declines. Both kinds for the suit owner share this key. The constraint `player_events_one_suiter_event` enforces it. This is permanent rule 6 of #575.
+
+- A repeated or refused submission creates no event.
+- A new request after a withdrawal or an operator invalidation creates no event. The first event stays unchanged and keeps the number of the first request. A reader that needs the current request must read the newest request of the trio.
+- A counted decline changes the key, so the next request creates one more event. Undo and restore change the key back.
+- While the review window is open, nothing can delete this event. Account deletion and the removal of test data are the exceptions.
+
+### Events for the catcher
+
+- An automatic approval creates no event for the catcher.
+- A decline event becomes visible 10 seconds after `declined_at`, when undo is no longer possible. The delay is the same with a block, so it does not show the block.
+- Undo and restore delete the decline event. A repeated decline does not change it.
+- When an operator removes a catch, the server deletes its `catch_approved` event. An operator action creates no event and deletes no other event.
+
+### Visibility
+
+One rule decides which events a reader can show. The function `visible_events` in `services/api/player_events/services.py` holds it, and every reader must use it. An event is visible from `visible_at` until the review deadline of its convention. A `catch_declined` event also needs a request whose decline still counts. An API image from before #687 undoes a decline without deleting its event, and this rule hides that event.
+
+### Read marks
+
+| Method and path | Request | Success | Errors |
+| --- | --- | --- | --- |
+| `POST events/read/` | `{"kind": string}` | 204 | 400 `invalid_request`, 401, and the generic 403 for a caller with no enabled, completed profile |
+
+- The server marks the caller's visible events of that kind as read. An event that is not visible yet stays unread.
+- The operation works with the gate on or off.
 
 ## Response boundaries
 
@@ -615,6 +679,7 @@ Source: #501, #507, #508, #502 G8.
 | Duty | Owner | Rule |
 | --- | --- | --- |
 | Request deletion | #507 scheduled job | Deletes every request row and every block for a convention within 24 hours after its deadline. Retries daily. Failures are visible. Deletion never touches catches. |
+| Player event deletion | #687, in the same job | Deletes every event of the convention in the same transaction as its requests. Deletes a `session_ending` event in the first run after it is 29 days old, so that it stays 30 days at most. A failed run can add a day or more. |
 | Operator audit | Operator audit contract, extended by #504 and #507 | #504 adds `revoke_fursuit_tag`. #507 adds `invalidate_catch_request`. Rows keep the existing no-expiry rule. |
 | Backups | #507 recovery procedure | Documents PITR exposure and the cleanup rerun after a restore. |
 | Aggregate metrics | #508 | Counts only, under [telemetry privacy](../architecture/backend/telemetry-privacy.md). No player, suit, request, or token identifiers. |
@@ -627,7 +692,7 @@ Scheduler provisioning needs a separate approval under ADR 0011.
 | --- | --- |
 | Deleted request rows stay recoverable from Render PITR for up to 7 days, and from any manual export. | Accepted. Any restore must rerun cleanup before the restored database serves traffic. |
 | An audit row keeps `affected_record_id` after cleanup deletes the request. | Accepted. The ID holds no personal content. Audit evidence stays intact. |
-| V0 has no account deletion. | Superseded by #555. Account deletion deletes the player's requests and blocks, and those on the player's suits. See [account deletion](../operations/account-deletion.md). |
+| V0 has no account deletion. | Superseded by #555. Account deletion deletes the player's requests, blocks, and events, and those on the player's suits. See [account deletion](../operations/account-deletion.md). |
 
 ## Migration and release
 
@@ -705,6 +770,7 @@ These rules are technical choices, not owner policy:
 - The PlayerProfile tier comes first in the lock order. Submission locks the catcher and the suit owner profiles in pk order, so two players who catch each other's suits cannot deadlock (#505 G4).
 - Every request action locks the requesting player's PlayerProfile first. Approve locks both profiles in pk order. This serializes each action with that player's submissions (#506 G4).
 - When a cooldown and the per-player limit both apply, the 429 carries the longer wait and its code. A tie returns `cooldown_active` (#506 G8).
+- Player events live in their own app, because a session event is not a catch (#687 E8).
 
 ## Test surfaces
 
@@ -729,6 +795,7 @@ Source: #502 G13. This table names the owning task and proof type for each claus
 | Deadline visibility and cleanup | #507 | API, unit |
 | Aggregate metrics without identifiers | #508 | Unit |
 | Simulator pending and automatic paths | #508 | Simulator |
+| Player events, their key, visibility, read marks, and deletion | #687 | API, race |
 | Owner and player screens | #509 to #512 | Unit |
 | Full journey, printed QR, poor connectivity, accessibility | #513 | Physical device |
 
@@ -749,5 +816,6 @@ Source: #502 G13. This table names the owning task and proof type for each claus
 | 2026-11-09 | Owners see `unavailable` instead of `invalidated`. | #502 review R3 |
 | 2026-11-09 | A set convention time zone can change but cannot return to null. | #503 G1 |
 | 2026-11-09 | #504 adds the `revoke_fursuit_tag` audit action. A replacement with version 0 on a never-tagged suit creates the first tag. | #504 G3, G8 |
+| 01-01-2027 | Player events, with one event for the suit owner for each trio and number of counted declines. | #575 G1 to G22, #687 E1 to E9 |
 
 The owner approved every #502 recommendation on 2026-11-09. The owner made the three review decisions on the same day, after independent review of this contract.

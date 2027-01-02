@@ -1,9 +1,9 @@
 """Delete catch request history after the review deadline (#507).
 
 The reusable TailTag contract, section "Privacy and retention", is the source
-of truth. Cleanup deletes every request row, in any state, and every block for
-each convention whose stored review deadline has passed. It never changes a
-catch (#507 G3).
+of truth. Cleanup deletes every request row, in any state, every block, and every
+player event for each convention whose stored review deadline has passed. It never
+changes a catch (#507 G3). It also deletes session events that are too old (#687).
 
 Each convention runs in its own transaction. A failure leaves that
 convention's rows in place, and the next run deletes them. Reads already hide
@@ -31,6 +31,8 @@ from catches.models import (
 from conventions.models import Convention
 from conventions.review_deadline import database_now
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
+from player_events.models import PlayerEvent
+from player_events.services import delete_convention_events, delete_old_session_events
 from reports.services import delete_expired_reports
 
 _logger = logging.getLogger(__name__)
@@ -54,10 +56,14 @@ class CleanupResult:
     failed_conventions: int = 0
     deleted_reports: int = 0
     reports_failed: bool = False
+    deleted_events: int = 0
+    session_events_failed: bool = False
 
     @property
     def succeeded(self) -> bool:
-        return self.failed_conventions == 0 and not self.reports_failed
+        return not (
+            self.failed_conventions or self.reports_failed or self.session_events_failed
+        )
 
 
 def run_cleanup() -> CleanupResult:
@@ -67,7 +73,7 @@ def run_cleanup() -> CleanupResult:
     try:
         for convention_id in _closed_conventions_with_history():
             try:
-                requests, blocks = _clean_convention(convention_id)
+                requests, blocks, events = _clean_convention(convention_id)
             except Exception as error:  # noqa: BLE001 - one convention never stops the run.
                 result.failed_conventions += 1
                 # No traceback: an exception message can carry row values.
@@ -81,7 +87,9 @@ def run_cleanup() -> CleanupResult:
                 continue
             result.deleted_requests.update(requests)
             result.deleted_blocks += blocks
+            result.deleted_events += events
         _clean_reports(result)
+        _clean_session_events(result)
     except BaseException:
         _finish_run_record(run_id, result, succeeded=False)
         record_outcome(Signal.REQUEST_CLEANUP, Outcome.FAILED)
@@ -147,6 +155,22 @@ def _clean_reports(result: CleanupResult) -> None:
         )
 
 
+def _clean_session_events(result: CleanupResult) -> None:
+    """Delete old session events (#687 E7). A failure fails the run."""
+    try:
+        result.deleted_events += delete_old_session_events()
+    except Exception as error:  # noqa: BLE001 - the next run retries.
+        result.session_events_failed = True
+        # No traceback: an exception message can carry row values.
+        _logger.error(
+            "Session event cleanup failed.",
+            extra={
+                "event": str(Signal.REQUEST_CLEANUP),
+                "error_type": type(error).__name__,
+            },
+        )
+
+
 def _log_run_record_failure(error: Exception) -> None:
     # No traceback: an exception message can carry row values.
     _logger.warning(
@@ -161,7 +185,9 @@ def _log_run_record_failure(error: Exception) -> None:
 def _closed_conventions_with_history() -> list[int]:
     """Return conventions whose deadline passed and that still hold history.
 
-    A null deadline never matches, so a convention without a zone is skipped.
+    A null deadline never matches, so a convention without a zone is skipped. An
+    older API image deletes the requests and leaves the events, so events count as
+    history too (#687).
     """
     now = database_now()
     return list(
@@ -169,14 +195,15 @@ def _closed_conventions_with_history() -> list[int]:
         .filter(
             Exists(CatchRequest.objects.filter(convention_id=OuterRef("pk")))
             | Exists(CatchBlock.objects.filter(convention_id=OuterRef("pk")))
+            | Exists(PlayerEvent.objects.filter(convention_id=OuterRef("pk")))
         )
         .order_by("pk")
         .values_list("pk", flat=True)
     )
 
 
-def _clean_convention(convention_id: int) -> tuple[dict[str, int], int]:
-    """Delete one closed convention's requests and blocks in one transaction.
+def _clean_convention(convention_id: int) -> tuple[dict[str, int], int, int]:
+    """Delete one closed convention's requests, blocks, and events in one transaction.
 
     The Convention lock waits for any request action in flight, because every
     action locks the Convention first. After the lock, no action can write,
@@ -186,7 +213,7 @@ def _clean_convention(convention_id: int) -> tuple[dict[str, int], int]:
         convention = Convention.objects.select_for_update().get(pk=convention_id)
         deadline = convention.review_deadline_at
         if deadline is None or database_now() < deadline:
-            return {}, 0
+            return {}, 0, 0
         blocks, _ = CatchBlock.objects.filter(convention_id=convention_id).delete()
         requests = CatchRequest.objects.filter(convention_id=convention_id)
         counts: dict[str, int] = dict(
@@ -196,4 +223,4 @@ def _clean_convention(convention_id: int) -> tuple[dict[str, int], int]:
             .values_list("state", "rows")
         )
         requests.delete()
-        return counts, blocks
+        return counts, blocks, delete_convention_events(convention_id)
