@@ -224,7 +224,7 @@ def test_an_action_on_many_events_locks_them_in_primary_key_order(action: str) -
     scenario = create_preview_scenario("event_order")
     first, second = (
         create_event(
-            PlayerEventKind.CATCH_DECLINED,
+            PlayerEventKind.CATCH_APPROVED,
             fursuit=scenario.fursuit,
             convention=scenario.convention,
             player_id=scenario.catcher.pk,
@@ -240,7 +240,7 @@ def test_an_action_on_many_events_locks_them_in_primary_key_order(action: str) -
         )
     actions: dict[str, Action] = {
         "mark-read": lambda: mark_events_read(
-            scenario.catcher, PlayerEventKind.CATCH_DECLINED
+            scenario.catcher, PlayerEventKind.CATCH_APPROVED
         ),
         "delete-account": _delete(scenario.catcher),
         "cleanup": run_cleanup,

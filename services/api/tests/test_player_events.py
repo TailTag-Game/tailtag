@@ -20,7 +20,7 @@ from django.utils import timezone
 from accounts.models import User
 from catches import catch_requests, request_actions
 from catches.catch_requests import submit_catch_request
-from catches.models import Catch, CatchRequest
+from catches.models import Catch, CatchRequest, CatchRequestState
 from catches.request_invalidation import invalidate_request_as_operator
 from catches.request_protections import SubmissionRefusedError
 from catches.services import confirm_catch, remove_catch_as_operator
@@ -445,7 +445,7 @@ def test_the_visibility_rule_has_exact_limits() -> None:
     scenario = _scenario("limits")
     now = database_now()
     moment = datetime.timedelta(microseconds=1)
-    event = _event(scenario, DECLINED, visible_at=now)
+    event = _event(scenario, APPROVED, visible_at=now)
 
     def visible(at: datetime.datetime, deadline: datetime.datetime | None) -> bool:
         Convention.objects.filter(pk=scenario.convention.pk).update(
@@ -460,6 +460,49 @@ def test_the_visibility_rule_has_exact_limits() -> None:
     assert visible(later - moment, later) is True
     assert visible(later, later) is False
     assert visible(now, None) is False
+
+
+def _reopen_on_an_older_image(scenario: PreviewScenario, request_id: int) -> None:
+    """An API image from before #687 clears the decline and leaves its event."""
+    CatchRequest.objects.filter(pk=request_id).update(
+        state=CatchRequestState.PENDING, declined_at=None
+    )
+
+
+def _reopen_and_approve(scenario: PreviewScenario, request_id: int) -> None:
+    _reopen_on_an_older_image(scenario, request_id)
+    request_actions.approve(scenario.owner, request_id)
+
+
+def _reopen_and_withdraw(scenario: PreviewScenario, request_id: int) -> None:
+    _reopen_on_an_older_image(scenario, request_id)
+    request_actions.withdraw(scenario.catcher, request_id)
+
+
+@pytest.mark.parametrize(
+    ("change", "visible"),
+    [
+        (_reopen_on_an_older_image, False),
+        (_reopen_and_approve, False),
+        (_reopen_and_withdraw, False),
+        (_after_invalidation, True),
+    ],
+)
+def test_a_decline_event_is_visible_only_while_its_decline_counts(
+    change: Callable[[PreviewScenario, int], None], *, visible: bool
+) -> None:
+    """AC6, AC7, AC8a: a leftover event of an undone decline stays hidden."""
+    scenario = _scenario("counted_decline")
+    request_id = _submit(scenario)
+    _decline(scenario, request_id)
+    PlayerEvent.objects.filter(kind=DECLINED).update(visible_at=F("occurred_at"))
+    decline_events = visible_events(now=database_now()).filter(kind=DECLINED)
+    assert decline_events.exists()
+
+    change(scenario, request_id)
+
+    assert PlayerEvent.objects.filter(kind=DECLINED).exists()
+    assert decline_events.exists() is visible
 
 
 # --- The read endpoint --------------------------------------------------------------
@@ -477,7 +520,7 @@ def _unread() -> set[int]:
 def test_read_marks_only_the_callers_visible_events_of_one_kind(
     settings: Any, *, gate: bool
 ) -> None:
-    """AC18, AC18a: a decline in its first 10 seconds stays unread."""
+    """AC18, AC18a: an event that is not visible yet stays unread."""
     scenario = _scenario("read")
     closed = _scenario("read_closed")
     settings.CATCH_REQUESTS_ENABLED = gate
@@ -486,24 +529,24 @@ def test_read_marks_only_the_callers_visible_events_of_one_kind(
     )
     stranger, _ = create_player("events_read_stranger")
     marked = {
-        _event(scenario, DECLINED, number=1).pk,
-        _event(scenario, DECLINED, number=2).pk,
+        _event(scenario, APPROVED, number=1).pk,
+        _event(scenario, APPROVED, number=2).pk,
     }
     unmarked = {
         _event(
             scenario,
-            DECLINED,
+            APPROVED,
             number=3,
             visible_at=timezone.now() + datetime.timedelta(seconds=9),
         ).pk,
-        _event(scenario, APPROVED).pk,
-        _event(scenario, DECLINED, number=4, recipient_id=stranger.pk).pk,
-        _event(closed, DECLINED, number=5, recipient_id=scenario.catcher.pk).pk,
+        _event(scenario, REQUESTED, recipient_id=scenario.catcher.pk).pk,
+        _event(scenario, APPROVED, number=4, recipient_id=stranger.pk).pk,
+        _event(closed, APPROVED, number=5, recipient_id=scenario.catcher.pk).pk,
     }
 
-    first = _read(scenario.catcher, {"kind": "catch_declined"})
+    first = _read(scenario.catcher, {"kind": "catch_approved"})
     after_first = _unread()
-    repeat = _read(scenario.catcher, {"kind": "catch_declined"})
+    repeat = _read(scenario.catcher, {"kind": "catch_approved"})
 
     assert (first.status_code, first.content) == (204, b"")
     assert repeat.status_code == 204
@@ -515,7 +558,14 @@ def test_read_marks_only_the_callers_visible_events_of_one_kind(
 def test_read_accepts_each_kind(kind: str) -> None:
     """AC18."""
     scenario = _scenario("read_kind")
-    event = _event(scenario, kind)
+    if kind == DECLINED.value:
+        # Only a decline that counts has a visible event.
+        _decline(scenario, _submit(scenario))
+        PlayerEvent.objects.filter(kind=REQUESTED).delete()
+        PlayerEvent.objects.update(visible_at=F("occurred_at"))
+        event = PlayerEvent.objects.get()
+    else:
+        event = _event(scenario, kind)
 
     response = _read(User.objects.get(pk=event.recipient_id), {"kind": kind})
 

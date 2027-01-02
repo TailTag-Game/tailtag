@@ -12,17 +12,15 @@ owner, and then they cannot deadlock.
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from accounts.models import User
+from catches.models import CatchRequest
 from conventions.review_deadline import database_now
 from player_events.models import PlayerEvent, PlayerEventKind
-
-if TYPE_CHECKING:
-    from catches.models import CatchRequest
 
 # The daily cleanup runs once a day, so a session event stays 30 days at most.
 SESSION_EVENT_AGE: Final = datetime.timedelta(days=29)
@@ -125,9 +123,17 @@ def visible_events(*, now: datetime.datetime) -> QuerySet[PlayerEvent]:
     Every reader uses this rule: the read marks, the inbox (#646), and the worker
     (#689). It hides an event before its ``visible_at`` time. It also hides an event
     from the review deadline of its convention, as the request lists do.
+
+    A decline event also needs a decline that still counts. Undo and restore delete
+    the event, but an API image from before #687 only clears ``declined_at``.
     """
+    counted_decline = CatchRequest.objects.filter(
+        pk=OuterRef("catch_request_number"), declined_at__isnull=False
+    )
     return PlayerEvent.objects.filter(
-        visible_at__lte=now, convention__review_deadline_at__gt=now
+        ~Q(kind=PlayerEventKind.CATCH_DECLINED) | Exists(counted_decline),
+        visible_at__lte=now,
+        convention__review_deadline_at__gt=now,
     )
 
 

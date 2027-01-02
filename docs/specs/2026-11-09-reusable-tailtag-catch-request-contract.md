@@ -488,7 +488,7 @@ A submission writes an event for the suit owner only if no such event exists for
 
 ### Visibility
 
-One rule decides which events a reader can show. The function `visible_events` in `services/api/player_events/services.py` holds it, and every reader must use it. An event is visible from `visible_at` until the review deadline of its convention.
+One rule decides which events a reader can show. The function `visible_events` in `services/api/player_events/services.py` holds it, and every reader must use it. An event is visible from `visible_at` until the review deadline of its convention. A `catch_declined` event also needs a request whose decline still counts. An API image from before #687 undoes a decline without deleting its event, and this rule hides that event.
 
 ### Read marks
 
