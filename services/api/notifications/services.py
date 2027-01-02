@@ -1,8 +1,8 @@
 """Register phones, store notification settings, and delete both (#688).
 
-Lock order: the player's profile, and then phones in primary key order. Every action
-that changes more than one phone uses it. Two players who take a phone from each
-other then cannot deadlock.
+Lock order: the player's profile, and then phones in primary key order. Two players
+who take a phone from each other then cannot deadlock. The daily cleanup locks only
+phones, and it never waits for a profile.
 """
 
 from __future__ import annotations
@@ -125,7 +125,17 @@ def delete_old_phones() -> int:
 
 
 def delete_player_notifications(player_ids: Collection[int]) -> None:
-    """Delete the phones and the settings of players, in the caller's transaction."""
+    """Delete the phones and the settings of players, in the caller's transaction.
+
+    The profiles come first in the lock order. Account deletion already holds its
+    own. The simulation cleanup and the rehearsal reset change them later.
+    """
+    list(
+        PlayerProfile.objects.select_for_update(of=("self",))
+        .filter(pk__in=player_ids)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
     _delete_phones(Phone.objects.filter(player_id__in=player_ids))
     NotificationSettings.objects.filter(player_id__in=player_ids).delete()
 

@@ -146,7 +146,6 @@ def test_a_refresh_at_the_limit_removes_no_phone() -> None:
     assert Phone.objects.filter(player_id=player.pk).count() == 10
 
 
-@pytest.mark.parametrize("path", [REGISTER, REMOVE])
 @pytest.mark.parametrize(
     "body",
     [
@@ -165,15 +164,39 @@ def test_a_refresh_at_the_limit_removes_no_phone() -> None:
         INSTALLATION_ID,
     ],
 )
-def test_an_invalid_body_gets_one_fixed_answer(path: str, body: object) -> None:
+def test_an_invalid_body_gets_one_fixed_answer(body: object) -> None:
     """AC13c, and permanent rule 1: no text, no recipient, and no push token."""
+    client = force_authenticated_client(user=create_eligible_user())
+
+    response = client.post(REGISTER, body, format="json")
+
+    assert (response.status_code, response.json()) == (400, INVALID)
+    assert not Phone.objects.exists()
+
+
+@pytest.mark.parametrize("path", [REGISTER, REMOVE])
+@pytest.mark.parametrize(
+    ("body", "content_type"),
+    [
+        (f'{{"installation_id": "{INSTALLATION_ID}"', "application/json"),
+        (f"installation_id={INSTALLATION_ID}", "application/x-www-form-urlencoded"),
+        (f'{{"installation_id": "{INSTALLATION_ID}:x"}}', "application/json"),
+    ],
+    ids=["truncated", "form", "push-token"],
+)
+def test_a_body_that_is_not_valid_json_gets_the_same_answer(
+    path: str, body: str, content_type: str
+) -> None:
+    """AC13c: both phone endpoints use the same rules."""
     player = create_eligible_user()
     create_phone(player)
 
-    response = force_authenticated_client(user=player).post(path, body, format="json")
+    response = force_authenticated_client(user=player).post(
+        path, body, content_type=content_type
+    )
 
     assert (response.status_code, response.json()) == (400, INVALID)
-    assert Phone.objects.count() == 1
+    assert _owners() == {INSTALLATION_ID: player.pk}
 
 
 @pytest.mark.parametrize("installation_id", ["a", "-" * 64, "AZaz09_-"])

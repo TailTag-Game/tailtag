@@ -16,7 +16,9 @@ from notifications.models import NotificationSettings, Phone
 from notifications.services import (
     change_settings,
     delete_old_phones,
+    delete_player_notifications,
     register_phone,
+    remove_phone,
 )
 from profiles.models import PlayerProfile
 from tests.account_deletion_test_support import FakeDeleter
@@ -99,6 +101,16 @@ def test_two_players_at_the_limit_can_take_a_phone_from_each_other() -> None:
     assert sorted(owners.values()) == [first.pk] * 10 + [second.pk] * 10
 
 
+def test_a_removal_by_the_former_player_keeps_a_phone_that_moved() -> None:
+    """AC13a, AC14: the removal waits for the move and then finds no own phone."""
+    former, current = create_eligible_user(), create_eligible_user()
+    create_phone(former)
+
+    _finish_first(_register(current), lambda: remove_phone(former, INSTALLATION_ID))
+
+    assert Phone.objects.get().player_id == current.pk
+
+
 def test_two_new_phones_at_the_same_moment_keep_the_limit() -> None:
     """AC19a: the second registration counts the phone of the first one."""
     player = create_eligible_user()
@@ -168,3 +180,18 @@ def test_a_phone_that_moved_survives_the_deletion_of_its_former_player() -> None
     assert _finish_first(_register(current), _delete(former)) == _DELETED
 
     assert Phone.objects.get().player_id == current.pk
+
+
+def test_a_registration_waits_for_a_cleanup_that_changes_the_profile_later() -> None:
+    """AC20b: the simulation cleanup deletes the phones and then clears the avatar."""
+    player = create_eligible_user()
+    create_phone(player)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            delete_player_notifications([player.pk])
+            waiting = start_blocked(pool, _register(player))
+            PlayerProfile.objects.filter(pk=player.pk).update(avatar_key=None)
+        waiting.result(timeout=RESULT_SECONDS)
+
+    assert Phone.objects.get().player_id == player.pk
