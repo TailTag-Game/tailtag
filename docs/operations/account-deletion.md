@@ -63,6 +63,7 @@ than a day.
 | TailTag database | Catches, catch requests, and blocks that other players made of the player's suits |
 | TailTag database | Player events that the player got or caused, and events about the player's suits ([#687](https://github.com/TailTag-Game/tailtag/issues/687)) |
 | TailTag database | Reports that the player sent, and reports about the player's profile or suits, open or closed ([#567](https://github.com/TailTag-Game/tailtag/issues/567)) |
+| TailTag database | The player's registered phones and notification settings ([#688](https://github.com/TailTag-Game/tailtag/issues/688)) |
 | R2 | The avatar and every suit photo |
 
 Other players lose the catches of the deleted player's suits from their catch
@@ -175,6 +176,31 @@ After the restore, and before the restored database serves traffic:
 
 A restore can also bring back an unfinished record that was already finished.
 The sweep repeats its steps with no harm.
+
+### With an older API image
+
+An API image cannot delete an account that has rows in a table that the image does
+not know. The API returns 503, and nothing changes. Images from before
+[#688](https://github.com/TailTag-Game/tailtag/issues/688) have this limit for a
+player with a registered phone or saved notification settings. Images from before
+#687 have it for player events.
+
+If a release has a fault, fix it with a newer image. If you must return to an image
+from before #688, empty both tables right before the return:
+
+1. Open a shell on the environment's web service, while it still runs the newer
+   image.
+2. Run this command. It deletes every registered phone and every saved setting:
+
+   ```bash
+   python manage.py shell -c "from notifications.models import NotificationSettings, Phone; print(Phone.objects.all().delete()[0], NotificationSettings.objects.all().delete()[0])"
+   ```
+
+3. Deploy the older image at once. A phone that registers between steps 2 and 3 has
+   the same limit.
+
+Players then lose their saved notification settings. After the next newer image,
+each phone registers again when the player opens the app.
 
 ## Web deletion requests
 

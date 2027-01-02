@@ -305,6 +305,8 @@ An action takes an exclusive lock (`FOR UPDATE`) on a row that it changes. It ta
 | Withdraw | The player's PlayerProfile, CatchRequest | Convention |
 | Unblock | The player's PlayerProfile, CatchRequest, block record | Convention |
 | Mark events as read | The caller's player events | None |
+| Register a phone | The caller's PlayerProfile, and then phones in primary key order | None |
+| Change notification settings | The caller's PlayerProfile | None |
 | Enrollment, convention selection, suit activation, session start | The rows that the action locks after Convention, and the caller's PlayerProfile | Convention |
 
 The player's PlayerProfile lock is always exclusive, because it serializes the cooldown and the limit. Every operator change of these rows still takes exclusive locks.
@@ -312,6 +314,8 @@ The player's PlayerProfile lock is always exclusive, because it serializes the c
 An action writes its [player event](#player-events) last. The event links to the player profiles, and never to a User row. A submission already holds both profiles. A link to the owner's User row makes a deadlock with a report that the owner sends about the player (#687).
 
 An action that changes many player events locks them in primary key order first. A read mark and the account deletion of a suit owner can share events, and this order stops a deadlock between them (#687).
+
+A phone registration locks the caller's profile, and then every phone that it can change, in primary key order. Those are the caller's phones and the row with the same installation ID, which can belong to another player. This order stops a deadlock between two players who take a phone from each other. Phones and notification settings link to the PlayerProfile, and never to a User row (#688).
 
 PostgreSQL lets a new shared lock pass a transaction that waits for an exclusive lock on the same row. A session stop or a convention pause can therefore wait longer during a rush. No fair queue for these waiting transactions exists today. The limit without one is six API workers, because each worker runs one transaction at a time. That is two instances with three workers each. A fair queue is required before the API runs more than two instances, or more than six workers in total (#662).
 

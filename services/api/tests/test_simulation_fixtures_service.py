@@ -30,6 +30,7 @@ from conventions.models import (
 from fursuits.models import Fursuit
 from media import service as media_service
 from media.images import ImageValidationError, normalize_image
+from notifications.models import NotificationSettings
 from player_events.models import PlayerEventKind
 from profiles.models import PlayerProfile
 from simulation_fixtures import images, services
@@ -37,6 +38,7 @@ from simulation_fixtures.models import FAILED, PROVISIONED, FixtureObject, Fixtu
 from simulation_pool.models import PoolSlot
 from tests.catch_test_support import create_catch, create_catch_scenario
 from tests.fursuit_test_support import create_eligible_user, create_fursuit_record
+from tests.notification_test_support import create_phone
 from tests.player_event_test_support import create_event
 from tests.profile_test_support import (
     RECORDING_STORAGES,
@@ -407,6 +409,14 @@ def _receive_an_event(user: User) -> None:
     _hold_an_event(user, as_player=False)
 
 
+def _register_a_phone(user: User) -> None:
+    create_phone(user)
+
+
+def _save_settings(user: User) -> None:
+    NotificationSettings.objects.create(player_id=user.pk)
+
+
 @pytest.mark.parametrize(
     "dirtying",
     (
@@ -418,6 +428,8 @@ def _receive_an_event(user: User) -> None:
         ((3, _blocked_then_lose_enrollment),),
         ((3, _cause_an_event),),
         ((0, _receive_an_event),),
+        ((3, _register_a_phone),),
+        ((0, _save_settings),),
         ((0, _own_a_fursuit), (3, _set_an_avatar)),
     ),
     ids=(
@@ -429,6 +441,8 @@ def _receive_an_event(user: User) -> None:
         "catcher-has-a-block",
         "catcher-caused-an-event",
         "owner-received-an-event",
+        "catcher-has-a-phone",
+        "owner-has-settings",
         "two-dirty-identities",
     ),
 )

@@ -31,6 +31,7 @@ from conventions.models import (
 )
 from conventions.review_deadline import compute_review_deadline
 from fursuits.models import Fursuit
+from notifications.models import NotificationSettings, Phone
 from operator_audit.models import (
     OperatorAction,
     OperatorActorClass,
@@ -40,6 +41,7 @@ from operator_audit.models import (
 )
 from player_events.models import PlayerEvent, PlayerEventKind
 from profiles.models import PlayerProfile
+from tests.notification_test_support import create_phone
 from tests.player_event_test_support import create_event
 
 if TYPE_CHECKING:
@@ -337,6 +339,12 @@ def semantic_snapshot(identity: StagingResetIdentity) -> dict[str, object]:
             ).count(),
             "events": PlayerEvent.objects.filter(
                 fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
+            ).count(),
+            "phones": Phone.objects.filter(
+                player_id__in=(identity.owner_id, identity.catcher_id)
+            ).count(),
+            "settings": NotificationSettings.objects.filter(
+                player_id__in=(identity.owner_id, identity.catcher_id)
             ).count(),
             "sessions": FursuitCatchSession.objects.filter(
                 activation__fursuit_id__in=(
@@ -795,6 +803,9 @@ def test_reset_rebuilds_only_registered_closure_and_preserves_identity_admin_and
         (PlayerEventKind.SESSION_ENDING, None),
     ):
         create_event(kind, fursuit=first, convention=convention, player_id=player_id)
+    # Nor must the phone and the settings of a registered player (#688).
+    create_phone(owner)
+    NotificationSettings.objects.create(player_id=catcher.pk)
     identity = registry_model().objects.create(
         id=1,
         environment_id=uuid.uuid4(),
@@ -858,6 +869,8 @@ def test_reset_rebuilds_only_registered_closure_and_preserves_identity_admin_and
         "requests": 0,
         "blocks": 0,
         "events": 0,
+        "phones": 0,
+        "settings": 0,
         "sessions": 0,
         "credentials": 0,
     }

@@ -50,6 +50,9 @@ _REQUIRED_BODY_OPERATIONS = frozenset(
         "reports_create",
         "account_apple_revocation_create",
         "events_mark_read",
+        "notifications_register_phone",
+        "notifications_remove_phone",
+        "notifications_settings_update",
     }
 )
 

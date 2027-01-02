@@ -17,6 +17,7 @@ Never put these in any telemetry, in any environment:
 - raw QR or catch credentials, including the `tailtag:catch:v1:<token>` payload;
 - secrets, passwords, API keys, and the Sentry DSN;
 - presigned media URLs, image keys, and any URL query string;
+- Firebase installation IDs, which identify the app on one phone;
 - request bodies;
 - cookies;
 - exception messages on stdout (they belong only in Sentry, after redaction);
@@ -60,7 +61,7 @@ Each layer covers what the others cannot. No single layer is the whole control.
 1. **Key allow-list.** Only the keys above leave the process from `extra`. This is the primary control for structured fields.
 2. **Semgrep rules** in `.semgrep/rules/tailtag-security.yml`, which fail CI. A logger call is a call on a named logger, a `logging.getLogger(...)` chain, or module-level `logging`:
    - `tailtag.logging.interpolated-message` flags a logger call whose message is an f-string, a `.format(...)` result, or a `%`-formatted or concatenated string. Lazy `%s` arguments remain allowed;
-   - `tailtag.logging.sensitive-argument` flags a logger call's positional argument, `extra` value, or `extra` key whose expression matches `token|credential|payload|authorization|secret|password|presigned|cookie`;
+   - `tailtag.logging.sensitive-argument` flags a logger call's positional argument, `extra` value, or `extra` key whose expression matches `token|credential|payload|authorization|secret|password|presigned|cookie|installation`;
    - `tailtag.observability.direct-sentry-metrics` flags `sentry_sdk.metrics.*` calls outside `services/api/observability/`.
 3. **Text backstop.** `redact_text` replaces only unmistakable shapes and keeps the surrounding text:
 
@@ -89,6 +90,7 @@ Each layer covers what the others cannot. No single layer is the whole control.
 - The convention-ID policy from [#198](https://github.com/TailTag-Game/tailtag/issues/198) applies: keep convention IDs available in protected structured logs and traces where useful, but never use them as a general metric dimension.
 - Clerk user and subject IDs are prohibited in all telemetry. Account deletion sends a Clerk user ID in the path of a Clerk Backend API URL. The `httpx` cap and the text backstop keep that ID out of stdout and Sentry.
 - Image keys are prohibited in all telemetry. A storage call sends an image key in the path of an R2 URL. The `botocore` and `urllib3` caps and the text backstop keep that key out of stdout and Sentry.
+- Firebase installation IDs are prohibited in all telemetry ([#688](https://github.com/TailTag-Game/tailtag/issues/688)). The API accepts one only in a request body, because Render and Sentry record the address of a request. The text backstop has no pattern for it, because ordinary text can have the same shape. `notifications/services.py` replaces each database error of a registration or a removal, because the text of such an error can repeat the row.
 - Note that entity IDs also pass through the log key allow-list. A new key that carries one needs the extension steps in section 8.
 
 ## 5. Metric dimension rules
@@ -129,6 +131,7 @@ Feature code does not call `sentry_sdk.metrics` directly. The `direct-sentry-met
 ## 7. Known limitations
 
 - **Render HTTP request logs are outside app control.** Render produces these logs at its edge, so the API cannot redact them. Do not put secrets or personal data in request URLs.
+- **The log of the database server is outside app control.** PostgreSQL writes the text of a failed statement to its own log, and that text holds the values. With a log for slow statements turned on, it does the same for those. An installation ID can therefore appear there. The registration statement moves an existing phone instead of failing, so this is rare. The Render documents do not say what its database logs record (#688 P2).
 - **A bare catch token in free text is not pattern-detectable.** Only the `tailtag:catch:v1:` prefixed payload is matched. A bare 43-character token in a message has no distinguishing shape, so the Semgrep rules, not the text backstop, are the control.
 - **The text backstop covers only its four shapes.** It is a backstop, not a scanner.
 - **The route set is cached per process.** `http.route` values are checked against the URLconf as loaded at first use. Routes added at runtime are not recognized.

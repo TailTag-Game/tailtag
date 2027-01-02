@@ -2894,6 +2894,127 @@ paths:
                 required:
                 - detail
           description: ''
+  /api/notifications/phones/:
+    post:
+      operationId: notifications_register_phone
+      description: Register the caller's own phone, or refresh it. If another player
+        registered the same phone, then it moves to the caller. A caller with 10 other
+        phones loses the one with the oldest refresh. The answer is the same in each
+        case.
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhonePayload'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: The phone belongs to the caller.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationError'
+          description: invalid_request
+        '401':
+          description: Authentication failed.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailError'
+          description: The caller has no enabled, completed profile, or must accept
+            the current terms.
+  /api/notifications/phones/remove/:
+    post:
+      operationId: notifications_remove_phone
+      description: Remove the caller's own phone. An unknown phone, or the phone of
+        another player, changes nothing and returns 204 too. A disabled player can
+        also do this.
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhonePayload'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: The caller does not have this phone.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationError'
+          description: invalid_request
+        '401':
+          description: Authentication failed.
+  /api/notifications/settings/:
+    get:
+      operationId: notifications_settings_retrieve
+      description: Return the caller's settings, or the defaults.
+      tags:
+      - notifications
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+          description: All three settings.
+        '401':
+          description: Authentication failed.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailError'
+          description: The caller has no enabled, completed profile, or must accept
+            the current terms.
+    patch:
+      operationId: notifications_settings_update
+      description: Change one or more settings. The others stay as they are.
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationSettingsChange'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+          description: All three settings.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationError'
+          description: invalid_request
+        '401':
+          description: Authentication failed.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailError'
+          description: The caller has no enabled, completed profile, or must accept
+            the current terms.
   /api/profile/:
     get:
       operationId: profile_retrieve
@@ -4227,6 +4348,69 @@ components:
       required:
       - kind
     EventReadError:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_request
+        detail:
+          type: string
+      required:
+      - code
+      - detail
+    PhonePayload:
+      type: object
+      additionalProperties: false
+      properties:
+        installation_id:
+          type: string
+          description: The Firebase installation ID of this copy of the app. It is
+            private data. Never send a push token.
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+      required:
+      - installation_id
+    CatchRequestAlerts:
+      type: string
+      enum:
+      - balanced
+      - quiet
+      - 'off'
+      description: 'Every alert about the caller''s suits: new requests and automatic
+        catches. quiet sends them with no sound, and off sends none.'
+    NotificationSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        catch_requests:
+          $ref: '#/components/schemas/CatchRequestAlerts'
+        catch_results:
+          type: boolean
+          description: Alerts about approved catches of the caller.
+        session_reminders:
+          type: boolean
+          description: The alert before a catch session of the caller ends.
+      required:
+      - catch_requests
+      - catch_results
+      - session_reminders
+    NotificationSettingsChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        catch_requests:
+          $ref: '#/components/schemas/CatchRequestAlerts'
+        catch_results:
+          type: boolean
+          description: Alerts about approved catches of the caller.
+        session_reminders:
+          type: boolean
+          description: The alert before a catch session of the caller ends.
+    NotificationError:
       type: object
       additionalProperties: false
       properties:
