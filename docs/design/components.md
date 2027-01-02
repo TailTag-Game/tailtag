@@ -170,6 +170,7 @@ These parts are not shared components. The feature that uses them owns them, bec
 | Photo picker field | F2, F4 | `pickPhoto` in `lib/core/fursuits/` shows the photo [bottom sheet](#bottom-sheet), the device picker, and the in-app crop screen (`PhotoCropScreen`) for suit photos and the player avatar. Profile photos use a 1:1 circular mask, and suit photos use a 1:1 rounded-square mask with `radius.small` corners. Each feature builds its field from an [avatar](#avatar) and a [button](#button). In F4, the add form first shows a full-width card with a camera icon and "Add a photo". After a pick, and in the edit form, the photo shows in a circle above a "Change photo" text button. In F2, the onboarding form has an optional avatar control, and the avatar screen has Choose photo and Remove photo. |
 | Google button | F1 | One consumer. Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) set its logo, text, colors, and padding, so it does not follow the [button](#button) colors. It keeps the pill shape and `size.minTarget`. |
 | Convention card on home | F3 | Only the home uses it. It is a [card](#card) with the status [badge](#badge), the name, the dates, the day bar, three plain [stats](#stat), and the text button "Change convention". The stats are "Catches", "Participating", and "To review", all at the active convention. "To review" does not show when the server has no catch review. |
+| Card on home with no convention | F3 | Only the home of a player with no selected convention uses it. It is an [empty state](#empty-state) with the title "You're not at a convention", the text "Choose one to catch suits and take part with your own.", and the primary [button](#button) "Choose a convention". The home shows nothing else, except a [status banner](#status-banner) when a refresh fails. |
 | Day bar on home | F3 | Only the convention card uses it. It is a `typography.labelLarge` line, for example "Day 2 of 4", above a progress bar `spacing.sm` high. The bar has a `color.scheme.primary` fill on a `color.scheme.outlineVariant` track, and semantics exclude it. It shows only for an active convention with a time zone, from its first day to its last day. |
 | QR buttons on home | F3, F7, F8 | A primary [button](#button) "Scan QR code" above a secondary button "Show QR code". When catching is not open, the scan button is off, and the reason shows below it. |
 | Tile row on home | F3, F4, F9 | "Recent catches" and "My suits" each show up to 10 [photo tiles](#photo-tile) in a row that scrolls sideways. Two full tiles and a part of the next one show. Above a text scale of 1.3, one full tile and a part of the next one show. A row that did not load shows a card with a short message and "Try again" in its place, and no status banner. |
@@ -1377,9 +1378,9 @@ Flows: every flow.
 
 #### Use
 
-Use an empty state when a list loads with no items.
+Use an empty state when a list loads with no items. The home also uses it when the player has no selected convention.
 
-Flows: F3 no conventions are open, F4 the player has no fursuits, F5 no fursuit is active at the convention, F9 the player has no catches, F11 no requests to review.
+Flows: F3 no conventions are open or none is selected, F4 the player has no fursuits, F5 no fursuit is active at the convention, F9 the player has no catches, F11 no requests to review.
 
 #### Do not use
 
@@ -1559,7 +1560,7 @@ Small only.
 
 #### Use
 
-Use a bottom navigation bar to move between the top-level sections of the app. The convention home stage has four sections, in this order: "Home", "Catches" (F9), "Requests" (F10, F11), and "Suits" (F4 to F7, F11). The scanner (F8), the tag screen (F7), and the forms that add and edit a suit (F4) open full screen above the bar. A change to the sections follows the [change process](#source-of-truth-and-changes).
+Use a bottom navigation bar to move between the top-level sections of the app. The home has four sections, with or without a selected convention, in this order: "Home", "Catches" (F9), "Requests" (F10, F11), and "Suits" (F4 to F7, F11). The scanner (F8), the tag screen (F7), and the forms that add and edit a suit (F4) open full screen above the bar. A change to the sections follows the [change process](#source-of-truth-and-changes).
 
 Flows: every flow that has a top-level section.
 

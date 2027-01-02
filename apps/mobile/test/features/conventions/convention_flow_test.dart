@@ -26,6 +26,7 @@ const _put = "PUT /api/conventions/active/";
 const _signInMethods = "entry-sign-in-methods";
 const _signOut = "entry-sign-out";
 const _change = "convention-change";
+const _choose = "convention-choose";
 const _closeKey = "conventions-close";
 
 Finder _key(String key) => find.byKey(Key(key));
@@ -133,7 +134,8 @@ Future<AppHarness> _onPickerFromHome(
   return app;
 }
 
-/// The app on the picker of a player with no selection.
+/// The app on the picker of a player with no selection, opened from the home
+/// with no convention (#653).
 Future<AppHarness> _onFirstPicker(
   WidgetTester tester, {
   List<ConventionReply> conventions = const [],
@@ -152,6 +154,8 @@ Future<AppHarness> _onFirstPicker(
       writes: writes,
     ),
   );
+  expect(app.path, AppPaths.home);
+  await app.tap(_choose);
   expect(app.path, AppPaths.conventionPicker);
   return app;
 }
@@ -437,7 +441,6 @@ void main() {
       );
 
       expect(app.network.conventionWrites, isEmpty);
-      expect(_key(_closeKey), findsNothing);
       expect(_text("Fresh Con"), findsOneWidget);
     });
 
@@ -1216,8 +1219,8 @@ void main() {
             label: "no selection",
             profile: ProfileReply.complete,
             selection: ConventionReply.selection(null),
-            path: AppPaths.conventionPicker,
-            shows: _text(ConventionStrings.pickerTitle),
+            path: AppPaths.home,
+            shows: _text(ConventionStrings.noConventionTitle),
           ),
           (
             label: "another selection",
@@ -1598,7 +1601,8 @@ void main() {
 
       await app.tap("sign-in-methods-close");
 
-      expect(app.path, AppPaths.conventionPicker);
+      expect(app.path, AppPaths.home);
+      expect(_text(ConventionStrings.noConventionTitle), findsOneWidget);
       expect(app.network.count(_getMe), 2);
     });
 
@@ -1636,6 +1640,7 @@ void main() {
         ..enqueueConventions(ConventionReply.list([_joined]));
       app.session.emit(const AuthSignedIn());
       await app.settle();
+      await app.tap(_choose);
 
       app.network.releaseConvention(0, ConventionReply.list([_fresh]));
       await app.settle();

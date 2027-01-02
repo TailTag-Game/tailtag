@@ -114,8 +114,8 @@ Every row in this section is live evidence. [Reused and automated evidence](#reu
 | --- | --- | --- | --- | --- | --- |
 | J-01 | Both | E1 | Choose Create account. Enter a new `+clerk_test` address and the test code. | The onboarding form opens. | AC8 |
 | J-02 | Both | E1 | Enter the handle `admin` and a display name. Tap Continue. | A server error shows under Handle. Both values stay. | #475 AC7 |
-| J-03 | Both | E1 | Open window W1. Enter a new handle. Tap Continue. | The picker opens with no selected convention. | AC18 |
-| J-04 | Both | E1 | Tap "Join and enter" on C1. Close W1. | The home shows the real name, dates, and status of C1, with no gameplay control. W1 shows one `PUT /api/profile/` 200 and one enrollment `POST` 201. | AC18 |
+| J-03 | Both | E1 | Open window W1. Enter a new handle. Tap Continue. | The home says "You're not at a convention". | AC18 |
+| J-04 | Both | E1 | Tap "Choose a convention". Tap "Join and enter" on C1. Close W1. | The home shows the real name, dates, and status of C1, with no gameplay control. W1 shows one `PUT /api/profile/` 200 and one enrollment `POST` 201. | AC18 |
 | J-05 | Both | E1 | Open window W2. Force-stop the app. Open it from the Home Screen or the launcher. | The C1 home opens with no onboarding. | AC19 |
 | J-06 | Both | E1 | Leave the app for 30 seconds. Return to it. Close W2. | The C1 home stays. W2 shows reads and no write. | AC20 |
 | J-07 | Both | E1 | Tap Change convention. Tap "Join and enter" on C2. | The C2 home opens. | AC21 |
@@ -141,7 +141,7 @@ Every row in this section is live evidence. [Reused and automated evidence](#reu
 | I-02 | Both | E2 | Create E2 with a new address. Type a handle on the form and do not submit it. Sign out. | The form opened empty. | AC23 |
 | I-03 | Both | E1 | Sign in with E1. Sign out. | The C1 home showed. No E2 text showed. | AC23 |
 | I-04 | Both | E2 | Sign in with E2. | The form opens empty. | AC23 |
-| I-05 | Both | E2 | Complete the form with a new handle. Tap "Join and enter" on C2. | C1 and C2 showed as new, not joined. The C2 home opens. | AC23 |
+| I-05 | Both | E2 | Complete the form with a new handle. Tap "Choose a convention". Tap "Join and enter" on C2. | C1 and C2 showed as new, not joined. The C2 home opens. | AC23 |
 
 ### Network loss
 
@@ -160,7 +160,7 @@ The owner changes each status in Django admin and restores it in the same row. B
 | Row | Platform | Account | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- | --- |
 | F-01 | Both | E2 | Return to the home of the selected convention. The owner pauses that convention. Pull down to refresh. | The home shows the status Paused and Change convention. The owner restores Active. | AC26 |
-| F-02 | Both | D | Sign out. Sign in with D and stop on the picker. The owner disables D. Leave the app for 5 seconds and return to it. A pull on the picker reloads only the lists. | The account-unavailable screen opens. Refresh and Sign out work. No participation action shows. | AC25 |
+| F-02 | Both | D | Sign out. Sign in with D and stop on the home. The owner disables D. Leave the app for 5 seconds and return to it. | The account-unavailable screen opens. Refresh and Sign out work. No participation action shows. | AC25 |
 | F-03 | Both | D | The owner enables D. Tap Refresh. Sign out. | The app returns to the correct stage for D. | AC25 |
 
 ### Google
@@ -170,10 +170,10 @@ Before G-01 on each platform, the owner deletes the Clerk Development user for G
 | Row | Platform | Account | Steps | Expected result | Issue |
 | --- | --- | --- | --- | --- | --- |
 | G-01 | Both | G | Tap "Continue with Google". Choose G. | The onboarding form opens. | AC9 |
-| G-02 | Both | G | Complete the form with a new handle. | The picker opens with no selected convention. | AC9 |
-| G-03 | Android | G | From the picker, add a passkey. Sign out. Choose Sign in, and then "Sign in with a passkey". | The picker opens with no selected convention. | #475 AC3 |
+| G-02 | Both | G | Complete the form with a new handle. | The home says "You're not at a convention". | AC9 |
+| G-03 | Android | G | From the home, add a passkey. Sign out. Choose Sign in, and then "Sign in with a passkey". | The home says "You're not at a convention". | #475 AC3 |
 | G-04 | Android | G | Open Sign-in methods, and then Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
-| G-05 | Both | G | Close any open passkey screen and sign-in methods screen. Tap "Join and enter" on C2. | The C2 home opens. | AC11 |
+| G-05 | Both | G | Close any open passkey screen and sign-in methods screen. Tap "Choose a convention". Tap "Join and enter" on C2. | The C2 home opens. | AC11 |
 | G-06 | Both | G | Sign out. Open window W8. Tap "Continue with Google". Choose G. Close W8. | The C2 home opens with no onboarding. W8 shows no write. | AC11 |
 | G-07 | Both | G | Sign out. Open window W9. Tap "Continue with Google". Dismiss the sheet. Tap "Continue with Google" again and choose G. Close W9. | After the dismissal, the account screen stayed usable with no failure banner. The C2 home opens. W9 shows reads and no write. | AC15 |
 
@@ -185,9 +185,9 @@ Before A-02, the owner deletes the Clerk Development user for A, if one exists. 
 | --- | --- | --- | --- | --- | --- |
 | A-01 | Android | None | Sign out. Open the account screen. | No Apple control shows. | AC10 |
 | A-02 | iOS | A | Sign out. Tap the Apple button. Choose Hide My Email. | The onboarding form opens. Apple asks for no name. TailTag asks for no other email address. | AC10 |
-| A-03 | iOS | A | Complete the form with a new handle. From the picker, add a passkey. Sign out. Choose Sign in, and then "Sign in with a passkey". | The picker opens with no selected convention. | #475 AC3 |
+| A-03 | iOS | A | Complete the form with a new handle. From the home, add a passkey. Sign out. Choose Sign in, and then "Sign in with a passkey". | The home says "You're not at a convention". | #475 AC3 |
 | A-04 | iOS | A | Open Sign-in methods, and then Manage passkeys. Remove the last passkey and confirm. | The removal succeeds. | AC14 |
-| A-05 | iOS | A | Tap "Join and enter" on C3. | The C3 home opens. | AC11 |
+| A-05 | iOS | A | Tap "Choose a convention". Tap "Join and enter" on C3. | The C3 home opens. | AC11 |
 | A-06 | iOS | A | Sign out. Open window W10. Tap the Apple button. Close W10. | The C3 home opens with no onboarding. W10 shows no write. | AC11 |
 | A-07 | iOS | A | Sign out. Open window W11. Tap the Apple button. Dismiss the sheet. Tap the Apple button again and continue. Close W11. | After the dismissal, the account screen stayed usable with no failure banner. The C3 home opens. W11 shows reads and no write. | AC15 |
 

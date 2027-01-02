@@ -275,6 +275,11 @@ abstract final class CatchStrings {
   /// The empty collection.
   static const catchesEmpty = "No catches yet.";
 
+  /// The body of an empty collection and an empty Sent list while no
+  /// convention is selected (#653).
+  static const chooseConventionFirst =
+      "Choose a convention on Home to start catching.";
+
   /// The empty collection body.
   static const catchesEmptyBody = "Scan a TailTag to catch a suit.";
 

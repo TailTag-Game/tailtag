@@ -43,6 +43,16 @@ abstract final class ConventionStrings {
   /// The action that opens the picker from the home.
   static const changeConvention = "Change convention";
 
+  /// The title of the home card while no convention is selected (#653).
+  static const noConventionTitle = "You're not at a convention";
+
+  /// The text of the home card while no convention is selected.
+  static const noConventionBody =
+      "Choose one to catch suits and take part with your own.";
+
+  /// The action that opens the picker while no convention is selected.
+  static const chooseConvention = "Choose a convention";
+
   /// The action on home that opens the suit sheet, and the sheet title.
   static const showMyTag = "Show QR code";
 

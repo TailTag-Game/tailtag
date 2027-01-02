@@ -188,8 +188,11 @@ final class ReviewController extends Notifier<ReviewState> {
     // Keep only the Requests hub Received list (fursuitId == null) alive for
     // the session and selected convention; per-suit review stays auto-dispose
     // (#572).
-    if (fursuitId == null && ref.watch(selectedConventionIdProvider) != null) {
-      ref.keepAlive();
+    if (fursuitId == null) {
+      ref.watch(selectedConventionIdProvider);
+      if (ref.watch(homeOpenProvider)) {
+        ref.keepAlive();
+      }
     }
     _buildToken++;
     _lastRead++;

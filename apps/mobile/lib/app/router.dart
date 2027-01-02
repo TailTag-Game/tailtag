@@ -26,6 +26,7 @@ import "package:tailtag_mobile/features/catches/requests_screen.dart";
 import "package:tailtag_mobile/features/catches/scan_screen.dart";
 import "package:tailtag_mobile/features/conventions/convention_home_screen.dart";
 import "package:tailtag_mobile/features/conventions/convention_picker_screen.dart";
+import "package:tailtag_mobile/features/conventions/no_convention_home_screen.dart";
 import "package:tailtag_mobile/features/conventions/show_tag_sheet.dart";
 import "package:tailtag_mobile/features/fursuits/suit_detail_screen.dart";
 import "package:tailtag_mobile/features/fursuits/suit_edit_screen.dart";
@@ -98,7 +99,7 @@ abstract final class AppPaths {
   /// The convention picker.
   static const conventionPicker = "/conventions";
 
-  /// The home of the selected convention.
+  /// The home, at the selected convention or with none.
   static const home = "/";
 
   /// The Edit profile screen, above the picker or the home (#570).
@@ -147,7 +148,7 @@ abstract final class AppPaths {
   static const requestsSent = "/requests?tab=sent";
 }
 
-/// The bar sections of the convention home stage, in bar order (#511 G2).
+/// The bar sections of the home stage, in bar order (#511 G2).
 const List<String> _sectionPaths = [
   AppPaths.home,
   AppPaths.catches,
@@ -207,10 +208,11 @@ String? redirectFor(
           location == AppPaths.email ||
           (location == AppPaths.code && codeSent && !viaProvider) ||
           (location == AppPaths.providerCode && codeSent && viaProvider),
-    EntryConventionHome() =>
+    EntryConventionHome(:final enrollment) =>
       location == home ||
           _isSuitPath(location) ||
-          location == AppPaths.scan ||
+          // A scan needs a selected convention (#653).
+          (location == AppPaths.scan && enrollment != null) ||
           location == AppPaths.catches ||
           location == AppPaths.requests ||
           location == AppPaths.editProfile ||
@@ -404,9 +406,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           return ConventionPickerScreen(
             onEntered: entry.acceptSelection,
             onIneligible: entry.acceptIneligibleProfile,
-            onClose: stage is EntryConventionPicker && stage.current != null
-                ? entry.closeConventionPicker
-                : null,
+            onClose: entry.closeConventionPicker,
             accountMenuBuilder: ({required canLeave}) => AccountMenuButton(
               profile: profile,
               onOpenEditProfile: () => context.push(AppPaths.editProfile),
@@ -421,7 +421,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      // The convention home stage: four sections with a bottom navigation
+      // The home stage: four sections with a bottom navigation
       // bar. Each section keeps its own stack (#511 AC1, AC2).
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _HomeShell(shell: shell),
@@ -518,14 +518,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                         onCreated: (fursuit) {
                           ref
                               .read(
-                                suitsControllerProvider(convention.id).notifier,
+                                suitsControllerProvider(convention?.id)
+                                    .notifier,
                               )
                               .created(fursuit);
                           context.pushReplacement(AppPaths.suit(fursuit.id));
                         },
                         onOutcomeUnknown: () => ref
                             .read(
-                              suitsControllerProvider(convention.id).notifier,
+                              suitsControllerProvider(convention?.id).notifier,
                             )
                             .createOutcomeUnknown(),
                       ),
@@ -587,7 +588,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // The scanner needs the whole screen (#511 G15).
       GoRoute(
         path: AppPaths.scan,
-        builder: (context, state) => _SuitsRoute(
+        builder: (context, state) => _ScanRoute(
           builder: (convention) => ScanScreen(
             convention: convention,
             onOpenRequests: () => context.go(AppPaths.requestsSent),
@@ -660,7 +661,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// The bar of the convention home stage and the shown section.
+/// The bar of the home stage and the shown section.
 class _HomeShell extends ConsumerWidget {
   const new({required this.shell});
 
@@ -805,11 +806,12 @@ void _readOnOpen(WidgetRef ref, String path) {
   }
 }
 
-/// Gives a suit screen the selected convention of the home stage.
+/// Gives a screen of the home stage the selected convention, or null when
+/// none is selected (#653).
 class _SuitsRoute extends ConsumerWidget {
   const new({required this.builder});
 
-  final Widget Function(Convention convention) builder;
+  final Widget Function(Convention? convention) builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -817,7 +819,31 @@ class _SuitsRoute extends ConsumerWidget {
     if (stage is! EntryConventionHome) {
       return const EntryLoadingScreen(label: EntryStrings.loadingAccount);
     }
-    return builder(stage.enrollment.convention);
+    return builder(stage.enrollment?.convention);
+  }
+}
+
+/// Gives the scanner the selected convention. A scan needs one, so the scanner
+/// closes to the home when the selection goes away (#653).
+class _ScanRoute extends ConsumerWidget {
+  const new({required this.builder});
+
+  final Widget Function(Convention convention) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The router redirects only the location below a pushed screen, so it
+    // does not close an open scanner.
+    ref.listen(entryControllerProvider, (_, next) {
+      if (next is EntryConventionHome && next.enrollment == null) {
+        context.go(AppPaths.home);
+      }
+    });
+    return _SuitsRoute(
+      builder: (convention) => convention == null
+          ? const EntryLoadingScreen(label: EntryStrings.loadingAccount)
+          : builder(convention),
+    );
   }
 }
 
@@ -840,8 +866,28 @@ class _ConventionHomeRoute extends ConsumerWidget {
       return const EntryLoadingScreen(label: EntryStrings.loadingAccount);
     }
     final entry = ref.read(entryControllerProvider.notifier);
+    final accountMenu = AccountMenuButton(
+      profile: stage.profile,
+      onOpenEditProfile: () => context.push(AppPaths.editProfile),
+      onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
+      onOpenSignInMethods: entry.openSignInMethods,
+      onDeleteAccount: entry.openAccountDeletion,
+      onSignOut: entry.signOut,
+      onOpenAuthProof: onOpenAuthProof,
+    );
+    final enrollment = stage.enrollment;
+    if (enrollment == null) {
+      return NoConventionHomeScreen(
+        refreshing: stage.refreshing,
+        refreshFailure: stage.refreshFailure,
+        apiAccess: stage.apiAccess,
+        onChooseConvention: entry.openConventionPicker,
+        onRefresh: entry.refreshHome,
+        accountMenu: accountMenu,
+      );
+    }
     return ConventionHomeScreen(
-      enrollment: stage.enrollment,
+      enrollment: enrollment,
       refreshing: stage.refreshing,
       refreshFailure: stage.refreshFailure,
       apiAccess: stage.apiAccess,
@@ -862,7 +908,7 @@ class _ConventionHomeRoute extends ConsumerWidget {
       onShowMyTag: () => unawaited(
         showMyTailTagSheet(
           context,
-          convention: stage.enrollment.convention,
+          convention: enrollment.convention,
           onOpenTag: (id) => context.push(AppPaths.suitTag(id)),
           onRegister: () => context.push(AppPaths.registerSuit),
         ),
@@ -879,15 +925,7 @@ class _ConventionHomeRoute extends ConsumerWidget {
         },
         onIneligible: entry.refreshHome,
       ),
-      accountMenu: AccountMenuButton(
-        profile: stage.profile,
-        onOpenEditProfile: () => context.push(AppPaths.editProfile),
-        onOpenProfilePhoto: () => context.push(AppPaths.profilePhoto),
-        onOpenSignInMethods: entry.openSignInMethods,
-        onDeleteAccount: entry.openAccountDeletion,
-        onSignOut: entry.signOut,
-        onOpenAuthProof: onOpenAuthProof,
-      ),
+      accountMenu: accountMenu,
     );
   }
 }

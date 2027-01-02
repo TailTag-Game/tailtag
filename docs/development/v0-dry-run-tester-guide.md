@@ -83,7 +83,8 @@ Passkeys do not work on Android emulators.
 
 ## Join the convention and add a suit
 
-1. In "Conventions", pick "TailTag Dry Run" and tap "Join and enter".
+1. On the home, tap "Choose a convention". Pick "TailTag Dry Run" and tap
+   "Join and enter".
 2. Open "Suits" and tap "Add a suit". Add a photo and enter a name.
 3. Open the suit. Turn on "Participating", then turn on "Out for catching". The row says "Out until" a time. A catch session lasts
    12 hours. When it ends, turn on "Out for catching" again.

@@ -10,8 +10,11 @@ abstract final class FursuitStrings {
 
   /// The line above the suit cards.
   static String summary(int suits, int participating, String convention) =>
-      "$suits ${suits == 1 ? "suit" : "suits"}, "
-      "$participating participating at $convention";
+      "${suitCount(suits)}, $participating participating at $convention";
+
+  /// The line above the suit cards while no convention is selected (#653).
+  static String suitCount(int suits) =>
+      "$suits ${suits == 1 ? "suit" : "suits"}";
 
   /// The empty list title.
   static const emptyTitle = "No suits yet";
@@ -200,6 +203,10 @@ abstract final class FursuitStrings {
   /// The tag screen status line of a catchable suit.
   static String outForCatchingAt(String convention) =>
       "Out for catching at $convention";
+
+  /// The tag screen notice while no convention is selected (#653).
+  static String noConventionTag(String name) =>
+      "You're not at a convention, so players can't catch $name yet.";
 
   /// The tag screen notice of a suit that is not catchable. When the owner
   /// cannot turn catching on, the [reason] shows in place of the advice.

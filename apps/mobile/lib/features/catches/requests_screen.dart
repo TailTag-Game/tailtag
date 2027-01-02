@@ -45,8 +45,8 @@ class RequestsScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention of the home.
-  final Convention convention;
+  /// The selected convention of the home, or null when none is selected.
+  final Convention? convention;
 
   /// Reads the home state again.
   final VoidCallback onReloadHome;
@@ -116,7 +116,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen>
       }
       _tabs.index = _active.index;
     }
-    if (oldWidget.convention.id != widget.convention.id) {
+    if (oldWidget.convention?.id != widget.convention?.id) {
       _readSentSoon();
     }
   }
@@ -281,7 +281,7 @@ class _SentRequestsList extends ConsumerStatefulWidget {
     required this.onScan,
   });
 
-  final Convention convention;
+  final Convention? convention;
   final VoidCallback onReloadHome;
   final VoidCallback onScan;
 
@@ -304,7 +304,7 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
   @override
   void didUpdateWidget(_SentRequestsList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.convention.id != widget.convention.id) {
+    if (oldWidget.convention?.id != widget.convention?.id) {
       _readSoon();
     }
   }
@@ -388,8 +388,10 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
                   key: const Key("requests-empty"),
                   icon: Icons.inbox_outlined,
                   title: CatchStrings.requestsEmpty,
-                  body: CatchStrings.requestsEmptyBody,
-                  action: widget.convention.catchingOpen
+                  body: widget.convention == null
+                      ? CatchStrings.chooseConventionFirst
+                      : CatchStrings.requestsEmptyBody,
+                  action: widget.convention?.catchingOpen ?? false
                       ? TailTagButton(
                           key: const Key("requests-empty-scan"),
                           label: CatchStrings.scanTag,
@@ -402,7 +404,7 @@ class _SentRequestsListState extends ConsumerState<_SentRequestsList> {
             else if (requests != null)
               ...requestGroups(
                 requests: requests,
-                selectedConventionId: widget.convention.id,
+                selectedConventionId: widget.convention?.id,
                 conventions: state.conventions,
                 texts: (
                   keyPrefix: "requests",

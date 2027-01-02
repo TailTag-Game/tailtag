@@ -29,12 +29,12 @@ typedef RequestListTexts = ({
 ///
 /// With one convention, its name and deadline show one time, above the
 /// groups. With several, each group repeats a header for each convention that
-/// it holds: [selectedConventionId] first, then the others by their newest
-/// request. The server order is newest first, so a convention's first
+/// it holds: [selectedConventionId] first, if any, then the others by their
+/// newest request. The server order is newest first, so a convention's first
 /// appearance is its newest request.
 List<Widget> requestGroups<T extends CatchRequestFacts>({
   required List<T> requests,
-  required int selectedConventionId,
+  required int? selectedConventionId,
   required Map<int, Convention> conventions,
   required RequestListTexts texts,
   required Widget Function(T request) card,
@@ -44,7 +44,9 @@ List<Widget> requestGroups<T extends CatchRequestFacts>({
     deadlines.putIfAbsent(request.conventionId, () => request.reviewDeadlineAt);
   }
   final order = [
-    if (deadlines.containsKey(selectedConventionId)) selectedConventionId,
+    if (selectedConventionId != null &&
+        deadlines.containsKey(selectedConventionId))
+      selectedConventionId,
     for (final id in deadlines.keys)
       if (id != selectedConventionId) id,
   ];

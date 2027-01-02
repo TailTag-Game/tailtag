@@ -117,6 +117,9 @@ Future<AppHarness> _signedIn(
     photoSource: photos,
     photoCropper: cropper,
   );
+  if (onPicker) {
+    await app.tap("convention-choose");
+  }
   expect(app.path, onPicker ? AppPaths.conventionPicker : AppPaths.home);
   return app;
 }

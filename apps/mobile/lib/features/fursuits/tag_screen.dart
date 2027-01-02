@@ -35,8 +35,8 @@ class TagScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The selected convention.
-  final Convention convention;
+  /// The selected convention, or null when none is selected.
+  final Convention? convention;
 
   /// The suit's server ID.
   final int fursuitId;
@@ -71,7 +71,7 @@ class _TagScreenState extends ConsumerState<TagScreen> {
       ref.read(tagControllerProvider(widget.fursuitId).notifier);
 
   NotifierProvider<SuitsController, SuitsState> get _suits =>
-      suitsControllerProvider(widget.convention.id);
+      suitsControllerProvider(widget.convention?.id);
 
   /// Pull to refresh reads the tag, and the suit list too when it is
   /// missing.
@@ -252,10 +252,7 @@ class _TagScreenState extends ConsumerState<TagScreen> {
   ) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final activation = ref.watch(_suits).activations[fursuit.id];
-    final catchable = activation?.isCatchable ?? false;
-    final blocked = sessionBlock(fursuit, widget.convention, activation);
-    final convention = widget.convention.name;
+    final convention = widget.convention;
     final busy = state.replacing || state.sharing;
     return [
       // A code needs dark bars on a light ground to scan, so the card is pure
@@ -299,33 +296,14 @@ class _TagScreenState extends ConsumerState<TagScreen> {
         style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
       const SizedBox(height: TokenSpacing.lg),
-      if (catchable) ...[
-        const Align(
-          child: StatusBadge(
-            key: Key("tag-status"),
-            tone: StatusTone.success,
-            label: FursuitStrings.badgeCatchable,
-          ),
-        ),
-        const SizedBox(height: TokenSpacing.xs),
-        Text(
-          FursuitStrings.outForCatchingAt(convention),
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ] else
+      if (convention == null)
         StatusBanner(
-          key: const Key("tag-not-catchable-banner"),
+          key: const Key("tag-no-convention-banner"),
           tone: StatusTone.neutral,
-          message: FursuitStrings.outForCatchingOff(
-            fursuit.name,
-            reason: blocked == null ? null : disabledReasonText(blocked),
-          ),
-          actionLabel: widget.onManageSuit == null
-              ? null
-              : FursuitStrings.manageSuit,
-          onAction: widget.onManageSuit,
-        ),
+          message: FursuitStrings.noConventionTag(fursuit.name),
+        )
+      else
+        ..._catchStatus(context, fursuit, convention),
       const SizedBox(height: TokenSpacing.xl),
       TailTagButton(
         key: _shareKey,
@@ -341,6 +319,48 @@ class _TagScreenState extends ConsumerState<TagScreen> {
         key: const Key("tag-print-size"),
         textAlign: TextAlign.center,
         style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    ];
+  }
+
+  /// Whether players can catch [fursuit] at [convention] now.
+  List<Widget> _catchStatus(
+    BuildContext context,
+    Fursuit fursuit,
+    Convention convention,
+  ) {
+    final activation = ref.watch(_suits).activations[fursuit.id];
+    if (activation?.isCatchable ?? false) {
+      return [
+        const Align(
+          child: StatusBadge(
+            key: Key("tag-status"),
+            tone: StatusTone.success,
+            label: FursuitStrings.badgeCatchable,
+          ),
+        ),
+        const SizedBox(height: TokenSpacing.xs),
+        Text(
+          FursuitStrings.outForCatchingAt(convention.name),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ];
+    }
+    final blocked = sessionBlock(fursuit, convention, activation);
+    return [
+      StatusBanner(
+        key: const Key("tag-not-catchable-banner"),
+        tone: StatusTone.neutral,
+        message: FursuitStrings.outForCatchingOff(
+          fursuit.name,
+          reason: blocked == null ? null : disabledReasonText(blocked),
+        ),
+        actionLabel: widget.onManageSuit == null
+            ? null
+            : FursuitStrings.manageSuit,
+        onAction: widget.onManageSuit,
       ),
     ];
   }

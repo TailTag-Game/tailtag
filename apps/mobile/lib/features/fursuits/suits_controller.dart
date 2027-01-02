@@ -163,8 +163,9 @@ final class SuitsController extends Notifier<SuitsState> {
   /// Creates the controller for [conventionId].
   new(this.conventionId);
 
-  /// The selected convention.
-  final int conventionId;
+  /// The selected convention, or null when none is selected. Then no suit has
+  /// a participation row, and the app asks the server for none (#653).
+  final int? conventionId;
 
   /// The ID of the latest read. A later read makes an earlier one stale.
   int _lastRead = 0;
@@ -202,10 +203,15 @@ final class SuitsController extends Notifier<SuitsState> {
     final fursuitsRead = repository.listFursuits(
       cancellation: scope.cancellation,
     );
-    final activationsRead = repository.listActivations(
-      conventionId,
-      cancellation: scope.cancellation,
-    )..ignore();
+    final conventionId = this.conventionId;
+    final activationsRead =
+        (conventionId == null
+              ? Future.syncValue(const <FursuitActivation>[])
+              : repository.listActivations(
+                  conventionId,
+                  cancellation: scope.cancellation,
+                ))
+          ..ignore();
     try {
       final fursuits = await fursuitsRead;
       final activations = await activationsRead;
@@ -227,8 +233,13 @@ final class SuitsController extends Notifier<SuitsState> {
   }
 
   /// Turns participation of suit [fursuitId] on or off. The screen asks for
-  /// confirmation before it turns participation off.
+  /// confirmation before it turns participation off. The selection can go away
+  /// during that question, and then nothing is sent.
   Future<void> setParticipation(int fursuitId, {required bool active}) async {
+    final conventionId = this.conventionId;
+    if (conventionId == null) {
+      return;
+    }
     await _write(fursuitId, SuitWrite.participation, (scope) async {
       await ref
           .read(fursuitRepositoryProvider)
@@ -245,6 +256,10 @@ final class SuitsController extends Notifier<SuitsState> {
   /// Starts or stops the catch session of suit [fursuitId]. It returns true
   /// when the server confirmed the change.
   Future<bool> setCatchSession(int fursuitId, {required bool active}) async {
+    final conventionId = this.conventionId;
+    if (conventionId == null) {
+      return false;
+    }
     final result = await _write(fursuitId, SuitWrite.session, (scope) async {
       final session = await ref
           .read(fursuitRepositoryProvider)
@@ -506,6 +521,6 @@ final class SuitsController extends Notifier<SuitsState> {
 
 /// The suit data of one convention. It ends when no suit screen shows it or
 /// the player scope changes.
-final NotifierProviderFamily<SuitsController, SuitsState, int>
+final NotifierProviderFamily<SuitsController, SuitsState, int?>
 suitsControllerProvider = NotifierProvider.autoDispose
-    .family<SuitsController, SuitsState, int>(SuitsController.new);
+    .family<SuitsController, SuitsState, int?>(SuitsController.new);

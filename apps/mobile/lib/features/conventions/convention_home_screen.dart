@@ -7,7 +7,6 @@ import "package:tailtag_mobile/core/catches/catch_models.dart";
 import "package:tailtag_mobile/core/conventions/convention.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
 import "package:tailtag_mobile/core/session/section_open_signal.dart";
-import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/tailtag_theme.dart";
 import "package:tailtag_mobile/core/ui/tokens.dart";
 import "package:tailtag_mobile/core/ui/ui_strings.dart";
@@ -21,6 +20,7 @@ import "package:tailtag_mobile/features/catches/catch_strings.dart";
 import "package:tailtag_mobile/features/conventions/convention_strings.dart";
 import "package:tailtag_mobile/features/conventions/home_controller.dart";
 import "package:tailtag_mobile/features/conventions/home_convention_card.dart";
+import "package:tailtag_mobile/features/conventions/home_failure_banner.dart";
 import "package:tailtag_mobile/features/conventions/home_rows.dart";
 import "package:tailtag_mobile/features/fursuits/fursuit_strings.dart";
 import "package:tailtag_mobile/features/fursuits/suit_status.dart";
@@ -351,21 +351,14 @@ class _ConventionHomeScreenState extends ConsumerState<ConventionHomeScreen> {
   /// One banner at a time. A reload problem replaces the inactive notice.
   /// The status badge still shows the real status.
   Widget? _banner() {
-    final failure = widget.refreshFailure;
-    if (failure != null || widget.apiAccess) {
-      return StatusBanner(
-        key: const Key("convention-home-banner"),
-        tone: StatusTone.error,
-        message: failure == null
-            ? ConventionStrings.apiAccess
-            : (genericErrorFor(failure) ?? GenericError.unknown).message,
-        actionLabel: UiStrings.tryAgain,
-        actionLoading: widget.refreshing,
-        onAction: () => unawaited(_pullToRefresh()),
-      );
-    }
-    if (_convention.isOpen) {
-      return null;
+    final failure = homeFailureBanner(
+      failure: widget.refreshFailure,
+      apiAccess: widget.apiAccess,
+      refreshing: widget.refreshing,
+      onTryAgain: () => unawaited(_pullToRefresh()),
+    );
+    if (failure != null || _convention.isOpen) {
+      return failure;
     }
     return const StatusBanner(
       key: Key("convention-home-banner"),
