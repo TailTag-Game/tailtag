@@ -480,6 +480,11 @@ async def simulate_request_population(
             if label == actor.label
         }
         require(listed == wanted)
+        # An approval can answer while the history response is still on the way.
+        # Require only the catches that were known before the read.
+        known = {
+            fursuit for (label, fursuit) in expectations.made if label == actor.label
+        }
         action(actor.persona)
         history = await read_history(
             _ReadClient(actor.client, effects, streams[actor.label]), convention
@@ -497,7 +502,7 @@ async def simulate_request_population(
                 # An owner can approve a pending request between the two reads.
                 fact = expectations.requests.get((actor.label, entry_row.fursuit))
                 require(fact is not None and fact.state == "pending")
-        require(set(made_here) <= {entry_row.fursuit for entry_row in history})
+        require(known <= {entry_row.fursuit for entry_row in history})
         summaries[actor.persona]["history_reads"] += 1
 
     async def entry(item: Entry) -> bool:
