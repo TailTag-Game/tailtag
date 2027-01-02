@@ -115,7 +115,7 @@ The Staging cron job has auto-deploy off. This deploy is a required step of each
 2. Choose **Manual Deploy**, then **Deploy a specific commit**.
 3. Choose the commit that the promotion deployed to `tailtag-api-stg`.
 
-If you skip this step, the cron job keeps its older image. Cleanup touches only `CatchRequest`, `CatchBlock`, and `Convention`, so an older image that includes #559 still deletes the right rows.
+If you skip this step, the cron job keeps its older image. An image from before [#687](https://github.com/TailTag-Game/tailtag/issues/687) deletes the requests and blocks, but it leaves every player event in place and still reports success. No alert fires, and the events stay longer than the privacy policy says. The first run of a newer image deletes them.
 
 An image from before #559 is different:
 

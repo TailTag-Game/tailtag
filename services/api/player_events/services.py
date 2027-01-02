@@ -142,13 +142,13 @@ def mark_events_read(user: User, kind: PlayerEventKind) -> None:
 
 def delete_convention_events(convention_id: int) -> int:
     """Delete every event of one closed convention. The caller locks it."""
-    return _delete_in_order(PlayerEvent.objects.filter(convention_id=convention_id))
+    return delete_events(PlayerEvent.objects.filter(convention_id=convention_id))
 
 
 def delete_old_session_events() -> int:
     """Delete the session events that reached the age limit."""
     with transaction.atomic():
-        return _delete_in_order(
+        return delete_events(
             PlayerEvent.objects.filter(
                 kind=PlayerEventKind.SESSION_ENDING,
                 occurred_at__lte=database_now() - SESSION_EVENT_AGE,
@@ -158,7 +158,7 @@ def delete_old_session_events() -> int:
 
 def delete_account_events(user: User, *, suit_ids: list[int]) -> None:
     """Delete the events that the player got or caused, and those of the suits."""
-    _delete_in_order(
+    delete_events(
         PlayerEvent.objects.filter(
             Q(recipient_id=user.pk) | Q(player_id=user.pk) | Q(fursuit_id__in=suit_ids)
         )
@@ -173,6 +173,7 @@ def _lock_in_order(events: QuerySet[PlayerEvent]) -> list[int]:
     )
 
 
-def _delete_in_order(events: QuerySet[PlayerEvent]) -> int:
+def delete_events(events: QuerySet[PlayerEvent]) -> int:
+    """Delete *events* in the shared lock order, inside the caller's transaction."""
     deleted, _ = PlayerEvent.objects.filter(pk__in=_lock_in_order(events)).delete()
     return deleted

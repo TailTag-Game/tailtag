@@ -118,7 +118,7 @@ When a catch is confirmed to be invalid or disputed, authorized staff operators 
 Catch removal is executed by `remove_catch_as_operator` in `catches.services`:
 
 1. **Transaction isolation and row locking:** Execution occurs within an atomic transaction (`transaction.atomic()`). The target `Catch` row is locked with `select_for_update()`.
-2. **Referential integrity:** The `Catch` model references foreign keys (`catcher_user`, `fursuit`, `convention`, `activation`, `catch_session`) with `on_delete=models.PROTECT`. Deleting the `Catch` removes only the catch event itself; upstream accounts, fursuits, activations, and convention records remain untouched and intact.
+2. **Referential integrity:** The `Catch` model references foreign keys (`catcher_user`, `fursuit`, `convention`, `activation`, `catch_session`) with `on_delete=models.PROTECT`. The removal deletes the `Catch` row and the catcher's `catch_approved` [player event](../specs/2026-11-09-reusable-tailtag-catch-request-contract.md#player-events). The event for the suit owner stays, because it stops a second alert (#687). Accounts, fursuits, activations, and convention records do not change.
 3. **Durable audit evidence:** The admin boundary commits the deletion with one
    privacy-safe `OperatorAuditEvent` record. Structured application logs and
    `transaction.on_commit()` callbacks may aid operations, but are not

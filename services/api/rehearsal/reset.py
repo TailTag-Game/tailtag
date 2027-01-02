@@ -22,6 +22,7 @@ from conventions.models import (
 from conventions.review_deadline import apply_review_schedule
 from fursuits.models import Fursuit
 from player_events.models import PlayerEvent
+from player_events.services import delete_events
 from profiles.models import PlayerProfile
 
 from . import baseline
@@ -422,9 +423,11 @@ def reset_baseline(configuration: ResetConfiguration) -> dict[str, int]:
         ).delete()
         CatchRequest.objects.filter(catch_session_id__in=session_ids).delete()
         Catch.objects.filter(catch_session_id__in=session_ids).delete()
-        PlayerEvent.objects.filter(
-            fursuit__in=(first, second), convention=convention
-        ).delete()
+        delete_events(
+            PlayerEvent.objects.filter(
+                fursuit__in=(first, second), convention=convention
+            )
+        )
         FursuitCatchCredential.objects.filter(activation_id__in=activation_ids).delete()
         FursuitCatchSession.objects.filter(pk__in=session_ids).delete()
         FursuitActivation.objects.filter(pk__in=activation_ids).delete()

@@ -33,12 +33,15 @@ from player_events.models import PlayerEvent, PlayerEventKind
 from player_events.services import visible_events
 from profiles.models import PlayerProfile
 from tests.catch_test_support import create_catch_confirmation_scenario
+from tests.fursuit_activation_test_support import create_activation_row
+from tests.fursuit_catch_session_test_support import create_catch_session
 from tests.fursuit_tag_test_support import (
     PreviewScenario,
     create_player,
     create_preview_scenario,
     create_suit,
     owner_client,
+    read_payload,
 )
 from tests.player_event_test_support import create_event
 
@@ -260,17 +263,23 @@ def test_a_refusal_after_a_decline_creates_no_suiter_event(
 
 
 def test_the_player_limit_creates_no_event(settings: Any) -> None:
-    """AC3: the second suit meets a full window."""
+    """AC3: the second suit meets a full window, and its key is still free."""
     settings.CATCH_REQUEST_LIMIT_COUNT = 1
     scenario = _scenario("limit")
+    second_suit = create_suit(scenario.owner)
+    create_catch_session(
+        activation=create_activation_row(
+            fursuit=second_suit, convention=scenario.convention, active=True
+        )
+    )
+    second_payload = read_payload(scenario.owner, second_suit)
     submit_catch_request(scenario.catcher, payload=scenario.payload)
-    CatchRequest.objects.update(requested_at=F("requested_at") - 2 * TEN_SECONDS)
-    request_actions.withdraw(scenario.catcher, CatchRequest.objects.get().pk)
     before = _events()
 
-    with pytest.raises(SubmissionRefusedError):
-        submit_catch_request(scenario.catcher, payload=scenario.payload)
+    with pytest.raises(SubmissionRefusedError) as refused:
+        submit_catch_request(scenario.catcher, payload=second_payload)
 
+    assert refused.value.code == "rate_limited"
     assert _events() == before
 
 
@@ -541,18 +550,40 @@ def test_read_refuses_an_invalid_body(body: object) -> None:
     assert _unread() == {event.pk}
 
 
-def test_read_needs_a_signed_in_player_with_an_enabled_profile() -> None:
+def test_read_refuses_a_body_that_is_not_json() -> None:
+    """AC18a."""
+    scenario = _scenario("read_form")
+
+    response = owner_client(scenario.catcher).post(
+        READ_PATH, "kind=catch_approved", content_type="text/plain"
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_request"
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        {"is_enabled": False},
+        {"handle": None, "display_name": None, "onboarding_completed_at": None},
+    ],
+    ids=["disabled", "incomplete"],
+)
+def test_read_needs_a_signed_in_player_with_an_enabled_completed_profile(
+    profile: dict[str, object],
+) -> None:
     """AC18a."""
     scenario = _scenario("read_access")
     event = _event(scenario, APPROVED)
     body = {"kind": "catch_approved"}
 
     anonymous = Client().post(READ_PATH, body, content_type="application/json")
-    PlayerProfile.objects.filter(pk=scenario.catcher.pk).update(is_enabled=False)
-    disabled = _read(scenario.catcher, body)
+    PlayerProfile.objects.filter(pk=scenario.catcher.pk).update(**profile)
+    refused = _read(scenario.catcher, body)
 
     assert anonymous.status_code == 401
-    assert disabled.status_code == 403
+    assert refused.status_code == 403
     assert _unread() == {event.pk}
 
 

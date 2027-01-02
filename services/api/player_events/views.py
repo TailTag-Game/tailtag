@@ -9,7 +9,11 @@ from drf_spectacular.utils import (  # pyright: ignore[reportUnknownVariableType
     extend_schema,  # pyright: ignore[reportUnknownVariableType]
 )
 from rest_framework import status
-from rest_framework.exceptions import ParseError, PermissionDenied
+from rest_framework.exceptions import (
+    ParseError,
+    PermissionDenied,
+    UnsupportedMediaType,
+)
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -57,7 +61,7 @@ class EventReadView(APIView):
             raise PermissionDenied
         try:
             data = request.data
-        except ParseError:
+        except (RecursionError, ParseError, UnsupportedMediaType):
             # A body that is not JSON gets the same answer as an invalid one.
             data = None
         serializer = EventReadSerializer(data=data)

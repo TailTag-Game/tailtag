@@ -15,9 +15,11 @@ from django.db import transaction
 
 from accounts.deletion import AccountDeletion, AccountDeletionResult, delete_account
 from accounts.models import User
+from catches import request_actions
 from catches.catch_requests import submit_catch_request
-from catches.models import CatchRequest
+from catches.models import Catch, CatchRequest
 from catches.request_cleanup import run_cleanup
+from catches.services import remove_catch_as_operator
 from conventions.models import Convention, FursuitActivation
 from conventions.review_deadline import database_now
 from player_events.models import PlayerEvent, PlayerEventKind
@@ -146,6 +148,36 @@ def test_an_event_write_and_an_account_deletion_never_deadlock(
 
     assert deletion == _DELETED
     assert not User.objects.filter(pk=user.pk).exists()
+    assert not PlayerEvent.objects.exists()
+
+
+@pytest.mark.parametrize("deletion_first", [False, True])
+def test_an_operator_removal_and_an_account_deletion_never_deadlock(
+    *, deletion_first: bool
+) -> None:
+    """AC7, AC9: both lock the catch before its event."""
+    scenario = create_preview_scenario("event_race_removal")
+    request_actions.approve(scenario.owner, _pending_request(scenario))
+    catch_id = Catch.objects.get().pk
+    delete = _delete(scenario.catcher)
+
+    def remove() -> bool:
+        try:
+            return remove_catch_as_operator(catch_id=catch_id).changed
+        except Catch.DoesNotExist:
+            return False
+
+    def hold() -> object:
+        # Both actions wait here, with the catch locked by the first one.
+        return list(PlayerEvent.objects.select_for_update().order_by("pk"))
+
+    if deletion_first:
+        deletion, removed = race(hold, delete, remove)
+    else:
+        removed, deletion = race(hold, remove, delete)
+
+    assert deletion == _DELETED
+    assert removed is not deletion_first
     assert not PlayerEvent.objects.exists()
 
 
