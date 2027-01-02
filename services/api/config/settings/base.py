@@ -109,6 +109,10 @@ CATCH_REQUESTS_ENABLED = parse_catch_requests_enabled(os.environ)
 CATCH_REQUEST_LIMIT_COUNT = 30
 CATCH_REQUEST_LIMIT_WINDOW_SECONDS = 600
 
+# Only the worker settings read this from the environment. The API never sends
+# (permanent rule 2 of #575).
+NOTIFICATION_SENDER = "fake"
+
 AUTH_PASSWORD_VALIDATORS: list[dict[str, object]] = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",

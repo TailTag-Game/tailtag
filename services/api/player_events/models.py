@@ -24,7 +24,7 @@ class PlayerEventKind(models.TextChoices):
     CATCH_AUTOMATIC = "catch_automatic", "Automatic catch"
     CATCH_APPROVED = "catch_approved", "Catch approved"
     CATCH_DECLINED = "catch_declined", "Catch declined"
-    # #689 creates this event. Only its deletion is part of #687 (E7).
+    # The notification worker creates this event (#689).
     SESSION_ENDING = "session_ending", "Session ending"
 
 
@@ -35,6 +35,19 @@ SUITER_KINDS: Final = (
 )
 # The catcher gets these.
 RESULT_KINDS: Final = (PlayerEventKind.CATCH_APPROVED, PlayerEventKind.CATCH_DECLINED)
+
+
+class AlertResult(models.TextChoices):
+    """What the notification worker decided about an event (#689).
+
+    An event with no result waits. ``CLAIMED`` is saved before the send. It stays if
+    the worker stops too early, and then the alert is lost and never sent twice.
+    """
+
+    CLAIMED = "claimed", "Claimed"
+    SENT = "sent", "Sent"
+    FAILED = "failed", "Failed"
+    SKIPPED = "skipped", "Skipped"
 
 
 class PlayerEvent(models.Model):
@@ -101,6 +114,28 @@ class PlayerEvent(models.Model):
     is_read: models.BooleanField[bool, bool] = models.BooleanField(
         default=False, db_default=False
     )
+    # The session of a ``session_ending`` event. It is not a foreign key, as the
+    # request number is not one.
+    catch_session_number: models.BigIntegerField[int | None, int | None] = (
+        models.BigIntegerField(null=True, blank=True)
+    )
+    # Only the notification worker writes these three (#689 W2). They start empty and
+    # no index covers them, so a catch submission does no extra work.
+    alert_result: models.CharField[str | None, str | None] = models.CharField(
+        max_length=16, choices=AlertResult.choices, null=True, blank=True
+    )
+    alert_tried_at: models.DateTimeField[
+        datetime.datetime | None, datetime.datetime | None
+    ] = models.DateTimeField(
+        null=True, blank=True, help_text="The last try to send an alert for the event."
+    )
+    alert_retry_at: models.DateTimeField[
+        datetime.datetime | None, datetime.datetime | None
+    ] = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="The earliest next try, after a temporary fault of the provider.",
+    )
 
     class Meta:
         # No operator page shows events (#687).
@@ -116,24 +151,34 @@ class PlayerEvent(models.Model):
                 fields=["catch_request_number", "kind"],
                 name="player_events_one_per_request_kind",
             ),
+            # One reminder for each catch session (#689 W4). The condition keeps the
+            # events of a submission out of this index.
+            models.UniqueConstraint(
+                fields=["catch_session_number"],
+                condition=models.Q(kind=PlayerEventKind.SESSION_ENDING),
+                name="player_events_one_per_session",
+            ),
             models.CheckConstraint(
                 condition=models.Q(
                     kind__in=SUITER_KINDS,
                     player__isnull=False,
                     catch_request_number__isnull=False,
                     counted_declines__isnull=False,
+                    catch_session_number__isnull=True,
                 )
                 | models.Q(
                     kind__in=RESULT_KINDS,
                     player__isnull=False,
                     catch_request_number__isnull=False,
                     counted_declines__isnull=True,
+                    catch_session_number__isnull=True,
                 )
                 | models.Q(
                     kind=PlayerEventKind.SESSION_ENDING,
                     player__isnull=True,
                     catch_request_number__isnull=True,
                     counted_declines__isnull=True,
+                    catch_session_number__isnull=False,
                 ),
                 name="player_events_kind_fields",
             ),

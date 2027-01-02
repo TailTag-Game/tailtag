@@ -2246,9 +2246,12 @@ paths:
                     type: boolean
                   terms_required:
                     type: boolean
+                  notifications_enabled:
+                    type: boolean
                 required:
                 - passkeys_enabled
                 - terms_required
+                - notifications_enabled
                 additionalProperties: false
           description: ''
   /api/fursuits/:

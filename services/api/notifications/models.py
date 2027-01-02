@@ -1,8 +1,9 @@
 """The phones of a player, and the alerts that the player wants (#575, #688).
 
 The notification worker (#689) reads both. The API only stores them and never sends.
+The worker also keeps one status row here.
 
-Both records link to the player profile, not to the user row. A registration locks
+The phones and the settings link to the player profile, not to the user row. A registration locks
 the profile first. A link to the user row makes a deadlock possible with a report,
 as it did for player events (#687 E1).
 """
@@ -105,3 +106,32 @@ class NotificationSettings(models.Model):
 
     def __str__(self) -> str:
         return f"Notification settings of player {self.pk}"
+
+
+class WorkerStatus(models.Model):
+    """The one status row of the notification worker (#689). It has no player data.
+
+    A worker locks this row while it claims events, so only one worker claims at a
+    time (#689 W3). The first worker run creates the row.
+    """
+
+    ROW: Final = 1
+
+    pk: int
+    id: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField(
+        primary_key=True, default=ROW
+    )
+    last_run_at: models.DateTimeField[
+        datetime.datetime | None, datetime.datetime | None
+    ] = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(pk=1), name="notifications_workerstatus_one_row"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Notification worker status"

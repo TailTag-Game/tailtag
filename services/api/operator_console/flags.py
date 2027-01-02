@@ -74,6 +74,24 @@ FLAG_TEXTS: Final[dict[str, FlagText]] = {
             "The server keeps every acceptance that it recorded.",
         ),
     ),
+    "notifications_enabled": FlagText(
+        description=(
+            "Players get notifications only while this flag is on. The notification "
+            "worker sends them."
+        ),
+        on=(
+            "The worker sends alerts for new events. Older events cause no alert.",
+            "The app can ask players to allow notifications.",
+            (
+                "No alert goes out if this environment has no worker. The overview "
+                "shows the last run of the worker."
+            ),
+        ),
+        off=(
+            "The worker stops all alerts within 1 minute.",
+            "Events from the off time cause no alert later.",
+        ),
+    ),
 }
 _UNKNOWN: Final = FlagText(
     description="This flag has no description yet.",

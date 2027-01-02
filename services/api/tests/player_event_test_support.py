@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from typing import Any
+from itertools import count
+from typing import Any, Final
 
 from django.utils import timezone
 
 from conventions.models import Convention
 from fursuits.models import Fursuit
-from player_events.models import RESULT_KINDS, SUITER_KINDS, PlayerEvent
+from player_events.models import (
+    RESULT_KINDS,
+    SUITER_KINDS,
+    PlayerEvent,
+    PlayerEventKind,
+)
+
+# One catch session has one event, so each stored event gets its own number.
+_SESSION_NUMBERS: Final = count(1)
 
 
 def create_event(
@@ -29,6 +38,9 @@ def create_event(
         "recipient_id": player_id if kind in RESULT_KINDS else fursuit.owner_id,
         "catch_request_number": None if player_id is None else 1,
         "counted_declines": 0 if kind in SUITER_KINDS else None,
+        "catch_session_number": (
+            next(_SESSION_NUMBERS) if kind == PlayerEventKind.SESSION_ENDING else None
+        ),
         "occurred_at": now,
         "visible_at": now,
     }
