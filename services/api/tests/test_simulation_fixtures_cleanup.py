@@ -47,6 +47,7 @@ from conventions.models import (
 )
 from fursuits.models import Fursuit, FursuitTag
 from media import service as media_service
+from notifications.models import NotificationSettings
 from player_events.models import PlayerEventKind
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
@@ -69,6 +70,7 @@ from tests.catch_test_support import create_catch, create_catch_scenario
 from tests.fursuit_activation_test_support import create_activation_row
 from tests.fursuit_catch_session_test_support import create_catch_session
 from tests.fursuit_test_support import create_eligible_user, create_fursuit_record
+from tests.notification_test_support import create_phone
 from tests.player_event_test_support import create_event
 from tests.profile_test_support import image_upload
 from tests.simulation_fixtures_test_support import (
@@ -195,6 +197,9 @@ def start_run() -> Journey:
             convention=activation.convention,
             player_id=player_id,
         )
+    # Nor must the phone and the settings of a run player (#688).
+    create_phone(users[2])
+    NotificationSettings.objects.create(player_id=users[2].pk)
     journey_photo_key = media_service.store_image(image_upload())
     Fursuit.objects.create(
         owner=users[1], name="Journey Fursuit", photo_key=journey_photo_key
@@ -349,6 +354,11 @@ def _extra_owns_a_fursuit(journey: Journey) -> tuple[str, str]:
     return POOL, RUN_A
 
 
+def _extra_has_a_phone(journey: Journey) -> tuple[str, str]:
+    create_phone(journey.users[4], "phone-of-extra")
+    return POOL, RUN_A
+
+
 def _extra_is_enrolled(journey: Journey) -> tuple[str, str]:
     ConventionEnrollment.objects.create(
         user=journey.users[4], convention=journey.foreign
@@ -431,6 +441,7 @@ def _run_fursuit_is_a_reset_root(journey: Journey) -> tuple[str, str]:
         (_run_fursuit_caught_in_a_foreign_convention, "FAIL_ATTRIBUTION"),
         (_run_fursuit_has_an_event_in_a_foreign_convention, "FAIL_ATTRIBUTION"),
         (_extra_owns_a_fursuit, "FAIL_ATTRIBUTION"),
+        (_extra_has_a_phone, "FAIL_ATTRIBUTION"),
         (_extra_is_enrolled, "FAIL_ATTRIBUTION"),
         (_extra_has_an_avatar, "FAIL_ATTRIBUTION"),
         (_extra_made_a_catch, "FAIL_ATTRIBUTION"),
@@ -450,6 +461,7 @@ def _run_fursuit_is_a_reset_root(journey: Journey) -> tuple[str, str]:
         "run-fursuit-caught-in-foreign-convention",
         "run-fursuit-has-an-event-in-foreign-convention",
         "extra-owns-a-fursuit",
+        "extra-has-a-phone",
         "extra-is-enrolled",
         "extra-has-an-avatar",
         "extra-made-a-catch",

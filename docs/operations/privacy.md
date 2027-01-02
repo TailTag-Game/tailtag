@@ -49,6 +49,8 @@ has no tracking SDK.
 | User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
 | User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, blocks, reports, and player events with their read marks |
 | Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
+| Identifiers › Device ID | Yes | Yes | App Functionality | The installation ID of each phone that a player registers for notifications ([#688](https://github.com/TailTag-Game/tailtag/issues/688)). Enter it with the build of [#692](https://github.com/TailTag-Game/tailtag/issues/692). |
+| Other Data › Other Data Types | Yes | Yes | App Functionality | Notification settings (#688). Enter it with the build of #692. |
 | Diagnostics › Crash Data | Yes | Yes | App Functionality | App error reports |
 | Diagnostics › Performance Data | Yes | Yes | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
 | Diagnostics › Other Diagnostic Data | Yes | Yes | App Functionality | Server request logs, and the app events and network type in app error reports |
@@ -60,6 +62,17 @@ catch. Its read mark is a yes or no with no time, and only the unread sign in th
 app uses it. TailTag treats it as game state, so Usage Data stays No. Neither
 store names this case. The owner decided it on 01-01-2027
 ([#687](https://github.com/TailTag-Game/tailtag/issues/687) E6).
+
+An installation ID identifies one copy of the app on one phone, and TailTag links
+it to an account. Google names it in its definition of device IDs. Neither store
+names notification settings. The owner decided on 01-01-2027 that they are not
+gameplay, so they use the general type of each store (#688 P16).
+
+No released app sends an installation ID or a notification setting before the
+build of #692. The owner enters the two new Apple rows and the two changed Google
+rows, "Other actions" and "Device or other IDs", with that build (#688 P15). Until
+then, the store pages show the earlier answers. #692 also adds Google as the
+processor of push data.
 
 App error reports hold no player or device identifier. The three Diagnostics
 rows still say "linked", because TailTag can connect a report to a player in
@@ -94,11 +107,11 @@ answers have no ML Kit rows.
 | Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
 | App activity › Other user-generated content | Yes | Optional | App functionality | Suit names, bios, and tags |
-| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, convention sign-ups, and player events with their read marks ([#687](https://github.com/TailTag-Game/tailtag/issues/687)). Reports that a player sends, and reports about a player ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). |
+| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, convention sign-ups, and player events with their read marks ([#687](https://github.com/TailTag-Game/tailtag/issues/687)). Reports that a player sends, and reports about a player ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). Notification settings (#688), from the build of #692. |
 | App info and performance › Crash logs | Yes | Required | App functionality, Analytics | App error reports |
 | App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, app error reports, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |
-| Device or other IDs | Yes | Required | Analytics | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics |
+| Device or other IDs | Yes | Required | Analytics. From the build of #692, also App functionality. | Google ML Kit sends device and per-installation identifiers for diagnostics and usage analytics. TailTag stores the installation ID of each phone that a player registers for notifications (#688). The answer stays Required, because a player cannot turn off ML Kit. |
 | Precise location, Financial info, Health, Messages, Audio, Files, Calendar, Contacts, Web browsing | No | | | |
 
 Crash logs list Analytics because Google's definition of Analytics includes
@@ -146,7 +159,7 @@ must update these in the same pull request:
   retention changes
 
 After the merge, the owner updates the store answers in App Store Connect and
-Play Console. For a large change, the owner tells players before it applies.
+Play Console. If a table above names a later build, the owner waits for that build. For a large change, the owner tells players before it applies.
 
 ## Review
 

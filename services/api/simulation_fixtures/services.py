@@ -27,6 +27,7 @@ from conventions.models import Convention, ConventionEnrollment, ConventionStatu
 from conventions.review_deadline import apply_review_schedule, database_now
 from fursuits import services as fursuit_services
 from fursuits.models import Fursuit
+from notifications.services import players_with_notifications
 from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 from simulation_fixtures import images
@@ -339,6 +340,7 @@ def dirty_indexes(users: Mapping[int, User]) -> list[int]:
                 "player_id", flat=True
             )
         )
+        | players_with_notifications(user_ids)
     )
     return sorted(index for index, user in users.items() if user.pk in dirty_ids)
 

@@ -166,11 +166,26 @@ rules:
           regex: "(?i)^(.*logger.*|logging|logging\\.getLogger\\(.*\\))$"
 
   - id: tailtag.logging.sensitive-argument
-    message: Do not pass tokens, credentials, payloads, authorization values, secrets, passwords, presigned URLs, or cookies to a logger.
+    message: Do not pass tokens, credentials, payloads, authorization values, secrets, passwords, presigned URLs, cookies, or installation IDs to a logger.
     languages: [python]
     severity: ERROR
     metadata: {owner: tailtag, confidence: HIGH}
     pattern-either:
+      - patterns:
+          # The value is the message itself. A fixed text can contain these words,
+          # and interpolated-message covers an f-string.
+          - pattern: $LOGGER.$LEVEL($ARG, ...)
+          - pattern-not: $LOGGER.$LEVEL("...", ...)
+          - pattern-not: $LOGGER.$LEVEL(f"...", ...)
+          - metavariable-regex:
+              metavariable: $LEVEL
+              regex: "^(debug|info|warning|warn|error|exception|critical|fatal)$"
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: "(?i)^(.*logger.*|logging|logging\\.getLogger\\(.*\\))$"
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie|installation)"
       - patterns:
           - pattern: $LOGGER.$LEVEL($MESSAGE, ..., $ARG, ...)
           - metavariable-regex:
@@ -181,7 +196,7 @@ rules:
               regex: "(?i)^(.*logger.*|logging|logging\\.getLogger\\(.*\\))$"
           - metavariable-regex:
               metavariable: $ARG
-              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie)"
+              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie|installation)"
       - patterns:
           - pattern: '$LOGGER.$LEVEL(..., extra={..., $KEY: $ARG, ...}, ...)'
           - metavariable-regex:
@@ -192,7 +207,7 @@ rules:
               regex: "(?i)^(.*logger.*|logging|logging\\.getLogger\\(.*\\))$"
           - metavariable-regex:
               metavariable: $ARG
-              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie)"
+              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie|installation)"
       - patterns:
           - pattern: '$LOGGER.$LEVEL(..., extra={..., $KEY: $VALUE, ...}, ...)'
           - metavariable-regex:
@@ -203,7 +218,7 @@ rules:
               regex: "(?i)^(.*logger.*|logging|logging\\.getLogger\\(.*\\))$"
           - metavariable-regex:
               metavariable: $KEY
-              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie)"
+              regex: "(?is)^.*(token|credential|payload|authorization|secret|password|presigned|cookie|installation)"
 
   - id: tailtag.observability.direct-sentry-metrics
     message: Emit metrics only from services/api/observability so the privacy policy owns every dimension.
