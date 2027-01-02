@@ -99,3 +99,13 @@ jobs:
           set -euo pipefail
           uv --directory services/api sync --locked --no-dev
           API_BASE_URL="$API_BASE_URL" task api-smoke
+
+      # The worker has no health check, so it deploys after the API proves that the
+      # commit and its migrations are live (#689). It comes last, so a failure here
+      # never hides the smoke. Without the secret, the step only writes a notice.
+      - name: Request the notification worker deploy
+        if: steps.deploy.outputs.deployed == 'true' && steps.identity.outcome == 'success'
+        env:
+          TAILTAG_DEPLOY_SHA: ${{ github.event_name == 'push' && github.sha || inputs.sha }}
+          RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL }}
+        run: python -m scripts.render_development_deploy --worker

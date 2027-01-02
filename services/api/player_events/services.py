@@ -70,6 +70,31 @@ def record_decline_event(
     )
 
 
+def record_session_event(
+    *,
+    owner_id: int,
+    fursuit_id: int,
+    convention_id: int,
+    session_id: int,
+    at: datetime.datetime,
+) -> None:
+    """Store the suit owner's reminder for one catch session, unless it exists."""
+    PlayerEvent.objects.bulk_create(
+        [
+            PlayerEvent(
+                recipient_id=owner_id,
+                kind=PlayerEventKind.SESSION_ENDING,
+                fursuit_id=fursuit_id,
+                convention_id=convention_id,
+                catch_session_number=session_id,
+                occurred_at=at,
+                visible_at=at,
+            )
+        ],
+        ignore_conflicts=True,
+    )
+
+
 def _record_result(
     request: CatchRequest,
     kind: PlayerEventKind,

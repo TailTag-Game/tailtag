@@ -130,6 +130,23 @@ def delete_old_phones() -> int:
         )
 
 
+def delete_gone_phones(
+    phones: Collection[tuple[int, int, datetime.datetime]],
+) -> None:
+    """Delete phones that the provider no longer knows (#575 AC31).
+
+    Each one is the key, the player, and the last refresh that the worker read. A
+    phone that registered again or moved since then stays.
+    """
+    if not phones:
+        return
+    unchanged = Q()
+    for pk, player_id, refreshed_at in phones:
+        unchanged |= Q(pk=pk, player_id=player_id, refreshed_at=refreshed_at)
+    with transaction.atomic():
+        _delete_phones(Phone.objects.filter(unchanged))
+
+
 def delete_player_notifications(player_ids: Collection[int]) -> None:
     """Delete the phones and the settings of players, in the caller's transaction.
 

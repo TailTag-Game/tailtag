@@ -44,6 +44,8 @@ def test_the_policy_is_public_static_html_with_no_cookie() -> None:
         "If you turn on notifications: an installation ID for each of your phones",
         "until about 60 days after you last open the app",
         "If you turn on notifications: which notifications you want",
+        # What the notification worker stores (#689 AC33b).
+        "whether and when we tried to send you a notification about it",
     ],
 )
 def test_the_policy_holds_each_required_statement(statement: str) -> None:

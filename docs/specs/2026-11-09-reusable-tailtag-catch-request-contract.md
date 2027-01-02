@@ -305,6 +305,9 @@ An action takes an exclusive lock (`FOR UPDATE`) on a row that it changes. It ta
 | Withdraw | The player's PlayerProfile, CatchRequest | Convention |
 | Unblock | The player's PlayerProfile, CatchRequest, block record | Convention |
 | Mark events as read | The caller's player events | None |
+| Create a session event (worker) | None | The owner's PlayerProfile, Convention, Fursuit, FursuitCatchSession |
+| Claim alerts (worker) | The worker status row, and then player events in primary key order | None |
+| Store an alert result (worker) | Phones in primary key order in one transaction, and then player events in primary key order in another one | None |
 | Register a phone | The caller's PlayerProfile, and then phones in primary key order | None |
 | Change notification settings | The caller's PlayerProfile | None |
 | Enrollment, convention selection, suit activation, session start | The rows that the action locks after Convention, and the caller's PlayerProfile | Convention |
@@ -314,6 +317,8 @@ The player's PlayerProfile lock is always exclusive, because it serializes the c
 An action writes its [player event](#player-events) last. The event links to the player profiles, and never to a User row. A submission already holds both profiles. A link to the owner's User row makes a deadlock with a report that the owner sends about the player (#687).
 
 An action that changes many player events locks them in primary key order first. A read mark and the account deletion of a suit owner can share events, and this order stops a deadlock between them (#687).
+
+A claim of the notification worker skips each row that another transaction holds, so it never waits. It locks no profile, because each submission holds the profiles of both players (#689).
 
 A phone registration locks the caller's profile, and then every phone that it can change, in primary key order. Those are the caller's phones and the row with the same installation ID, which can belong to another player. This order stops a deadlock between two players who take a phone from each other. One rare case stays, because the lock cannot include a row that another registration has not committed yet. Two players who both register the same two phones, in the opposite order and with no pause between the requests, can then still deadlock. PostgreSQL stops one request and changes no data for it, and the next refresh of the app repeats it. Phones and notification settings link to the PlayerProfile, and never to a User row (#688).
 
@@ -463,6 +468,11 @@ A player event is a stored record of something that happened to one player. The 
 | `occurred_at` | The database time of the action |
 | `visible_at` | The time when readers can show the event |
 | `is_read` | Yes or no. The server stores no time for it. |
+| `catch_session_number` | The ID of the catch session of a `session_ending` event. It is not a foreign key. Empty for the other kinds. |
+| `alert_result` | The decision of the notification worker: `claimed`, `sent`, `failed`, or `skipped`. Empty while the event waits. |
+| `alert_tried_at`, `alert_retry_at` | The last try to send an alert, and the earliest next try after a temporary fault |
+
+Only the worker writes the three alert fields. No index covers them, so a submission does no extra work (#689).
 
 ### Kinds
 
@@ -472,7 +482,9 @@ A player event is a stored record of something that happened to one player. The 
 | `catch_automatic` | Suit owner | A submission, if the suit approves automatically |
 | `catch_approved` | Catcher | An approval by the owner |
 | `catch_declined` | Catcher | A decline, with or without a block |
-| `session_ending` | Suit owner | The worker of #689 |
+| `session_ending` | Suit owner | The notification worker, when a session has between 30 and 10 minutes left (#689) |
+
+The constraint `player_events_one_per_session` allows one `session_ending` event for each catch session. The worker creates none if the convention has no open review window. The inbox never shows this kind.
 
 ### One event for the suit owner
 
@@ -800,6 +812,7 @@ Source: #502 G13. This table names the owning task and proof type for each claus
 | Aggregate metrics without identifiers | #508 | Unit |
 | Simulator pending and automatic paths | #508 | Simulator |
 | Player events, their key, visibility, read marks, and deletion | #687 | API, race |
+| Session events and the alert fields of player events | #689 | API, race |
 | Owner and player screens | #509 to #512 | Unit |
 | Full journey, printed QR, poor connectivity, accessibility | #513 | Physical device |
 
@@ -821,5 +834,6 @@ Source: #502 G13. This table names the owning task and proof type for each claus
 | 2026-11-09 | A set convention time zone can change but cannot return to null. | #503 G1 |
 | 2026-11-09 | #504 adds the `revoke_fursuit_tag` audit action. A replacement with version 0 on a never-tagged suit creates the first tag. | #504 G3, G8 |
 | 01-01-2027 | Player events, with one event for the suit owner for each trio and number of counted declines. | #575 G1 to G22, #687 E1 to E9 |
+| 01-02-2027 | One session event for each catch session, and the alert fields of the notification worker. | #689 W1 to W17 |
 
 The owner approved every #502 recommendation on 2026-11-09. The owner made the three review decisions on the same day, after independent review of this contract.

@@ -44,6 +44,9 @@ _EXPECTED_RENDER_CLEANUP_DIGESTS: Final[dict[str, str]] = {
     # tailtag-cleanup-stg (Virginia).
     "staging": "91e6977c0ed9509722716919d443347c763dbdd6a46fa14e8d4abaa2f2988632",
 }
+# The notification worker (#689). It is its own Render service too. Only build
+# identity reads these pins. Each one stays empty until the owner creates the worker.
+_EXPECTED_RENDER_WORKER_DIGESTS: Final[dict[str, str]] = {}
 _EXPECTED_RENDER_HOST_DIGESTS: Final[dict[str, str]] = {
     "development": "55770374ef59dccf72a2aa1c98a9a1eaccbd140c2924a1a60376ff0161ae72c0",
     "staging": "ba833a5e9735b26c26c656e7a62d3b484ffc6de047366439bc903907599a78f4",
@@ -112,25 +115,43 @@ def validate_runtime_target(actual: Mapping[str, str]) -> str:
 
 
 def runtime_environment(actual: Mapping[str, str]) -> str:
-    """Name the environment of a pinned web or cleanup cron service.
+    """Name the environment of a pinned web, cleanup cron, or worker service.
 
     This widens only build identity, for logs and Sentry. Every guarded operator
-    path calls `validate_runtime_target`, which a cron service cannot pass.
+    path calls `validate_runtime_target`, which only a web service can pass.
     """
     try:
         return validate_runtime_target(actual)
     except TargetBindingError:
         pass
-    job_id = actual.get("RENDER_SERVICE_ID")
+    service_id = actual.get("RENDER_SERVICE_ID")
+    is_cron = isinstance(service_id, str) and service_id.startswith("crn-")
+    pins, fingerprint = (
+        (_EXPECTED_RENDER_CLEANUP_DIGESTS, fingerprint_render_cron_job)
+        if is_cron
+        else (_EXPECTED_RENDER_WORKER_DIGESTS, fingerprint_render_worker)
+    )
     matches = [
         environment
         for environment in _RENDER_ENVIRONMENTS
-        if _EXPECTED_RENDER_CLEANUP_DIGESTS.get(environment)
-        == fingerprint_render_cron_job(environment, job_id)
+        if pins.get(environment) == fingerprint(environment, service_id)
     ]
     if len(matches) != 1:
         raise TargetBindingError
     return matches[0]
+
+
+def fingerprint_render_worker(environment: str, service_id: object) -> str:
+    """Hash one environment and one canonical Render worker ID (#689 AC21e)."""
+    if (
+        environment not in _RENDER_ENVIRONMENTS
+        or not isinstance(service_id, str)
+        or _RENDER_SERVICE_ID.fullmatch(service_id) is None
+    ):
+        raise TargetBindingError
+    return hashlib.sha256(
+        f"tailtag-render-worker-v1\0{environment}\0{service_id}".encode()
+    ).hexdigest()
 
 
 def fingerprint_render_cron_job(environment: str, job_id: object) -> str:

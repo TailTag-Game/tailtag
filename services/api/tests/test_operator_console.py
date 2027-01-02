@@ -32,6 +32,7 @@ from conventions.models import (
 from conventions.review_deadline import apply_review_schedule, database_now
 from feature_flags.models import FeatureFlag
 from fursuits.models import Fursuit
+from notifications.models import WorkerStatus
 from operator_audit.models import (
     OperatorAction,
     OperatorActorClass,
@@ -40,6 +41,7 @@ from operator_audit.models import (
     OperatorTargetType,
 )
 from operator_console.site import TailTagAdminSite
+from player_events.models import PlayerEventKind
 from profiles.models import PlayerProfile
 from tests.fursuit_tag_test_support import (
     create_convention,
@@ -47,6 +49,7 @@ from tests.fursuit_tag_test_support import (
     create_preview_scenario,
     create_suit,
 )
+from tests.notification_worker_test_support import add_event, turn_switch
 
 pytestmark = pytest.mark.django_db
 
@@ -262,6 +265,52 @@ def test_overview_shows_the_latest_cleanup_run_or_says_none_is_recorded() -> Non
     assert "Succeeded" in outcome
 
 
+_NEVER_RAN = "No notification worker has run in this environment"
+_STOPPED = "The notification worker has not run for more than 2 minutes"
+_SLOW = "An event has waited more than 5 minutes for its alert"
+
+
+@pytest.mark.parametrize(
+    ("on", "last_run", "waited", "problem"),
+    [
+        (False, None, None, None),
+        (False, 600, 600, None),
+        (True, None, None, _NEVER_RAN),
+        (True, 110, None, None),
+        (True, 130, None, _STOPPED),
+        (True, 5, 290, None),
+        (True, 5, 310, _SLOW),
+        # It is too old for an alert, so nobody waits for it.
+        (True, 5, 3_700, None),
+    ],
+)
+def test_the_overview_shows_a_notification_worker_that_stopped(
+    *, on: bool, last_run: int | None, waited: int | None, problem: str | None
+) -> None:
+    """#689 AC33a: only an environment with the switch on needs attention."""
+    turn_switch(on=on, ago=datetime.timedelta(hours=2))
+    now = timezone.now()
+    if last_run is not None:
+        WorkerStatus.objects.create(
+            last_run_at=now - datetime.timedelta(seconds=last_run)
+        )
+    if waited is not None:
+        scenario = create_preview_scenario("overview_worker")
+        at = now - datetime.timedelta(seconds=waited)
+        add_event(scenario, PlayerEventKind.CATCH_APPROVED, visible_at=at)
+
+    html, overview = _render_overview(_staff("feature_flags.view_featureflag"))
+
+    assert overview.alert_problem == problem
+    assert overview.needs_attention is (problem is not None)
+    assert ("Needs attention" in html) is (problem is not None)
+    assert (problem or "Notification worker") in html
+    card = html.split('data-testid="alerts"')[1].split("</section>")[0]
+    assert ("<dd>On</dd>" in card) is on
+    assert ("No run recorded" in card) is (last_run is None)
+    assert ("minutes" in card) is (on and waited is not None and waited < 3_600)
+
+
 VALUE_LABELS = (
     "Enrolled players",
     "Active suits",
@@ -270,6 +319,7 @@ VALUE_LABELS = (
     "Enabled fursuits",
     "Latest cleanup run",
     "Open reports",
+    "Notification worker",
 )
 
 
@@ -298,6 +348,7 @@ VALUE_LABELS = (
         (("fursuits.view_fursuit",), ("Totals", "Enabled fursuits")),
         (("catches.view_cleanuprun",), ("Latest cleanup run",)),
         (("reports.view_report",), ("Open reports",)),
+        (("feature_flags.view_featureflag",), ("Notification worker",)),
     ],
 )
 def test_each_overview_value_needs_its_own_view_permission(
@@ -586,7 +637,7 @@ def test_the_passkeys_flag_is_seeded_off_and_flags_cannot_be_added_or_deleted() 
     renamed = client.post(_flag_url(flag), {"key": "renamed", "enabled": "on"})
 
     flag.refresh_from_db()
-    assert (flag.key, FeatureFlag.objects.count()) == ("passkeys_enabled", 2)
+    assert (flag.key, FeatureFlag.objects.count()) == ("passkeys_enabled", 3)
     assert 'name="enabled"' in page and 'name="key"' not in page
     assert (add.status_code, delete.status_code, renamed.status_code) == (403, 403, 302)
     assert flag.enabled is True

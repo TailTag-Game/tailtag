@@ -1,4 +1,9 @@
-"""Deploy one main commit to Render Development after its gating CI passes."""
+"""Deploy one main commit to Render Development after its gating CI passes.
+
+With ``--worker``, deploy the same commit to the notification worker (#689). The
+workflow runs that step only after the API serves the commit, so the migrations of
+the commit are already applied.
+"""
 
 from __future__ import annotations
 
@@ -325,6 +330,30 @@ def run(environment: Mapping[str, str], github: GitHub) -> bool:
     return True
 
 
+def deploy_worker(environment: Mapping[str, str]) -> bool:
+    """Deploy the commit that the API serves now to the notification worker.
+
+    No hook means that the worker does not exist yet, which is not a failure.
+    """
+    hook_url = environment.get("RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL", "")
+    if not hook_url:
+        print("::notice::No notification worker deploy hook is set; not deploying it.")
+        return False
+    trigger_deploy(hook_url, environment.get("TAILTAG_DEPLOY_SHA", ""))
+    print("Notification worker deploy requested.")
+    return True
+
+
+def worker_main() -> int:
+    """Deploy the worker, and report a failure without the hook."""
+    try:
+        deploy_worker(os.environ)
+    except DeployFailure:
+        print("FAIL Notification worker deploy unavailable", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main() -> int:
     """Run the gate and write only a fixed deploy decision to the step outputs."""
     try:
@@ -356,4 +385,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(worker_main() if sys.argv[1:] == ["--worker"] else main())

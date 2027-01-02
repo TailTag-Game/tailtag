@@ -101,10 +101,12 @@ contributor cannot cause a Render Development deploy while bypassing required
 pull-request CI and review.
 
 This environment contains no production environment, preview environment
-(`previews.generation` is `off`), Redis, workers, or other application
+(`previews.generation` is `off`), Redis, or other application
 infrastructure. Its one cron job, `tailtag-cleanup-dev`, deletes catch request
 history after each review deadline and finishes account deletions that stopped
 early ([ADR 0013](adrs/0013-run-catch-request-cleanup-as-render-cron-jobs.md)).
+The code of the [notification worker](operations/notification-worker.md) is ready
+(#689), but the owner has not created its service yet.
 
 Delivery failures have distinct primary surfaces:
 

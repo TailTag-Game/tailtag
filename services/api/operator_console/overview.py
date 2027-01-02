@@ -23,6 +23,7 @@ from conventions.models import (
 )
 from conventions.review_deadline import database_now
 from fursuits.models import Fursuit
+from notifications.status import AlertStatus, read_alert_status
 from profiles.models import PlayerProfile
 from reports.models import Report, ReportStatus
 
@@ -34,6 +35,8 @@ VIEW_PROFILE: Final = "profiles.view_playerprofile"
 VIEW_FURSUIT: Final = "fursuits.view_fursuit"
 VIEW_CLEANUP_RUN: Final = "catches.view_cleanuprun"
 VIEW_REPORT: Final = "reports.view_report"
+# The notification worker has no own permission. Its switch is a feature flag (#689).
+VIEW_FLAG: Final = "feature_flags.view_featureflag"
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,7 @@ class Overview:
     enabled_fursuits: int | None
     cleanup: CleanupSummary | None
     open_reports: int | None
+    alerts: AlertStatus | None
 
     @property
     def without_time_zone(self) -> list[ConventionSummary]:
@@ -78,7 +82,12 @@ class Overview:
     @property
     def needs_attention(self) -> bool:
         """Return whether an operator has something to act on."""
-        return bool(self.open_reports or self.without_time_zone)
+        return bool(self.open_reports or self.without_time_zone or self.alert_problem)
+
+    @property
+    def alert_problem(self) -> str | None:
+        """Return why players miss alerts, if the user can see it."""
+        return None if self.alerts is None else self.alerts.problem
 
 
 def build_overview(user: User) -> Overview:
@@ -112,6 +121,7 @@ def build_overview(user: User) -> Overview:
             if user.has_perm(VIEW_REPORT)
             else None
         ),
+        alerts=read_alert_status() if user.has_perm(VIEW_FLAG) else None,
     )
 
 

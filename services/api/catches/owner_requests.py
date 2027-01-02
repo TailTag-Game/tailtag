@@ -72,15 +72,18 @@ def open_owner_request_rows(
     return rows.order_by("-requested_at", "-id")
 
 
+def open_pending_requests(*, now: datetime.datetime) -> QuerySet[CatchRequest]:
+    """Pending requests in open windows. Every pending count uses this rule."""
+    return CatchRequest.objects.filter(
+        state=CatchRequestState.PENDING, convention__review_deadline_at__gt=now
+    )
+
+
 def pending_summary(
     owner: User, *, now: datetime.datetime, convention_id: int | None = None
 ) -> dict[str, object]:
     """Count pending requests per suit, in open windows only."""
-    rows = CatchRequest.objects.filter(
-        fursuit__owner=owner,
-        state=CatchRequestState.PENDING,
-        convention__review_deadline_at__gt=now,
-    )
+    rows = open_pending_requests(now=now).filter(fursuit__owner=owner)
     if convention_id is not None:
         rows = rows.filter(convention_id=convention_id)
     per_suit = list(

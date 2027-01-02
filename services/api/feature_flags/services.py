@@ -20,7 +20,11 @@ def set_feature_flag(*, flag_id: int, enabled: bool) -> OperatorTransition[Featu
         return OperatorTransition(value=flag, changed=True)
 
 
-PUBLIC_FLAGS: tuple[str, ...] = ("passkeys_enabled", "terms_required")
+PUBLIC_FLAGS: tuple[str, ...] = (
+    "passkeys_enabled",
+    "terms_required",
+    "notifications_enabled",
+)
 """Flags that anyone may read without sign-in (#548 G2).
 
 A flag joins this list only when its value is safe to show before sign-in.

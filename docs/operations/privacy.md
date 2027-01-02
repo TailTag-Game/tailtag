@@ -59,7 +59,8 @@ has no tracking SDK.
 
 A player event records something that happened to a player, such as an approved
 catch. Its read mark is a yes or no with no time, and only the unread sign in the
-app uses it. TailTag treats it as game state, so Usage Data stays No. Neither
+app uses it. The event also records whether and when TailTag tried to send a
+notification for it ([#689](https://github.com/TailTag-Game/tailtag/issues/689) W16). TailTag treats it as game state, so Usage Data stays No. Neither
 store names this case. The owner decided it on 01-01-2027
 ([#687](https://github.com/TailTag-Game/tailtag/issues/687) E6).
 

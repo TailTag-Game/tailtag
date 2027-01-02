@@ -27,6 +27,7 @@ class Signal(StrEnum):
     ACCOUNT_DELETION_SWEEP = "tailtag.accounts.deletion_sweep"
     APPLE_REVOCATION = "tailtag.accounts.apple_revocation"
     REPORT_CREATED = "tailtag.reports.created"
+    NOTIFICATION_ALERT = "tailtag.notifications.alert"
 
 
 class Outcome(StrEnum):
@@ -50,6 +51,9 @@ class Outcome(StrEnum):
     RESTORED = "restored"
     WITHDRAWN = "withdrawn"
     INVALIDATED = "invalidated"
+    # Notification alerts (#689). A failed alert uses `failed` above.
+    SENT = "sent"
+    SKIPPED = "skipped"
 
 
 class Reason(StrEnum):
@@ -128,6 +132,17 @@ class Reason(StrEnum):
     REPORT_INVALID = "report_invalid"
     SOURCE_UNKNOWN = "source_unknown"
     SELF_REPORT = "self_report"
+    # Skipped notification events (#689).
+    TOO_OLD = "too_old"
+    SWITCH_OFF = "switch_off"
+    SETTING_OFF = "setting_off"
+    NO_PHONE = "no_phone"
+    RECIPIENT_INELIGIBLE = "recipient_ineligible"
+    NOTHING_NEW = "nothing_new"
+    # Failed notification alerts (#689).
+    PHONE_GONE = "phone_gone"
+    REFUSED = "refused"
+    UNKNOWN_RESULT = "unknown_result"
 
 
 def record_outcome(
