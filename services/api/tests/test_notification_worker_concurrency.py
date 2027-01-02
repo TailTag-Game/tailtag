@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from threading import Event, current_thread, main_thread
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from accounts.models import User
 from conventions.catch_sessions import set_fursuit_catch_session_state
 from conventions.models import Convention, FursuitActivation, FursuitCatchSession
 from fursuits.models import Fursuit
+from notifications import claims as claims_module
 from notifications.claims import Claim, claim_alerts, finish_alert
 from notifications.reminders import create_session_events
 from notifications.senders import SendOutcome, SendResult
@@ -93,6 +95,36 @@ def test_two_workers_send_one_alert_to_one_player(scenario: PreviewScenario) -> 
     assert len(first) == 1
     assert during == after == []
     assert results() == ["claimed", None]
+
+
+def test_a_worker_that_read_before_the_other_one_claimed_sends_nothing_more(
+    scenario: PreviewScenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC24b: the slow worker found the player due before the other round began.
+
+    Row locks on events alone do not stop it, because the two kinds are two rows.
+    """
+    claim()
+    add_event(scenario, REQUESTED)
+    add_event(scenario, AUTOMATIC)
+    plan = claims_module._plan  # pyright: ignore[reportPrivateUsage]
+    found_due, other_done = Event(), Event()
+
+    def slow_plan(*args: Any, **values: Any) -> Any:
+        if current_thread() is not main_thread():
+            found_due.set()
+            assert other_done.wait(RESULT_SECONDS)
+        return plan(*args, **values)
+
+    monkeypatch.setattr(claims_module, "_plan", slow_plan)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        slow = pool.submit(run_worker, claim)
+        assert found_due.wait(RESULT_SECONDS)
+        fast = claim()
+        other_done.set()
+        both = fast + slow.result(timeout=RESULT_SECONDS)
+
+    assert len(both) == 1
 
 
 def test_the_first_two_rounds_create_one_status_row(scenario: PreviewScenario) -> None:

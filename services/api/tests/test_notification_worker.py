@@ -184,6 +184,23 @@ def test_a_stop_claims_nothing_new_and_finishes_the_started_sends() -> None:
 
 
 @pytest.mark.django_db
+def test_a_stop_in_the_middle_of_a_round_claims_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC21c."""
+    scenario = create_preview_scenario("stop_round")
+    create_phone(scenario.owner)
+    turn_switch(on=True, ago=HOUR)
+    add_event(scenario, REQUESTED)
+    worker = NotificationWorker(FakeSender())
+    monkeypatch.setattr(worker_module, "_create_reminders", worker.stop)
+
+    worker.run()
+
+    assert results() == [None]
+
+
+@pytest.mark.django_db
 def test_a_fault_with_one_player_does_not_stop_the_others() -> None:
     """AC21d, AC29: an exception is an unknown result, with no second try."""
     scenario = create_preview_scenario("fault")

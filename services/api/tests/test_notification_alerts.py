@@ -21,7 +21,12 @@ from conventions.catch_sessions import terminate_session_as_operator
 from conventions.models import Convention
 from feature_flags.models import FeatureFlag
 from fursuits.models import Fursuit
-from notifications.claims import alerts_on_since, first_recent_event_id, waiting_events
+from notifications.claims import (
+    alerts_on_since,
+    finish_alert,
+    first_recent_event_id,
+    waiting_events,
+)
 from notifications.models import NotificationSettings, Phone, WorkerStatus
 from notifications.reminders import create_session_events
 from notifications.senders import FakeSender, SendOutcome, SendResult
@@ -328,6 +333,20 @@ def test_the_next_alert_waits_30_seconds_and_covers_everything(
     pass_time(2)
     assert [message.number for message in run_round()] == [3]
     assert results() == ["sent"] * 3
+
+
+def test_the_wait_starts_when_a_slow_send_ends(scenario: PreviewScenario) -> None:
+    """AC24: the phone can get the alert at the end of the send."""
+    add_event(scenario, REQUESTED)
+    [slow] = claim()
+    pass_time(10)
+    finish_alert(slow, [(phone, ACCEPTED) for phone in slow.phones])
+    add_event(scenario, REQUESTED)
+
+    pass_time(25)
+    assert run_round() == []
+    pass_time(6)
+    assert len(run_round()) == 1
 
 
 def test_a_skipped_event_starts_no_wait(scenario: PreviewScenario) -> None:
