@@ -503,10 +503,11 @@ def test_deploy_workflow_keeps_the_secret_and_inputs_inside_the_gate() -> None:
     ]
     # #689 AC21b: the worker follows the API, whose check proves the migrations.
     names = [step.get("name") for step in job["steps"]]
-    worker = job["steps"][names.index("Request the notification worker deploy")]
-    assert names.index("Check pinned public Render Development identity") < (
-        names.index("Request the notification worker deploy")
-    )
+    worker = job["steps"][-1]
+    assert names[-2:] == [
+        "Run canonical HTTP smoke verification",
+        "Request the notification worker deploy",
+    ]
     assert worker["if"] == (
         "steps.deploy.outputs.deployed == 'true' && steps.identity.outcome == 'success'"
     )

@@ -82,6 +82,8 @@ class Claim:
     event_ids: tuple[int, ...]
     phones: tuple[PhoneTarget, ...]
     message: AlertMessage
+    claimed_at: datetime.datetime
+    """It tells this claim from a later one of the same events."""
     last_wait: datetime.timedelta
     """The wait before this try. Zero means the first try."""
 
@@ -405,6 +407,7 @@ def _plan_player(
                     else now + MESSAGE_LIFETIME
                 ),
             ),
+            claimed_at=now,
             last_wait=max(
                 (
                     event.alert_retry_at - event.alert_tried_at
@@ -472,7 +475,11 @@ def _mark_skipped(event_ids: Collection[int], reason: Reason) -> None:
 def finish_alert(
     claim: Claim, results: Sequence[tuple[PhoneTarget, SendResult]]
 ) -> None:
-    """Store what happened to a claimed alert. A repeat changes nothing."""
+    """Store what happened to a claimed alert. A repeat changes nothing.
+
+    The worker repeats this call if the database fails. The first call can still have
+    worked, and then the events can already belong to a later claim.
+    """
     delete_gone_phones(
         [
             (phone.pk, phone.player_id, phone.refreshed_at)
@@ -485,7 +492,11 @@ def finish_alert(
         events = PlayerEvent.objects.filter(
             pk__in=list(
                 PlayerEvent.objects.select_for_update()
-                .filter(pk__in=claim.event_ids, alert_result=AlertResult.CLAIMED)
+                .filter(
+                    pk__in=claim.event_ids,
+                    alert_result=AlertResult.CLAIMED,
+                    alert_tried_at=claim.claimed_at,
+                )
                 .order_by("pk")
                 .values_list("pk", flat=True)
             )

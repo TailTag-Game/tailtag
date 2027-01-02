@@ -67,9 +67,9 @@ The Render documents do not say whether a background worker has a deploy hook. I
 
 ## Deploy
 
-The `Render Development deploy` workflow deploys the worker after the API. The step runs only after the API shows the commit, so the migrations are already applied. If the secret is not set, then the step writes a notice and changes nothing.
+The `Render Development deploy` workflow deploys the worker after the API. The step runs only after the API shows the commit and passes its smoke check, so the migrations are already applied. If the secret is not set, then the step writes a notice and changes nothing.
 
-If the database does not have a migration of the image, then the worker writes "The notification worker waits for the migrations." It checks again every 5 seconds.
+If the database does not have a migration of the image, then the worker waits and checks again every 5 seconds. Its log shows "The notification worker waits for the migrations."
 
 During a deploy, the old and the new worker run together for about one minute. The status row lets only one of them claim at a time. Render then sends a stop signal to the old one. It claims nothing new, finishes the sends that it started, and exits. Render stops it by force after 30 seconds.
 
@@ -118,7 +118,7 @@ The worker log names only the type of an error. The text of an error can hold an
 ## Return to an older image
 
 - An older API image works with the new fields. It stores events, deletes accounts, and runs the cleanup.
-- An older worker image works with a newer database, because each migration only adds to it.
+- No older worker image exists yet. Before a later migration changes a field that the worker reads, make sure that the worker still runs with it.
 
 ## Remove the worker
 

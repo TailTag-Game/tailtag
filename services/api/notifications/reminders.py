@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime
 from typing import Final
 
-from django.db import transaction
+from django.db import Error, transaction
 from django.db.models import Exists, OuterRef
 
 from config.shared_lock import shared_lock
@@ -32,7 +32,8 @@ REMINDER_MIN_LEFT: Final = datetime.timedelta(minutes=10)
 def create_session_events() -> None:
     """Create one event for each session that reached its last 30 minutes.
 
-    Call it only while the operator switch is on (#689 AC28c).
+    Call it only while the operator switch is on (#689 AC28c). A failure of one
+    session does not stop the others. The next call tries it again.
     """
     now = database_now()
     reminded = PlayerEvent.objects.filter(
@@ -50,8 +51,14 @@ def create_session_events() -> None:
         .order_by("expires_at", "pk")
         .values_list("pk", flat=True)
     )
-    for session_id in due:
-        _create_session_event(session_id)
+    failure: Error | None = None
+    for session_id in list(due):
+        try:
+            _create_session_event(session_id)
+        except Error as error:
+            failure = error
+    if failure is not None:
+        raise failure
 
 
 def _create_session_event(session_id: int) -> None:

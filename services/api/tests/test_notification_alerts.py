@@ -10,7 +10,7 @@ import datetime
 from typing import Any
 
 import pytest
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -21,6 +21,7 @@ from conventions.catch_sessions import terminate_session_as_operator
 from conventions.models import Convention
 from feature_flags.models import FeatureFlag
 from fursuits.models import Fursuit
+from notifications import reminders
 from notifications.claims import (
     alerts_on_since,
     finish_alert,
@@ -340,6 +341,9 @@ def test_the_wait_starts_when_a_slow_send_ends(scenario: PreviewScenario) -> Non
     add_event(scenario, REQUESTED)
     [slow] = claim()
     pass_time(10)
+    slow = dataclasses.replace(
+        slow, claimed_at=slow.claimed_at - datetime.timedelta(seconds=10)
+    )
     finish_alert(slow, [(phone, ACCEPTED) for phone in slow.phones])
     add_event(scenario, REQUESTED)
 
@@ -559,6 +563,25 @@ def test_a_phone_that_registered_again_stays(scenario: PreviewScenario) -> None:
     assert Phone.objects.filter(installation_id="owner-phone").exists()
 
 
+def test_a_repeated_old_result_does_not_touch_a_later_claim(
+    scenario: PreviewScenario,
+) -> None:
+    """AC29: the first write worked, but the worker saw a broken connection."""
+    add_event(scenario, REQUESTED)
+    [first] = claim()
+    temporary = [(phone, TEMPORARY) for phone in first.phones]
+    finish_alert(first, temporary)
+    pass_time(31)
+    [second] = claim()
+
+    finish_alert(first, temporary)
+    finish_alert(second, [(phone, ACCEPTED) for phone in second.phones])
+
+    assert results() == ["sent"]
+    pass_time(31)
+    assert claim() == []
+
+
 def test_a_claim_without_a_result_is_never_sent_again(
     scenario: PreviewScenario,
 ) -> None:
@@ -610,6 +633,26 @@ def test_a_session_gets_its_event_in_the_last_30_to_10_minutes(
         if created
         else []
     )
+
+
+def test_a_failure_of_one_session_does_not_stop_the_next_one(
+    scenario: PreviewScenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC21d: the worker still learns about the failure."""
+    second = _second_suit(scenario, 29 * MINUTE)
+    end_session_in(scenario, 20 * MINUTE)
+    create = reminders._create_session_event  # pyright: ignore[reportPrivateUsage]
+
+    def flaky(session_id: int) -> None:
+        if session_id == scenario.session.pk:
+            raise OperationalError("synthetic")
+        create(session_id)
+
+    monkeypatch.setattr(reminders, "_create_session_event", flaky)
+    with pytest.raises(OperationalError):
+        create_session_events()
+
+    assert PlayerEvent.objects.get().fursuit_id == second.fursuit.pk
 
 
 def _stop(scenario: PreviewScenario) -> None:

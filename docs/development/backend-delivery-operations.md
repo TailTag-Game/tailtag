@@ -54,9 +54,9 @@ in these steps:
    GitHub environment. Only `main` can use that environment.
 5. It waits until `/health/identity` shows the commit, then runs
    `task api-smoke`. A timeout or a failed smoke turns the run red.
-6. When the API shows the commit, it also deploys the
+6. After the smoke, it deploys the
    [notification worker](../operations/notification-worker.md#deploy) at the same
-   commit, before the smoke. The hook URL is the
+   commit. If the smoke failed, then the worker keeps its version. The hook URL is the
    `RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL` secret of the same GitHub
    environment. Without that secret, this step only writes a notice.
 
