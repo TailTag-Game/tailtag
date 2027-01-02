@@ -61,7 +61,7 @@ Each layer covers what the others cannot. No single layer is the whole control.
 1. **Key allow-list.** Only the keys above leave the process from `extra`. This is the primary control for structured fields.
 2. **Semgrep rules** in `.semgrep/rules/tailtag-security.yml`, which fail CI. A logger call is a call on a named logger, a `logging.getLogger(...)` chain, or module-level `logging`:
    - `tailtag.logging.interpolated-message` flags a logger call whose message is an f-string, a `.format(...)` result, or a `%`-formatted or concatenated string. Lazy `%s` arguments remain allowed;
-   - `tailtag.logging.sensitive-argument` flags a logger call's positional argument, `extra` value, or `extra` key whose expression matches `token|credential|payload|authorization|secret|password|presigned|cookie|installation`;
+   - `tailtag.logging.sensitive-argument` flags a logger call's message (unless it is a fixed text), positional argument, `extra` value, or `extra` key whose expression matches `token|credential|payload|authorization|secret|password|presigned|cookie|installation`;
    - `tailtag.observability.direct-sentry-metrics` flags `sentry_sdk.metrics.*` calls outside `services/api/observability/`.
 3. **Text backstop.** `redact_text` replaces only unmistakable shapes and keeps the surrounding text:
 

@@ -342,6 +342,12 @@ _LOGGER.error("Failed", extra={"authorization": header})
 # ruleid: tailtag.logging.sensitive-argument
 _LOGGER.info("Registered %s", phone.installation_id)
 # ruleid: tailtag.logging.sensitive-argument
+_LOGGER.info(phone.installation_id)
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.error(request_token, extra={"stage": stage})
+# ok: tailtag.logging.sensitive-argument
+_LOGGER.warning("The token was rejected.")
+# ruleid: tailtag.logging.sensitive-argument
 _LOGGER.error("Failed", extra={"stage": installation_id})
 # ruleid: tailtag.logging.sensitive-argument
 _LOGGER.error("Failed", extra={"installation_id": value})

@@ -196,11 +196,18 @@ from before #688, empty both tables right before the return:
    python manage.py shell -c "from notifications.models import NotificationSettings, Phone; print(Phone.objects.all().delete()[0], NotificationSettings.objects.all().delete()[0])"
    ```
 
-3. Deploy the older image at once. A phone that registers between steps 2 and 3 has
-   the same limit.
+3. Deploy the older image at once.
+4. When the older image is live, open a new shell on the same web service. Run this
+   command. It deletes the phones and the settings that players stored between steps
+   2 and 3. The older image does not know these tables, so the command uses SQL:
 
-Players then lose their saved notification settings. After the next newer image,
-each phone registers again when the player opens the app.
+   ```bash
+   python manage.py shell -c "from django.db import connection; c = connection.cursor(); c.execute('DELETE FROM notifications_phone'); print(c.rowcount); c.execute('DELETE FROM notifications_notificationsettings'); print(c.rowcount)"
+   ```
+
+Until step 4 is done, an account deletion can still return 503 for those players. It
+works again after step 4. Players also lose their saved notification settings. After
+the next newer image, each phone registers again when the player opens the app.
 
 ## Web deletion requests
 

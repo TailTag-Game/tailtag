@@ -1,8 +1,14 @@
 """Register phones, store notification settings, and delete both (#688).
 
 Lock order: the player's profile, and then phones in primary key order. Two players
-who take a phone from each other then cannot deadlock. The daily cleanup locks only
+who take a phone from each other then do not deadlock. The daily cleanup locks only
 phones, and it never waits for a profile.
+
+One rare case stays. The lock cannot include a row that another registration has not
+committed yet, so the insert can wait for that row out of order. Two players who both
+register the same two phones, in the opposite order and with no pause between the
+requests, can then still deadlock. PostgreSQL stops one request, and the next refresh
+of the app repeats it.
 """
 
 from __future__ import annotations
