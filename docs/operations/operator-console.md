@@ -59,7 +59,7 @@ If a record belongs to a convention with a time zone, a console page also shows 
 
 The console home page at `/admin/` shows the overview. The page computes each value when it loads.
 
-"Needs attention" comes first. It lists the open report count and each Active convention without a time zone.
+"Needs attention" comes first. It lists the open report count and each Active convention without a time zone. While `notifications_enabled` is on, it also lists a [notification worker](notification-worker.md#status-and-signals) that stopped.
 
 | Value | What it counts | Permission |
 | --- | --- | --- |
@@ -71,6 +71,7 @@ The console home page at `/admin/` shows the overview. The page computes each va
 | Enabled fursuits | All enabled fursuits in the environment | `fursuits.view_fursuit` |
 | Latest cleanup run | Start, finish, outcome, and deleted counts, with deleted reports | `catches.view_cleanuprun` |
 | Open reports | Every open player report in the environment | `reports.view_report` |
+| Notification worker | The switch, the last run, and the oldest event that can still cause an alert | `feature_flags.view_featureflag` |
 
 A user without a permission does not see that value. The overview shows counts and convention fields only. It never shows a player, suit, request, token, or Clerk identifier.
 
@@ -230,6 +231,7 @@ A suit is also unavailable while its owner is disabled. The suit page then shows
 | --- | --- | --- |
 | `passkeys_enabled` | Off | The app shows passkey options only when this flag is on. [#548](https://github.com/TailTag-Game/tailtag/issues/548) added the app behavior. |
 | `terms_required` | Off | When this flag is on, a player must accept the current terms of use before they take part. [#567](https://github.com/TailTag-Game/tailtag/issues/567) added the gate. |
+| `notifications_enabled` | Off | The [notification worker](notification-worker.md#turn-alerts-on-or-off) sends alerts only when this flag is on. [#692](https://github.com/TailTag-Game/tailtag/issues/692) adds the app behavior. |
 
 To change a flag:
 

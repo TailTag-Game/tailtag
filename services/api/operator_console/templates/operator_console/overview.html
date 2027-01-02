@@ -3,7 +3,7 @@
 {% block content %}
 <div class="bar"><h1>Overview</h1>{% include "operator_console/as_of.html" %}</div>
 <div class="stack" id="tailtag-overview">
-  {% if overview.open_reports is not None or overview.without_time_zone %}
+  {% if overview.open_reports is not None or overview.without_time_zone or overview.alert_problem %}
     <section class="section">
       <h2>{% if overview.needs_attention %}Needs attention{% else %}Nothing needs attention{% endif %}</h2>
       <div class="card card--flush">
@@ -15,6 +15,16 @@
               <p class="muted">{% if overview.open_reports %}Review each report within 24 hours.{% else %}No report waits for a review.{% endif %}</p>
             </div>
             <a class="button" href="{% url 'admin:console_reports' %}">Review reports</a>
+          </div>
+        {% endif %}
+        {% if overview.alert_problem %}
+          <div class="attention" data-testid="alert-problem">
+            <span class="warning">{% icon "warning" %}</span>
+            <div>
+              <strong>{{ overview.alert_problem }}</strong>
+              <p class="muted">Notifications are on, but players can miss alerts. Start the worker, or turn off notifications_enabled.</p>
+            </div>
+            <a class="button" href="{% url 'admin:console_flags' %}">Open feature flags</a>
           </div>
         {% endif %}
         {% for convention in overview.without_time_zone %}
@@ -89,6 +99,18 @@
           {% endif %}
         {% endwith %}
       </section>
+    {% endif %}
+    {% if overview.alerts is not None %}
+      {% with alerts=overview.alerts %}
+        <section class="card" data-testid="alerts">
+          <h2>Notification worker</h2>
+          <dl class="pairs numbers">
+            <div><dt>Notifications</dt><dd>{% if alerts.is_on %}On{% else %}Off{% endif %}</dd></div>
+            <div><dt>Last run</dt><dd>{% if alerts.last_run_at %}{{ alerts.last_run_at|utc }}{% else %}No run recorded{% endif %}</dd></div>
+            <div><dt>Oldest waiting event</dt><dd>{% if alerts.oldest_waiting_at %}{{ alerts.oldest_waiting_at|timesince:alerts.now }}{% else %}None{% endif %}</dd></div>
+          </dl>
+        </section>
+      {% endwith %}
     {% endif %}
   </div>
 </div>

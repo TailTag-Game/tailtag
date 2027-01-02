@@ -230,7 +230,7 @@ final class ScriptedNetwork extends http.BaseClient {
   /// default, so tests about other flows see every passkey control (#548).
   /// Flag reads stay out of [log].
   ConventionReply flags = const ConventionReply(
-    body: '{"passkeys_enabled": true, "terms_required": false}',
+    body: '{"passkeys_enabled": true, "terms_required": false, "notifications_enabled": false}',
   );
 
   /// The number of `GET /api/feature-flags/` requests sent so far.

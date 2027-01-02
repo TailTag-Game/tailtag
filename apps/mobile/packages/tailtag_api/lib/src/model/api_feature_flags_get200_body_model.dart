@@ -14,6 +14,7 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
   const ApiFeatureFlagsGet200BodyModel({
     required this.passkeysEnabled,
     required this.termsRequired,
+    required this.notificationsEnabled,
   });
 
   factory ApiFeatureFlagsGet200BodyModel.fromSimple(
@@ -24,7 +25,11 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: ',',
-      expectedKeys: {r'passkeys_enabled', r'terms_required'},
+      expectedKeys: {
+        r'passkeys_enabled',
+        r'terms_required',
+        r'notifications_enabled',
+      },
       listKeys: {},
       context: r'ApiFeatureFlagsGet200BodyModel',
       isHeader: isHeader,
@@ -36,6 +41,9 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
       ),
       termsRequired: _$values[r'terms_required'].decodeSimpleBool(
         context: r'ApiFeatureFlagsGet200BodyModel.terms_required',
+      ),
+      notificationsEnabled: _$values[r'notifications_enabled'].decodeSimpleBool(
+        context: r'ApiFeatureFlagsGet200BodyModel.notifications_enabled',
       ),
     );
   }
@@ -49,6 +57,9 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
       termsRequired: _$map[r'terms_required'].decodeJsonBool(
         context: r'ApiFeatureFlagsGet200BodyModel.terms_required',
       ),
+      notificationsEnabled: _$map[r'notifications_enabled'].decodeJsonBool(
+        context: r'ApiFeatureFlagsGet200BodyModel.notifications_enabled',
+      ),
     );
   }
 
@@ -59,7 +70,11 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
     final _$values = value.decodeObject(
       explode: explode,
       explodeSeparator: '&',
-      expectedKeys: {r'passkeys_enabled', r'terms_required'},
+      expectedKeys: {
+        r'passkeys_enabled',
+        r'terms_required',
+        r'notifications_enabled',
+      },
       listKeys: {},
       context: r'ApiFeatureFlagsGet200BodyModel',
     );
@@ -70,6 +85,9 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
       termsRequired: _$values[r'terms_required'].decodeFormBool(
         context: r'ApiFeatureFlagsGet200BodyModel.terms_required',
       ),
+      notificationsEnabled: _$values[r'notifications_enabled'].decodeFormBool(
+        context: r'ApiFeatureFlagsGet200BodyModel.notifications_enabled',
+      ),
     );
   }
 
@@ -77,22 +95,30 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
 
   final _i3.bool termsRequired;
 
+  final _i3.bool notificationsEnabled;
+
   @_i3.override
   _i3.Object? toJson() => {
     r'passkeys_enabled': this.passkeysEnabled,
     r'terms_required': this.termsRequired,
+    r'notifications_enabled': this.notificationsEnabled,
   };
 
   ApiFeatureFlagsGet200BodyModel Function({
     _i3.bool? passkeysEnabled,
     _i3.bool? termsRequired,
+    _i3.bool? notificationsEnabled,
   })
   get copyWith {
-    return ({_i3.bool? passkeysEnabled, _i3.bool? termsRequired}) =>
-        ApiFeatureFlagsGet200BodyModel(
-          passkeysEnabled: passkeysEnabled ?? this.passkeysEnabled,
-          termsRequired: termsRequired ?? this.termsRequired,
-        );
+    return ({
+      _i3.bool? passkeysEnabled,
+      _i3.bool? termsRequired,
+      _i3.bool? notificationsEnabled,
+    }) => ApiFeatureFlagsGet200BodyModel(
+      passkeysEnabled: passkeysEnabled ?? this.passkeysEnabled,
+      termsRequired: termsRequired ?? this.termsRequired,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+    );
   }
 
   @_i3.override
@@ -100,12 +126,17 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
     if (_i3.identical(this, other)) return true;
     return other is ApiFeatureFlagsGet200BodyModel &&
         other.passkeysEnabled == this.passkeysEnabled &&
-        other.termsRequired == this.termsRequired;
+        other.termsRequired == this.termsRequired &&
+        other.notificationsEnabled == this.notificationsEnabled;
   }
 
   @_i3.override
   _i3.int get hashCode {
-    return _i3.Object.hashAll([this.passkeysEnabled, this.termsRequired]);
+    return _i3.Object.hashAll([
+      this.passkeysEnabled,
+      this.termsRequired,
+      this.notificationsEnabled,
+    ]);
   }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;
@@ -120,6 +151,9 @@ class ApiFeatureFlagsGet200BodyModel extends _i1.ObjectParameterEncodable
     );
     _$result[r'terms_required'] = _i1.PropertyValue.scalar(
       this.termsRequired.toString(),
+    );
+    _$result[r'notifications_enabled'] = _i1.PropertyValue.scalar(
+      this.notificationsEnabled.toString(),
     );
     return _$result;
   }

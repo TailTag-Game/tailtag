@@ -13,7 +13,7 @@ from django.db import transaction
 from accounts.deletion import AccountDeletion, AccountDeletionResult, delete_account
 from accounts.models import User
 from conventions.catch_sessions import set_fursuit_catch_session_state
-from conventions.models import Convention, FursuitActivation
+from conventions.models import Convention, FursuitActivation, FursuitCatchSession
 from fursuits.models import Fursuit
 from notifications.claims import Claim, claim_alerts, finish_alert
 from notifications.reminders import create_session_events
@@ -171,7 +171,9 @@ def test_a_session_event_and_an_account_deletion_never_deadlock(
         (lambda: PlayerProfile.objects.select_for_update().get(pk=scenario.owner.pk))
         if deletion_first
         # The worker holds the profile, the convention, and the suit, and waits here.
-        else (lambda: type(session).objects.select_for_update().get(pk=session.pk))
+        else (
+            lambda: FursuitCatchSession.objects.select_for_update().get(pk=session.pk)
+        )
     )
     actions = [create_session_events, _delete(scenario.owner)]
     if deletion_first:
@@ -202,7 +204,9 @@ def test_a_session_event_and_a_stop_of_the_session_never_deadlock(
     hold: Callable[[], object] = (
         (lambda: Fursuit.objects.select_for_update().get(pk=scenario.fursuit.pk))
         if stop_first
-        else (lambda: type(session).objects.select_for_update().get(pk=session.pk))
+        else (
+            lambda: FursuitCatchSession.objects.select_for_update().get(pk=session.pk)
+        )
     )
     actions: list[Callable[[], Any]] = [create_session_events, stop]
     if stop_first:

@@ -74,6 +74,16 @@ jobs:
             echo "Current Render Development endpoint healthy; deployment attribution unavailable."
           fi
 
+      # The worker has no health check, so it deploys after the API proves that the
+      # commit and its migrations are live (#689). Without the secret, the step only
+      # writes a notice.
+      - name: Request the notification worker deploy
+        if: steps.deploy.outputs.deployed == 'true' && steps.identity.outcome == 'success'
+        env:
+          TAILTAG_DEPLOY_SHA: ${{ github.event_name == 'push' && github.sha || inputs.sha }}
+          RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL }}
+        run: python -m scripts.render_development_deploy --worker
+
       - name: Check out verifier revision
         if: steps.identity.outcome == 'success'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

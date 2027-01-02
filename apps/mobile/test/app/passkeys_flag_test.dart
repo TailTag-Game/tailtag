@@ -13,7 +13,7 @@ import "../support/auth_test_support.dart";
 // passkey entry point.
 
 const _on = ConventionReply(
-  body: '{"passkeys_enabled": true, "terms_required": false}',
+  body: '{"passkeys_enabled": true, "terms_required": false, "notifications_enabled": false}',
 );
 
 final Finder _button = find.byKey(const Key("access-passkey"));
@@ -34,7 +34,7 @@ Future<void> _foreground(AppHarness app) async {
 void main() {
   const offAnswers = {
     "stored false": ConventionReply(
-      body: '{"passkeys_enabled": false, "terms_required": false}',
+      body: '{"passkeys_enabled": false, "terms_required": false, "notifications_enabled": false}',
     ),
     "server error": ConventionReply(status: 500),
     "missing value": ConventionReply(),
@@ -78,7 +78,7 @@ void main() {
       network: network,
     );
     network.flags = const ConventionReply(
-      body: '{"passkeys_enabled": false, "terms_required": false}',
+      body: '{"passkeys_enabled": false, "terms_required": false, "notifications_enabled": false}',
     );
     await _foreground(app);
     expect(network.flagReads, 2);
@@ -152,7 +152,7 @@ void main() {
     expect(app.path, AppPaths.passkeys);
 
     network.flags = const ConventionReply(
-      body: '{"passkeys_enabled": false, "terms_required": false}',
+      body: '{"passkeys_enabled": false, "terms_required": false, "notifications_enabled": false}',
     );
     await _foreground(app);
     expect(network.flagReads, 2);

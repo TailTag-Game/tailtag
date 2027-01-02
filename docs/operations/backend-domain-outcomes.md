@@ -19,7 +19,8 @@ Each outcome is recorded twice, with the same values:
   and, when there is one, `tailtag.reason`. The cleanup signal and a hook
   invalidation are the exceptions: their count can be larger (see
   [catch request cleanup](#catch-request-cleanup) and
-  [catch request decisions](#catch-request-decisions));
+  [catch request decisions](#catch-request-decisions)). A skipped
+  [notification alert](#notification-alerts) can also have a larger count;
 - one INFO log line with `event` set to the signal, `tailtag_outcome`, and
   `tailtag_reason`, plus the usual `request_id`, `environment`, and `release`.
 
@@ -43,6 +44,7 @@ session ID, and never a credential or token.
 | `tailtag.accounts.apple_revocation` | Did Apple confirm that a player's Sign in with Apple grant is gone, and if not, why? |
 | `tailtag.accounts.deletion_sweep` | Did the daily sweep finish each unfinished account deletion, and if not, why? |
 | `tailtag.reports.created` | Did a player report store a new report, repeat an open one, or get refused, and why? |
+| `tailtag.notifications.alert` | Did the notification worker send an alert, fail to send it, or skip its events, and why? |
 
 ## Outcomes and reasons
 
@@ -187,6 +189,28 @@ The signal never carries the note, a name, a handle, or an ID.
 
 Monitor M10 fires on one `succeeded` outcome. See
 [field beta operations](field-beta-operations.md#monitors).
+
+### Notification alerts
+
+The [notification worker](notification-worker.md) records these outcomes (#689).
+`sent` and `failed` count alerts. One alert goes to every phone of one player and
+can cover many events. `skipped` counts events that caused no alert.
+
+| Outcome | Reason | Meaning |
+| --- | --- | --- |
+| `sent` | | At least one phone of the player has the alert, as far as the provider says. |
+| `failed` | `unknown_result` | The send ended in a timeout or an unexpected error. The worker never repeats it. |
+| `failed` | `refused` | The provider will never accept the message. |
+| `failed` | `phone_gone` | The provider no longer knows any phone of the player. The worker deleted them. |
+| `skipped` | `nothing_new` | The player already read the events, a request is no longer pending, or a session ended. |
+| `skipped` | `no_phone` | The player has no registered phone. This is the normal result for most players. |
+| `skipped` | `setting_off` | The player turned this kind of alert off. |
+| `skipped` | `recipient_ineligible` | The player has no enabled, completed profile, or did not accept the current terms. |
+| `skipped` | `too_old` | The event waited for more than 1 hour. |
+| `skipped` | `switch_off` | The event is older than the last change of the operator switch. |
+
+A temporary fault of the provider records nothing, because the worker tries again.
+If such a fault lasts, then the events end as `too_old`.
 
 ### Credential resolution
 

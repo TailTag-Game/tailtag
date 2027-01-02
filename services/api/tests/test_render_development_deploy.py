@@ -453,6 +453,34 @@ def test_main_turns_a_blocked_deploy_red_with_the_next_step(
     assert not output.exists()
 
 
+@pytest.mark.parametrize(
+    ("hook", "code", "calls"),
+    (
+        (HOOK, 0, [("POST", f"{HOOK}&ref={SHA}")]),
+        ("", 0, []),
+        ("https://x.test", 1, []),
+    ),
+    ids=("worker", "no-worker-yet", "unexpected-hook"),
+)
+def test_the_worker_deploys_the_same_commit_if_it_exists(
+    monkeypatch: MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    requests: list[tuple[str, str]],
+    hook: str,
+    code: int,
+    calls: list[tuple[str, str]],
+) -> None:
+    """#689 AC21b (W12): a missing worker does not fail the API deploy."""
+    monkeypatch.setenv("TAILTAG_DEPLOY_SHA", SHA)
+    monkeypatch.setenv("RENDER_DEVELOPMENT_WORKER_DEPLOY_HOOK_URL", hook)
+
+    assert deploy.worker_main() == code
+
+    captured = capsys.readouterr()
+    assert requests == calls
+    assert "SyntheticHookKey" not in captured.out + captured.err
+
+
 def _workflow(name: str) -> dict[Any, Any]:
     return cast(dict[Any, Any], yaml.safe_load((WORKFLOWS / name).read_text()))
 
@@ -470,8 +498,18 @@ def test_deploy_workflow_keeps_the_secret_and_inputs_inside_the_gate() -> None:
     assert job["environment"] == "render-development"
     secret_steps = [step for step in job["steps"] if "secrets." in str(step)]
     assert [step["name"] for step in secret_steps] == [
-        "Wait for CI and request the deploy"
+        "Wait for CI and request the deploy",
+        "Request the notification worker deploy",
     ]
+    # #689 AC21b: the worker follows the API, whose check proves the migrations.
+    names = [step.get("name") for step in job["steps"]]
+    worker = job["steps"][names.index("Request the notification worker deploy")]
+    assert names.index("Check pinned public Render Development identity") < (
+        names.index("Request the notification worker deploy")
+    )
+    assert worker["if"] == (
+        "steps.deploy.outputs.deployed == 'true' && steps.identity.outcome == 'success'"
+    )
     assert all("inputs." not in step.get("run", "") for step in job["steps"])
     assert {match.split("@", 1)[0] for match in re.findall(r"uses: (\S+)", text)} == {
         "actions/checkout",

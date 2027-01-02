@@ -281,6 +281,35 @@ def test_a_pinned_cleanup_cron_names_its_environment_but_passes_no_guard(
 
 
 @pytest.mark.usefixtures("render_pins")
+def test_a_pinned_worker_names_its_environment_but_passes_no_guard(
+    build_identity: ModuleType, tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """#689 AC21e: without a pin, and with the ID of another service, it fails."""
+    binding = importlib.import_module("config.replacement_target_binding")
+    metadata = tmp_path / "build-identity.json"
+    write_metadata(metadata, SOURCE_SHA)
+    worker_id = "srv-d0syntheticworker000"
+    actual = render_environment(worker_id)
+
+    with pytest.raises(ValueError):
+        build_identity._load_identity(metadata, actual)
+    monkeypatch.setitem(
+        binding._EXPECTED_RENDER_WORKER_DIGESTS,
+        "development",
+        binding.fingerprint_render_worker("development", worker_id),
+    )
+
+    identity = build_identity._load_identity(metadata, actual)
+    assert identity["environment"] == "development"
+    with pytest.raises(binding.TargetBindingError):
+        binding.validate_runtime_target(actual)
+    with pytest.raises(ValueError):
+        build_identity._load_identity(
+            metadata, render_environment("srv-d0anotherservice0000")
+        )
+
+
+@pytest.mark.usefixtures("render_pins")
 def test_render_staging_identity_requires_a_baked_source_sha(
     build_identity: ModuleType, tmp_path: Path
 ) -> None:

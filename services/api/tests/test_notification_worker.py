@@ -166,15 +166,15 @@ def test_a_stop_claims_nothing_new_and_finishes_the_started_sends() -> None:
     create_phone(scenario.catcher, "catcher-phone")
     turn_switch(on=True, ago=HOUR)
     add_event(scenario, REQUESTED)
-    worker = NotificationWorker(FakeSender(lambda *_: answer()), poll_seconds=0.01)
     sends: list[int] = []
 
-    def answer() -> SendResult:
+    def answer(installation_id: str, message: AlertMessage) -> SendResult:
         sends.append(1)
         worker.stop()
         time.sleep(0.5)
         return ACCEPTED
 
+    worker = NotificationWorker(FakeSender(answer), poll_seconds=0.01)
     worker.run()
     add_event(scenario, APPROVED)
     worker.run()
@@ -262,7 +262,7 @@ def test_the_worker_survives_a_database_outage(
     monkeypatch.setattr(worker, "_check_migrations", check)
     monkeypatch.setattr(worker_module, "claim_alerts", fail)
     monkeypatch.setattr(worker_module, "alerts_on_since", lambda: None)
-    monkeypatch.setattr(worker_module, "first_recent_event_id", lambda _: 0)
+    monkeypatch.setattr(worker_module, "first_recent_event_id", abs)
     monkeypatch.setattr(
         worker_module.connection, "close_if_unusable_or_obsolete", lambda: None
     )

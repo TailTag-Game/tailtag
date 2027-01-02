@@ -46,6 +46,7 @@ from tests.notification_worker_test_support import (
     pass_time,
     results,
     run_round,
+    sender_with,
     turn_switch,
 )
 from tests.observability_test_support import (
@@ -495,7 +496,7 @@ def test_a_new_try_reads_the_number_again_and_waits_longer_each_time(
 ) -> None:
     """AC29a: 30 seconds, then the double, and 5 minutes at most."""
     add_event(scenario, REQUESTED)
-    busy = FakeSender(lambda *_: TEMPORARY)
+    busy = sender_with(TEMPORARY)
     numbers: list[int] = []
 
     for wait in (30, 60, 120, 240, 300, 300):
@@ -515,9 +516,7 @@ def test_the_wait_of_the_provider_wins_if_it_is_longer(
 ) -> None:
     """AC29a: no other kind goes to the same player in that time."""
     add_event(scenario, REQUESTED)
-    run_round(
-        FakeSender(lambda *_: SendResult(SendOutcome.TEMPORARY, retry_after=7 * MINUTE))
-    )
+    run_round(sender_with(SendResult(SendOutcome.TEMPORARY, retry_after=7 * MINUTE)))
     add_event(scenario, AUTOMATIC)
 
     pass_time(6.9 * 60)
