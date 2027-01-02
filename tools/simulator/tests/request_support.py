@@ -128,6 +128,10 @@ class RequestWorld(PopulationWorld):
         self.refuse_submits = 0
         # Seconds between a committed decline and its response.
         self.decline_latency = 0.0
+        # Seconds between a catch history read and its response.
+        self.history_latency = 0.0
+        # Answers every catch history read with no catches.
+        self.hide_history = False
         self.overlap = False
         self.submitting = 0
         self.release = asyncio.Event()
@@ -165,6 +169,12 @@ class RequestWorld(PopulationWorld):
         response = self.serve(request)
         if self.decline_latency and request.url.path.endswith("/decline/"):
             await self.time.sleep(self.decline_latency)
+        if (request.method, request.url.path) == ("GET", "/api/catches/"):
+            if self.hide_history:
+                body = response.json() | {"catch_count": 0, "results": []}
+                response = httpx.Response(200, json=body)
+            if self.history_latency:
+                await self.time.sleep(self.history_latency)
         if submitting and self.lost_submits:
             # The submission committed; its response is lost.
             self.lost_submits -= 1

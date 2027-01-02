@@ -236,3 +236,46 @@ def test_a_later_cycle_never_resubmits_a_declined_pair(latency: float) -> None:
 
     assert run.population.passed, run.population.failure
     assert [row.state for row in world.gameplay.rows] == ["declined"]
+
+
+@pytest.mark.parametrize("latency", [0, 1.5])
+def test_an_approval_during_a_history_read_is_not_a_missing_catch(
+    latency: float,
+) -> None:
+    """With latency, the approval commits and answers after the history is read
+    and before its response arrives (Staging run 01ecc545).
+    """
+    config = request_config(
+        actors=1,
+        fursuits=1,
+        review={
+            "automatic_share": 0,
+            "approve_rate": 1,
+            "delay_min_seconds": 0,
+            "delay_max_seconds": 0,
+            "poll_seconds": 0.1,
+        },
+    )
+    world = RequestWorld(config)
+    world.history_latency = latency
+
+    run, compared = run_requests(world, config, reconcile=True)
+
+    assert run.population.passed, run.population.failure
+    assert totals(run, "approved", "history_reads") == {
+        "approved": 1,
+        "history_reads": 1,
+    }
+    assert compared is not None and compared.passed, compared
+
+
+def test_a_known_catch_missing_from_the_history_fails_correctness() -> None:
+    config = request_config(actors=1, fursuits=1, review={"automatic_share": 1})
+    world = RequestWorld(config)
+    world.hide_history = True
+
+    run, _ = run_requests(world, config)
+
+    assert len(world.gameplay.catches) == 1
+    assert not run.population.passed
+    assert run.traffic["stop_reason"] == "correctness"
