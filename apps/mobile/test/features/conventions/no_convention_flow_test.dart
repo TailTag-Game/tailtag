@@ -5,6 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:tailtag_mobile/app/router.dart";
 import "package:tailtag_mobile/core/auth/auth_state.dart";
 import "package:tailtag_mobile/core/fursuits/fursuit.dart";
+import "package:tailtag_mobile/core/fursuits/fursuit_providers.dart";
 import "package:tailtag_mobile/core/session/foreground_signal.dart";
 import "package:tailtag_mobile/core/ui/generic_error.dart";
 import "package:tailtag_mobile/core/ui/widgets/tailtag_button.dart";
@@ -575,6 +576,54 @@ void main() {
 
         expect(_top(app), AppPaths.registerSuit);
         expect(find.text("Half typed"), findsOneWidget);
+      });
+    }
+
+    for (final (label, first, next) in [
+      ("goes away", _openCon(), null),
+      ("appears", null, _openCon()),
+    ]) {
+      testWidgets("when it $label during an approval change, the switch shows "
+          "the saved mode", (tester) async {
+        const list = "GET $homeSuits";
+        final network = ScriptedNetwork([200])
+          ..enqueueSelection(ConventionReply.selection(first))
+          ..enqueueSelection(ConventionReply.selection(next))
+          // A press on Home reads the selection again.
+          ..enqueueSelection(ConventionReply.selection(next))
+          ..enqueueHome(homeSuits, ConventionReply.list([suitJson(5)]))
+          ..enqueueSuit("PATCH /api/fursuits/5/", ConventionReply.stalled);
+        final app = await openNoConvention(tester, network: network);
+        // Each read before the save ends still gives the old mode.
+        for (var i = 0; i < 8; i++) {
+          network.enqueueSuit(list, ConventionReply.list([suitJson(5)]));
+        }
+        bool automatic() =>
+            tester.widget<SwitchListTile>(_key("suit-approval")).value;
+        await app.tap("nav-suits");
+        await app.tap("suit-row-5");
+        await app.tap("suit-approval");
+        await _reload(app);
+        expect(automatic(), isFalse);
+
+        final saved = suitJson(5).replaceFirst('"manual"', '"automatic"');
+        final before = network.suitRequests
+            .where((item) => item.request == list)
+            .length;
+        for (var i = before; i < 8; i++) {
+          // Takes the old answers that no read used.
+          await app.container.read(fursuitRepositoryProvider).listFursuits();
+        }
+        // The hidden home can read the suits too.
+        for (var i = 0; i < 3; i++) {
+          network.enqueueSuit(list, ConventionReply.list([saved]));
+        }
+        network.releaseSuit(0, ConventionReply(body: saved));
+        await app.settle();
+
+        expect(automatic(), isTrue);
+        await app.tap("nav-home");
+        expect(_card, next == null ? findsOneWidget : findsNothing);
       });
     }
 

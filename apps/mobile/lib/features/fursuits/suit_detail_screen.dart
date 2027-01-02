@@ -126,10 +126,16 @@ class _SuitDetailScreenState extends ConsumerState<SuitDetailScreen> {
   }
 
   Future<void> _setApproval(bool automatic) async {
-    await _controller.setApprovalMode(
+    final controller = _controller;
+    await controller.setApprovalMode(
       widget.fursuitId,
       automatic ? CatchApprovalMode.automatic : CatchApprovalMode.manual,
     );
+    // The selected convention can change during the save. The screen then shows
+    // other suit data, which the result did not reach, so it reads again.
+    if (mounted && _controller != controller) {
+      unawaited(_controller.read());
+    }
   }
 
   @override
