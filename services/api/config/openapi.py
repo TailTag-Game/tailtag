@@ -49,6 +49,7 @@ _REQUIRED_BODY_OPERATIONS = frozenset(
         "catch_incoming_requests_decline",
         "reports_create",
         "account_apple_revocation_create",
+        "events_mark_read",
     }
 )
 

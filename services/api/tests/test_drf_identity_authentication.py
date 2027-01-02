@@ -356,6 +356,7 @@ def test_identity_authentication_adds_only_current_user_identity_route_alongside
         "/api/profile/avatar/",
         "/api/profile/terms/",
         "/api/reports/",
+        "/api/events/read/",
         "/api/conventions/",
         "/api/conventions/{id}/",
         "/api/conventions/active/",

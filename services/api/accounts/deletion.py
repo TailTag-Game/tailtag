@@ -42,6 +42,7 @@ from conventions.models import (
 from fursuits.models import Fursuit, FursuitTag
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
 from operator_audit.models import OperatorAuditEvent
+from player_events.services import delete_account_events
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
 from reports.services import delete_account_reports
@@ -285,8 +286,8 @@ def _delete_rows(user: User, *, avatar_key: str | None) -> list[str]:
     """Delete every row that the account owns and return its image keys.
 
     Rows of other players that point at the account's suits go too: their
-    catches, requests, and blocks of those suits (#555 G4, G5). The caller holds
-    the profile and user locks.
+    catches, requests, blocks, and events of those suits (#555 G4, G5, #687). The
+    caller holds the profile and user locks.
     """
     # Plain FOR UPDATE, not FOR NO KEY UPDATE: it stops a new session,
     # credential, or request that references these rows during the purge.
@@ -312,6 +313,8 @@ def _delete_rows(user: User, *, avatar_key: str | None) -> list[str]:
         CatchBlock.objects.filter(touches_account | Q(player=user)),
     ):
         queryset.delete()
+    # After the catches, which is the lock order of an operator's catch removal.
+    delete_account_events(user, suit_ids=suit_ids)
     FursuitCatchCredential.objects.filter(activation_id__in=activation_ids).delete()
     FursuitCatchSession.objects.filter(activation_id__in=activation_ids).delete()
     FursuitActivation.objects.filter(pk__in=activation_ids).delete()

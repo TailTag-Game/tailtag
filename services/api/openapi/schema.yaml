@@ -2194,6 +2194,39 @@ paths:
                 required:
                 - detail
           description: No convention found matching the given ID.
+  /api/events/read/:
+    post:
+      operationId: events_mark_read
+      description: Mark the caller's own events of one kind as read. An event that
+        is not visible yet stays unread, for example a decline in its first 10 seconds.
+        A repeat changes nothing and returns 204 too.
+      tags:
+      - events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventReadPayload'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: The events are read.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventReadError'
+          description: invalid_request
+        '401':
+          description: Authentication failed.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailError'
+          description: The caller has no enabled, completed profile.
   /api/feature-flags/:
     get:
       operationId: feature_flags_retrieve
@@ -4179,6 +4212,33 @@ components:
       - code
       - detail
       - retry_after_seconds
+    EventReadPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - catch_requested
+          - catch_automatic
+          - catch_approved
+          - catch_declined
+          - session_ending
+      required:
+      - kind
+    EventReadError:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_request
+        detail:
+          type: string
+      required:
+      - code
+      - detail
     AppleRevocationPayload:
       type: object
       properties:

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from django.core.files.base import ContentFile
+from django.db.models import Q
 from django.utils import timezone
 
 from accounts import deletion
@@ -41,6 +42,7 @@ from operator_audit.models import (
     OperatorAuditOutcome,
     OperatorTargetType,
 )
+from player_events.models import PlayerEvent, PlayerEventKind
 from profiles.models import PlayerProfile
 from rehearsal.models import StagingResetIdentity
 from tests.account_deletion_test_support import FakeDeleter
@@ -55,6 +57,7 @@ from tests.fursuit_tag_test_support import (
     create_suit,
     read_payload,
 )
+from tests.player_event_test_support import create_event
 from tests.profile_test_support import RecordingStorage
 
 AVATAR_KEY = "images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"
@@ -107,6 +110,22 @@ def _catch(player: User, activation: FursuitActivation, session: object) -> None
     )
 
 
+def _events(catcher: User, activation: FursuitActivation) -> None:
+    """A request, an approval, and a session end for one suit (#687)."""
+    for kind, player_id in (
+        (PlayerEventKind.CATCH_REQUESTED, catcher.pk),
+        (PlayerEventKind.CATCH_APPROVED, catcher.pk),
+        (PlayerEventKind.SESSION_ENDING, None),
+    ):
+        create_event(
+            kind,
+            fursuit=activation.fursuit,
+            convention=activation.convention,
+            player_id=player_id,
+            catch_request_number=None if player_id is None else activation.pk,
+        )
+
+
 def _build_world(storage: RecordingStorage | None = None) -> World:
     """The deleted player and the other player catch, ask, and block both ways.
 
@@ -145,6 +164,10 @@ def _build_world(storage: RecordingStorage | None = None) -> World:
         player=deleted, fursuit=other_suit, convention=convention, created_at=now
     )
 
+    _events(other, scenario.activation)
+    _events(deleted, other_activation)
+    _events(other, third_activation)
+
     for key in (AVATAR_KEY, SUIT_KEY, OTHER_SUIT_KEY):
         storage.save(key, ContentFile(b"image"))
     Fursuit.objects.filter(pk=other_suit.pk).update(photo_key=OTHER_SUIT_KEY)
@@ -175,6 +198,11 @@ def _owned_row_counts(user_id: int) -> dict[str, int]:
         + CatchRequest.objects.filter(fursuit__owner_id=user_id).count(),
         "blocks": CatchBlock.objects.filter(player_id=user_id).count()
         + CatchBlock.objects.filter(fursuit__owner_id=user_id).count(),
+        "events": PlayerEvent.objects.filter(
+            Q(recipient_id=user_id)
+            | Q(player_id=user_id)
+            | Q(fursuit__owner_id=user_id)
+        ).count(),
     }
 
 
@@ -185,7 +213,9 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
         Fursuit.objects.filter(owner=world.other).count(),
         Catch.objects.filter(fursuit__owner=world.third).count(),
         CatchRequest.objects.filter(fursuit__owner=world.third).count(),
+        PlayerEvent.objects.filter(fursuit__owner=world.third).count(),
     )
+    assert other_before[-1] == 3
     deleted_id = world.deleted.pk
     handle = PlayerProfile.objects.get(user_id=deleted_id).handle
     assert handle is not None
@@ -216,6 +246,7 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
         Fursuit.objects.filter(owner=world.other).count(),
         Catch.objects.filter(fursuit__owner=world.third).count(),
         CatchRequest.objects.filter(fursuit__owner=world.third).count(),
+        PlayerEvent.objects.filter(fursuit__owner=world.third).count(),
     ) == other_before
     assert PlayerProfile.objects.filter(user=world.other).exists()
     assert world.storage.exists(OTHER_SUIT_KEY)

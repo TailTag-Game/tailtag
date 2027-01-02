@@ -21,6 +21,7 @@ from conventions.models import (
 )
 from conventions.review_deadline import apply_review_schedule
 from fursuits.models import Fursuit
+from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 
 from . import baseline
@@ -211,6 +212,19 @@ def _assert_closure(
         .exists()
     ):
         raise ResetSafetyError
+    # Events follow the block closure. A session event has no player (#687).
+    people = (identity.owner_id, identity.catcher_id)
+    if (
+        PlayerEvent.objects.filter(Q(fursuit_id__in=ids) | Q(convention=convention))
+        .exclude(
+            Q(player_id__in=people) | Q(player__isnull=True),
+            recipient_id__in=people,
+            fursuit_id__in=ids,
+            convention=convention,
+        )
+        .exists()
+    ):
+        raise ResetSafetyError
 
 
 def _profiles(identity: StagingResetIdentity) -> None:
@@ -344,6 +358,9 @@ def validate_baseline(identity: StagingResetIdentity) -> dict[str, int]:
         or CatchBlock.objects.filter(
             fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
         ).exists()
+        or PlayerEvent.objects.filter(
+            fursuit_id__in=(identity.first_fursuit_id, identity.second_fursuit_id)
+        ).exists()
         or FursuitCatchSession.objects.filter(
             activation__fursuit_id__in=(
                 identity.first_fursuit_id,
@@ -405,6 +422,9 @@ def reset_baseline(configuration: ResetConfiguration) -> dict[str, int]:
         ).delete()
         CatchRequest.objects.filter(catch_session_id__in=session_ids).delete()
         Catch.objects.filter(catch_session_id__in=session_ids).delete()
+        PlayerEvent.objects.filter(
+            fursuit__in=(first, second), convention=convention
+        ).delete()
         FursuitCatchCredential.objects.filter(activation_id__in=activation_ids).delete()
         FursuitCatchSession.objects.filter(pk__in=session_ids).delete()
         FursuitActivation.objects.filter(pk__in=activation_ids).delete()

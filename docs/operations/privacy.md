@@ -47,13 +47,19 @@ has no tracking SDK.
 | Contact Info › Email Address | Yes | Yes | App Functionality | Sign-in |
 | Contact Info › Name | Yes | Yes | App Functionality | Sign-in details from Google or Apple, and the display name |
 | User Content › Photos or Videos | Yes | Yes | App Functionality | Profile photo and suit photos |
-| User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, blocks, and reports |
+| User Content › Gameplay Content | Yes | Yes | App Functionality | Suits, tags, catches, catch requests, blocks, reports, and player events with their read marks |
 | Identifiers › User ID | Yes | Yes | App Functionality | Sign-in account and handle |
 | Diagnostics › Crash Data | Yes | Yes | App Functionality | App error reports |
 | Diagnostics › Performance Data | Yes | Yes | App Functionality | Server error, trace, and performance reports, and the API call durations in app error reports |
 | Diagnostics › Other Diagnostic Data | Yes | Yes | App Functionality | Server request logs, and the app events and network type in app error reports |
 | Location › Coarse Location | Yes | Yes | App Functionality | Sign-in sessions: Clerk records the city and country of each session |
 | Precise Location, Usage Data, Health, Financial, Contacts, Browsing History, Search History, Sensitive Info, Purchases | No | | | |
+
+A player event records something that happened to a player, such as an approved
+catch. Its read mark is a yes or no with no time, and only the unread sign in the
+app uses it. TailTag treats it as game state, so Usage Data stays No. Neither
+store names this case. The owner decided it on 01-01-2027
+([#687](https://github.com/TailTag-Game/tailtag/issues/687) E6).
 
 App error reports hold no player or device identifier. The three Diagnostics
 rows still say "linked", because TailTag can connect a report to a player in
@@ -88,7 +94,7 @@ answers have no ML Kit rows.
 | Personal info › User IDs | Yes | Required | App functionality, Account management | Sign-in account and handle |
 | Photos and videos › Photos | Yes | Optional | App functionality | Profile photo and suit photos |
 | App activity › Other user-generated content | Yes | Optional | App functionality | Suit names, bios, and tags |
-| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, and convention sign-ups. Reports that a player sends, and reports about a player ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). |
+| App activity › Other actions | Yes | Required | App functionality | Gameplay: catches, catch requests, blocks, convention sign-ups, and player events with their read marks ([#687](https://github.com/TailTag-Game/tailtag/issues/687)). Reports that a player sends, and reports about a player ([#567](https://github.com/TailTag-Game/tailtag/issues/567)). |
 | App info and performance › Crash logs | Yes | Required | App functionality, Analytics | App error reports |
 | App info and performance › Diagnostics | Yes | Required | App functionality, Analytics | Server error, trace, and performance reports, server request logs, app error reports, and Google ML Kit diagnostics |
 | Location › Approximate location | Yes | Required | Fraud prevention, security, and compliance | Sign-in sessions: Clerk records the city and country of each session |

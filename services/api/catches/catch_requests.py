@@ -12,9 +12,10 @@ Two implementation choices from the #505 refinement apply here:
 - The PlayerProfile tier comes first and locks the catcher and owner profiles
   in pk order. Two players who catch each other's suits cannot deadlock.
 
-A submission writes only its own request and catch. It takes an exclusive lock on
-the catcher's profile and shared locks on every other row that its checks read, so
-players can submit at one convention, or for one suit, at the same time (#662).
+A submission writes only its own request and catch, and last the event for the suit
+owner (#687). It takes an exclusive lock on the catcher's profile and shared locks on
+every other row that its checks read, so players can submit at one convention, or for
+one suit, at the same time (#662).
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ from conventions.review_deadline import database_now, review_window_open
 from fursuits.models import CatchApprovalMode, Fursuit, FursuitTag
 from fursuits.tags import TagPayloadInvalidError, parse_tag_payload
 from observability.outcomes import Reason
+from player_events.services import record_suiter_event
 from profiles.eligibility import is_participation_eligible
 from profiles.models import PlayerProfile
 
@@ -140,7 +142,7 @@ def approve_request_in_transaction(
 
     The caller holds the contract locks and passes the database time read after
     them. The catch time is the request time. Automatic approval uses this now,
-    and the #506 owner approval reuses it.
+    and the #506 owner approval reuses it. Each caller stores its own event (#687).
     """
     request.state = CatchRequestState.APPROVED
     request.approved_at = approved_at
@@ -288,7 +290,7 @@ def _submit(user: User, found: _Discovery) -> SubmissionResult:
         if is_blocked(**trio):
             raise CatchRequestTargetUnavailableError(Reason.BLOCKED)
         # Check 11: the trio cooldown and the per-player limit (#506).
-        check_submission_allowed(**trio, now=now)
+        history = check_submission_allowed(**trio, now=now)
 
         request = CatchRequest.objects.create(
             player_id=player_id,
@@ -301,10 +303,19 @@ def _submit(user: User, found: _Discovery) -> SubmissionResult:
         )
         request.fursuit = fursuit
         request.convention = convention
-        if fursuit.catch_approval_mode != CatchApprovalMode.AUTOMATIC.value:
+        automatic = fursuit.catch_approval_mode == CatchApprovalMode.AUTOMATIC.value
+        catch = None
+        if automatic:
+            catch = approve_request_in_transaction(request, approved_at=now)
+            catch.fursuit = fursuit
+        record_suiter_event(
+            request,
+            owner_id=found.owner_id,
+            counted_declines=history.counted_declines,
+            automatic=automatic,
+        )
+        if catch is None:
             return SubmissionResult(SubmissionOutcome.PENDING, request, None)
-        catch = approve_request_in_transaction(request, approved_at=now)
-        catch.fursuit = fursuit
         return SubmissionResult(SubmissionOutcome.APPROVED, request, catch)
 
 

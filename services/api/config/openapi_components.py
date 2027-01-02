@@ -37,6 +37,15 @@ REPORT_REASONS: Final = (
     "other",
 )
 REPORT_NOTE_MAX_LENGTH: Final = 500
+# A mirror of player_events.models.PlayerEventKind.
+# tests/test_player_events.py keeps them equal.
+PLAYER_EVENT_KINDS: Final = (
+    "catch_requested",
+    "catch_automatic",
+    "catch_approved",
+    "catch_declined",
+    "session_ending",
+)
 APPLE_CODE_MAX_LENGTH: Final = 1024
 PLAYER_REQUEST_STATES: Final = (
     "pending",
@@ -391,6 +400,22 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
             "retry_after_seconds": {"type": "integer", "minimum": 1},
         },
         "required": ["code", "detail", "retry_after_seconds"],
+    },
+    # #687: read marks of player events.
+    "EventReadPayload": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"kind": {"type": "string", "enum": list(PLAYER_EVENT_KINDS)}},
+        "required": ["kind"],
+    },
+    "EventReadError": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "code": {"type": "string", "enum": ["invalid_request"]},
+            "detail": {"type": "string"},
+        },
+        "required": ["code", "detail"],
     },
     # #561: Sign in with Apple revocation.
     "AppleRevocationPayload": {

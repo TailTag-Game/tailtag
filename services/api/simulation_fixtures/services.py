@@ -27,6 +27,7 @@ from conventions.models import Convention, ConventionEnrollment, ConventionStatu
 from conventions.review_deadline import apply_review_schedule, database_now
 from fursuits import services as fursuit_services
 from fursuits.models import Fursuit
+from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 from simulation_fixtures import images
 from simulation_fixtures.models import (
@@ -325,6 +326,16 @@ def dirty_indexes(users: Mapping[int, User]) -> list[int]:
         )
         | set(
             CatchBlock.objects.filter(player_id__in=user_ids).values_list(
+                "player_id", flat=True
+            )
+        )
+        | set(
+            PlayerEvent.objects.filter(recipient_id__in=user_ids).values_list(
+                "recipient_id", flat=True
+            )
+        )
+        | set(
+            PlayerEvent.objects.filter(player_id__in=user_ids).values_list(
                 "player_id", flat=True
             )
         )
