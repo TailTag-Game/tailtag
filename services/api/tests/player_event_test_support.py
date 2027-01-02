@@ -5,9 +5,8 @@ from __future__ import annotations
 from itertools import count
 from typing import Any, Final
 
-from django.utils import timezone
-
 from conventions.models import Convention
+from conventions.review_deadline import database_now
 from fursuits.models import Fursuit
 from player_events.models import (
     RESULT_KINDS,
@@ -33,7 +32,8 @@ def create_event(
     The suit owner gets the event, unless the kind is a result for the catcher. The
     request number can be any number, because no foreign key points at a request.
     """
-    now = timezone.now()
+    # The database clock decides what is visible, and it can be a little behind.
+    now = database_now()
     defaults: dict[str, Any] = {
         "recipient_id": player_id if kind in RESULT_KINDS else fursuit.owner_id,
         "catch_request_number": None if player_id is None else 1,
