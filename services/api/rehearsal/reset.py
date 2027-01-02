@@ -21,6 +21,10 @@ from conventions.models import (
 )
 from conventions.review_deadline import apply_review_schedule
 from fursuits.models import Fursuit
+from notifications.services import (
+    delete_player_notifications,
+    players_with_notifications,
+)
 from player_events.models import PlayerEvent
 from player_events.services import delete_events
 from profiles.models import PlayerProfile
@@ -374,6 +378,7 @@ def validate_baseline(identity: StagingResetIdentity) -> dict[str, int]:
                 identity.second_fursuit_id,
             )
         ).exists()
+        or players_with_notifications([identity.owner_id, identity.catcher_id])
     ):
         raise ResetSafetyError
     return dict(_COUNTS)
@@ -428,6 +433,7 @@ def reset_baseline(configuration: ResetConfiguration) -> dict[str, int]:
                 fursuit__in=(first, second), convention=convention
             )
         )
+        delete_player_notifications([identity.owner_id, identity.catcher_id])
         FursuitCatchCredential.objects.filter(activation_id__in=activation_ids).delete()
         FursuitCatchSession.objects.filter(pk__in=session_ids).delete()
         FursuitActivation.objects.filter(pk__in=activation_ids).delete()

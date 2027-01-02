@@ -32,6 +32,7 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit, FursuitTag
+from notifications.services import delete_player_notifications
 from player_events.models import PlayerEvent
 from player_events.services import delete_events
 from profiles.models import PlayerProfile
@@ -251,8 +252,9 @@ def _delete_run_state(run: FixtureRun, indexes: list[int]) -> None:
         # Every foreign key into these tables is PROTECT, so a row outside the set
         # that still references one of them blocks the delete and refuses the run.
         # Blocks and catch requests go first, with the catch filter, and events follow
-        # the catches, which is the contract lock order. The closed cleanup report has
-        # no key for them, so the simulator wire shape stays unchanged.
+        # the catches, which is the contract lock order. Phones and settings have no
+        # convention, so they go with their player (#688). The closed cleanup report
+        # has no key for them, so the simulator wire shape stays unchanged.
         _delete(
             CatchBlock.objects.filter(
                 Q(player_id__in=provisioned_ids)
@@ -282,6 +284,7 @@ def _delete_run_state(run: FixtureRun, indexes: list[int]) -> None:
                 | Q(convention_id=convention_id)
             )
         )
+        delete_player_notifications(provisioned_ids)
         counts = {
             "catch": deleted_catches,
             "credential": _delete(

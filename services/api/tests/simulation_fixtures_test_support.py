@@ -17,6 +17,7 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit
+from notifications.models import NotificationSettings, Phone
 from player_events.models import PlayerEvent
 from profiles.models import PlayerProfile
 from simulation_fixtures.models import FixtureObject, FixtureRun
@@ -70,6 +71,8 @@ def world(*, slots: bool = True) -> dict[str, Any]:
         "credentials": FursuitCatchCredential.objects.count(),
         "catches": Catch.objects.count(),
         "events": list(PlayerEvent.objects.order_by("pk").values()),
+        "phones": list(Phone.objects.order_by("pk").values()),
+        "settings": list(NotificationSettings.objects.order_by("pk").values()),
         "avatars": sorted(
             PlayerProfile.objects.values_list("avatar_key", flat=True),
             key=str,

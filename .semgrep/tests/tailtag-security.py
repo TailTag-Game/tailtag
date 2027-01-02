@@ -339,6 +339,18 @@ _LOGGER.error("Upload failed", extra={"stage": presigned_url})
 _LOGGER.error("Failed", extra={"stage": stage, "detail": session_cookie})
 # ruleid: tailtag.logging.sensitive-argument
 _LOGGER.error("Failed", extra={"authorization": header})
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.info("Registered %s", phone.installation_id)
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.info(phone.installation_id)
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.error(request_token, extra={"stage": stage})
+# ok: tailtag.logging.sensitive-argument
+_LOGGER.warning("The token was rejected.")
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.error("Failed", extra={"stage": installation_id})
+# ruleid: tailtag.logging.sensitive-argument
+_LOGGER.error("Failed", extra={"installation_id": value})
 # ok: tailtag.logging.sensitive-argument
 _LOGGER.info(
     "Operator removed catch %s (catcher_user_id=%s).", catch_pk, catcher_user_id

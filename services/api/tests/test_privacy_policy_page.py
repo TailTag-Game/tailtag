@@ -40,6 +40,10 @@ def test_the_policy_is_public_static_html_with_no_cookie() -> None:
         ),
         # What a suit owner sees about catches (#647 AC14).
         "A suit owner sees how often players caught the suit, with no names.",
+        # The phones and the settings, and how long they stay (#688 AC20).
+        "If you turn on notifications: an installation ID for each of your phones",
+        "until about 60 days after you last open the app",
+        "If you turn on notifications: which notifications you want",
     ],
 )
 def test_the_policy_holds_each_required_statement(statement: str) -> None:
@@ -101,3 +105,11 @@ def test_the_deletion_page_links_to_the_policy() -> None:
     page = Client().get(DELETION_PATH).content.decode()
 
     assert f'href="{PRIVACY_PATH}"' in page
+
+
+def test_the_deletion_page_names_the_phones_and_the_settings() -> None:
+    """#688 AC20."""
+    page = Client().get(DELETION_PATH).content.decode()
+
+    assert "The phones that you registered for notifications" in page
+    assert "your notification settings" in page

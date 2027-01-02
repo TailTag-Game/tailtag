@@ -46,6 +46,10 @@ PLAYER_EVENT_KINDS: Final = (
     "catch_declined",
     "session_ending",
 )
+# Mirrors of notifications.models and notifications.serializers.
+# tests/test_notifications.py keeps them equal.
+INSTALLATION_ID_LENGTH: Final = 64
+CATCH_REQUEST_ALERTS: Final = ("balanced", "quiet", "off")
 APPLE_CODE_MAX_LENGTH: Final = 1024
 PLAYER_REQUEST_STATES: Final = (
     "pending",
@@ -60,6 +64,18 @@ SUBMISSION_OUTCOMES: Final = (
     "already_pending",
     "already_caught",
 )
+
+_NOTIFICATION_SETTINGS: Final[dict[str, object]] = {
+    "catch_requests": {"$ref": "#/components/schemas/CatchRequestAlerts"},
+    "catch_results": {
+        "type": "boolean",
+        "description": "Alerts about approved catches of the caller.",
+    },
+    "session_reminders": {
+        "type": "boolean",
+        "description": "The alert before a catch session of the caller ends.",
+    },
+}
 
 CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
     "CatchApprovalMode": {
@@ -409,6 +425,53 @@ CATCH_REQUEST_COMPONENTS: Final[dict[str, dict[str, object]]] = {
         "required": ["kind"],
     },
     "EventReadError": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "code": {"type": "string", "enum": ["invalid_request"]},
+            "detail": {"type": "string"},
+        },
+        "required": ["code", "detail"],
+    },
+    # #688: phones and notification settings. No response has an installation ID.
+    "PhonePayload": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "installation_id": {
+                "type": "string",
+                "description": (
+                    "The Firebase installation ID of this copy of the app. It is "
+                    "private data. Never send a push token."
+                ),
+                "minLength": 1,
+                "maxLength": INSTALLATION_ID_LENGTH,
+                "pattern": "^[A-Za-z0-9_-]+$",
+            }
+        },
+        "required": ["installation_id"],
+    },
+    "CatchRequestAlerts": {
+        "type": "string",
+        "enum": list(CATCH_REQUEST_ALERTS),
+        "description": (
+            "Every alert about the caller's suits: new requests and automatic "
+            "catches. quiet sends them with no sound, and off sends none."
+        ),
+    },
+    "NotificationSettings": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": _NOTIFICATION_SETTINGS,
+        "required": list(_NOTIFICATION_SETTINGS),
+    },
+    "NotificationSettingsChange": {
+        "type": "object",
+        "additionalProperties": False,
+        "minProperties": 1,
+        "properties": _NOTIFICATION_SETTINGS,
+    },
+    "NotificationError": {
         "type": "object",
         "additionalProperties": False,
         "properties": {

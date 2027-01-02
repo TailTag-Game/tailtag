@@ -31,6 +31,7 @@ from catches.models import (
 )
 from conventions.models import Convention, ConventionEnrollment
 from conventions.services import set_convention_admin_state
+from notifications.models import Phone
 from player_events.models import PlayerEvent, PlayerEventKind
 from tests.authentication_support import force_authenticated_client
 from tests.fursuit_tag_test_support import (
@@ -41,6 +42,7 @@ from tests.fursuit_tag_test_support import (
     create_preview_scenario,
     owner_client,
 )
+from tests.notification_test_support import create_phone
 from tests.observability_test_support import (
     CapturingTransport,
     JsonLogCapture,
@@ -183,8 +185,12 @@ def test_cleanup_deletes_closed_history_and_keeps_catches(
     first = _cleanup()
     second = _cleanup()
 
-    assert first == ("Deleted 5 catch requests, 1 blocks, 0 reports, and 2 events.\n")
-    assert second == ("Deleted 0 catch requests, 0 blocks, 0 reports, and 0 events.\n")
+    assert first == (
+        "Deleted 5 catch requests, 1 blocks, 0 reports, 2 events, and 0 phones.\n"
+    )
+    assert second == (
+        "Deleted 0 catch requests, 0 blocks, 0 reports, 0 events, and 0 phones.\n"
+    )
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert not CatchBlock.objects.filter(convention=scenario.convention).exists()
     assert sorted(CatchRequest.objects.values_list("pk", flat=True)) == sorted(
@@ -268,7 +274,9 @@ def test_a_failed_convention_keeps_its_rows_and_the_next_run_retries(
     retry = _cleanup()
 
     assert after_failure == (True, False)
-    assert retry == ("Deleted 1 catch requests, 0 blocks, 0 reports, and 0 events.\n")
+    assert retry == (
+        "Deleted 1 catch requests, 0 blocks, 0 reports, 0 events, and 0 phones.\n"
+    )
     assert list(
         CleanupRun.objects.order_by("pk").values_list(
             "outcome", "deleted_requests", "failed_conventions"
@@ -318,7 +326,9 @@ def test_a_failed_run_record_write_never_changes_the_cleanup_run(
 
     output = _cleanup()
 
-    assert output == ("Deleted 1 catch requests, 0 blocks, 0 reports, and 0 events.\n")
+    assert output == (
+        "Deleted 1 catch requests, 0 blocks, 0 reports, 0 events, and 0 phones.\n"
+    )
     assert not CatchRequest.objects.filter(convention=scenario.convention).exists()
     assert telemetry.check_ins() == [
         ("catch-request-cleanup", "in_progress"),
@@ -338,7 +348,7 @@ def test_cleanup_deletes_events_that_outlived_their_requests() -> None:
     _close(scenario.convention)
 
     assert _cleanup() == (
-        "Deleted 0 catch requests, 0 blocks, 0 reports, and 1 events.\n"
+        "Deleted 0 catch requests, 0 blocks, 0 reports, 1 events, and 0 phones.\n"
     )
     assert not PlayerEvent.objects.exists()
 
@@ -404,6 +414,42 @@ def test_a_failed_session_event_cleanup_fails_the_run(
     assert CleanupRun.objects.get().outcome == "failed"
     assert [status for _, status in telemetry.check_ins()] == ["in_progress", "error"]
     assert "forced session event failure" not in telemetry.logs.text
+
+
+def test_cleanup_deletes_a_phone_after_60_days_with_no_refresh() -> None:
+    """#688 AC15a: a convention does not need to close first."""
+    player, _ = create_player("cleanup_phone")
+    limit, minute = datetime.timedelta(days=60), datetime.timedelta(minutes=1)
+    create_phone(player, "old-phone", age=limit + minute)
+    kept = create_phone(player, "phone-in-use", age=limit - minute)
+
+    first, second = _cleanup(), _cleanup()
+
+    assert first.endswith("0 events, and 1 phones.\n")
+    assert second.endswith("0 events, and 0 phones.\n")
+    assert Phone.objects.get() == kept
+
+
+def test_a_failed_phone_cleanup_fails_the_run(
+    telemetry: Telemetry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#688 AC15a: the conventions are clean, and operators see the failure."""
+    scenario = create_preview_scenario("cleanup_phone_failure")
+    _row(scenario, CatchRequestState.PENDING)
+    _close(scenario.convention)
+
+    def fault() -> int:
+        raise DatabaseError("forced phone failure")
+
+    monkeypatch.setattr(request_cleanup, "delete_old_phones", fault)
+
+    with pytest.raises(CommandError, match="Phone cleanup failed"):
+        _cleanup()
+
+    assert not CatchRequest.objects.exists()
+    assert CleanupRun.objects.get().outcome == "failed"
+    assert [status for _, status in telemetry.check_ins()] == ["in_progress", "error"]
+    assert "forced phone failure" not in telemetry.logs.text
 
 
 class _FailingUpdate:

@@ -22,6 +22,8 @@ For each convention whose stored `review_deadline_at` is at or before the databa
 
 Cleanup also deletes each `session_ending` event that is 29 days old or older, in any convention. The next run is then less than 30 days after the event.
 
+Cleanup also deletes each registered phone that sent no refresh for 60 days ([#688](https://github.com/TailTag-Game/tailtag/issues/688)). A registered phone is one copy of the app that can get notifications. The app refreshes it at each start.
+
 Cleanup never changes or deletes a catch. A catch keeps `caught_at` and `approved_at`. Cleanup skips a convention with an open window or with no time zone.
 
 Each convention runs in one transaction. Cleanup locks the convention row first, so it waits for any request action in flight. After the deadline, no action can write, so the delete is final.
@@ -30,7 +32,7 @@ Cleanup runs whatever the `CATCH_REQUESTS_ENABLED` gate value is. With no histor
 
 ## Run record
 
-Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and four counts: deleted requests, deleted blocks, failed conventions, and deleted reports. It holds no convention, request, block, or player ID. It has no count of deleted player events. Only the command output shows that number.
+Each run also stores one `CleanupRun` row for the [operator console](operator-console.md#overview) (#549). The row holds the start time, the finish time, the outcome, and four counts: deleted requests, deleted blocks, failed conventions, and deleted reports. It holds no convention, request, block, or player ID. It has no count of deleted player events or phones. Only the command output shows these numbers.
 
 The outcome is `running` until the run ends, then `succeeded` or `failed`. If the row write fails, the run goes on. The Sentry check-ins and the outcome signal do not change. No job prunes these rows.
 
@@ -40,6 +42,7 @@ The outcome is `running` until the run ends, then `succeeded` or `failed`. If th
 | --- | --- |
 | Request rows and blocks | Hidden from players and owners at the deadline. Deleted by the first successful run after the deadline. |
 | Player events | Hidden from players at the deadline, and deleted with the request rows. A session event stays 30 days at most, unless a run fails. No operator page shows events. |
+| Registered phones | Deleted by the first successful run more than 60 days after the last refresh (#688). No operator page shows phones. |
 | Operators | Can inspect request rows and blocks in the admin until cleanup deletes them. |
 | Player reports | Open reports stay. The first successful run more than 30 days after an operator closed a report deletes it (#567). |
 | Catches | Kept. Cleanup never touches them. |
@@ -81,7 +84,7 @@ Each run records `tailtag.catches.request_cleanup` on the usual domain outcome c
 
 A failure for one convention writes one ERROR log line with `error_type` only, and the run continues with the next convention. Cleanup then exits with status 1.
 
-After the conventions, the run deletes old closed reports, and then old session events. If one of these steps fails, it writes one ERROR log line with `error_type` only, "Report cleanup failed." or "Session event cleanup failed." The run record says `failed`, and cleanup exits with status 1. The next run retries.
+After the conventions, the run deletes old closed reports, then old session events, and then old phones. If one of these steps fails, it writes one ERROR log line with `error_type` only, "Report cleanup failed.", "Session event cleanup failed.", or "Phone cleanup failed." The run record says `failed`, and cleanup exits with status 1. The next run retries.
 
 Render also emails a failed run when failure notifications are on for the service.
 
@@ -115,7 +118,7 @@ The Staging cron job has auto-deploy off. This deploy is a required step of each
 2. Choose **Manual Deploy**, then **Deploy a specific commit**.
 3. Choose the commit that the promotion deployed to `tailtag-api-stg`.
 
-If you skip this step, the cron job keeps its older image. An image from before [#687](https://github.com/TailTag-Game/tailtag/issues/687) deletes the requests and blocks, but it leaves every player event in place and still reports success. No alert fires, and the events stay longer than the privacy policy says. The first run of a newer image deletes them.
+If you skip this step, the cron job keeps its older image. An image from before [#687](https://github.com/TailTag-Game/tailtag/issues/687) deletes the requests and blocks, but it leaves every player event in place and still reports success. No alert fires, and the events stay longer than the privacy policy says. The first run of a newer image deletes them. An image from before [#688](https://github.com/TailTag-Game/tailtag/issues/688) leaves old phones in place in the same way.
 
 An image from before #559 is different:
 
@@ -176,7 +179,7 @@ A PITR restore can bring back request rows that cleanup already deleted. Run cle
    python manage.py cleanup_catch_requests
    ```
 
-   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests, 0 blocks, 0 reports, and 0 events.`
+   Make sure that both runs exit with status 0, and that the second run prints `Deleted 0 catch requests, 0 blocks, 0 reports, 0 events, and 0 phones.`
 6. Run `unset DATABASE_URL` and close the shell.
 7. Only then move traffic to the restored database. Moving Staging to a restored database needs its own reviewed plan.
 

@@ -35,6 +35,7 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit, FursuitTag
+from notifications.models import NotificationSettings, Phone
 from observability.outcomes import Reason
 from operator_audit.models import (
     OperatorActorClass,
@@ -57,6 +58,7 @@ from tests.fursuit_tag_test_support import (
     create_suit,
     read_payload,
 )
+from tests.notification_test_support import create_phone
 from tests.player_event_test_support import create_event
 from tests.profile_test_support import RecordingStorage
 
@@ -167,6 +169,9 @@ def _build_world(storage: RecordingStorage | None = None) -> World:
     _events(other, scenario.activation)
     _events(deleted, other_activation)
     _events(other, third_activation)
+    for player in (deleted, other):
+        create_phone(player, f"phone-of-{player.pk}")
+        NotificationSettings.objects.create(player_id=player.pk)
 
     for key in (AVATAR_KEY, SUIT_KEY, OTHER_SUIT_KEY):
         storage.save(key, ContentFile(b"image"))
@@ -203,6 +208,8 @@ def _owned_row_counts(user_id: int) -> dict[str, int]:
             | Q(player_id=user_id)
             | Q(fursuit__owner_id=user_id)
         ).count(),
+        "phones": Phone.objects.filter(player_id=user_id).count(),
+        "settings": NotificationSettings.objects.filter(player_id=user_id).count(),
     }
 
 
@@ -214,8 +221,10 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
         Catch.objects.filter(fursuit__owner=world.third).count(),
         CatchRequest.objects.filter(fursuit__owner=world.third).count(),
         PlayerEvent.objects.filter(fursuit__owner=world.third).count(),
+        Phone.objects.filter(player_id=world.other.pk).count(),
+        NotificationSettings.objects.filter(player_id=world.other.pk).count(),
     )
-    assert other_before[-1] == 3
+    assert other_before[-3:] == (3, 1, 1)
     deleted_id = world.deleted.pk
     handle = PlayerProfile.objects.get(user_id=deleted_id).handle
     assert handle is not None
@@ -247,6 +256,8 @@ def test_purge_removes_every_owned_row_and_keeps_other_players_valid() -> None:
         Catch.objects.filter(fursuit__owner=world.third).count(),
         CatchRequest.objects.filter(fursuit__owner=world.third).count(),
         PlayerEvent.objects.filter(fursuit__owner=world.third).count(),
+        Phone.objects.filter(player_id=world.other.pk).count(),
+        NotificationSettings.objects.filter(player_id=world.other.pk).count(),
     ) == other_before
     assert PlayerProfile.objects.filter(user=world.other).exists()
     assert world.storage.exists(OTHER_SUIT_KEY)

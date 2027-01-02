@@ -3,7 +3,8 @@
 The reusable TailTag contract, section "Privacy and retention", is the source
 of truth. Cleanup deletes every request row, in any state, every block, and every
 player event for each convention whose stored review deadline has passed. It never
-changes a catch (#507 G3). It also deletes session events that are too old (#687).
+changes a catch (#507 G3). It also deletes session events that are too old (#687),
+and phones that sent no refresh for 60 days (#688).
 
 Each convention runs in its own transaction. A failure leaves that
 convention's rows in place, and the next run deletes them. Reads already hide
@@ -30,6 +31,7 @@ from catches.models import (
 )
 from conventions.models import Convention
 from conventions.review_deadline import database_now
+from notifications.services import delete_old_phones
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
 from player_events.models import PlayerEvent
 from player_events.services import delete_convention_events, delete_old_session_events
@@ -58,11 +60,16 @@ class CleanupResult:
     reports_failed: bool = False
     deleted_events: int = 0
     session_events_failed: bool = False
+    deleted_phones: int = 0
+    phones_failed: bool = False
 
     @property
     def succeeded(self) -> bool:
         return not (
-            self.failed_conventions or self.reports_failed or self.session_events_failed
+            self.failed_conventions
+            or self.reports_failed
+            or self.session_events_failed
+            or self.phones_failed
         )
 
 
@@ -90,6 +97,7 @@ def run_cleanup() -> CleanupResult:
             result.deleted_events += events
         _clean_reports(result)
         _clean_session_events(result)
+        _clean_phones(result)
     except BaseException:
         _finish_run_record(run_id, result, succeeded=False)
         record_outcome(Signal.REQUEST_CLEANUP, Outcome.FAILED)
@@ -164,6 +172,22 @@ def _clean_session_events(result: CleanupResult) -> None:
         # No traceback: an exception message can carry row values.
         _logger.error(
             "Session event cleanup failed.",
+            extra={
+                "event": str(Signal.REQUEST_CLEANUP),
+                "error_type": type(error).__name__,
+            },
+        )
+
+
+def _clean_phones(result: CleanupResult) -> None:
+    """Delete old phones (#688 P13). A failure fails the run."""
+    try:
+        result.deleted_phones = delete_old_phones()
+    except Exception as error:  # noqa: BLE001 - the next run retries.
+        result.phones_failed = True
+        # No traceback: an exception message can carry row values.
+        _logger.error(
+            "Phone cleanup failed.",
             extra={
                 "event": str(Signal.REQUEST_CLEANUP),
                 "error_type": type(error).__name__,

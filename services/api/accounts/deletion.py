@@ -40,6 +40,7 @@ from conventions.models import (
     FursuitCatchSession,
 )
 from fursuits.models import Fursuit, FursuitTag
+from notifications.services import delete_player_notifications
 from observability.outcomes import Outcome, Reason, Signal, record_outcome
 from operator_audit.models import OperatorAuditEvent
 from player_events.services import delete_account_events
@@ -315,6 +316,7 @@ def _delete_rows(user: User, *, avatar_key: str | None) -> list[str]:
         queryset.delete()
     # After the catches, which is the lock order of an operator's catch removal.
     delete_account_events(user, suit_ids=suit_ids)
+    delete_player_notifications([user.pk])
     FursuitCatchCredential.objects.filter(activation_id__in=activation_ids).delete()
     FursuitCatchSession.objects.filter(activation_id__in=activation_ids).delete()
     FursuitActivation.objects.filter(pk__in=activation_ids).delete()

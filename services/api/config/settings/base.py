@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "fursuits.apps.FursuitsConfig",
     "health.apps.HealthConfig",
     "media.apps.MediaConfig",
+    "notifications.apps.NotificationsConfig",
     "operator_audit.apps.OperatorAuditConfig",
     "player_events.apps.PlayerEventsConfig",
     "profiles.apps.ProfilesConfig",
